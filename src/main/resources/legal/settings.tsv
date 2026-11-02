@@ -1,0 +1,62 @@
+company_name	Company's full legal name (as registered).
+company_registration_line	Registration text including the leading comma, e.g. ", registered in Nigeria under RC number 1234567". Use an empty value if not applicable.
+company_address	Registered office / business address.
+service_name	Product name shown to users, e.g. the name of your platform.
+website_url	Public website address, no trailing slash, e.g. https://example.com
+legal_email	Email for legal notices.
+support_email	Email for customer support.
+privacy_email	Email of the privacy / data-protection contact (receives data requests).
+billing_email	Email for billing and refund requests.
+security_email	Email for security reports.
+dpo_name	Name or title of the data protection contact / officer.
+ndpc_registration_line	Text about your NDPC registration, e.g. "Registered with the NDPC as a data controller/processor of major importance, ref. XXXX." Empty value if not applicable.
+governing_law	Governing law. Suggested: the Federal Republic of Nigeria.
+jurisdiction_city	City whose courts / arbitration seat apply, e.g. Lagos.
+dispute_resolution_method	e.g. "arbitration under the Arbitration and Mediation Act 2023" - confirm with your lawyer.
+negotiation_days	Days of good-faith negotiation before formal dispute resolution. Suggested: 30.
+refund_policy_name	How the Terms refer to the refund policy. Suggested: Refund Policy.
+refund_window_days	Cooling-off period for a first purchase. Suggested: 14.
+credit_refund_days	Days within which unused prepaid credit may be refunded. Suggested: 30.
+billing_cycle	Billing period, e.g. termly, annual.
+refund_response_days	Business days to reply to a refund request. Suggested: 5.
+refund_payment_days	Business days to pay an approved refund. Suggested: 10.
+renewal_notice_days	Days of notice needed to stop auto-renewal. Suggested: 30.
+payment_terms_days	Days to pay an invoice. Suggested: 14.
+late_suspension_days	Days overdue before the Service may be suspended. Suggested: 30.
+price_change_notice_days	Days of notice before a renewal price change. Suggested: 60.
+uptime_percentage	Monthly availability target as a number, e.g. 99.5 - only promise what you can deliver.
+service_credit_percentage	Service credit percentage per shortfall step.
+service_credit_step	Shortfall step wording, e.g. "0.5% of availability".
+support_hours	Support hours, e.g. "Monday to Friday, 8am to 6pm West Africa Time".
+response_urgent	First-response target for Urgent tickets, e.g. 2 hours.
+response_high	First-response target for High tickets, e.g. 8 working hours.
+response_normal	First-response target for Normal tickets, e.g. 2 working days.
+response_low	First-response target for Low tickets, e.g. 5 working days.
+confidentiality_years	Years confidentiality lasts after the agreement ends. Suggested: 3.
+liability_cap_description	General liability cap, e.g. "the fees the School paid in the 12 months before the claim".
+data_breach_cap_description	Higher cap for data-protection breaches, e.g. "twice the fees paid in the 12 months before the claim" - confirm with your lawyer and insurer.
+cure_period_days	Days to fix a material breach. Suggested: 30.
+subprocessor_notice_days	Days of notice before adding a sub-processor. Suggested: 30.
+dsr_assistance_days	Days to carry out a school's instruction on a data request. Suggested: 14.
+breach_notice_hours	Hours to tell a school about a breach. Suggested: 48 (NDPC reporting is 72 hours).
+data_return_days	Days to return and delete school data after the agreement ends. Suggested: 30.
+backup_purge_days	Days for deleted data to leave backups. Suggested: 35.
+request_response_days	Days to answer a data request. Suggested: 30.
+retention_financial_years	Years financial records are kept. Confirm with your accountant / lawyer (often 6).
+retention_log_months	Months security and audit logs are kept.
+retention_support_months	Months closed support tickets are kept.
+retention_requests_years	Years privacy request records are kept.
+cookie_statement	Sentence about cookies / analytics, e.g. "We do not use advertising cookies."
+email_provider	Email delivery provider name.
+email_location	Where the email provider processes data.
+hosting_provider	Hosting provider name.
+hosting_location	Where hosting and backups are located.
+paystack_location	Where Paystack processes data (confirm with Paystack's documentation).
+messaging_location	Where the SMS/WhatsApp providers in use process data.
+encryption_statement	Honest sentence about encryption in transit and at rest, e.g. "Data is encrypted in transit with TLS; the database volume is encrypted at rest." Only state what is true.
+backup_statement	Honest sentence about backups, e.g. "Daily encrypted backups kept for 35 days, restore-tested quarterly." Only state what is true.
+insurer_name	Cyber insurer. Leave unset until a policy is in force.
+insurance_policy_number	Policy number.
+insurance_cover_amount	Limit of liability, e.g. "NGN 100,000,000".
+insurance_policy_period	Policy period, e.g. "1 January 2026 to 31 December 2026".
+insurance_retro_date	Retroactive date on the policy.

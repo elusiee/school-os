@@ -1,0 +1,176 @@
+package com.empuci.school_mgt_system.modules.identity.controller;
+
+import com.empuci.school_mgt_system.common.exception.RecaptchaVerificationException;
+import com.empuci.school_mgt_system.common.service.AuthorizationService;
+import com.empuci.school_mgt_system.modules.admin.service.PlatformSettingManagerService;
+import com.empuci.school_mgt_system.modules.identity.dto.request.ForgotPasswordRequest;
+import com.empuci.school_mgt_system.modules.identity.dto.request.LoginRequest;
+import com.empuci.school_mgt_system.modules.identity.dto.request.OrganizationRegistrationRequest;
+import com.empuci.school_mgt_system.modules.identity.dto.request.RefreshTokenRequest;
+import com.empuci.school_mgt_system.modules.identity.dto.request.ResetPasswordRequest;
+import com.empuci.school_mgt_system.modules.identity.dto.response.*;
+import com.empuci.school_mgt_system.modules.identity.service.AuthService;
+import com.empuci.school_mgt_system.security.RecaptchaService;
+import com.empuci.school_mgt_system.security.SecurityContextHelper;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.Map;
+import java.util.UUID;
+
+@RestController
+@RequiredArgsConstructor
+public class AuthController {
+
+    private final AuthService authService;
+    private final AuthorizationService authorizationService;
+    private final SecurityContextHelper securityContext;
+    private final RecaptchaService recaptchaService;
+    private final PlatformSettingManagerService settingService;
+
+    @PostMapping("/api/${api.version:v1}/auth/register")
+    public ResponseEntity<OrganizationRegistrationResponse> registerOrganization(
+            @Valid @RequestBody OrganizationRegistrationRequest request,
+            HttpServletRequest httpServletRequest
+    ) {
+        // Verify the reCAPTCHA token first
+        boolean isHuman = recaptchaService.verify(request.recaptchaToken(), "register", resolveClientIp(httpServletRequest));
+
+        if (!isHuman) {
+            throw new RecaptchaVerificationException("reCAPTCHA verification failed. Please try again.");
+        }
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(authService.registerOrganization(request));
+    }
+
+    @GetMapping("/api/${api.version:v1}/public/config")
+    public PublicConfigResponse getConfig() {
+        // external call → @Cacheable fires
+        var cfg = settingService.loadRecaptchaConfig();
+        return new PublicConfigResponse(
+                cfg.enabled(),
+                cfg.enabled() ? cfg.siteKey() : null
+        );
+    }
+
+    @PostMapping("/{schoolSlug}/api/${api.version:v1}/auth/login")
+    public ResponseEntity<LoginResponse> login(
+            @PathVariable("schoolSlug") String schoolSlug,
+            @Valid @RequestBody LoginRequest request,
+            HttpServletRequest httpServletRequest,
+            @RequestHeader(value = "User-Agent", required = false) String userAgent
+    ) {
+        // Verify the reCAPTCHA token first
+        boolean isHuman = recaptchaService.verify(request.recaptchaToken(), "login", resolveClientIp(httpServletRequest));
+
+        if (!isHuman) {
+            throw new RecaptchaVerificationException("reCAPTCHA verification failed. Please try again.");
+        }
+        return ResponseEntity.ok(authService.login(request, schoolSlug, userAgent));
+    }
+
+    @PostMapping("/{schoolSlug}/api/${api.version:v1}/auth/refresh-token")
+    public ResponseEntity<RefreshTokenResponse> refreshToken(
+            @PathVariable("schoolSlug") String schoolSlug,
+            @RequestBody RefreshTokenRequest request
+    ) {
+        return ResponseEntity.ok(authService.refreshAccessToken(request, schoolSlug));
+    }
+
+    @PostMapping("/{schoolSlug}/api/${api.version:v1}/auth/logout")
+    public ResponseEntity<Void> logout(@Valid @RequestBody RefreshTokenRequest request) {
+        authService.logout(request.refreshToken());
+        // Clean 204 response explicitly mapping to your OpenAPI definition
+        return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
+    }
+
+    @PostMapping("/{schoolSlug}/api/${api.version:v1}/auth/forgot-password")
+    public ResponseEntity<Void> forgotPassword(@RequestBody ForgotPasswordRequest request, HttpServletRequest httpServletRequest) {
+        // Verify the reCAPTCHA token first
+        boolean isHuman = recaptchaService.verify(request.recaptchaToken(), "login", resolveClientIp(httpServletRequest));
+
+        if (!isHuman) {
+            throw new RecaptchaVerificationException("reCAPTCHA verification failed. Please try again.");
+        }
+
+        String email = request.email();
+
+        authService.initiatePasswordReset(email);
+
+        // 💡 Security Best Practice: Return an identical status regardless of whether the email existed or not
+        return ResponseEntity.status(HttpStatus.OK).build();
+    }
+
+    @PostMapping("/{schoolSlug}/api/${api.version:v1}/auth/reset-password")
+    public ResponseEntity<Void> resetPassword(@RequestBody ResetPasswordRequest request) {
+        String token = request.token();
+        String newPassword = request.newPassword();
+
+        authService.completePasswordReset(token, newPassword);
+
+        return ResponseEntity.status(HttpStatus.OK).build();
+    }
+
+    // Get authorization info for the currently authenticated user
+    @GetMapping("/{schoolSlug}/api/${api.version:v1}/auth/me")
+    public ResponseEntity<AuthorizationResponse> getCurrentUserInfo() {
+
+        UUID userId =
+                securityContext.getAuthenticatedUserId();
+
+        UUID organizationId =
+                securityContext.getAuthenticatedOrganizationId();
+
+        return ResponseEntity.ok(
+                authorizationService.getAuthorization(
+                        userId,
+                        organizationId
+                )
+        );
+    }
+
+    // Endpoint to check if the user is authenticated
+//    @GetMapping("/is-authenticated")
+//    public ResponseEntity<Map<String, Boolean>> isAuthenticated() {
+//        boolean isAuthenticated = authService.isUserAuthenticated();
+//        return ResponseEntity.ok(Map.of("isAuthenticated", isAuthenticated));
+//    }
+
+    // Endpoint to check if the user has a specific permission
+    @GetMapping("/{schoolSlug}/api/${api.version:v1}/auth/has-permission")
+    public ResponseEntity<Map<String, Boolean>> hasPermission(
+            @RequestParam String permissionCode,
+            @RequestParam(required = false) UUID branchId
+    ) {
+
+        UUID userId =
+                securityContext.getAuthenticatedUserId();
+
+        UUID organizationId =
+                securityContext.getAuthenticatedOrganizationId();
+
+        boolean allowed =
+                authorizationService.hasPermission(
+                        userId,
+                        organizationId,
+                        branchId,
+                        permissionCode
+                );
+
+        return ResponseEntity.ok(
+                Map.of("hasPermission", allowed)
+        );
+    }
+
+    private String resolveClientIp(HttpServletRequest req) {
+        String xff = req.getHeader("X-Forwarded-For");
+        if (xff != null && !xff.isBlank()) {
+            return xff.split(",")[0].trim();   // first hop is the client
+        }
+        return req.getRemoteAddr();
+    }
+}

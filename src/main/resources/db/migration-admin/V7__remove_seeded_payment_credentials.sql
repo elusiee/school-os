@@ -1,0 +1,5 @@
+DELETE FROM public.platform_settings
+WHERE setting_key IN (
+    'INTEGRATIONS.PAYSTACK.SECRET_KEY',
+    'INTEGRATIONS.PAYSTACK.PUBLIC_KEY'
+);

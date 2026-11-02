@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html xmlns:th="http://thymeleaf.org" lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Student Graduation Announcement</title>
+  <style>
+    body {
+      font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+      background-color: #f8fafc;
+      margin: 0;
+      padding: 0;
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrapper {
+      width: 100%;
+      table-layout: fixed;
+      background-color: #f8fafc;
+      padding: 40px 0;
+    }
+    .container {
+      max-width: 600px;
+      background-color: #ffffff;
+      margin: 0 auto;
+      border-radius: 8px;
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+      overflow: hidden;
+      border: 1px solid #e2e8f0;
+    }
+    .header {
+      background-color: #1e3a8a; /* Academic Deep Blue */
+      border-bottom: 4px solid #d97706; /* Graduation Gold Accent */
+      padding: 36px 32px;
+      text-align: center;
+      color: #ffffff;
+    }
+    .header h1 {
+      margin: 0;
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: -0.05em;
+    }
+    .content {
+      padding: 32px;
+      color: #334155;
+      line-height: 1.6;
+    }
+    .content p {
+      margin: 0 0 16px 0;
+      font-size: 16px;
+    }
+    .celebration-box {
+      background-color: #fef3c7; /* Soft Gold Tint */
+      border: 1px solid #fde68a;
+      padding: 24px;
+      margin-bottom: 26px;
+      border-radius: 6px;
+      text-align: center;
+    }
+    .celebration-box h2 {
+      margin: 0 0 8px 0;
+      color: #92400e;
+      font-size: 22px;
+    }
+    .graduation-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 24px 0;
+    }
+    .graduation-table th {
+      text-align: left;
+      padding: 12px;
+      background-color: #f1f5f9;
+      color: #475569;
+      font-size: 13px;
+      font-weight: 600;
+      text-transform: uppercase;
+      border-bottom: 2px solid #e2e8f0;
+    }
+    .graduation-table td {
+      padding: 12px;
+      border-bottom: 1px solid #e2e8f0;
+      color: #334155;
+      font-size: 15px;
+    }
+    .highlight-text {
+      font-weight: 700;
+      color: #b45309;
+    }
+    .cta-container {
+      text-align: center;
+      margin: 32px 0 16px 0;
+    }
+    .btn-action {
+      background-color: #1e3a8a; /* Primary Theme Blue */
+      color: #ffffff !important;
+      padding: 14px 32px;
+      text-decoration: none;
+      font-weight: 600;
+      border-radius: 6px;
+      display: inline-block;
+      font-size: 16px;
+      box-shadow: 0 4px 6px -1px rgba(30, 58, 138, 0.2);
+      transition: background-color 0.2s;
+    }
+    .footer {
+      background-color: #f1f5f9;
+      padding: 24px;
+      text-align: center;
+      color: #64748b;
+      font-size: 13px;
+      border-top: 1px solid #e2e8f0;
+    }
+    .footer p {
+      margin: 0 0 8px 0;
+    }
+  </style>
+</head>
+<body>
+<div class="wrapper">
+  <div class="container">
+    <!-- 🎉 HEADER BANNER SECTION -->
+    <div class="header">
+      <h1>Class of <span th:text="${graduationYear != null ? graduationYear : '2026'}">2026</span> Graduation</h1>
+    </div>
+
+    <!-- 📝 MAIN NOTIFICATION BODY CONTENT -->
+    <div class="content">
+      <p>Dear Parent / Guardian,</p>
+
+      <div class="celebration-box">
+        <h2>Congratulations on Graduation! 🎓</h2>
+        <p style="margin: 0; color: #78350f; font-size: 15px;">It is with immense joy and academic pride that we announce the formal graduation of your child following the conclusion of their final term requirements.</p>
+      </div>
+
+      <p>Please find below the official student graduation parameters and valedictory details:</p>
+
+      <!-- 📊 GRADUATION PARAMETERS TABLE -->
+      <table class="graduation-table">
+        <thead>
+        <tr>
+          <th>Academic Landmark Field</th>
+          <th>Graduate Profile Details</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr>
+          <td>Student Full Name</td>
+          <td th:text="${studentName != null ? studentName : 'Enrolled Student'}"></td>
+        </tr>
+        <tr>
+          <td>Admission Number</td>
+          <td th:text="${admissionNumber != null ? admissionNumber : 'N/A'}"></td>
+        </tr>
+        <tr>
+          <td>Exit Level / Tier</td>
+          <td class="highlight-text" th:text="${exitClassCategory != null ? exitClassCategory : 'Senior Secondary'}">Senior Secondary Graduate</td>
+        </tr>
+        <tr>
+          <td>Graduation Date</td>
+          <td th:text="${graduationDate != null ? graduationDate : 'N/A'}"></td>
+        </tr>
+        </tbody>
+      </table>
+
+      <p>The student profile has been transitioned to alumni status. You can log into your parent portal workspace using the link below to access historical transcripts, archive terminal report cards, and check for any outstanding bursary clearance lines.</p>
+
+      <!-- 🎯 CORE CALL TO ACTION GATEWAY PORTAL LINKS -->
+      <div class="cta-container">
+        <a th:href="${portalAlumniUrl != null ? portalOnboardingUrl : 'https://schoolsaas.com'}" class="btn-action">
+          Access Portal Records Archive
+        </a>
+      </div>
+    </div>
+
+    <!-- 🏢 FOOTER REGISTRY AND BRAND DATA BOUNDARIES -->
+    <div class="footer">
+      <p th:text="${schoolName != null ? schoolName : 'School Management System'}"></p>
+      <p th:text="${schoolAddress != null ? schoolAddress : ''}"></p>
+      <p style="font-size: 11px; margin-top: 16px;">This is an official administrative valedictory announcement. Please do not reply directly to this mail routing path.</p>
+    </div>
+  </div>
+</div>
+</body>
+</html>

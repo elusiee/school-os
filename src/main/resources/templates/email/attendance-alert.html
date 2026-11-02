@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html xmlns:th="http://thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Absence Notification</title>
+    <style>
+        body {
+            font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+            background-color: #f8fafc;
+            margin: 0;
+            padding: 0;
+            -webkit-font-smoothing: antialiased;
+        }
+        .wrapper {
+            width: 100%;
+            table-layout: fixed;
+            background-color: #f8fafc;
+            padding: 40px 0;
+        }
+        .container {
+            max-width: 600px;
+            background-color: #ffffff;
+            margin: 0 auto;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            overflow: hidden;
+            border: 1px solid #e2e8f0;
+        }
+        .header {
+            background-color: #d97706; /* Warning Amber */
+            padding: 32px;
+            text-align: center;
+            color: #ffffff;
+        }
+        .header h1 {
+            margin: 0;
+            font-size: 24px;
+            font-weight: 700;
+            letter-spacing: -0.05em;
+        }
+        .content {
+            padding: 32px;
+            color: #334155;
+            line-height: 1.6;
+        }
+        .content p {
+            margin: 0 0 16px 0;
+            font-size: 16px;
+        }
+        .attendance-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 24px 0;
+        }
+        .attendance-table th {
+            text-align: left;
+            padding: 12px;
+            background-color: #f1f5f9;
+            color: #475569;
+            font-size: 13px;
+            font-weight: 600;
+            text-transform: uppercase;
+            border-bottom: 2px solid #e2e8f0;
+        }
+        .attendance-table td {
+            padding: 12px;
+            border-bottom: 1px solid #e2e8f0;
+            color: #334155;
+            font-size: 15px;
+        }
+        .status-badge {
+            background-color: #fef2f2;
+            color: #dc2626;
+            padding: 4px 12px;
+            border-radius: 9999px;
+            font-weight: 600;
+            font-size: 13px;
+            display: inline-block;
+        }
+        .cta-container {
+            text-align: center;
+            margin: 32px 0 16px 0;
+        }
+        .btn-action {
+            background-color: #1e3a8a;
+            color: #ffffff !important;
+            padding: 14px 32px;
+            text-decoration: none;
+            font-weight: 600;
+            border-radius: 6px;
+            display: inline-block;
+            font-size: 16px;
+            box-shadow: 0 4px 6px -1px rgba(30, 58, 138, 0.2);
+            transition: background-color 0.2s;
+        }
+        .footer {
+            background-color: #f1f5f9;
+            padding: 24px;
+            text-align: center;
+            color: #64748b;
+            font-size: 13px;
+            border-top: 1px solid #e2e8f0;
+        }
+        .footer p {
+            margin: 0 0 8px 0;
+        }
+    </style>
+</head>
+<body>
+<div class="wrapper">
+    <div class="container">
+        <!-- 📅 HEADER BANNER SECTION -->
+        <div class="header">
+            <h1>Absence Notification</h1>
+        </div>
+
+        <!-- 📝 MAIN NOTIFICATION BODY CONTENT -->
+        <div class="content">
+            <p>Dear Parent / Guardian,</p>
+            <p>This is an automated notification to inform you that your child was marked **ABSENT** during today's attendance register verification pass.</p>
+
+            <!-- 📊 ATTENDANCE RECORD METADATA TABLE -->
+            <table class="attendance-table">
+                <thead>
+                <tr>
+                    <th>Parameter Variable</th>
+                    <th>Record Information</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr>
+                    <td>Student Name</td>
+                    <td th:text="${studentName != null ? studentName : 'Enrolled Student'}"></td>
+                </tr>
+                <tr>
+                    <td>Admission Number</td>
+                    <td th:text="${admissionNumber != null ? admissionNumber : 'N/A'}"></td>
+                </tr>
+                <tr>
+                    <td>Date recorded</td>
+                    <td th:text="${attendanceDate != null ? attendanceDate : 'Today'}"></td>
+                </tr>
+                <tr>
+                    <td>Attendance Status</td>
+                    <td><span class="status-badge">ABSENT</span></td>
+                </tr>
+                </tbody>
+            </table>
+
+            <p>If you are already aware of this absence (due to sickness or a pre-arranged family event), you can safely log into the portal to upload or verify an official excuse note for the class teacher.</p>
+            <p>If you believe this record is an error or you expect your child to be on the school premises right now, please immediately contact the administration desk or call your child's class teacher directly.</p>
+
+            <!-- 🎯 CORE CALL TO ACTION GATEWAY PORTAL LINKS -->
+            <div class="cta-container">
+                <a th:href="${portalAttendanceUrl != null ? portalReportCardUrl : 'https://schoolsaas.com'}" class="btn-action">
+                    View Portal Attendance Logs
+                </a>
+            </div>
+        </div>
+
+        <!-- 🏢 FOOTER REGISTRY AND BRAND DATA BOUNDARIES -->
+        <div class="footer">
+            <p th:text="${schoolName != null ? schoolName : 'School Management System'}"></p>
+            <p th:text="${schoolAddress != null ? schoolAddress : ''}"></p>
+            <p style="font-size: 11px; margin-top: 16px;">This is an automated real-time safety notification. Please do not reply directly to this mail routing path.</p>
+        </div>
+    </div>
+</div>
+</body>
+</html>

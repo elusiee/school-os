@@ -1,0 +1,147 @@
+name: Deploy immutable image to production
+
+on:
+  workflow_dispatch:
+    inputs:
+      staging_run_id:
+        description: Successful staging workflow run ID to promote
+        required: true
+        type: string
+      confirm_production:
+        description: Type DEPLOY_PRODUCTION to authorize production promotion
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: school-mgt-production
+  cancel-in-progress: false
+
+env:
+  APP_DIR: /opt/school-mgt-system
+
+jobs:
+  validate-staging-run:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Verify successful staging workflow run
+        id: run
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        env:
+          STAGING_RUN_ID: ${{ inputs.staging_run_id }}
+          CONFIRM_PRODUCTION: ${{ inputs.confirm_production }}
+        with:
+          script: |
+            if (process.env.CONFIRM_PRODUCTION !== 'DEPLOY_PRODUCTION') {
+              core.setFailed('confirm_production must equal DEPLOY_PRODUCTION.');
+              return;
+            }
+
+            const runId = Number(process.env.STAGING_RUN_ID);
+            if (!Number.isSafeInteger(runId) || runId <= 0) {
+              core.setFailed('staging_run_id must be a positive workflow run ID.');
+              return;
+            }
+
+            const { data: run } = await github.rest.actions.getWorkflowRun({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              run_id: runId
+            });
+
+            if (
+              run.repository?.full_name !== `${context.repo.owner}/${context.repo.repo}` ||
+              run.path !== '.github/workflows/deploy.yml' ||
+              run.head_branch !== 'main' ||
+              run.status !== 'completed' ||
+              run.conclusion !== 'success' ||
+              !run.completed_at
+            ) {
+              core.setFailed('The selected run is not a successful main-branch staging release.');
+              return;
+            }
+  production:
+    needs: validate-staging-run
+    runs-on: ubuntu-24.04
+    environment: production
+    env:
+      APP_DIR: ${{ vars.OCI_APP_DIR || '/opt/school-mgt-system' }}
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Download staging image metadata
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: immutable-image-metadata
+          path: image-metadata
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.staging_run_id }}
+      - name: Download staging deployment bundle
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: immutable-deployment-bundle
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.staging_run_id }}
+      - name: Validate immutable image reference
+        run: |
+          set -Eeuo pipefail
+          IMAGE_REF="$(cat image-metadata/image-ref.txt)"
+          [[ "$IMAGE_REF" =~ ^ghcr\.io/.+@sha256:[0-9a-f]{64}$ ]]
+          printf 'IMAGE_REF=%s\n' "$IMAGE_REF" >> "$GITHUB_ENV"
+      - name: Configure production SSH host key
+        env:
+          PRODUCTION_KNOWN_HOSTS: ${{ secrets.PRODUCTION_KNOWN_HOSTS }}
+        run: |
+          test -n "$PRODUCTION_KNOWN_HOSTS"
+          mkdir -p "$HOME/.ssh"
+          chmod 700 "$HOME/.ssh"
+          printf '%s\n' "$PRODUCTION_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          chmod 600 "$HOME/.ssh/known_hosts"
+      - name: Install production SSH key
+        env:
+          PRODUCTION_SSH_KEY: ${{ secrets.PRODUCTION_SSH_KEY }}
+        run: |
+          test -n "$PRODUCTION_SSH_KEY"
+          install -m 600 /dev/null "$HOME/.ssh/production_key"
+          printf '%s\n' "$PRODUCTION_SSH_KEY" > "$HOME/.ssh/production_key"
+      - name: Upload deployment bundle to production
+        run: |
+          set -Eeuo pipefail
+          ssh_opts=(-i "$HOME/.ssh/production_key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/known_hosts")
+          ssh_cmd() { ssh "${ssh_opts[@]}" empuci@empuci.duckdns.org "$@"; }
+          scp_cmd() { scp "${ssh_opts[@]}" "$@"; }
+          ssh_cmd "mkdir -p '$APP_DIR/postgres-init' '$APP_DIR/monitoring/grafana/provisioning' '$APP_DIR/monitoring/grafana/dashboards'"
+          scp_cmd deploy/oci/docker-compose.yml deploy/oci/deploy.sh deploy/oci/rollback.sh \
+            deploy/oci/prepare-host.sh deploy/oci/backup-postgres.sh empuci@empuci.duckdns.org:"$APP_DIR/"
+          scp_cmd deploy/oci/postgres-init/* empuci@empuci.duckdns.org:"$APP_DIR/postgres-init/"
+          scp_cmd docker/prometheus/prometheus.yml empuci@empuci.duckdns.org:"$APP_DIR/monitoring/prometheus.yml"
+          scp_cmd -r docker/grafana/provisioning/* empuci@empuci.duckdns.org:"$APP_DIR/monitoring/grafana/provisioning/"
+          scp_cmd -r docker/grafana/dashboards/* empuci@empuci.duckdns.org:"$APP_DIR/monitoring/grafana/dashboards/"
+          ssh_cmd "chmod 700 '$APP_DIR/deploy.sh' '$APP_DIR/rollback.sh' '$APP_DIR/prepare-host.sh' '$APP_DIR/backup-postgres.sh'"
+      - name: Log in to GHCR on production
+        env:
+          GHCR_DEPLOY_TOKEN: ${{ secrets.GHCR_DEPLOY_TOKEN }}
+        run: |
+          set -Eeuo pipefail
+          test -n "$GHCR_DEPLOY_TOKEN"
+          ssh_opts=(-i "$HOME/.ssh/production_key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/known_hosts")
+          printf '%s' "$GHCR_DEPLOY_TOKEN" | ssh "${ssh_opts[@]}" empuci@empuci.duckdns.org \
+            "docker login ghcr.io --username '$GITHUB_REPOSITORY_OWNER' --password-stdin"
+      - name: Deploy exact staging-tested image to production
+        run: |
+          set -Eeuo pipefail
+          ssh_opts=(-i "$HOME/.ssh/production_key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/known_hosts")
+          ssh "${ssh_opts[@]}" empuci@empuci.duckdns.org \
+            "IMAGE_REF='$IMAGE_REF' APP_DIR='$APP_DIR' '$APP_DIR/deploy.sh'"
+      - name: Verify production deployment
+        run: |
+          set -Eeuo pipefail
+          ssh_opts=(-i "$HOME/.ssh/production_key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/known_hosts")
+          ssh "${ssh_opts[@]}" empuci@empuci.duckdns.org \
+            "docker inspect --format '{{.Config.Image}}' school-mgt-backend | grep -Fxq '$IMAGE_REF'"
+          ssh "${ssh_opts[@]}" empuci@empuci.duckdns.org \
+            "curl --fail --silent --show-error http://127.0.0.1:9090/actuator/health | grep -q 'UP'"

@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html xmlns:th="http://thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Urgent School Emergency Alert</title>
+    <style>
+        body {
+            font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+            background-color: #f8fafc;
+            margin: 0;
+            padding: 0;
+            -webkit-font-smoothing: antialiased;
+        }
+        .wrapper {
+            width: 100%;
+            table-layout: fixed;
+            background-color: #f8fafc;
+            padding: 40px 0;
+        }
+        .container {
+            max-width: 600px;
+            background-color: #ffffff;
+            margin: 0 auto;
+            border-radius: 8px;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            overflow: hidden;
+            border: 2px solid #dc2626; /* Highly Visible Solid Red Frame Border */
+        }
+        .header {
+            background-color: #b91c1c; /* Deep High-Visibility Emergency Red */
+            padding: 32px;
+            text-align: center;
+            color: #ffffff;
+        }
+        .header h1 {
+            margin: 0;
+            font-size: 26px;
+            font-weight: 800;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+        }
+        .content {
+            padding: 32px;
+            color: #0f172a;
+            line-height: 1.7;
+        }
+        .content p {
+            margin: 0 0 18px 0;
+            font-size: 16px;
+        }
+        .instruction-box {
+            background-color: #fff5f5;
+            border: 1px solid #fee2e2;
+            border-left: 5px solid #b91c1c;
+            padding: 20px;
+            margin: 24px 0;
+            border-radius: 4px;
+        }
+        .instruction-box h2 {
+            margin: 0 0 8px 0;
+            color: #991b1b;
+            font-size: 18px;
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+        .instruction-text {
+            font-size: 16px;
+            font-weight: 600;
+            color: #7f1d1d;
+            margin: 0;
+        }
+        .meta-details {
+            width: 100%;
+            margin: 24px 0;
+            font-size: 14px;
+            color: #475569;
+            border-top: 1px solid #e2e8f0;
+            padding-top: 16px;
+        }
+        .footer {
+            background-color: #f8fafc;
+            padding: 24px;
+            text-align: center;
+            color: #64748b;
+            font-size: 13px;
+            border-top: 1px solid #e2e8f0;
+        }
+        .footer p {
+            margin: 0 0 8px 0;
+        }
+    </style>
+</head>
+<body>
+<div class="wrapper">
+    <div class="container">
+        <!-- 🚨 HEADER BANNER SECTION -->
+        <div class="header">
+            <h1>⚠️ URGENT EMERGENCY NOTICE ⚠️</h1>
+        </div>
+
+        <!-- 📝 MAIN EMERGENCY CONTENT VIEW -->
+        <div class="content">
+            <p>Dear Parents, Guardians, and Staff Members,</p>
+            <p>This is an official urgent broadcast release regarding an active situation or immediate operational adjustment on our branch campus premises. Please read and execute the instructions below carefully:</p>
+
+            <!-- 📋 URGENT INSTRUCTIONS HIGHLIGHT BOX -->
+            <div class="instruction-box">
+                <h2 th:text="${alertHeadline != null ? alertHeadline : 'IMMEDIATE ACTION REQUIRED'}">CRITICAL DIRECTIVE</h2>
+                <p class="instruction-text" th:text="${alertMessage != null ? alertMessage : 'Please stand by for administrative announcements regarding student pickup operations.'}"></p>
+            </div>
+
+            <p>The safety, protection, and security of our students and faculty staff are our absolute highest priorities. Our response management team is actively monitoring the deployment metrics of this situation.</p>
+            <p>Real-time situation updates, transit adjustments, and support telephone helplines will be pushed directly to your parent portal timeline feed on a continuous basis. Please do not call campus cell lines to keep communication frequencies completely open for logistics.</p>
+
+            <!-- 📊 TIMESTAMP AND CONTEXT FLAGS -->
+            <div class="meta-details">
+                <strong>Notice Issuance Timestamp:</strong> <span th:text="${broadcastTime != null ? broadcastTime : 'Just Now (WAT)'}"></span><br/>
+                <strong>Impacted Branch Context:</strong> <span th:text="${branchName != null ? branchName : 'All Campus Locations'}"></span>
+            </div>
+        </div>
+
+        <!-- 🏢 FOOTER REGISTRY AND BRAND DATA BOUNDARIES -->
+        <div class="footer">
+            <p th:text="${schoolName != null ? schoolName : 'School Management System Administration'}"></p>
+            <p th:text="${schoolAddress != null ? schoolAddress : ''}"></p>
+            <p style="font-size: 11px; margin-top: 16px; font-weight: bold; color: #b91c1c;">CRITICAL DISPATCH: This is a high-priority emergency infrastructure transmission broadcast channel.</p>
+        </div>
+    </div>
+</div>
+</body>
+</html>

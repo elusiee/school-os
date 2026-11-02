@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html xmlns:th="http://thymeleaf.org">
+<head><meta charset="UTF-8"/></head>
+<body style="margin:0; padding:20px; background-color:#f4f6f9; font-family:'Segoe UI',Arial,sans-serif;">
+<div style="max-width:600px; margin:0 auto; background-color:#ffffff; border-radius:12px; overflow:hidden; box-shadow:0 4px 15px rgba(0,0,0,0.05); border-top:8px solid #16a34a;">
+  <div style="padding:30px; text-align:center; background-color:#fafafa;">
+    <h2 style="margin:0; color:#14532d; font-size:24px;">Payment Received Successfully</h2>
+    <p style="margin:5px 0 0 0; color:#16a34a; font-weight:bold;">Transaction Reference: <span th:text="${reference}">REF123</span></p>
+  </div>
+  <div style="padding:40px; color:#334155; line-height:1.6; font-size:16px;">
+    <p>Dear Parent,</p>
+    <p>We are pleased to inform you that a school payment has been recorded cleanly on the ledger statement for your child:
+      <strong style="color:#0f172a;" th:text="${studentName}">Student Full Name</strong>
+      (Admission Number: <span th:text="${admissionNumber}">RegNo</span>).
+    </p>
+    <div style="background-color:#f0fdf4; padding:25px; border-radius:8px; border:1px solid #bbf7d0; text-align:center; margin:25px 0;">
+      <span style="font-size:14px; text-transform:uppercase; letter-spacing:1px; color:#16a34a; font-weight:bold;">Total Amount Settled</span>
+      <h1 style="margin:5px 0 0 0; color:#14532d; font-size:36px;" th:text="${amountPaid}">₦0.00</h1>
+    </div>
+    <p style="margin:30px 0 10px 0; font-weight:bold; color:#1e1b4b;">Allocation Statement Details:</p>
+    <table style="width:100%; border-collapse:collapse; margin-bottom:25px;">
+      <tr style="border-bottom:2px solid #e2e8f0; font-weight:bold; color:#475569;">
+        <td style="padding:10px 0;">Billing Item Name</td>
+        <td style="padding:10px 0; text-align:right;">Amount</td>
+      </tr>
+      <tr th:each="item : ${receiptItems}" style="border-bottom:1px solid #f1f5f9;">
+        <td style="padding:12px 0; color:#334155;" th:text="${item.feeName}">Tuition</td>
+        <td style="padding:12px 0; text-align:right; font-weight:bold; color:#0f172a;" th:text="${item.amountAllocated}">₦0.00</td>
+      </tr>
+    </table>
+  </div>
+  <div style="padding:20px; background-color:#f8fafc; text-align:center; font-size:12px; color:#94a3b8; border-top:1px solid #e2e8f0;">
+    Thank you for your prompt transaction settlement.<br/>
+    &copy; 2026 <p th:text="${schoolName != null ? schoolName : 'School Management System'}"></p><br>
+    <p th:text="${schoolAddress != null ? schoolAddress : ''}"></p>
+  </div>
+</div>
+</body>
+</html>

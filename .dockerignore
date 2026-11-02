@@ -1,0 +1,14 @@
+.git
+.idea
+.gradle
+build/*
+!build/native/
+!build/native/nativeCompile/
+!build/native/nativeCompile/school-mgt-system
+out
+target
+.env
+.env.*
+!.env.docker.example
+*.log
+docker-compose*.yml

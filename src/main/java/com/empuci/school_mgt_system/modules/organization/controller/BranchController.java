@@ -1,0 +1,52 @@
+package com.empuci.school_mgt_system.modules.organization.controller;
+
+import com.empuci.school_mgt_system.modules.organization.dto.request.BranchUpdateRequest;
+import com.empuci.school_mgt_system.modules.organization.entity.Branch;
+import com.empuci.school_mgt_system.modules.organization.dto.request.BranchCreateRequest;
+import com.empuci.school_mgt_system.modules.organization.service.OrganizationService;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.UUID;
+
+@RestController
+@RequiredArgsConstructor
+@RequestMapping("/branches")
+public class BranchController {
+
+    private final OrganizationService organizationService;
+
+    @GetMapping
+    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'BRANCH_VIEW')")
+    public ResponseEntity<List<Branch>> getCampuses() {
+        return ResponseEntity.ok(organizationService.getAllBranches());
+    }
+
+    @PostMapping
+    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'BRANCH_CREATE')")
+    public ResponseEntity<Branch> provisionCampus(@Valid @RequestBody BranchCreateRequest request) {
+//        return ResponseEntity.status(HttpStatus.CREATED) // some logic;
+        return ResponseEntity.status(HttpStatus.CREATED).body(organizationService.createBranch(request));
+    }
+
+    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'BRANCH_VIEW')")
+    @GetMapping("/{branchId}")
+    public ResponseEntity<Branch> getCampusDetails(@PathVariable UUID branchId) {
+        return ResponseEntity.ok(organizationService.getBranchById(branchId));
+    }
+
+    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'BRANCH_UPDATE')")
+    @PutMapping("/{branchId}")
+    public ResponseEntity<Branch> updateCampusDetails(
+            @PathVariable UUID branchId,
+            @Valid @RequestBody BranchUpdateRequest request) {
+        return ResponseEntity.ok(organizationService.updateBranch(branchId, request));
+    }
+
+
+}

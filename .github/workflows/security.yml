@@ -1,0 +1,271 @@
+
+name: Security gates
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  repository-validation:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: gradle/actions/wrapper-validation@v4
+
+      # These files contain server-side configuration and are intentionally
+      # not committed. Empty placeholders allow Docker Compose validation
+      # to run in the isolated GitHub Actions runner.
+      - name: Prepare validation-only environment files
+        run: |
+          touch \
+            deploy/oci/.env.database \
+            deploy/oci/.env.migration \
+            deploy/oci/.env.runtime \
+            deploy/oci/.env.monitoring
+
+      - name: Validate deployment configuration
+        run: |
+          IMAGE_REF=ghcr.io/example/school-mgt-system@sha256:0000000000000000000000000000000000000000000000000000000000000000 \
+          REDIS_PASSWORD=validation-only \
+          GRAFANA_ADMIN_USER=validation-only \
+          GRAFANA_ADMIN_PASSWORD=validation-only \
+            docker compose -f deploy/oci/docker-compose.yml config --quiet
+
+          bash -n \
+            deploy/oci/deploy.sh \
+            deploy/oci/rollback.sh \
+            deploy/oci/prepare-host.sh \
+            deploy/oci/backup-postgres.sh
+
+  secret-scan:
+    needs: repository-validation
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install Gitleaks
+        run: |
+          version=8.28.0
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${version}/gitleaks_${version}_linux_x64.tar.gz" \
+            | tar -xz -C "$RUNNER_TEMP/bin" gitleaks
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - name: Scan complete Git history and working tree
+        run: gitleaks detect --source . --log-opts="--all" --redact --no-banner
+
+  sast:
+    needs: repository-validation
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v3
+        with:
+          languages: java
+          queries: security-extended
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build for CodeQL
+        run: ./gradlew --no-daemon classes
+
+      - name: Analyze with CodeQL
+        uses: github/codeql-action/analyze@v3
+        with:
+          category: /language:java
+
+      - name: Install Semgrep
+        run: python3 -m pip install --user semgrep
+
+      - name: Run Semgrep Java/Spring rules
+        run: |
+          semgrep scan --config p/java --config p/spring --config p/owasp-top-ten \
+            --sarif --output semgrep.sarif --error
+
+      - name: Upload Semgrep SARIF
+        if: always() && hashFiles('semgrep.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: semgrep.sarif
+          category: semgrep
+
+  dependency-scan:
+    needs: repository-validation
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Cache Dependency-Check vulnerability database
+        uses: actions/cache@v4
+        with:
+          path: .gradle/dependency-check-data
+          key: dependency-check-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', 'build.gradle.kts') }}
+          restore-keys: |
+            dependency-check-${{ runner.os }}-
+
+      - name: OWASP Dependency-Check
+        env:
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+        run: |
+          if [ -z "$NVD_API_KEY" ]; then
+            echo "::error::NVD_API_KEY is required for the mandatory Dependency-Check gate."
+            exit 1
+          fi
+          ./gradlew --no-daemon dependencyCheckAnalyze \
+            -Pnvd.apiKey="$NVD_API_KEY" --info
+
+      - name: CycloneDX SBOM
+        run: ./gradlew --no-daemon cyclonedxBom
+
+      - name: Scan resolved SBOM with Trivy
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          input: build/reports/bom.json
+          scan-type: sbom
+          scanners: vuln,secret
+          severity: CRITICAL,HIGH,MEDIUM,LOW
+          ignore-unfixed: false
+          exit-code: '1'
+
+      - name: Upload dependency and SBOM evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-security-evidence
+          path: |
+            build/reports/dependency-check*
+            build/reports/bom.json
+            build/reports/bom.xml
+          if-no-files-found: error
+
+  osv-scan:
+    needs: repository-validation
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Generate resolved CycloneDX SBOM
+        run: ./gradlew --no-daemon cyclonedxBom
+
+      - name: Scan project dependency manifests and lockfiles with OSV-Scanner
+        run: |
+          docker run --rm -v "$PWD:/src" ghcr.io/google/osv-scanner:v2.0.2 \
+            scan source -r /src
+
+      - name: Scan generated SBOM with OSV-Scanner
+        run: |
+          docker run --rm -v "$PWD:/src" ghcr.io/google/osv-scanner:v2.0.2 \
+            scan sbom --sbom=/src/build/reports/bom.json
+
+  tests:
+    needs: repository-validation
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: JVM security and regression tests
+        run: ./gradlew --no-daemon test
+
+  infrastructure-scan:
+    needs: repository-validation
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Trivy
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,secret,misconfig
+          format: sarif
+          output: trivy-fs.sarif
+          severity: CRITICAL,HIGH,MEDIUM,LOW
+          ignore-unfixed: false
+          exit-code: '1'
+
+      - name: Upload Trivy filesystem SARIF
+        if: always() && hashFiles('trivy-fs.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: trivy-fs.sarif
+          category: trivy-filesystem
+
+  container-scan:
+    needs: repository-validation
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Scan every production image and Compose configuration
+        env:
+          TRIVY_EXIT_CODE: '1'
+        run: |
+          docker pull postgres:17.6-alpine
+          docker pull redis:7.4.2-alpine
+          docker pull clamav/clamav:1.4.3
+          docker pull prom/prometheus:v3.5.0
+          docker pull grafana/grafana:12.1.1
+          docker pull prom/node-exporter:v1.9.1
+
+          for image in \
+            postgres:17.6-alpine \
+            redis:7.4.2-alpine \
+            clamav/clamav:1.4.3 \
+            prom/prometheus:v3.5.0 \
+            grafana/grafana:12.1.1 \
+            prom/node-exporter:v1.9.1; do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+              aquasec/trivy:0.59.1 image --exit-code "$TRIVY_EXIT_CODE" \
+              --severity CRITICAL,HIGH,MEDIUM,LOW --ignore-unfixed=false "$image"
+          done
+
+          docker run --rm -v "$PWD:/src" aquasec/trivy:0.59.1 \
+            config --exit-code 1 /src/deploy/oci/docker-compose.yml
+
+  security-gate:
+    needs: [secret-scan, sast, dependency-scan, osv-scan, tests, infrastructure-scan, container-scan]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Mandatory security jobs completed
+        run: echo "All mandatory pre-build security gates completed successfully."
