@@ -14,7 +14,7 @@ jobs:
   repository-validation:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - uses: gradle/actions/wrapper-validation@v4
@@ -27,7 +27,7 @@ jobs:
     needs: repository-validation
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Install Gitleaks
@@ -44,7 +44,7 @@ jobs:
       contents: read
       security-events: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Initialize CodeQL
         uses: github/codeql-action/init@v3
         with:
@@ -78,7 +78,7 @@ jobs:
     needs: repository-validation
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -127,7 +127,7 @@ jobs:
     needs: repository-validation
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -148,7 +148,7 @@ jobs:
     needs: repository-validation
     runs-on: ubuntu-24.04-arm
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -161,7 +161,7 @@ jobs:
     needs: repository-validation
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install Trivy
         uses: aquasecurity/trivy-action@0.28.0
         with:
@@ -184,7 +184,7 @@ jobs:
     needs: repository-validation
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Scan every production image and Compose configuration
         env:
           TRIVY_EXIT_CODE: '1'
@@ -214,7 +214,7 @@ jobs:
     runs-on: ubuntu-24.04
     environment: staging-security
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Require isolated staging and authentication configuration
         env:
           STAGING_URL: ${{ secrets.STAGING_URL }}
