@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html xmlns:th="http://thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>New Student Connected to Your Profile</title>
+    <style>
+        body {
+            font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+            background-color: #f8fafc;
+            margin: 0;
+            padding: 0;
+            -webkit-font-smoothing: antialiased;
+        }
+        .wrapper {
+            width: 100%;
+            table-layout: fixed;
+            background-color: #f8fafc;
+            padding: 40px 0;
+        }
+        .container {
+            max-width: 600px;
+            background-color: #ffffff;
+            margin: 0 auto;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            overflow: hidden;
+            border: 1px solid #e2e8f0;
+        }
+        .header {
+            background-color: #1e3a8a; /* Corporate Deep Blue */
+            border-bottom: 4px solid #10b981; /* Success Emerald Trim */
+            padding: 32px;
+            text-align: center;
+            color: #ffffff;
+        }
+        .header h1 {
+            margin: 0;
+            font-size: 24px;
+            font-weight: 700;
+            letter-spacing: -0.05em;
+        }
+        .content {
+            padding: 32px;
+            color: #334155;
+            line-height: 1.6;
+        }
+        .content p {
+            margin: 0 0 16px 0;
+            font-size: 16px;
+        }
+        .success-box {
+            background-color: #f0fdf4;
+            border: 1px solid #bbf7d0;
+            padding: 16px;
+            margin-bottom: 24px;
+            border-radius: 6px;
+            color: #166534;
+            font-weight: 500;
+            font-size: 15px;
+        }
+        .matrix-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 24px 0;
+        }
+        .matrix-table th {
+            text-align: left;
+            padding: 12px;
+            background-color: #f1f5f9;
+            color: #475569;
+            font-size: 13px;
+            font-weight: 600;
+            text-transform: uppercase;
+            border-bottom: 2px solid #e2e8f0;
+        }
+        .matrix-table td {
+            padding: 12px;
+            border-bottom: 1px solid #e2e8f0;
+            color: #334155;
+            font-size: 15px;
+        }
+        .highlight-text {
+            font-weight: 700;
+            color: #1e3a8a;
+        }
+        .cta-container {
+            text-align: center;
+            margin: 32px 0 16px 0;
+        }
+        .btn-action {
+            background-color: #1e3a8a;
+            color: #ffffff !important;
+            padding: 14px 32px;
+            text-decoration: none;
+            font-weight: 600;
+            border-radius: 6px;
+            display: inline-block;
+            font-size: 16px;
+            box-shadow: 0 4px 6px -1px rgba(30, 58, 138, 0.2);
+        }
+        .footer {
+            background-color: #f1f5f9;
+            padding: 24px;
+            text-align: center;
+            color: #64748b;
+            font-size: 13px;
+            border-top: 1px solid #e2e8f0;
+        }
+    </style>
+</head>
+<body>
+<div class="wrapper">
+    <div class="container">
+        <div class="header">
+            <h1>Student Connection Confirmed</h1>
+        </div>
+        <div class="content">
+            <p>Dear Parent / Guardian,</p>
+            <div class="success-box">
+                ✓ A new student profile matrix has been successfully linked to your portal account.
+            </div>
+            <p>This connection grants you real-time access to review grades, check attendance rolls, and track financial invoice sheets for this student via your unified parent dashboard [2].</p>
+
+            <table class="matrix-table">
+                <thead>
+                <tr>
+                    <th>Field Parameter</th>
+                    <th>Linked Profile Data</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr>
+                    <td>Student Full Name</td>
+                    <td class="highlight-text" th:text="${studentName != null ? studentName : 'Enrolled Student'}"></td>
+                </tr>
+                <tr>
+                    <td>Admission Number</td>
+                    <td th:text="${admissionNumber != null ? admissionNumber : 'N/A'}"></td>
+                </tr>
+                <tr>
+                    <td>Your Relationship</td>
+                    <td th:text="${relationshipType != null ? relationshipType : 'Guardian'}"></td>
+                </tr>
+                <tr>
+                    <td>Primary Contact Flag</td>
+                    <td th:text="${isPrimaryContact != null && isPrimaryContact ? 'YES (Receives Billing Notifications)' : 'NO'}"></td>
+                </tr>
+                </tbody>
+            </table>
+
+            <p>If this connection is correct, no further action is required. You can immediately access the portal to review this student's metrics [2].</p>
+
+            <div class="cta-container">
+                <a th:href="${portalDashboardUrl != null ? portalDashboardUrl : 'https://schoolsaas.com'}" class="btn-action">
+                    Open Parent Dashboard
+                </a>
+            </div>
+        </div>
+        <div class="footer">
+            <p th:text="${schoolName != null ? schoolName : 'School Management System'}"></p>
+            <p th:text="${schoolAddress != null ? schoolAddress : ''}"></p>
+            <p style="font-size: 11px; margin-top: 16px;">This is a secure data isolation system notice. If you do not recognize this student, please contact administration immediately.</p>
+        </div>
+    </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,185 @@
+name: Build and deploy ARM64 native image
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-deployment
+  cancel-in-progress: false
+
+env:
+  APP_DIR: ${{ vars.OCI_APP_DIR || '/opt/school-mgt-system' }}
+
+jobs:
+  security-gate:
+    uses: ./.github/workflows/security.yml
+    permissions:
+      contents: read
+      security-events: write
+
+  build-test-publish-deploy:
+    needs: security-gate
+    runs-on: ubuntu-24.04-arm
+    environment: production
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Validate Gradle wrapper
+        uses: gradle/actions/wrapper-validation@v4
+
+      - name: Set up GraalVM JDK 25
+        uses: graalvm/setup-graalvm@v1
+        with:
+          java-version: '25'
+          distribution: graalvm
+          native-image: true
+          cache: gradle
+
+      - name: Validate Gradle configuration
+        run: ./gradlew --no-daemon help
+
+      - name: Verify ARM64 runner
+        run: test "$(uname -m)" = aarch64
+
+      - name: Run tests
+        run: ./gradlew --no-daemon test
+
+      - name: Compile Linux ARM64 native executable
+        run: ./gradlew --no-daemon nativeCompile --stacktrace
+
+      - name: Verify native executable
+        run: |
+          test -x build/native/nativeCompile/school-mgt-system
+          file build/native/nativeCompile/school-mgt-system
+
+      - name: Normalize image reference
+        id: image
+        run: echo "name=ghcr.io/$(echo "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Generate image metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ steps.image.outputs.name }}
+          tags: |
+            type=sha,format=long
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      - name: Build and publish ARM64 image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/backend/Dockerfile.native
+          platforms: linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+
+      - name: Verify published image architecture
+        run: docker buildx imagetools inspect "${{ steps.image.outputs.name }}:sha-${GITHUB_SHA}" | grep -q 'linux/arm64'
+
+      - name: Scan published backend image
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ steps.image.outputs.name }}:sha-${{ github.sha }}
+          scanners: vuln,secret
+          format: table
+          severity: CRITICAL,HIGH,MEDIUM,LOW
+          ignore-unfixed: false
+          exit-code: '1'
+
+      - name: Install SSH key
+        uses: webfactory/ssh-agent@v0.9.1
+        with:
+          ssh-private-key: ${{ secrets.OCI_SSH_PRIVATE_KEY }}
+
+      - name: Configure SSH host key
+        env:
+          OCI_KNOWN_HOSTS: ${{ secrets.OCI_KNOWN_HOSTS }}
+        run: |
+          mkdir -p "$HOME/.ssh"
+          chmod 700 "$HOME/.ssh"
+          printf '%s\n' "$OCI_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          chmod 600 "$HOME/.ssh/known_hosts"
+
+      - name: Upload OCI deployment bundle
+        env:
+          OCI_HOST: ${{ secrets.OCI_HOST }}
+          OCI_USER: ${{ secrets.OCI_USER }}
+        run: |
+          ssh "$OCI_USER@$OCI_HOST" "mkdir -p '$APP_DIR'"
+          ssh "$OCI_USER@$OCI_HOST" "mkdir -p '$APP_DIR/postgres-init'"
+          ssh "$OCI_USER@$OCI_HOST" "mkdir -p '$APP_DIR/monitoring/grafana/provisioning' '$APP_DIR/monitoring/grafana/dashboards'"
+          scp deploy/oci/docker-compose.yml deploy/oci/deploy.sh deploy/oci/rollback.sh \
+            deploy/oci/prepare-host.sh deploy/oci/backup-postgres.sh \
+            "$OCI_USER@$OCI_HOST:$APP_DIR/"
+          scp deploy/oci/postgres-init/* \
+            "$OCI_USER@$OCI_HOST:$APP_DIR/postgres-init/"
+          scp docker/prometheus/prometheus.yml \
+            "$OCI_USER@$OCI_HOST:$APP_DIR/monitoring/prometheus.yml"
+          scp -r docker/grafana/provisioning/* \
+            "$OCI_USER@$OCI_HOST:$APP_DIR/monitoring/grafana/provisioning/"
+          scp -r docker/grafana/dashboards/* \
+            "$OCI_USER@$OCI_HOST:$APP_DIR/monitoring/grafana/dashboards/"
+          ssh "$OCI_USER@$OCI_HOST" "chmod 700 '$APP_DIR/deploy.sh' '$APP_DIR/rollback.sh'"
+          ssh "$OCI_USER@$OCI_HOST" "chmod 700 '$APP_DIR/prepare-host.sh' '$APP_DIR/backup-postgres.sh' '$APP_DIR/postgres-init/'*.sh"
+
+      - name: Log in to GHCR on OCI
+        env:
+          OCI_HOST: ${{ secrets.OCI_HOST }}
+          OCI_USER: ${{ secrets.OCI_USER }}
+          GHCR_DEPLOY_TOKEN: ${{ secrets.GHCR_DEPLOY_TOKEN }}
+          GHCR_USERNAME: ${{ github.repository_owner }}
+        run: |
+          printf '%s' "$GHCR_DEPLOY_TOKEN" |
+            ssh "$OCI_USER@$OCI_HOST" \
+              "docker login ghcr.io --username '$GHCR_USERNAME' --password-stdin"
+
+      - name: Deploy immutable image to OCI
+        env:
+          OCI_HOST: ${{ secrets.OCI_HOST }}
+          OCI_USER: ${{ secrets.OCI_USER }}
+          IMAGE_REF: ${{ steps.image.outputs.name }}:sha-${{ github.sha }}
+        run: |
+          ssh "$OCI_USER@$OCI_HOST" \
+            "IMAGE_REF='$IMAGE_REF' APP_DIR='$APP_DIR' '$APP_DIR/deploy.sh'"
+
+      - name: Verify OCI deployment
+        env:
+          OCI_HOST: ${{ secrets.OCI_HOST }}
+          OCI_USER: ${{ secrets.OCI_USER }}
+          IMAGE_REF: ${{ steps.image.outputs.name }}:sha-${{ github.sha }}
+        run: |
+          ssh "$OCI_USER@$OCI_HOST" "test \"\$(uname -m)\" = aarch64"
+          ssh "$OCI_USER@$OCI_HOST" "docker inspect --format '{{.State.Health.Status}}' school-mgt-database | grep -qx healthy"
+          ssh "$OCI_USER@$OCI_HOST" "docker inspect --format '{{.Config.Image}}' school-mgt-backend | grep -Fxq '$IMAGE_REF'"
+          ssh "$OCI_USER@$OCI_HOST" "grep -Fxq '$IMAGE_REF' '$APP_DIR/last-migration'"
+          ssh "$OCI_USER@$OCI_HOST" "docker ps --filter name=school-mgt-database --format '{{.Names}}' | grep -qx school-mgt-database"
+          ssh "$OCI_USER@$OCI_HOST" "docker exec school-mgt-database psql -U \"\$(grep '^DB_ADMIN_USERNAME=' '$APP_DIR/.env.database' | cut -d= -f2-)\" -d postgres -tAc \"SELECT count(*) FROM pg_database WHERE datname IN ('school_db','school_admin_db')\" | grep -qx 2"
+          ssh "$OCI_USER@$OCI_HOST" "docker exec school-mgt-database psql -U \"\$(grep '^DB_ADMIN_USERNAME=' '$APP_DIR/.env.database' | cut -d= -f2-)\" -d school_db -tAc 'SELECT count(*) FROM flyway_schema_history' | grep -Eq '^[1-9][0-9]*$'"
+          ssh "$OCI_USER@$OCI_HOST" "docker exec school-mgt-database psql -U \"\$(grep '^DB_ADMIN_USERNAME=' '$APP_DIR/.env.database' | cut -d= -f2-)\" -d school_admin_db -tAc 'SELECT count(*) FROM flyway_schema_history' | grep -Eq '^[1-9][0-9]*$'"
+          ssh "$OCI_USER@$OCI_HOST" "docker exec school-mgt-redis redis-cli -a \"\$(grep '^REDIS_PASSWORD=' '$APP_DIR/.env.runtime' | cut -d= -f2-)\" --no-auth-warning ping | grep -qx PONG"
+          ssh "$OCI_USER@$OCI_HOST" "test \"\$(docker exec school-mgt-prometheus wget -qO- http://localhost:9090/api/v1/targets | grep -o '\"health\":\"up\"' | wc -l | tr -d ' ')\" = 3"
+          ssh "$OCI_USER@$OCI_HOST" "docker exec school-mgt-grafana wget -qO- http://localhost:3000/api/health | grep -q 'ok'"
+          ssh "$OCI_USER@$OCI_HOST" "docker exec school-mgt-grafana test -f /etc/grafana/provisioning/datasources/prometheus.yml"
+          ssh "$OCI_USER@$OCI_HOST" "docker exec school-mgt-grafana test -f /var/lib/grafana/dashboards/school-management-overview.json"
+          ssh "$OCI_USER@$OCI_HOST" "docker exec school-mgt-node-exporter wget -qO- http://localhost:9100/metrics | grep -q '^node_cpu_seconds_total'"
+          ssh "$OCI_USER@$OCI_HOST" "docker exec school-mgt-clamav clamdscan --ping 1 --wait=5"
+          ssh "$OCI_USER@$OCI_HOST" "curl --fail --silent --show-error http://127.0.0.1:9090/actuator/health | grep -q 'UP'"
+          ssh "$OCI_USER@$OCI_HOST" "docker inspect --format '{{range .Mounts}}{{println .Name .Destination}}{{end}}' school-mgt-backend | grep -Eq 'school-mgt-backend-data /app/storage'"

@@ -1,0 +1,9 @@
+FROM gcr.io/distroless/base-debian12:nonroot
+
+WORKDIR /app
+COPY --chown=nonroot:nonroot build/native/nativeCompile/school-mgt-system /app/school-mgt-system
+
+USER nonroot:nonroot
+EXPOSE 8080
+EXPOSE 9090
+ENTRYPOINT ["/app/school-mgt-system"]

@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html xmlns:th="http://thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Term Academic Results Published</title>
+    <style>
+        body {
+            font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+            background-color: #f8fafc;
+            margin: 0;
+            padding: 0;
+            -webkit-font-smoothing: antialiased;
+        }
+        .wrapper {
+            width: 100%;
+            table-layout: fixed;
+            background-color: #f8fafc;
+            padding: 40px 0;
+        }
+        .container {
+            max-width: 600px;
+            background-color: #ffffff;
+            margin: 0 auto;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            overflow: hidden;
+            border: 1px solid #e2e8f0;
+        }
+        .header {
+            background-color: #1e3a8a; /* Academic Dark Blue */
+            border-bottom: 4px solid #eab308; /* Gold Trim Accents */
+            padding: 32px;
+            text-align: center;
+            color: #ffffff;
+        }
+        .header h1 {
+            margin: 0;
+            font-size: 24px;
+            font-weight: 700;
+            letter-spacing: -0.05em;
+        }
+        .content {
+            padding: 32px;
+            color: #334155;
+            line-height: 1.6;
+        }
+        .content p {
+            margin: 0 0 16px 0;
+            font-size: 16px;
+        }
+        .student-box {
+            background-color: #faf5ff;
+            border: 1px solid #e9d5ff;
+            padding: 18px;
+            margin-bottom: 24px;
+            border-radius: 6px;
+        }
+        .student-box p {
+            margin: 0 0 8px 0;
+            font-size: 14px;
+            color: #581c87;
+        }
+        .student-box p:last-child {
+            margin: 0;
+        }
+        .meta-label {
+            font-weight: 600;
+            color: #0f172a;
+        }
+        .metrics-grid {
+            width: 100%;
+            margin: 24px 0;
+            border-collapse: collapse;
+        }
+        .metric-card {
+            background-color: #f1f5f9;
+            border: 1px solid #e2e8f0;
+            padding: 16px;
+            text-align: center;
+            border-radius: 6px;
+            width: 48%;
+        }
+        .metric-val {
+            font-size: 24px;
+            font-weight: 700;
+            color: #1e3a8a;
+            margin-top: 4px;
+        }
+        .metric-lbl {
+            font-size: 12px;
+            color: #64748b;
+            text-transform: uppercase;
+            font-weight: 600;
+        }
+        .remark-box {
+            background-color: #f8fafc;
+            border-left: 4px solid #cbd5e1;
+            padding: 16px;
+            margin: 24px 0;
+            font-style: italic;
+            color: #475569;
+            border-radius: 0 4px 4px 0;
+        }
+        .cta-container {
+            text-align: center;
+            margin: 32px 0 16px 0;
+        }
+        .btn-action {
+            background-color: #1e3a8a;
+            color: #ffffff !important;
+            padding: 14px 32px;
+            text-decoration: none;
+            font-weight: 600;
+            border-radius: 6px;
+            display: inline-block;
+            font-size: 16px;
+            box-shadow: 0 4px 6px -1px rgba(30, 58, 138, 0.2);
+            transition: background-color 0.2s;
+        }
+        .footer {
+            background-color: #f1f5f9;
+            padding: 24px;
+            text-align: center;
+            color: #64748b;
+            font-size: 13px;
+            border-top: 1px solid #e2e8f0;
+        }
+        .footer p {
+            margin: 0 0 8px 0;
+        }
+    </style>
+</head>
+<body>
+<div class="wrapper">
+    <div class="container">
+        <!-- 📜 HEADER BANNER SECTION -->
+        <div class="header">
+            <h1>Academic Results Published</h1>
+        </div>
+
+        <!-- 📝 MAIN NOTIFICATION BODY CONTENT -->
+        <div class="content">
+            <p>Dear Parent / Guardian,</p>
+            <p>We are pleased to inform you that the official end-of-term academic performance evaluations and report cards have been compiled, processed, and officially published by the school board.</p>
+
+            <div class="student-box">
+                <p><span class="meta-label">Student Name:</span> <span th:text="${studentName != null ? studentName : 'Enrolled Student'}"></span></p>
+                <p><span class="meta-label">Admission Number:</span> <span th:text="${admissionNumber != null ? admissionNumber : 'N/A'}"></span></p>
+                <p><span class="meta-label">Academic Term:</span> <span th:text="${academicTermName != null ? academicTermName : 'Current Term'}"></span></p>
+            </div>
+
+            <!-- 📊 KEY PERFORMANCE METRICS BLOCKS -->
+            <table width="100%" cellspacing="0" cellpadding="0">
+                <tr>
+                    <td class="metric-card" style="padding: 16px; text-align: center;">
+                        <div class="metric-lbl">Term Average</div>
+                        <div class="metric-val" th:text="${termAverage != null ? termAverage + '%' : '0.0%'}">0.0%</div>
+                    </td>
+                    <td width="4%">&nbsp;</td>
+                    <td class="metric-card" style="padding: 16px; text-align: center;">
+                        <div class="metric-lbl">Class Position</div>
+                        <div class="metric-val" th:text="${classPosition != null ? classPosition : 'N/A'}">N/A</div>
+                    </td>
+                </tr>
+            </table>
+
+            <div class="remark-box" th:if="${teacherRemark != null && !teacherRemark.trim().isEmpty()}">
+                <strong>Class Teacher's Remark:</strong>
+                <span th:text="${'"' + teacherRemark + '"'}"></span>
+            </div>
+
+            <p>To view full subject breakdowns, grade letters, continuous assessment sub-scores, and co-scholastic behavioral trait ratings, please click the secure access link below to open your family portal workspace.</p>
+
+            <!-- 🎯 CORE CALL TO ACTION GATEWAY PORTAL LINKS -->
+            <div class="cta-container">
+                <a th:href="${portalReportCardUrl != null ? portalReportCardUrl : 'https://schoolsaas.com'}" class="btn-action">
+                    View Full Report Card
+                </a>
+            </div>
+        </div>
+
+        <!-- 🏢 FOOTER REGISTRY AND BRAND DATA BOUNDARIES -->
+        <div class="footer">
+            <p th:text="${schoolName != null ? schoolName : 'School Management System'}"></p>
+            <p th:text="${schoolAddress != null ? schoolAddress : ''}"></p>
+            <p style="font-size: 11px; margin-top: 16px;">This is an automated academic notification message block. Public sharing of raw result links is heavily discouraged.</p>
+        </div>
+    </div>
+</div>
+</body>
+</html>

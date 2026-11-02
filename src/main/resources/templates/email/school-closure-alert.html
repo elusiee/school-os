@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html xmlns:th="http://thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>School Closure Notification</title>
+    <style>
+        body {
+            font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+            background-color: #f8fafc;
+            margin: 0;
+            padding: 0;
+            -webkit-font-smoothing: antialiased;
+        }
+        .wrapper {
+            width: 100%;
+            table-layout: fixed;
+            background-color: #f8fafc;
+            padding: 40px 0;
+        }
+        .container {
+            max-width: 600px;
+            background-color: #ffffff;
+            margin: 0 auto;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            overflow: hidden;
+            border: 1px solid #e2e8f0;
+        }
+        .header {
+            background-color: #334155; /* Formal Slate Blue */
+            border-bottom: 4px solid #ea580c; /* Notice Amber-Orange */
+            padding: 32px;
+            text-align: center;
+            color: #ffffff;
+        }
+        .header h1 {
+            margin: 0;
+            font-size: 24px;
+            font-weight: 700;
+            letter-spacing: -0.05em;
+        }
+        .content {
+            padding: 32px;
+            color: #334155;
+            line-height: 1.6;
+        }
+        .content p {
+            margin: 0 0 16px 0;
+            font-size: 16px;
+        }
+        .closure-box {
+            background-color: #fff7ed; /* Light Amber Tint */
+            border: 1px solid #ffedd5;
+            padding: 20px;
+            margin-bottom: 24px;
+            border-radius: 6px;
+        }
+        .closure-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 12px 0;
+        }
+        .closure-table td {
+            padding: 8px 12px;
+            color: #334155;
+            font-size: 15px;
+        }
+        .closure-table td:first-child {
+            font-weight: 600;
+            color: #c2410c;
+            width: 35%;
+        }
+        .reason-box {
+            background-color: #f8fafc;
+            border-left: 4px solid #ea580c;
+            padding: 16px;
+            margin: 24px 0;
+            color: #475569;
+            border-radius: 0 4px 4px 0;
+            font-style: italic;
+        }
+        .cta-container {
+            text-align: center;
+            margin: 32px 0 16px 0;
+        }
+        .btn-action {
+            background-color: #334155;
+            color: #ffffff !important;
+            padding: 14px 32px;
+            text-decoration: none;
+            font-weight: 600;
+            border-radius: 6px;
+            display: inline-block;
+            font-size: 16px;
+            box-shadow: 0 4px 6px -1px rgba(51, 65, 85, 0.2);
+            transition: background-color 0.2s;
+        }
+        .footer {
+            background-color: #f1f5f9;
+            padding: 24px;
+            text-align: center;
+            color: #64748b;
+            font-size: 13px;
+            border-top: 1px solid #e2e8f0;
+        }
+        .footer p {
+            margin: 0 0 8px 0;
+        }
+    </style>
+</head>
+<body>
+<div class="wrapper">
+    <div class="container">
+        <!-- 📅 HEADER BANNER SECTION -->
+        <div class="header">
+            <h1>School Closure Notification</h1>
+        </div>
+
+        <!-- 📝 MAIN NOTIFICATION BODY CONTENT -->
+        <div class="content">
+            <p>Dear Parents, Guardians, and Staff,</p>
+            <p>This is to formally notify you regarding an upcoming planned operational closure across our branch campus premises. Kindly note the holiday scheduling parameters detailed below:</p>
+
+            <!-- 📊 CLOSURE DETAILS BOX -->
+            <div class="closure-box">
+                <table class="closure-table">
+                    <tr>
+                        <td>Closure Reason</td>
+                        <td th:text="${closureReason != null ? closureReason : 'Scheduled Academic Break'}"></td>
+                    </tr>
+                    <tr>
+                        <td>Last Day of Classes</td>
+                        <td th:text="${lastDayOfClasses != null ? lastDayOfClasses : 'N/A'}"></td>
+                    </tr>
+                    <tr>
+                        <td>Closure Period</td>
+                        <td th:text="${closureDuration != null ? closurePeriod : 'N/A'}"></td>
+                    </tr>
+                    <tr>
+                        <td>Official Resumption Date</td>
+                        <td style="font-weight: 700; color: #0f172a;" th:text="${resumptionDate != null ? resumptionDate : 'N/A'}"></td>
+                    </tr>
+                </table>
+            </div>
+
+            <!-- 📋 ADDITIONAL ANNOUNCEMENT DESCRIPTION BOX -->
+            <div class="reason-box" th:if="${closureDetails != null && !closureDetails.trim().isEmpty()}">
+                <strong>Administrative Note:</strong>
+                <span th:text="${closureDetails}"></span>
+            </div>
+
+            <p>During this closure timeline interval, all physical administrative blocks, bursary desks, and regular classroom operations will be suspended. Holiday assignments and extension coursework parameters have been locked into the portal workspace.</p>
+
+            <!-- 🎯 CORE CALL TO ACTION GATEWAY PORTAL LINKS -->
+            <div class="cta-container">
+                <a th:href="${portalCalendarUrl != null ? portalCalendarUrl : 'https://schoolsaas.com'}" class="btn-action">
+                    View Complete Term Calendar
+                </a>
+            </div>
+        </div>
+
+        <!-- 🏢 FOOTER REGISTRY AND BRAND DATA BOUNDARIES -->
+        <div class="footer">
+            <p th:text="${schoolName != null ? schoolName : 'School Management System'}"></p>
+            <p th:text="${schoolAddress != null ? schoolAddress : ''}"></p>
+            <p style="font-size: 11px; margin-top: 16px;">This is an official administrative schedule release notification. Have a safe and restful break!</p>
+        </div>
+    </div>
+</div>
+</body>
+</html>

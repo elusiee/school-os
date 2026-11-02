@@ -1,0 +1,130 @@
+package com.empuci.school_mgt_system.modules.academic.controller;
+
+import com.empuci.school_mgt_system.modules.academic.dto.request.*;
+import com.empuci.school_mgt_system.modules.academic.dto.response.ClassSectionResponse;
+import com.empuci.school_mgt_system.modules.academic.dto.response.ClassSectionSubjectResponse;
+import com.empuci.school_mgt_system.modules.academic.entity.*;
+import com.empuci.school_mgt_system.modules.academic.service.ClassroomStructureService;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.UUID;
+
+@RestController
+@RequestMapping("/academics")
+@RequiredArgsConstructor
+public class ClassroomStructureController {
+
+    private final ClassroomStructureService service;
+    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'CLASS_VIEW')")
+    @GetMapping("/classes")
+    public ResponseEntity<List<Classes>> listClasses(@RequestParam(defaultValue = "false") boolean includeArchived) {
+        return ResponseEntity.ok(service.listClasses(includeArchived));
+    }
+
+    @PostMapping("/classes")
+    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'CLASS_CREATE')")
+    public ResponseEntity<Classes> createClass(@Valid @RequestBody ClassesCreateRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(service.createClass(request));
+    }
+
+    @PatchMapping("/classes/{classId}")
+    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'CLASS_UPDATE')")
+    public ResponseEntity<Classes> patchClass(@PathVariable UUID classId, @RequestBody ClassesPatchRequest request) {
+        return ResponseEntity.ok(service.patchClass(classId, request));
+    }
+
+    @DeleteMapping("/classes/{classId}")
+    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'CLASS_DELETE')")
+    public ResponseEntity<Void> deleteClass(@PathVariable UUID classId) {
+        service.archiveClass(classId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/subjects")
+    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'SUBJECT_VIEW')")
+    public ResponseEntity<List<Subject>> listSubjects(@RequestParam(defaultValue = "false") boolean includeArchived) {
+        return ResponseEntity.ok(service.listSubjects(includeArchived));
+    }
+
+    @PostMapping("/subjects")
+    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'SUBJECT_CREATE')")
+    public ResponseEntity<Subject> createSubject(@Valid @RequestBody SubjectCreateRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(service.createSubject(request));
+    }
+
+    @PatchMapping("/subjects/{subjectId}")
+    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'SUBJECT_UPDATE')")
+    public ResponseEntity<Subject> patchSubject(@PathVariable UUID subjectId, @RequestBody SubjectPatchRequest request) {
+        return ResponseEntity.ok(service.patchSubject(subjectId, request));
+    }
+
+    @DeleteMapping("/subjects/{subjectId}")
+    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'SUBJECT_DELETE')")
+    public ResponseEntity<Void> deleteSubject(@PathVariable UUID subjectId) {
+        service.archiveSubject(subjectId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/class-sections")
+    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'CLASS_SECTION_VIEW')")
+    public ResponseEntity<List<ClassSectionResponse>> listSections(@RequestParam(defaultValue = "false") boolean includeArchived) {
+        return ResponseEntity.ok(service.listSections(includeArchived));
+    }
+
+    @PostMapping("/class-sections")
+    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'CLASS_SECTION_CREATE')")
+    public ResponseEntity<ClassSectionResponse> createSection(@Valid @RequestBody ClassSectionCreateRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(service.createSection(request));
+    }
+
+    @PatchMapping("/class-sections/{sectionId}")
+    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'CLASS_SECTION_UPDATE')")
+    public ResponseEntity<ClassSectionResponse> patchSection(@PathVariable UUID sectionId, @RequestBody ClassSectionPatchRequest request) {
+        return ResponseEntity.ok(service.patchSection(sectionId, request));
+    }
+
+    @DeleteMapping("/class-sections/{sectionId}")
+    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'CLASS_SECTION_DELETE')")
+    public ResponseEntity<Void> deleteSection(@PathVariable UUID sectionId) {
+        service.archiveSection(sectionId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/classes/{classId}/reactivate")
+    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'CLASS_UPDATE')")
+    public ResponseEntity<Classes> reactivateClass(@PathVariable UUID classId) {
+        return ResponseEntity.ok(service.reactivateClass(classId));
+    }
+
+    @PostMapping("/subjects/{subjectId}/reactivate")
+    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'SUBJECT_UPDATE')")
+    public ResponseEntity<Subject> reactivateSubject(@PathVariable UUID subjectId) {
+        return ResponseEntity.ok(service.reactivateSubject(subjectId));
+    }
+
+    @PostMapping("/class-sections/{sectionId}/reactivate")
+    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'CLASS_SECTION_UPDATE')")
+    public ResponseEntity<ClassSectionResponse> reactivateSection(@PathVariable UUID sectionId) {
+        return ResponseEntity.ok(service.reactivateSection(sectionId));
+    }
+
+    @GetMapping("/class-sections/{sectionId}/subjects")
+    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'CURRICULUM_VIEW')")
+    public ResponseEntity<List<ClassSectionSubjectResponse>> listAssignedSubjects(@PathVariable UUID sectionId) {
+        return ResponseEntity.ok(service.listAssignedSubjects(sectionId));
+    }
+
+    @PostMapping("/class-sections/{sectionId}/subjects")
+    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'CURRICULUM_MANAGE')")
+    public ResponseEntity<ClassSectionSubjectResponse> assignSubjectTeacher(
+            @PathVariable UUID sectionId,
+            @Valid @RequestBody ClassSectionSubjectMapRequest request) {
+        return ResponseEntity.ok(service.assignSubjectTeacher(sectionId, request));
+    }
+}

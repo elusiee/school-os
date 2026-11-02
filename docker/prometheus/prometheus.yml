@@ -1,0 +1,17 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["prometheus:9090"]
+
+  - job_name: school-mgt-backend
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["school-mgt-backend:9090"]
+
+  - job_name: linux-host
+    static_configs:
+      - targets: ["school-mgt-node-exporter:9100"]

@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html xmlns:th="http://thymeleaf.org" lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Invitation to Parent-Teacher Meeting</title>
+  <style>
+    body {
+      font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+      background-color: #f8fafc;
+      margin: 0;
+      padding: 0;
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrapper {
+      width: 100%;
+      table-layout: fixed;
+      background-color: #f8fafc;
+      padding: 40px 0;
+    }
+    .container {
+      max-width: 600px;
+      background-color: #ffffff;
+      margin: 0 auto;
+      border-radius: 8px;
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+      overflow: hidden;
+      border: 1px solid #e2e8f0;
+    }
+    .header {
+      background-color: #475569; /* Elegant Slate Blue for Meetings */
+      border-bottom: 4px solid #e2e8f0;
+      padding: 32px;
+      text-align: center;
+      color: #ffffff;
+    }
+    .header h1 {
+      margin: 0;
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.05em;
+    }
+    .content {
+      padding: 32px;
+      color: #334155;
+      line-height: 1.6;
+    }
+    .content p {
+      margin: 0 0 16px 0;
+      font-size: 16px;
+    }
+    .meeting-box {
+      background-color: #f8fafc;
+      border: 1px solid #cbd5e1;
+      padding: 20px;
+      margin-bottom: 24px;
+      border-radius: 6px;
+    }
+    .meeting-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 12px 0;
+    }
+    .meeting-table td {
+      padding: 8px 12px;
+      color: #334155;
+      font-size: 15px;
+    }
+    .meeting-table td:first-child {
+      font-weight: 600;
+      color: #0f172a;
+      width: 30%;
+    }
+    .agenda-box {
+      background-color: #f0fdfa;
+      border-left: 4px solid #0d9488;
+      padding: 16px;
+      margin: 24px 0;
+      border-radius: 0 4px 4px 0;
+    }
+    .agenda-box h3 {
+      margin: 0 0 8px 0;
+      color: #0f766e;
+      font-size: 15px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .cta-container {
+      text-align: center;
+      margin: 32px 0 16px 0;
+    }
+    .btn-action {
+      background-color: #1e3a8a; /* Primary Theme Blue */
+      color: #ffffff !important;
+      padding: 14px 32px;
+      text-decoration: none;
+      font-weight: 600;
+      border-radius: 6px;
+      display: inline-block;
+      font-size: 16px;
+      box-shadow: 0 4px 6px -1px rgba(30, 58, 138, 0.2);
+      transition: background-color 0.2s;
+    }
+    .footer {
+      background-color: #f1f5f9;
+      padding: 24px;
+      text-align: center;
+      color: #64748b;
+      font-size: 13px;
+      border-top: 1px solid #e2e8f0;
+    }
+    .footer p {
+      margin: 0 0 8px 0;
+    }
+  </style>
+</head>
+<body>
+<div class="wrapper">
+  <div class="container">
+    <!-- 📅 HEADER BANNER SECTION -->
+    <div class="header">
+      <h1>Parent-Teacher Meeting Invitation</h1>
+    </div>
+
+    <!-- 📝 MAIN NOTIFICATION BODY CONTENT -->
+    <div class="content">
+      <p>Dear Parent / Guardian,</p>
+      <p>You are cordially invited to attend our upcoming **Parent-Teacher Association (PTA) Meeting** / Individual Consultation Session. Your presence and feedback are highly critical as we discuss key structural strategies for the children's progress.</p>
+
+      <!-- 📊 MEETING SPECIFICS TABLE -->
+      <div class="meeting-box">
+        <table class="meeting-table">
+          <tr>
+            <td>Meeting Title</td>
+            <td th:text="${meetingTitle != null ? meetingTitle : 'General PTA Assembly'}"></td>
+          </tr>
+          <tr>
+            <td>Date Schedule</td>
+            <td th:text="${meetingDate != null ? meetingDate : 'N/A'}"></td>
+          </tr>
+          <tr>
+            <td>Time (WAT)</td>
+            <td th:text="${meetingTime != null ? meetingTime : 'N/A'}"></td>
+          </tr>
+          <tr>
+            <td>Venue / Room</td>
+            <td th:text="${meetingVenue != null ? meetingVenue : 'School Assembly Hall'}"></td>
+          </tr>
+        </table>
+      </div>
+
+      <!-- 📋 AGENDA HIGHLIGHT BOX -->
+      <div class="agenda-box" th:if="${meetingAgenda != null && !meetingAgenda.trim().isEmpty()}">
+        <h3>Core Meeting Agenda</h3>
+        <p style="margin: 0; color: #115e59; font-size: 15px;" th:text="${meetingAgenda}"></p>
+      </div>
+
+      <p>Kindly acknowledge receipt of this invitation and confirm your availability status by clicking the direct RSVP button below to reserve your slot inside the parent portal portal registry.</p>
+
+      <!-- 🎯 CORE CALL TO ACTION GATEWAY PORTAL LINKS -->
+      <div class="cta-container">
+        <a th:href="${portalRsvpUrl != null ? portalRsvpUrl : 'https://schoolsaas.com'}" class="btn-action">
+          Confirm Attendance / RSVP
+        </a>
+      </div>
+    </div>
+
+    <!-- 🏢 FOOTER REGISTRY AND BRAND DATA BOUNDARIES -->
+    <div class="footer">
+      <p th:text="${schoolName != null ? schoolName : 'School Management System'}"></p>
+      <p th:text="${schoolAddress != null ? schoolAddress : ''}"></p>
+      <p style="font-size: 11px; margin-top: 16px;">This is an official administrative invitation. We look forward to your valuable participation.</p>
+    </div>
+  </div>
+</div>
+</body>
+</html>

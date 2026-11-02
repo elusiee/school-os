@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html xmlns:th="http://thymeleaf.org" lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Upcoming School Event Notification</title>
+  <style>
+    body {
+      font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+      background-color: #f8fafc;
+      margin: 0;
+      padding: 0;
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrapper {
+      width: 100%;
+      table-layout: fixed;
+      background-color: #f8fafc;
+      padding: 40px 0;
+    }
+    .container {
+      max-width: 600px;
+      background-color: #ffffff;
+      margin: 0 auto;
+      border-radius: 8px;
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+      overflow: hidden;
+      border: 1px solid #e2e8f0;
+    }
+    .header {
+      background-color: #5b21b6; /* Celebratory Royal Purple */
+      border-bottom: 4px solid #f59e0b; /* Accent Gold */
+      padding: 32px;
+      text-align: center;
+      color: #ffffff;
+    }
+    .header h1 {
+      margin: 0;
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.05em;
+    }
+    .content {
+      padding: 32px;
+      color: #334155;
+      line-height: 1.6;
+    }
+    .content p {
+      margin: 0 0 16px 0;
+      font-size: 16px;
+    }
+    .event-box {
+      background-color: #faf5ff;
+      border: 1px solid #e9d5ff;
+      padding: 20px;
+      margin-bottom: 24px;
+      border-radius: 6px;
+    }
+    .event-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 12px 0;
+    }
+    .event-table td {
+      padding: 8px 12px;
+      color: #334155;
+      font-size: 15px;
+    }
+    .event-table td:first-child {
+      font-weight: 600;
+      color: #4c1d95;
+      width: 30%;
+    }
+    .details-box {
+      background-color: #f8fafc;
+      border-left: 4px solid #5b21b6;
+      padding: 16px;
+      margin: 24px 0;
+      font-style: italic;
+      color: #475569;
+      border-radius: 0 4px 4px 0;
+    }
+    .cta-container {
+      text-align: center;
+      margin: 32px 0 16px 0;
+    }
+    .btn-action {
+      background-color: #5b21b6;
+      color: #ffffff !important;
+      padding: 14px 32px;
+      text-decoration: none;
+      font-weight: 600;
+      border-radius: 6px;
+      display: inline-block;
+      font-size: 16px;
+      box-shadow: 0 4px 6px -1px rgba(91, 33, 182, 0.2);
+      transition: background-color 0.2s;
+    }
+    .footer {
+      background-color: #f1f5f9;
+      padding: 24px;
+      text-align: center;
+      color: #64748b;
+      font-size: 13px;
+      border-top: 1px solid #e2e8f0;
+    }
+    .footer p {
+      margin: 0 0 8px 0;
+    }
+  </style>
+</head>
+<body>
+<div class="wrapper">
+  <div class="container">
+    <!-- 🎉 HEADER BANNER SECTION -->
+    <div class="header">
+      <h1>School Event Announcement</h1>
+    </div>
+
+    <!-- 📝 MAIN NOTIFICATION BODY CONTENT -->
+    <div class="content">
+      <p>Dear Parents, Guardians, and Students,</p>
+      <p>We are excited to announce our upcoming school event! We cordially invite all families to join us as we celebrate the milestones, talents, and community spirit of our exceptional students.</p>
+
+      <!-- 📊 EVENT DETAILS BOX -->
+      <div class="event-box">
+        <table class="event-table">
+          <tr>
+            <td>Event Name</td>
+            <td th:text="${eventName != null ? eventName : 'Special School Event'}"></td>
+          </tr>
+          <tr>
+            <td>Event Date</td>
+            <td th:text="${eventDate != null ? eventDate : 'N/A'}"></td>
+          </tr>
+          <tr>
+            <td>Start Time</td>
+            <td th:text="${eventTime != null ? eventTime : 'N/A'}"></td>
+          </tr>
+          <tr>
+            <td>Location / Venue</td>
+            <td th:text="${eventVenue != null ? eventVenue : 'Main Campus Premises'}"></td>
+          </tr>
+        </table>
+      </div>
+
+      <!-- 📋 ADDITIONAL DESCRIPTION BOX -->
+      <div class="details-box" th:if="${eventDescription != null && !eventDescription.trim().isEmpty()}">
+        <strong>About the Event:</strong>
+        <span th:text="${eventDescription}"></span>
+      </div>
+
+      <p>For additional details, scheduling programs, and dress-code guidelines, please click the secure access link below to visit your portal event calendar panel.</p>
+
+      <!-- 🎯 CORE CALL TO ACTION GATEWAY PORTAL LINKS -->
+      <div class="cta-container">
+        <a th:href="${portalCalendarUrl != null ? portalCalendarUrl : 'https://schoolsaas.com'}" class="btn-action">
+          View Event Calendar
+        </a>
+      </div>
+    </div>
+
+    <!-- 🏢 FOOTER REGISTRY AND BRAND DATA BOUNDARIES -->
+    <div class="footer">
+      <p th:text="${schoolName != null ? schoolName : 'School Management System'}"></p>
+      <p th:text="${schoolAddress != null ? schoolAddress : ''}"></p>
+      <p style="font-size: 11px; margin-top: 16px;">This is an official community announcement message block. We look forward to hosting your family!</p>
+    </div>
+  </div>
+</div>
+</body>
+</html>

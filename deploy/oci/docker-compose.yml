@@ -1,0 +1,203 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: school-mgt-database
+    restart: unless-stopped
+    env_file:
+      - .env.database
+    environment:
+      POSTGRES_DB: school_db
+    volumes:
+      - school-mgt-database-data:/var/lib/postgresql/data
+      - ./postgres-init:/docker-entrypoint-initdb.d:ro
+    networks:
+      - school-mgt-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${DB_ADMIN_USERNAME}\" -d school_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    mem_limit: ${POSTGRES_MEMORY_LIMIT:-512m}
+    mem_reservation: ${POSTGRES_MEMORY_RESERVATION:-256m}
+
+  migrate:
+    image: ${IMAGE_REF:?IMAGE_REF must be set}
+    env_file:
+      - .env.migration
+    environment:
+      SPRING_PROFILES_ACTIVE: migrate
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - school-mgt-network
+    restart: "no"
+    mem_limit: ${MIGRATION_MEMORY_LIMIT:-768m}
+    mem_reservation: ${MIGRATION_MEMORY_RESERVATION:-384m}
+
+  redis:
+    image: redis:7.4.2-alpine
+    container_name: school-mgt-redis
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD must be set}
+    command: ["sh", "-c", "exec redis-server --requirepass \"$${REDIS_PASSWORD}\" --appendonly yes --appendfsync everysec --maxmemory 192mb --maxmemory-policy noeviction"]
+    volumes:
+      - school-mgt-redis-data:/data
+    networks:
+      - school-mgt-network
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$${REDIS_PASSWORD}\" --no-auth-warning ping | grep -qx PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    mem_limit: 256m
+    mem_reservation: 128m
+
+  clamav:
+    image: clamav/clamav:1.4.3
+    container_name: school-mgt-clamav
+    restart: unless-stopped
+    volumes:
+      - school-mgt-clamav-data:/var/lib/clamav
+    networks:
+      - school-mgt-network
+    healthcheck:
+      test: ["CMD-SHELL", "clamdscan --ping 1 --wait=5 >/dev/null 2>&1"]
+      interval: 30s
+      timeout: 10s
+      retries: 20
+      start_period: 180s
+    mem_limit: 1g
+    mem_reservation: 512m
+
+  backend:
+    image: ${IMAGE_REF:?IMAGE_REF must be set}
+    container_name: school-mgt-backend
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 40s
+    env_file:
+      - .env.runtime
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      SERVER_SHUTDOWN: graceful
+      MANAGEMENT_PORT: 9090
+      RATELIMITER_STORAGE: redis
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD must be set}
+      ANTIVIRUS_ENABLED: "true"
+      ANTIVIRUS_HOST: clamav
+      ANTIVIRUS_PORT: 3310
+      ANTIVIRUS_FAIL_CLOSED: "true"
+      ASSETS_STORAGE_DIR: /app/storage/assets
+      SUPPORT_STORAGE_DIR: /app/storage/support-attachments
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      clamav:
+        condition: service_healthy
+    ports:
+      - "${APP_BIND_ADDRESS:-127.0.0.1}:${APP_HOST_PORT:-8080}:8080"
+      - "${MANAGEMENT_BIND_ADDRESS:-127.0.0.1}:${MANAGEMENT_HOST_PORT:-9090}:9090"
+    volumes:
+      - school-mgt-backend-data:/app/storage
+    networks:
+      - school-mgt-network
+    mem_limit: ${APP_MEMORY_LIMIT:-768m}
+    mem_reservation: ${APP_MEMORY_RESERVATION:-384m}
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    container_name: school-mgt-prometheus
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+      - --web.enable-lifecycle
+    volumes:
+      - school-mgt-prometheus-data:/prometheus
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    networks:
+      - school-mgt-network
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:9090/-/ready >/dev/null"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    mem_limit: 384m
+    mem_reservation: 192m
+
+  grafana:
+    image: grafana/grafana:12.1.1
+    container_name: school-mgt-grafana
+    restart: unless-stopped
+    env_file:
+      - .env.monitoring
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:?GRAFANA_ADMIN_USER must be set}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD must be set}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - school-mgt-grafana-data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    networks:
+      - school-mgt-network
+    depends_on:
+      prometheus:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:3000/api/health >/dev/null"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    ports:
+      - "${GRAFANA_BIND_ADDRESS:-127.0.0.1}:${GRAFANA_HOST_PORT:-3000}:3000"
+    mem_limit: 384m
+    mem_reservation: 192m
+
+  node-exporter:
+    image: prom/node-exporter:v1.9.1
+    container_name: school-mgt-node-exporter
+    restart: unless-stopped
+    command:
+      - --path.rootfs=/host
+    pid: host
+    volumes:
+      - /:/host:ro,rslave
+    networks:
+      - school-mgt-network
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:9100/metrics >/dev/null"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    mem_limit: 96m
+    mem_reservation: 32m
+
+volumes:
+  school-mgt-database-data:
+    external: true
+  school-mgt-backend-data:
+    external: true
+  school-mgt-redis-data:
+    external: true
+  school-mgt-clamav-data:
+    external: true
+  school-mgt-prometheus-data:
+    external: true
+  school-mgt-grafana-data:
+    external: true
+
+networks:
+  school-mgt-network:
+    external: true
