@@ -42,7 +42,7 @@ dependencies {
 	implementation("org.springframework.boot:spring-boot-starter-thymeleaf")
 	implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.1.1")
 	implementation("net.logstash.logback:logstash-logback-encoder:7.4")
-	implementation("com.twilio.sdk:twilio:13.0.2")
+	implementation("com.twilio.sdk:twilio:13.1.0")
 	implementation("org.jsoup:jsoup:1.23.2")
 	implementation("org.springframework.boot:spring-boot-starter-restclient")
 	implementation("org.springframework.boot:spring-boot-starter-data-redis")
