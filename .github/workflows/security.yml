@@ -18,9 +18,6 @@ jobs:
 
       - uses: gradle/actions/wrapper-validation@v4
 
-      # These files contain server-side configuration and are intentionally
-      # not committed. Empty placeholders allow Docker Compose validation
-      # to run in the isolated GitHub Actions runner.
       - name: Prepare validation-only environment files
         run: |
           touch \
