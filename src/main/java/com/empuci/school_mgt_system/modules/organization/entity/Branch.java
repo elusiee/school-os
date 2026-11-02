@@ -1,0 +1,45 @@
+package com.empuci.school_mgt_system.modules.organization.entity;
+
+import com.empuci.school_mgt_system.modules.academic.entity.ClassSection;
+import com.empuci.school_mgt_system.modules.student.entity.StudentProfile;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import jakarta.persistence.*;
+import lombok.*;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+@Entity
+@Table(name = "branches")
+@Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
+public class Branch {
+    @Id
+    @GeneratedValue(strategy = GenerationType.UUID)
+    private UUID id;
+
+    @Column(nullable = false, length = 100)
+    private String name;
+
+    @Column(name = "is_default")
+    private Boolean isDefault;
+
+    private String address;
+
+    @Column(name = "timezone", columnDefinition = "VARCHAR(50) DEFAULT 'UTC'")
+    private String timezone = "UTC";
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "organization_id", nullable = false)
+    @JsonIgnore
+    private Organization organization;
+
+    // Bidirectional links for easy navigation
+    @OneToMany(mappedBy = "branch", cascade = CascadeType.ALL, orphanRemoval = true)
+    @JsonIgnore
+    private List<ClassSection> classSections = new ArrayList<>();
+
+    @OneToMany(mappedBy = "branch", cascade = CascadeType.ALL, orphanRemoval = true)
+    @JsonIgnore
+    private List<StudentProfile> studentProfiles = new ArrayList<>();
+}

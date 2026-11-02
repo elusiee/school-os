@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html xmlns:th="http://thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>New Student Admission Confirmation</title>
+    <style>
+        body {
+            font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+            background-color: #f8fafc;
+            margin: 0;
+            padding: 0;
+            -webkit-font-smoothing: antialiased;
+        }
+        .wrapper {
+            width: 100%;
+            table-layout: fixed;
+            background-color: #f8fafc;
+            padding: 40px 0;
+        }
+        .container {
+            max-width: 600px;
+            background-color: #ffffff;
+            margin: 0 auto;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            overflow: hidden;
+            border: 1px solid #e2e8f0;
+        }
+        .header {
+            background-color: #1e3a8a; /* Academic Deep Blue */
+            border-bottom: 4px solid #eab308; /* Welcome Gold Trim */
+            padding: 32px;
+            text-align: center;
+            color: #ffffff;
+        }
+        .header h1 {
+            margin: 0;
+            font-size: 24px;
+            font-weight: 700;
+            letter-spacing: -0.05em;
+        }
+        .content {
+            padding: 32px;
+            color: #334155;
+            line-height: 1.6;
+        }
+        .content p {
+            margin: 0 0 16px 0;
+            font-size: 16px;
+        }
+        .welcome-box {
+            background-color: #f0fdfa;
+            border: 1px solid #ccfbf1;
+            padding: 20px;
+            margin-bottom: 24px;
+            border-radius: 6px;
+            text-align: center;
+        }
+        .welcome-box h2 {
+            margin: 0 0 8px 0;
+            color: #0f766e;
+            font-size: 20px;
+        }
+        .admission-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 24px 0;
+        }
+        .admission-table th {
+            text-align: left;
+            padding: 12px;
+            background-color: #f1f5f9;
+            color: #475569;
+            font-size: 13px;
+            font-weight: 600;
+            text-transform: uppercase;
+            border-bottom: 2px solid #e2e8f0;
+        }
+        .admission-table td {
+            padding: 12px;
+            border-bottom: 1px solid #e2e8f0;
+            color: #334155;
+            font-size: 15px;
+        }
+        .highlight-text {
+            font-weight: 700;
+            color: #1e3a8a;
+        }
+        .cta-container {
+            text-align: center;
+            margin: 32px 0 16px 0;
+        }
+        .btn-action {
+            background-color: #1e3a8a; /* Primary Theme Blue */
+            color: #ffffff !important;
+            padding: 14px 32px;
+            text-decoration: none;
+            font-weight: 600;
+            border-radius: 6px;
+            display: inline-block;
+            font-size: 16px;
+            box-shadow: 0 4px 6px -1px rgba(30, 58, 138, 0.2);
+            transition: background-color 0.2s;
+        }
+        .footer {
+            background-color: #f1f5f9;
+            padding: 24px;
+            text-align: center;
+            color: #64748b;
+            font-size: 13px;
+            border-top: 1px solid #e2e8f0;
+        }
+        .footer p {
+            margin: 0 0 8px 0;
+        }
+    </style>
+</head>
+<body>
+<div class="wrapper">
+    <div class="container">
+        <!-- 🎓 HEADER BANNER SECTION -->
+        <div class="header">
+            <h1>Official Admission Confirmation</h1>
+        </div>
+
+        <!-- 📝 MAIN NOTIFICATION BODY CONTENT -->
+        <div class="content">
+            <p>Dear Parent / Guardian,</p>
+
+            <div class="welcome-box">
+                <h2>Welcome to Our Community! 🌟</h2>
+                <p style="margin: 0; color: #0f766e; font-size: 15px;">We are pleased to confirm that your child has been officially offered provisional admission and enrolled into our institution.</p>
+            </div>
+
+            <p>Please find below the official student record parameters and admission summary details:</p>
+
+            <!-- 📊 ADMISSION DETAILS TABLE -->
+            <table class="admission-table">
+                <thead>
+                <tr>
+                    <th>Parameter Field</th>
+                    <th>Enrolled Record Details</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr>
+                    <td>Student Full Name</td>
+                    <td th:text="${studentName != null ? studentName : 'Enrolled Student'}"></td>
+                </tr>
+                <tr>
+                    <td>Assigned Admission No.</td>
+                    <td class="highlight-text" th:text="${admissionNumber != null ? admissionNumber : 'Pending'}"></td>
+                </tr>
+                <tr>
+                    <td>Assigned Classroom Arm</td>
+                    <td th:text="${classSectionName != null ? classSectionName : 'N/A'}"></td>
+                </tr>
+                <tr>
+                    <td>Admission Date</td>
+                    <td th:text="${admissionDate != null ? admissionDate : 'N/A'}"></td>
+                </tr>
+                </tbody>
+            </table>
+
+            <p>An onboarding profile has been created for you on the school portal. Kindly use the link below to configure your password, review your child's onboarding invoice lines, and access terms schedules.</p>
+
+            <!-- 🎯 CORE CALL TO ACTION GATEWAY PORTAL LINKS -->
+            <div class="cta-container">
+                <a th:href="${portalOnboardingUrl != null ? portalOnboardingUrl : 'https://schoolsaas.com'}" class="btn-action">
+                    Activate Portal Account
+                </a>
+            </div>
+        </div>
+
+        <!-- 🏢 FOOTER REGISTRY AND BRAND DATA BOUNDARIES -->
+        <div class="footer">
+            <p th:text="${schoolName != null ? schoolName : 'School Management System'}"></p>
+            <p th:text="${schoolAddress != null ? schoolAddress : ''}"></p>
+            <p style="font-size: 11px; margin-top: 16px;">This is an official administrative notification. Please do not reply directly to this mail routing path.</p>
+        </div>
+    </div>
+</div>
+</body>
+</html>

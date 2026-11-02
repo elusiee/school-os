@@ -1,0 +1,2 @@
+ALTER TABLE academic_sessions
+    ADD COLUMN IF NOT EXISTS is_archived BOOLEAN NOT NULL DEFAULT FALSE;

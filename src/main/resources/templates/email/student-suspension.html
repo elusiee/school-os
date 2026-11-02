@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html xmlns:th="http://thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Suspension Notice</title>
+    <style>
+        body {
+            font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+            background-color: #f8fafc;
+            margin: 0;
+            padding: 0;
+            -webkit-font-smoothing: antialiased;
+        }
+        .wrapper {
+            width: 100%;
+            table-layout: fixed;
+            background-color: #f8fafc;
+            padding: 40px 0;
+        }
+        .container {
+            max-width: 600px;
+            background-color: #ffffff;
+            margin: 0 auto;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            overflow: hidden;
+            border: 1px solid #e2e8f0;
+        }
+        .header {
+            background-color: #334155; /* Formal Serious Dark Slate */
+            border-bottom: 4px solid #dc2626; /* Disciplinary Alert Red */
+            padding: 32px;
+            text-align: center;
+            color: #ffffff;
+        }
+        .header h1 {
+            margin: 0;
+            font-size: 24px;
+            font-weight: 700;
+            letter-spacing: -0.05em;
+        }
+        .content {
+            padding: 32px;
+            color: #334155;
+            line-height: 1.6;
+        }
+        .content p {
+            margin: 0 0 16px 0;
+            font-size: 16px;
+        }
+        .notice-box {
+            background-color: #fef2f2;
+            border: 1px solid #fee2e2;
+            padding: 20px;
+            margin-bottom: 24px;
+            border-radius: 6px;
+        }
+        .notice-box h2 {
+            margin: 0 0 8px 0;
+            color: #991b1b;
+            font-size: 18px;
+            font-weight: 700;
+        }
+        .disciplinary-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 24px 0;
+        }
+        .disciplinary-table th {
+            text-align: left;
+            padding: 12px;
+            background-color: #f1f5f9;
+            color: #475569;
+            font-size: 13px;
+            font-weight: 600;
+            text-transform: uppercase;
+            border-bottom: 2px solid #e2e8f0;
+        }
+        .disciplinary-table td {
+            padding: 12px;
+            border-bottom: 1px solid #e2e8f0;
+            color: #334155;
+            font-size: 15px;
+        }
+        .highlight-alert {
+            font-weight: 700;
+            color: #dc2626;
+        }
+        .cta-container {
+            text-align: center;
+            margin: 32px 0 16px 0;
+        }
+        .btn-action {
+            background-color: #334155;
+            color: #ffffff !important;
+            padding: 14px 32px;
+            text-decoration: none;
+            font-weight: 600;
+            border-radius: 6px;
+            display: inline-block;
+            font-size: 16px;
+            box-shadow: 0 4px 6px -1px rgba(51, 65, 85, 0.2);
+            transition: background-color 0.2s;
+        }
+        .footer {
+            background-color: #f1f5f9;
+            padding: 24px;
+            text-align: center;
+            color: #64748b;
+            font-size: 13px;
+            border-top: 1px solid #e2e8f0;
+        }
+        .footer p {
+            margin: 0 0 8px 0;
+        }
+    </style>
+</head>
+<body>
+<div class="wrapper">
+    <div class="container">
+        <!-- 🚨 HEADER BANNER SECTION -->
+        <div class="header">
+            <h1>Official Disciplinary Notice</h1>
+        </div>
+
+        <!-- 📝 MAIN NOTIFICATION BODY CONTENT -->
+        <div class="content">
+            <p>Dear Parent / Guardian,</p>
+
+            <div class="notice-box">
+                <h2>Official Suspension Order Notice</h2>
+                <p style="margin: 0; color: #991b1b; font-size: 15px;">This is to formally notify you that following an official review of recent behavioral misconduct, a suspension order has been issued regarding your child.</p>
+            </div>
+
+            <p>Please find the official disciplinary timeline details parameters itemized below:</p>
+
+            <!-- 📊 DISCIPLINARY PARAMETERS TABLE -->
+            <table class="disciplinary-table">
+                <thead>
+                <tr>
+                    <th>Administrative Field</th>
+                    <th>Status Details</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr>
+                    <td>Student Full Name</td>
+                    <td th:text="${studentName != null ? studentName : 'Enrolled Student'}"></td>
+                </tr>
+                <tr>
+                    <td>Admission Number</td>
+                    <td th:text="${admissionNumber != null ? admissionNumber : 'N/A'}"></td>
+                </tr>
+                <tr>
+                    <td>Effective Start Date</td>
+                    <td class="highlight-alert" th:text="${suspensionStartDate != null ? suspensionStartDate : 'Immediate'}"></td>
+                </tr>
+                <tr>
+                    <td>Expected Return Date</td>
+                    <td th:text="${suspensionEndDate != null ? suspensionEndDate : 'Pending Review'}"></td>
+                </tr>
+                </tbody>
+            </table>
+
+            <p>During this disciplinary timeline interval, the student is strictly prohibited from entering the school premises, attending regular classroom blocks, or participating in any branch campus extra-curricular activities.</p>
+            <p>An official meeting has been scheduled with the disciplinary committee board. Kindly click the button below to log into the portal to read the full case details, view meeting schedules, or contact the principal's desk.</p>
+
+            <!-- 🎯 CORE CALL TO ACTION GATEWAY PORTAL LINKS -->
+            <div class="cta-container">
+                <a th:href="${portalDisciplinaryUrl != null ? portalDisciplinaryUrl : 'https://schoolsaas.com'}" class="btn-action">
+                    View Case Details & Schedule
+                </a>
+            </div>
+        </div>
+
+        <!-- 🏢 FOOTER REGISTRY AND BRAND DATA BOUNDARIES -->
+        <div class="footer">
+            <p th:text="${schoolName != null ? schoolName : 'School Management System'}"></p>
+            <p th:text="${schoolAddress != null ? schoolAddress : ''}"></p>
+            <p style="font-size: 11px; margin-top: 16px;">This is an official administrative disciplinary notification letter. Confidential security protocols apply.</p>
+        </div>
+    </div>
+</div>
+</body>
+</html>

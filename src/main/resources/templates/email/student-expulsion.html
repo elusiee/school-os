@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html xmlns:th="http://thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Expulsion Notification</title>
+    <style>
+        body {
+            font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+            background-color: #f8fafc;
+            margin: 0;
+            padding: 0;
+            -webkit-font-smoothing: antialiased;
+        }
+        .wrapper {
+            width: 100%;
+            table-layout: fixed;
+            background-color: #f8fafc;
+            padding: 40px 0;
+        }
+        .container {
+            max-width: 600px;
+            background-color: #ffffff;
+            margin: 0 auto;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            overflow: hidden;
+            border: 1px solid #cbd5e1;
+        }
+        .header {
+            background-color: #1e293b; /* Critical Heavy Charcoal */
+            border-bottom: 5px solid #dc2626; /* Deep Alert Red */
+            padding: 32px;
+            text-align: center;
+            color: #ffffff;
+        }
+        .header h1 {
+            margin: 0;
+            font-size: 24px;
+            font-weight: 700;
+            letter-spacing: -0.05em;
+            text-transform: uppercase;
+        }
+        .content {
+            padding: 32px;
+            color: #1e293b;
+            line-height: 1.6;
+        }
+        .content p {
+            margin: 0 0 16px 0;
+            font-size: 16px;
+        }
+        .alert-callout {
+            background-color: #fff5f5;
+            border: 1px solid #feb2b2;
+            padding: 20px;
+            margin-bottom: 24px;
+            border-radius: 6px;
+        }
+        .alert-callout h2 {
+            margin: 0 0 8px 0;
+            color: #c53030;
+            font-size: 18px;
+            font-weight: 700;
+        }
+        .expulsion-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 24px 0;
+        }
+        .expulsion-table th {
+            text-align: left;
+            padding: 12px;
+            background-color: #f8fafc;
+            color: #475569;
+            font-size: 13px;
+            font-weight: 600;
+            text-transform: uppercase;
+            border-bottom: 2px solid #cbd5e1;
+        }
+        .expulsion-table td {
+            padding: 12px;
+            border-bottom: 1px solid #e2e8f0;
+            color: #334155;
+            font-size: 15px;
+        }
+        .highlight-final {
+            font-weight: 700;
+            color: #c53030;
+        }
+        .footer {
+            background-color: #f8fafc;
+            padding: 24px;
+            text-align: center;
+            color: #64748b;
+            font-size: 13px;
+            border-top: 1px solid #e2e8f0;
+        }
+        .footer p {
+            margin: 0 0 8px 0;
+        }
+    </style>
+</head>
+<body>
+<div class="wrapper">
+    <div class="container">
+        <!-- 🚨 HEADER BANNER SECTION -->
+        <div class="header">
+            <h1>Official Notice of Expulsion</h1>
+        </div>
+
+        <!-- 📝 MAIN NOTIFICATION BODY CONTENT -->
+        <div class="content">
+            <p>Dear Parent / Guardian,</p>
+
+            <div class="alert-callout">
+                <h2>Permanent Enrollment Termination Notice</h2>
+                <p style="margin: 0; color: #9b2c2c; font-size: 15px;">This letter serves as formal notification that following an exhaustive review of critical behavioral misconduct by the disciplinary board and executive council, a permanent expulsion order has been enacted regarding your child.</p>
+            </div>
+
+            <p>Please review the official administrative processing timelines itemized below:</p>
+
+            <!-- 📊 EXPULSION PARAMETERS TABLE -->
+            <table class="expulsion-table">
+                <thead>
+                <tr>
+                    <th>Administrative Field Label</th>
+                    <th>Enacted Profile Status</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr>
+                    <td>Student Full Name</td>
+                    <td th:text="${studentName != null ? studentName : 'Enrolled Student'}"></td>
+                </tr>
+                <tr>
+                    <td>Admission Number</td>
+                    <td th:text="${admissionNumber != null ? admissionNumber : 'N/A'}"></td>
+                </tr>
+                <tr>
+                    <td>Enrollment Status</td>
+                    <td><span class="highlight-final">EXPELLED / TERMINATED</span></td>
+                </tr>
+                <tr>
+                    <td>Effective Release Date</td>
+                    <td th:text="${expulsionEffectiveDate != null ? expulsionEffectiveDate : 'Immediate'}"></td>
+                </tr>
+                </tbody>
+            </table>
+
+            <p>Effective immediately, the student's right to attend classroom blocks, access digital portal accounts, sit for terminal examinations, or enter any portion of the school premises is permanently revoked.</p>
+            <p>An official physical clearance packet containing any remaining personal effects, transfer documentation models, and financial balance statements is ready for pick-up. Kindly visit the principal's administrative desk directly to conclude the formal check-out checklist.</p>
+        </div>
+
+        <!-- 🏢 FOOTER REGISTRY AND BRAND DATA BOUNDARIES -->
+        <div class="footer">
+            <p th:text="${schoolName != null ? schoolName : 'School Management System'}"></p>
+            <p th:text="${schoolAddress != null ? schoolAddress : ''}"></p>
+            <p style="font-size: 11px; margin-top: 16px;">This is a certified executive administrative disciplinary record dispatch. Heavy confidentiality and privacy protections apply.</p>
+        </div>
+    </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html xmlns:th="http://thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Disconnected from Your Profile</title>
+    <style>
+        body {
+            font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+            background-color: #f8fafc;
+            margin: 0;
+            padding: 0;
+            -webkit-font-smoothing: antialiased;
+        }
+        .wrapper {
+            width: 100%;
+            table-layout: fixed;
+            background-color: #f8fafc;
+            padding: 40px 0;
+        }
+        .container {
+            max-width: 600px;
+            background-color: #ffffff;
+            margin: 0 auto;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            overflow: hidden;
+            border: 1px solid #cbd5e1;
+        }
+        .header {
+            background-color: #334155; /* Serious Charcoal Notice */
+            border-bottom: 4px solid #ea580c; /* Warning Amber Trim */
+            padding: 32px;
+            text-align: center;
+            color: #ffffff;
+        }
+        .header h1 {
+            margin: 0;
+            font-size: 24px;
+            font-weight: 700;
+            letter-spacing: -0.05em;
+        }
+        .content {
+            padding: 32px;
+            color: #334155;
+            line-height: 1.6;
+        }
+        .content p {
+            margin: 0 0 16px 0;
+            font-size: 16px;
+        }
+        .warning-box {
+            background-color: #fff7ed;
+            border: 1px solid #ffedd5;
+            padding: 16px;
+            margin-bottom: 24px;
+            border-radius: 6px;
+            color: #c2410c;
+            font-weight: 500;
+            font-size: 15px;
+        }
+        .matrix-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 24px 0;
+        }
+        .matrix-table td {
+            padding: 12px;
+            border-bottom: 1px solid #e2e8f0;
+            color: #334155;
+            font-size: 15px;
+        }
+        .matrix-table td:first-child {
+            font-weight: 600;
+            color: #0f172a;
+            width: 40%;
+        }
+        .footer {
+            background-color: #f8fafc;
+            padding: 24px;
+            text-align: center;
+            color: #64748b;
+            font-size: 13px;
+            border-top: 1px solid #e2e8f0;
+        }
+    </style>
+</head>
+<body>
+<div class="wrapper">
+    <div class="container">
+        <div class="header">
+            <h1>Security Profile Update</h1>
+        </div>
+        <div class="content">
+            <p>Dear Parent / Guardian,</p>
+            <div class="warning-box">
+                ⚠️ Notice: A student profile connection has been removed from your portal account.
+            </div>
+            <p>This is to formally confirm that an administrator or assigned teacher has unlinked the student profile listed below from your portal access view [2]:</p>
+
+            <table class="matrix-table">
+                <tbody>
+                <tr>
+                    <td>Student Full Name</td>
+                    <td th:text="${studentName != null ? studentName : 'Enrolled Student'}"></td>
+                </tr>
+                <tr>
+                    <td>Admission Number</td>
+                    <td th:text="${admissionNumber != null ? admissionNumber : 'N/A'}"></td>
+                </tr>
+                <tr>
+                    <td>Disconnection Date</td>
+                    <td th:text="${unlinkedDate != null ? unlinkedDate : 'Today'}"></td>
+                </tr>
+                </tbody>
+            </table>
+
+            <p>As a result of this action, you will no longer receive automated grade summaries, attendance trackers, or invoice notifications for this child over email or via your portal workspace [2].</p>
+            <p>If this disconnection was intentional (due to graduation, class section transfers, or family profile consolidation), no further action is required. If you believe this removal was made in error, please immediately contact the campus administration desk [2].</p>
+        </div>
+        <div class="footer">
+            <p th:text="${schoolName != null ? schoolName : 'School Management System'}"></p>
+            <p th:text="${schoolAddress != null ? schoolAddress : ''}"></p>
+            <p style="font-size: 11px; margin-top: 16px;">This is an official systemic privacy and data protection transmission. Security protocols apply [2].</p>
+        </div>
+    </div>
+</div>
+</body>
+</html>
