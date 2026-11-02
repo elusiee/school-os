@@ -19,7 +19,7 @@
           with:
             fetch-depth: 0
 
-        - uses: gradle/actions/wrapper-validation@0b6dd653ba04f4f93bf581ec31e66cbd7dcb644d # v4
+        - uses: gradle/actions/wrapper-validation@c8a326d85724fce2ae59a38810306f4a058f26a4 # v4
 
         # These files contain server-side configuration and are intentionally
         # not committed. Empty placeholders allow Compose validation to run.
