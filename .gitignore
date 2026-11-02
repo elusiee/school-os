@@ -109,3 +109,5 @@ SECURITY-*.md
 /CI-CD-DEPLOYMENT.md
 /DEPLOYMENT-HELP.md
 /hs_err_pid37444.log
+
+/semgrep-results.json
