@@ -1,3 +1,4 @@
+
 name: Security gates
 
 on:
@@ -18,6 +19,9 @@ jobs:
 
       - uses: gradle/actions/wrapper-validation@v4
 
+      # These files contain server-side configuration and are intentionally
+      # not committed. Empty placeholders allow Docker Compose validation
+      # to run in the isolated GitHub Actions runner.
       - name: Prepare validation-only environment files
         run: |
           touch \
@@ -34,13 +38,11 @@ jobs:
           GRAFANA_ADMIN_PASSWORD=validation-only \
             docker compose -f deploy/oci/docker-compose.yml config --quiet
 
-          for script in \
+          bash -n \
             deploy/oci/deploy.sh \
             deploy/oci/rollback.sh \
             deploy/oci/prepare-host.sh \
-            deploy/oci/backup-postgres.sh; do
-            bash -n "$script"
-          done
+            deploy/oci/backup-postgres.sh
 
   secret-scan:
     needs: repository-validation
@@ -65,8 +67,8 @@ jobs:
     needs: repository-validation
     runs-on: ubuntu-24.04
     permissions:
-      actions: read
       contents: read
+      actions: read
       security-events: write
     steps:
       - uses: actions/checkout@v4
@@ -208,9 +210,6 @@ jobs:
   infrastructure-scan:
     needs: repository-validation
     runs-on: ubuntu-24.04
-    permissions:
-      contents: read
-      security-events: write
     steps:
       - uses: actions/checkout@v4
 
