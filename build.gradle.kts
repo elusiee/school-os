@@ -6,7 +6,7 @@ plugins {
 	java
 	id("org.springframework.boot") version "4.1.1"
 	id("io.spring.dependency-management") version "1.1.7"
-	id("org.graalvm.buildtools.native") version "0.11.1"
+	id("org.graalvm.buildtools.native") version "1.1.18"
 	id("org.owasp.dependencycheck") version "12.1.0"
 	id("org.cyclonedx.bom") version "2.2.0"
 }
