@@ -2,6 +2,9 @@
 
   on:
     workflow_call:
+      secrets:
+        NVD_API_KEY:
+          required: true
     workflow_dispatch:
     pull_request:
 
@@ -12,11 +15,11 @@
     repository-validation:
       runs-on: ubuntu-24.04
       steps:
-        - uses: actions/checkout@v4
+        - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
           with:
             fetch-depth: 0
 
-        - uses: gradle/actions/wrapper-validation@v4
+        - uses: gradle/actions/wrapper-validation@0b6dd653ba04f4f93bf581ec31e66cbd7dcb644d # v4
 
         # These files contain server-side configuration and are intentionally
         # not committed. Empty placeholders allow Compose validation to run.
@@ -48,7 +51,7 @@
       needs: repository-validation
       runs-on: ubuntu-24.04
       steps:
-        - uses: actions/checkout@v4
+        - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
           with:
             fetch-depth: 0
 
@@ -70,26 +73,26 @@
         actions: read
         contents: read
       steps:
-        - uses: actions/checkout@v4
+        - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
         - name: Initialize CodeQL
-          uses: github/codeql-action/init@v3
+          uses: github/codeql-action/init@5c8ea125689a2c5ae2672d1d914ac4bcd95d1b4b # v3
           with:
             languages: java
             queries: security-extended
 
-        - uses: actions/setup-java@v4
+        - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
           with:
             distribution: temurin
             java-version: '25'
 
-        - uses: gradle/actions/setup-gradle@v4
+        - uses: gradle/actions/setup-gradle@0b6dd653ba04f4f93bf581ec31e66cbd7dcb644d # v4
 
         - name: Build for CodeQL
           run: bash ./gradlew --no-daemon classes
 
         - name: Analyze with CodeQL
-          uses: github/codeql-action/analyze@v3
+          uses: github/codeql-action/analyze@5c8ea125689a2c5ae2672d1d914ac4bcd95d1b4b # v3
           with:
             category: /language:java
             upload: never
@@ -97,7 +100,7 @@
 
         - name: Save CodeQL report
           if: always()
-          uses: actions/upload-artifact@v4
+          uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
           with:
             name: codeql-security-report
             path: ${{ runner.temp }}/codeql-results/
@@ -118,7 +121,7 @@
 
         - name: Save Semgrep report
           if: always()
-          uses: actions/upload-artifact@v4
+          uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
           with:
             name: semgrep-security-report
             path: semgrep.sarif
@@ -129,17 +132,17 @@
       needs: repository-validation
       runs-on: ubuntu-24.04
       steps:
-        - uses: actions/checkout@v4
+        - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-        - uses: actions/setup-java@v4
+        - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
           with:
             distribution: temurin
             java-version: '25'
 
-        - uses: gradle/actions/setup-gradle@v4
+        - uses: gradle/actions/setup-gradle@0b6dd653ba04f4f93bf581ec31e66cbd7dcb644d # v4
 
         - name: Cache Dependency-Check vulnerability database
-          uses: actions/cache@v4
+          uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
           with:
             path: .gradle/dependency-check-data
             key: dependency-check-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', 'build.gradle.kts') }}
@@ -162,7 +165,7 @@
           run: bash ./gradlew --no-daemon cyclonedxBom
 
         - name: Scan resolved SBOM with Trivy
-          uses: aquasecurity/trivy-action@v0.36.0
+          uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
           with:
             input: build/reports/bom.json
             scan-type: sbom
@@ -173,7 +176,7 @@
 
         - name: Upload dependency and SBOM evidence
           if: always()
-          uses: actions/upload-artifact@v4
+          uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
           with:
             name: dependency-security-evidence
             path: |
@@ -187,14 +190,14 @@
       needs: repository-validation
       runs-on: ubuntu-24.04
       steps:
-        - uses: actions/checkout@v4
+        - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-        - uses: actions/setup-java@v4
+        - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
           with:
             distribution: temurin
             java-version: '25'
 
-        - uses: gradle/actions/setup-gradle@v4
+        - uses: gradle/actions/setup-gradle@0b6dd653ba04f4f93bf581ec31e66cbd7dcb644d # v4
 
         - name: Generate resolved CycloneDX SBOM
           run: bash ./gradlew --no-daemon cyclonedxBom
@@ -211,7 +214,7 @@
 
         - name: Upload OSV SBOM evidence
           if: always()
-          uses: actions/upload-artifact@v4
+          uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
           with:
             name: osv-sbom-evidence
             path: |
@@ -224,14 +227,14 @@
       needs: repository-validation
       runs-on: ubuntu-24.04-arm
       steps:
-        - uses: actions/checkout@v4
+        - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-        - uses: actions/setup-java@v4
+        - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
           with:
             distribution: temurin
             java-version: '25'
 
-        - uses: gradle/actions/setup-gradle@v4
+        - uses: gradle/actions/setup-gradle@0b6dd653ba04f4f93bf581ec31e66cbd7dcb644d # v4
 
         - name: JVM security and regression tests
           run: bash ./gradlew --no-daemon test
@@ -242,7 +245,7 @@
       permissions:
         contents: read
       steps:
-        - uses: actions/checkout@v4
+        - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
         - name: Run Trivy filesystem scan
           run: |
@@ -260,7 +263,7 @@
 
         - name: Save Trivy filesystem report
           if: always()
-          uses: actions/upload-artifact@v4
+          uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
           with:
             name: trivy-filesystem-security-report
             path: trivy-fs.sarif
@@ -271,7 +274,7 @@
       needs: repository-validation
       runs-on: ubuntu-24.04
       steps:
-        - uses: actions/checkout@v4
+        - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
         - name: Pull production images
           run: |

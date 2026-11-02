@@ -15,6 +15,8 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.net.Socket;
+import javax.net.SocketFactory;
+import javax.net.ssl.SSLSocketFactory;
 import java.nio.charset.StandardCharsets;
 
 /**
@@ -43,6 +45,18 @@ public class VirusScanner {
     private final int connectTimeoutMs;
     private final int readTimeoutMs;
     private final boolean failClosed;
+    private final boolean tlsEnabled;
+
+    public VirusScanner(
+            boolean enabled,
+            String host,
+            int port,
+            int connectTimeoutMs,
+            int readTimeoutMs,
+            boolean failClosed
+    ) {
+        this(enabled, host, port, connectTimeoutMs, readTimeoutMs, failClosed, false);
+    }
 
     @Autowired
     public VirusScanner(
@@ -51,7 +65,8 @@ public class VirusScanner {
             @Value("${app.antivirus.port:3310}") int port,
             @Value("${app.antivirus.connect-timeout-ms:3000}") int connectTimeoutMs,
             @Value("${app.antivirus.read-timeout-ms:30000}") int readTimeoutMs,
-            @Value("${app.antivirus.fail-closed:true}") boolean failClosed
+            @Value("${app.antivirus.fail-closed:true}") boolean failClosed,
+            @Value("${app.antivirus.tls-enabled:false}") boolean tlsEnabled
     ) {
         this.enabled = enabled;
         this.host = host;
@@ -59,6 +74,7 @@ public class VirusScanner {
         this.connectTimeoutMs = connectTimeoutMs;
         this.readTimeoutMs = readTimeoutMs;
         this.failClosed = failClosed;
+        this.tlsEnabled = tlsEnabled;
     }
 
     public boolean isEnabled() {
@@ -92,7 +108,10 @@ public class VirusScanner {
     }
 
     private String scan(byte[] data) throws IOException {
-        try (Socket socket = new Socket()) {
+        SocketFactory socketFactory = tlsEnabled
+                ? SSLSocketFactory.getDefault()
+                : SocketFactory.getDefault();
+        try (Socket socket = socketFactory.createSocket()) {
             socket.connect(new InetSocketAddress(host, port), connectTimeoutMs);
             socket.setSoTimeout(readTimeoutMs);
 

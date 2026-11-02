@@ -24,7 +24,8 @@ jobs:
   pre-deployment-security:
     if: github.event_name == 'push' || (github.ref == 'refs/heads/main' && inputs.confirm_main == 'DEPLOY_MAIN')
     uses: ./.github/workflows/security.yml
-    secrets: inherit
+    secrets:
+      NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
     permissions:
       actions: read
       contents: read
@@ -231,7 +232,10 @@ jobs:
             "$login_url")"
           test "$http_code" = "200" || { echo "::error::Staging authentication failed."; exit 1; }
           access_token="$(jq -er '.accessToken | strings | select(length > 0)' "$response_file")"
-          echo "::add-mask::$access_token"
+          stop_marker="$(openssl rand -hex 16)"
+          echo "::stop-commands::$stop_marker"
+          printf '\x3a\x3aadd-mask\x3a\x3a%s\n' "$access_token"
+          echo "::$stop_marker::"
           printf 'access_token=%s\n' "$access_token" >> "$GITHUB_OUTPUT"
       - name: Run authenticated ZAP scans against staging
         env:
