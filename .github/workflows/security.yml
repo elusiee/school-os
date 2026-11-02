@@ -145,9 +145,9 @@
           uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
           with:
             path: .gradle/dependency-check-data
-            key: dependency-check-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', 'build.gradle.kts') }}
+            key: dependency-check-v13-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', 'build.gradle.kts') }}
             restore-keys: |
-              dependency-check-${{ runner.os }}-
+              dependency-check-v13-${{ runner.os }}-
 
         - name: OWASP Dependency-Check
           env:
