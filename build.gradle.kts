@@ -37,7 +37,7 @@ dependencies {
 	implementation("me.paulschwarz:spring-dotenv:4.0.0")
 	implementation("org.springframework.boot:spring-boot-starter-validation")
 	implementation("org.apache.poi:poi:5.3.0")
-	implementation("org.apache.poi:poi-ooxml:5.4.0")
+	implementation("org.apache.poi:poi-ooxml:6.0.0")
 	implementation("org.springframework.boot:spring-boot-starter-mail")
 	implementation("org.springframework.boot:spring-boot-starter-thymeleaf")
 	implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.1.1")
