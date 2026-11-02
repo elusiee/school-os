@@ -95,7 +95,7 @@ jobs:
         run: docker buildx imagetools inspect "${{ steps.image.outputs.name }}:sha-${GITHUB_SHA}" | grep -q 'linux/arm64'
 
       - name: Scan published backend image
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: ${{ steps.image.outputs.name }}:sha-${{ github.sha }}
           scanners: vuln,secret
