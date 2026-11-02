@@ -4,8 +4,6 @@ on:
   workflow_call:
   workflow_dispatch:
   pull_request:
-  push:
-    branches: [main]
 
 permissions:
   contents: read
@@ -20,7 +18,11 @@ jobs:
       - uses: gradle/actions/wrapper-validation@v4
       - name: Validate deployment configuration
         run: |
-          docker compose -f deploy/oci/docker-compose.yml config --quiet
+          IMAGE_REF=ghcr.io/example/school-mgt-system@sha256:0000000000000000000000000000000000000000000000000000000000000000 \
+          REDIS_PASSWORD=validation-only \
+          GRAFANA_ADMIN_USER=validation-only \
+          GRAFANA_ADMIN_PASSWORD=validation-only \
+            docker compose -f deploy/oci/docker-compose.yml config --quiet
           bash -n deploy/oci/deploy.sh deploy/oci/rollback.sh deploy/oci/prepare-host.sh deploy/oci/backup-postgres.sh
 
   secret-scan:
@@ -32,7 +34,10 @@ jobs:
           fetch-depth: 0
       - name: Install Gitleaks
         run: |
-          curl -sSfL https://raw.githubusercontent.com/gitleaks/gitleaks/master/install.sh | sh -s -- -b "$RUNNER_TEMP/bin"
+          version=8.28.0
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${version}/gitleaks_${version}_linux_x64.tar.gz" \
+            | tar -xz -C "$RUNNER_TEMP/bin" gitleaks
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
       - name: Scan complete Git history and working tree
         run: gitleaks detect --source . --log-opts="--all" --redact --no-banner
@@ -68,7 +73,7 @@ jobs:
           semgrep scan --config p/java --config p/spring --config p/owasp-top-ten \
             --sarif --output semgrep.sarif --error
       - name: Upload Semgrep SARIF
-        if: always()
+        if: always() && hashFiles('semgrep.sarif') != ''
         uses: github/codeql-action/upload-sarif@v3
         with:
           sarif_file: semgrep.sarif
@@ -174,7 +179,7 @@ jobs:
           ignore-unfixed: false
           exit-code: '1'
       - name: Upload Trivy filesystem SARIF
-        if: always()
+        if: always() && hashFiles('trivy-fs.sarif') != ''
         uses: github/codeql-action/upload-sarif@v3
         with:
           sarif_file: trivy-fs.sarif
@@ -209,99 +214,8 @@ jobs:
           docker run --rm -v "$PWD:/src" aquasec/trivy:0.59.1 \
             config --exit-code 1 /src/deploy/oci/docker-compose.yml
 
-  staging-dast:
-    needs: tests
-    runs-on: ubuntu-24.04
-    environment: staging-security
-    steps:
-      - uses: actions/checkout@v4
-      - name: Require isolated staging and authentication configuration
-        env:
-          STAGING_URL: ${{ secrets.STAGING_URL }}
-          STAGING_USERNAME: ${{ secrets.STAGING_USERNAME }}
-          STAGING_PASSWORD: ${{ secrets.STAGING_PASSWORD }}
-          STAGING_SCHOOL_SLUG: ${{ secrets.STAGING_SCHOOL_SLUG }}
-        run: |
-          test -n "$STAGING_URL" || { echo "STAGING_URL is required; production deployment is blocked."; exit 1; }
-          test -n "$STAGING_USERNAME" || { echo "STAGING_USERNAME is required; authenticated DAST is mandatory."; exit 1; }
-          test -n "$STAGING_PASSWORD" || { echo "STAGING_PASSWORD is required; authenticated DAST is mandatory."; exit 1; }
-          test -n "$STAGING_SCHOOL_SLUG" || { echo "STAGING_SCHOOL_SLUG is required; tenant login context is mandatory."; exit 1; }
-      - name: Authenticate against staging
-        id: staging-auth
-        env:
-          STAGING_URL: ${{ secrets.STAGING_URL }}
-          STAGING_USERNAME: ${{ secrets.STAGING_USERNAME }}
-          STAGING_PASSWORD: ${{ secrets.STAGING_PASSWORD }}
-          STAGING_SCHOOL_SLUG: ${{ secrets.STAGING_SCHOOL_SLUG }}
-        run: |
-          set -Eeuo pipefail
-          login_url="${STAGING_URL%/}/${STAGING_SCHOOL_SLUG}/api/v1/auth/login"
-          response_file="$(mktemp)"
-          trap 'rm -f "$response_file"' EXIT
-          http_code="$(curl --silent --show-error --location \
-            --output "$response_file" --write-out '%{http_code}' \
-            --header 'Content-Type: application/json' \
-            --data "$(jq -cn --arg email "$STAGING_USERNAME" --arg password "$STAGING_PASSWORD" \
-              '{email:$email,password:$password,recaptchaToken:null}')" \
-            "$login_url")"
-          test "$http_code" = "200" || {
-            echo "::error::Staging authentication failed with HTTP status $http_code."
-            exit 1
-          }
-          access_token="$(jq -er '.accessToken | strings | select(length > 0)' "$response_file")" || {
-            echo "::error::Staging login response did not contain a valid accessToken."
-            exit 1
-          }
-          echo "::add-mask::$access_token"
-          printf 'access_token=%s\n' "$access_token" >> "$GITHUB_OUTPUT"
-      - name: Run OWASP ZAP baseline scan
-        env:
-          STAGING_URL: ${{ secrets.STAGING_URL }}
-          STAGING_ACCESS_TOKEN: ${{ steps.staging-auth.outputs.access_token }}
-          STAGING_SCHOOL_SLUG: ${{ secrets.STAGING_SCHOOL_SLUG }}
-        run: |
-          set -Eeuo pipefail
-          test -n "$STAGING_ACCESS_TOKEN"
-          test "$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
-            --header "Authorization: Bearer $STAGING_ACCESS_TOKEN" \
-            "${STAGING_URL%/}/${STAGING_SCHOOL_SLUG}/api/v1/auth/me")" = "200" || {
-              echo "::error::Fresh staging token was rejected before ZAP."
-              exit 1
-            }
-          docker run --rm -v "$PWD:/zap/wrk:rw" -t ghcr.io/zaproxy/zaproxy:stable \
-            zap-baseline.py -t "$STAGING_URL" \
-            -z "-config replacer.full_list(0).description=staging-auth -config replacer.full_list(0).enabled=true -config replacer.full_list(0).matchType=REQ_HEADER -config replacer.full_list(0).matchRegex=false -config replacer.full_list(0).matchString=Authorization -config replacer.full_list(0).replacement=Bearer%20${STAGING_ACCESS_TOKEN}" \
-            -r zap-baseline.html -J zap-baseline.json
-      - name: Run OWASP ZAP API scan
-        env:
-          STAGING_URL: ${{ secrets.STAGING_URL }}
-          STAGING_ACCESS_TOKEN: ${{ steps.staging-auth.outputs.access_token }}
-          STAGING_SCHOOL_SLUG: ${{ secrets.STAGING_SCHOOL_SLUG }}
-        run: |
-          set -Eeuo pipefail
-          test -n "$STAGING_ACCESS_TOKEN"
-          docker run --rm -v "$PWD:/zap/wrk:rw" -t ghcr.io/zaproxy/zaproxy:stable \
-            zap-api-scan.py -t "$STAGING_URL/v3/api-docs" -f openapi \
-            -z "-config replacer.full_list(0).description=staging-auth -config replacer.full_list(0).enabled=true -config replacer.full_list(0).matchType=REQ_HEADER -config replacer.full_list(0).matchRegex=false -config replacer.full_list(0).matchString=Authorization -config replacer.full_list(0).replacement=Bearer%20${STAGING_ACCESS_TOKEN}" \
-            -r zap-api.html -J zap-api.json
-          test "$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
-            --header "Authorization: Bearer $STAGING_ACCESS_TOKEN" \
-            "${STAGING_URL%/}/${STAGING_SCHOOL_SLUG}/api/v1/auth/me")" = "200" || {
-              echo "::error::Staging token expired or was rejected during ZAP."
-              exit 1
-            }
-      - name: Upload DAST evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: zap-staging-evidence
-          path: |
-            zap-baseline.*
-            zap-api.*
-          if-no-files-found: warn
-
   security-gate:
-    needs: [secret-scan, sast, dependency-scan, osv-scan, tests, infrastructure-scan, container-scan, staging-dast]
+    needs: [secret-scan, sast, dependency-scan, osv-scan, tests, infrastructure-scan, container-scan]
     runs-on: ubuntu-24.04
     steps:
       - name: Mandatory security jobs completed

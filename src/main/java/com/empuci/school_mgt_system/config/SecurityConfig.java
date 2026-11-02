@@ -49,6 +49,7 @@ public class SecurityConfig {
                         .requestMatchers(
                                 "/api/v1/auth/register",
                                 "/api/v1/public/config",
+                                "/api/v1/public/legal/**",
                                 "/{schoolSlug}/api/v1/auth/login",
                                 "/{schoolSlug}/api/v1/auth/refresh-token",
                                 "/{schoolSlug}/api/v1/finance/webhooks/paystack",

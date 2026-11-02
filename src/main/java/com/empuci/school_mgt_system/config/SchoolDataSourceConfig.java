@@ -34,6 +34,7 @@ import com.zaxxer.hikari.HikariDataSource;
                 "com.empuci.school_mgt_system.modules.media.repository",
                 "com.empuci.school_mgt_system.modules.support.repository",
                 "com.empuci.school_mgt_system.modules.reports.repository",
+                "com.empuci.school_mgt_system.modules.legal.repository",
                 "com.empuci.school_mgt_system.modules.staff.repository",
                 "com.empuci.school_mgt_system.modules.support.repository",
                 "com.empuci.school_mgt_system.common.notification"
@@ -83,6 +84,7 @@ public class SchoolDataSourceConfig {
                         "com.empuci.school_mgt_system.modules.media.entity",
                         "com.empuci.school_mgt_system.modules.support.entity",
                         "com.empuci.school_mgt_system.modules.reports.entity",
+                        "com.empuci.school_mgt_system.modules.legal.entity",
                         "com.empuci.school_mgt_system.modules.staff.entity",
                         "com.empuci.school_mgt_system.common.notification"
                 )

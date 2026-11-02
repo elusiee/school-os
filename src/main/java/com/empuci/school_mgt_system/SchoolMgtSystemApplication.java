@@ -18,14 +18,25 @@ public class SchoolMgtSystemApplication {
 
 	public static void main(String[] args) {
 		SpringApplication application = new SpringApplication(SchoolMgtSystemApplication.class);
-		if ("migrate".equals(System.getenv("SPRING_PROFILES_ACTIVE"))) {
+		if (isMigrationProfile()) {
 			application.setWebApplicationType(WebApplicationType.NONE);
 		}
 		ConfigurableApplicationContext context = application.run(args);
-		if ("migrate".equals(System.getenv("SPRING_PROFILES_ACTIVE"))) {
+		if (isMigrationProfile()) {
 			int exitCode = SpringApplication.exit(context);
 			System.exit(exitCode);
 		}
+	}
+
+	private static boolean isMigrationProfile() {
+		String activeProfile = System.getProperty(
+				"spring.profiles.active",
+				System.getenv("SPRING_PROFILES_ACTIVE")
+		);
+		return activeProfile != null
+				&& java.util.Arrays.stream(activeProfile.split(","))
+				.map(String::trim)
+				.anyMatch("migrate"::equals);
 	}
 
 }

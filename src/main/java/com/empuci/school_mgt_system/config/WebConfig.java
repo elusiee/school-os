@@ -62,6 +62,7 @@ public class WebConfig implements WebMvcConfigurer {
                 HandlerTypePredicate.forAnnotation(org.springframework.web.bind.annotation.RestController.class)
                         .and(controllerType -> !AuthController.class.isAssignableFrom(controllerType))
                         .and(controllerType -> !isAdminController(controllerType))
+                        .and(controllerType -> !isPublicLegalController(controllerType))
                         .and(controllerType -> !isSpringDocController(controllerType))
         );
 
@@ -139,6 +140,11 @@ public class WebConfig implements WebMvcConfigurer {
     private static boolean isAdminController(Class<?> type) {
         return type.getPackageName()
                 .startsWith("com.empuci.school_mgt_system.modules.admin");
+    }
+
+    private static boolean isPublicLegalController(Class<?> type) {
+        return type.getPackageName()
+                .startsWith("com.empuci.school_mgt_system.modules.legal.publicapi");
     }
 
     /** Excludes springdoc's own @RestController beans from the tenant-prefix mechanism. */

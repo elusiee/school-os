@@ -37,6 +37,7 @@ public class AdminAuthController {
     }
 
     @PostMapping("/logout")
+    @PreAuthorize("hasAuthority('ADMIN_SESSION_REVOKE')")
     public ResponseEntity<Void> logout(@Valid @RequestBody PlatformRefreshTokenRequest request) {
         adminAuthService.logout(request.refreshToken());
         // Clean 204 response explicitly mapping to your OpenAPI definition
@@ -64,7 +65,7 @@ public class AdminAuthController {
     }
 
     // change password route
-//    @PreAuthorize("hasAuthority('ADMIN_*')")
+    @PreAuthorize("hasAuthority('ADMIN_PASSWORD_CHANGE')")
     @PostMapping("/change-password")
     public ResponseEntity<Void> changePassword(
             @AuthenticationPrincipal AdminAuthenticatedUser me,
@@ -76,7 +77,7 @@ public class AdminAuthController {
         return ResponseEntity.status(HttpStatus.OK).build();
     }
 
-//    @PreAuthorize("hasAuthority('DASHBOARD_VIEW')")
+    @PreAuthorize("hasAuthority('ADMIN_PROFILE_VIEW')")
     @GetMapping("/me")
     public ResponseEntity<AdminAuthenticatedUser> getCurrentUser(
             @AuthenticationPrincipal AdminAuthenticatedUser me

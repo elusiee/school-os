@@ -104,3 +104,8 @@ docs/
 SECURITY-*.md
 # Internal security documentation
 /security/
+
+# Local deployment documentation
+/CI-CD-DEPLOYMENT.md
+/DEPLOYMENT-HELP.md
+/hs_err_pid37444.log

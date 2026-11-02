@@ -119,6 +119,11 @@ tasks.named<JavaExec>("processAot") {
 }
 
 tasks.named<BootRun>("bootRun") {
-	systemProperty("spring.profiles.active", System.getProperty("spring.profiles.active") ?: "dev")
+	systemProperty(
+		"spring.profiles.active",
+		System.getProperty("spring.profiles.active")
+			?: System.getenv("SPRING_PROFILES_ACTIVE")
+			?: "dev"
+	)
 	systemProperties(System.getProperties().mapKeys { it.key.toString() })
 }
