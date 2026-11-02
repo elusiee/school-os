@@ -15,6 +15,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - name: Prepare validation-only environment files
+        run: |
+          touch deploy/oci/.env.monitoring
       - uses: gradle/actions/wrapper-validation@v4
       - name: Validate deployment configuration
         run: |
