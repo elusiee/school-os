@@ -70,7 +70,6 @@ jobs:
     permissions:
       actions: read
       contents: read
-      security-events: write
     steps:
       - uses: actions/checkout@v4
 
@@ -94,6 +93,17 @@ jobs:
         uses: github/codeql-action/analyze@v3
         with:
           category: /language:java
+          upload: never
+          output: ${{ runner.temp }}/codeql-results
+
+      - name: Save CodeQL report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: codeql-security-report
+          path: ${{ runner.temp }}/codeql-results/
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Install Semgrep
         run: python3 -m pip install --user semgrep
@@ -103,12 +113,14 @@ jobs:
           semgrep scan --config p/java --config p/spring --config p/owasp-top-ten \
             --sarif --output semgrep.sarif --error
 
-      - name: Upload Semgrep SARIF
-        if: always() && hashFiles('semgrep.sarif') != ''
-        uses: github/codeql-action/upload-sarif@v3
+      - name: Save Semgrep report
+        if: always()
+        uses: actions/upload-artifact@v4
         with:
-          sarif_file: semgrep.sarif
-          category: semgrep
+          name: semgrep-security-report
+          path: semgrep.sarif
+          if-no-files-found: warn
+          retention-days: 14
 
   dependency-scan:
     needs: repository-validation
@@ -213,7 +225,6 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: read
-      security-events: write
     steps:
       - uses: actions/checkout@v4
 
@@ -229,12 +240,14 @@ jobs:
           ignore-unfixed: false
           exit-code: '1'
 
-      - name: Upload Trivy filesystem SARIF
-        if: always() && hashFiles('trivy-fs.sarif') != ''
-        uses: github/codeql-action/upload-sarif@v3
+      - name: Save Trivy filesystem report
+        if: always()
+        uses: actions/upload-artifact@v4
         with:
-          sarif_file: trivy-fs.sarif
-          category: trivy-filesystem
+          name: trivy-filesystem-security-report
+          path: trivy-fs.sarif
+          if-no-files-found: warn
+          retention-days: 14
 
   container-scan:
     needs: repository-validation
