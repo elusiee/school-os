@@ -24,9 +24,12 @@ repositories {
 	mavenCentral()
 }
 
+extra["tomcat.version"] = "11.0.25"
 extra["jackson-2-bom.version"] = "2.22.3"
 
 dependencies {
+	implementation("tools.jackson.core:jackson-core:3.1.7")
+	implementation("tools.jackson.core:jackson-databind:3.1.7")
 	implementation("com.github.ben-manes.caffeine:caffeine")
 	implementation("org.springframework.boot:spring-boot-starter-data-jpa")
 	implementation("org.springframework.boot:spring-boot-starter-flyway")
@@ -74,6 +77,11 @@ dependencies {
 	testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 	testAnnotationProcessor("org.projectlombok:lombok")
 }
+
+dependencyLocking {
+	lockAllConfigurations()
+}
+
 
 // Required for SpEL parameter-name resolution (#featureKey, #request, etc.)
 tasks.withType<JavaCompile>().configureEach {

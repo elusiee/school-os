@@ -202,11 +202,6 @@
         - name: Generate resolved CycloneDX SBOM
           run: bash ./gradlew --no-daemon cyclonedxBom
 
-        - name: Scan project dependency manifests and lockfiles with OSV-Scanner
-          run: |
-            docker run --rm -v "$PWD:/src" ghcr.io/google/osv-scanner:v2.0.2 \
-              scan source -r /src
-
         - name: Scan generated SBOM with OSV-Scanner
           run: |
             docker run --rm -v "$PWD:/src" ghcr.io/google/osv-scanner:v2.0.2 \
@@ -226,6 +221,28 @@
     tests:
       needs: repository-validation
       runs-on: ubuntu-24.04-arm
+      env:
+        DB_USERNAME: postgres
+        DB_PASSWORD: postgres
+        DB_MIGRATION_USERNAME: postgres
+        DB_MIGRATION_PASSWORD: postgres
+        SCHOOL_DB_URL: jdbc:postgresql://127.0.0.1:5432/school_db
+        ADMIN_DB_URL: jdbc:postgresql://127.0.0.1:5432/school_admin_db
+      services:
+        postgres:
+          image: postgres:17.6-alpine
+          env:
+            POSTGRES_USER: postgres
+            POSTGRES_PASSWORD: postgres
+            POSTGRES_DB: school_db
+          ports:
+            - 5432:5432
+          options: >-
+            --health-cmd "pg_isready -U postgres -d school_db"
+            --health-interval 10s
+            --health-timeout 5s
+            --health-retries 12
+            --health-start-period 20s
       steps:
         - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
@@ -235,6 +252,25 @@
             java-version: '25'
 
         - uses: gradle/actions/setup-gradle@0b6dd653ba04f4f93bf581ec31e66cbd7dcb644d # v4
+
+        - name: Create admin test database
+          run: |
+            docker run --rm --network host \
+              -e PGPASSWORD="$DB_PASSWORD" \
+              postgres:17.6-alpine \
+              psql --host 127.0.0.1 --username "$DB_USERNAME" --dbname postgres \
+              --command "CREATE DATABASE school_admin_db"
+
+        - name: Apply test database migrations
+          env:
+            SPRING_PROFILES_ACTIVE: migrate
+          run: |
+            bash ./gradlew --no-daemon bootRun \
+              -x processAot \
+              -x compileAotJava \
+              -x processTestAot \
+              -x compileAotTestJava \
+              -x processAotTestResources
 
         - name: JVM security and regression tests
           run: bash ./gradlew --no-daemon test
@@ -280,20 +316,20 @@
           run: |
             docker pull postgres:17.6-alpine
             docker pull redis:7.4.2-alpine
-            docker pull clamav/clamav:1.4.3
-            docker pull prom/prometheus:v3.5.0
-            docker pull grafana/grafana:12.1.1
-            docker pull prom/node-exporter:v1.9.1
+            docker pull clamav/clamav:1.5.4
+            docker pull prom/prometheus:v3.15.1
+            docker pull grafana/grafana:13.2.5
+            docker pull prom/node-exporter:v1.12.1
 
         - name: Scan every production image
           run: |
             for image in \
               postgres:17.6-alpine \
               redis:7.4.2-alpine \
-              clamav/clamav:1.4.3 \
-              prom/prometheus:v3.5.0 \
-              grafana/grafana:12.1.1 \
-              prom/node-exporter:v1.9.1; do
+              clamav/clamav:1.5.4 \
+              prom/prometheus:v3.15.1 \
+              grafana/grafana:13.2.5 \
+              prom/node-exporter:v1.12.1; do
             
               echo "::group::Trivy image scan: $image"
             
