@@ -2,8 +2,6 @@ package com.empuci.school_mgt_system.modules.identity.repository;
 
 import com.empuci.school_mgt_system.modules.identity.entity.Role;
 import com.empuci.school_mgt_system.modules.identity.entity.User;
-import jakarta.validation.constraints.Email;
-import jakarta.validation.constraints.NotBlank;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -157,7 +155,7 @@ public interface UserRepository extends JpaRepository<User, UUID> {
             @Param("organizationId") UUID organizationId
     );
 
-    Optional<User> findByOrganizationIdAndEmail(UUID organizationId, @NotBlank @Email String email);
+    Optional<User> findByOrganizationIdAndEmail(UUID organizationId, String email);
 
     Optional<User> findByOrganizationIdAndId(UUID organizationId, UUID userId);
 

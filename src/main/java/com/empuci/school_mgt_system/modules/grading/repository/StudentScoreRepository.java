@@ -1,7 +1,6 @@
 package com.empuci.school_mgt_system.modules.grading.repository;
 
 import com.empuci.school_mgt_system.modules.grading.entity.StudentScore;
-import jakarta.validation.constraints.NotNull;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -19,7 +18,7 @@ public interface StudentScoreRepository extends JpaRepository<StudentScore, UUID
     // Fetches all individual component test scores for a student during a specific term
     List<StudentScore> findByStudentProfileIdAndClassSectionId(UUID studentProfileId, UUID classSectionId);
 
-    List<StudentScore> findByStudentProfileIdInAndClassSectionId(List<UUID> studentIds, @NotNull(message = "Term ID is required") UUID uuid);
+    List<StudentScore> findByStudentProfileIdInAndClassSectionId(List<UUID> studentIds, UUID classSectionId);
 
     List<StudentScore> findByClassSectionIdAndAssessmentConfigId(UUID classSectionId, UUID configId);
 

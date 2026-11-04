@@ -6,7 +6,7 @@ import jakarta.validation.constraints.NotBlank;
 public record LoginRequest(
 
         @NotBlank(message = "email must not be blank")
-        @Email(message = "email must be a valid email address")
+        @NotBlank @Email(message = "email must be a valid email address")
         String email,
 
         @NotBlank(message = "password must not be blank")
