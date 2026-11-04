@@ -129,4 +129,18 @@
         <logger name="com.empuci.school_mgt_system" level="INFO"/>
     </springProfile>
 
+    <!-- ============================================================ -->
+    <!-- Profile: migrate — CI database migrations                    -->
+    <!-- ============================================================ -->
+    <springProfile name="migrate">
+        <root level="INFO">
+            <appender-ref ref="CONSOLE"/>
+        </root>
+
+        <logger name="org.flywaydb" level="DEBUG"/>
+        <logger name="org.springframework.boot" level="INFO"/>
+        <logger name="org.springframework.jdbc" level="DEBUG"/>
+        <logger name="com.empuci.school_mgt_system" level="DEBUG"/>
+    </springProfile>
+
 </configuration>

@@ -167,8 +167,8 @@ jobs:
       - name: Scan resolved SBOM with Trivy
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          input: build/reports/bom.json
           scan-type: sbom
+          scan-ref: build/reports/bom.json
           scanners: vuln
           severity: CRITICAL,HIGH,MEDIUM,LOW
           ignore-unfixed: false
@@ -204,8 +204,16 @@ jobs:
 
       - name: Scan generated SBOM with OSV-Scanner
         run: |
-          docker run --rm -v "$PWD:/src" ghcr.io/google/osv-scanner:v2.0.2 \
-            scan sbom --sbom=/src/build/reports/bom.json
+          test -s build/reports/bom.json || {
+            echo "::error::CycloneDX SBOM was not generated or is empty."
+            exit 1
+          }
+              
+          docker run --rm \
+            -v "$PWD:/src" \
+            ghcr.io/google/osv-scanner:v2.0.2 \
+            scan source \
+            --sbom=/src/build/reports/bom.json
 
       - name: Upload OSV SBOM evidence
         if: always()
@@ -264,9 +272,11 @@ jobs:
       - name: Apply test database migrations
         env:
           SPRING_PROFILES_ACTIVE: migrate
+          LOGGING_CONFIG: classpath:logback-spring.xml
         run: |
           bash ./gradlew --no-daemon bootRun \
-            --args='--spring.main.web-application-type=none' \
+            --args='--spring.main.web-application-type=none --debug' \
+            --stacktrace \
             -x processAot \
             -x compileAotJava \
             -x processTestAot \
@@ -297,6 +307,23 @@ jobs:
             --output /src/trivy-fs.sarif \
             --exit-code 1 \
             /src
+
+      - name: Summarize Trivy filesystem findings
+        if: always()
+        run: |
+          if [ ! -s trivy-fs.sarif ]; then
+            echo "::error::Trivy SARIF report is missing or empty."
+            exit 1
+          fi
+
+          jq -r '
+            .runs[]?.results[]? |
+            [
+              (.level // "unknown"),
+              (.ruleId // "unknown"),
+              (.message.text // "No message")
+            ] | @tsv
+          ' trivy-fs.sarif
 
       - name: Save Trivy filesystem report
         if: always()
