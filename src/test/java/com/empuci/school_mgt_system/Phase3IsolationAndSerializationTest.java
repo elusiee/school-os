@@ -9,7 +9,7 @@ import com.empuci.school_mgt_system.modules.finance.entity.TransactionItem;
 import com.empuci.school_mgt_system.modules.identity.entity.Permission;
 import com.empuci.school_mgt_system.modules.identity.entity.Role;
 import com.empuci.school_mgt_system.modules.identity.entity.RolePermission;
-import com.empuci.school_mgt_system.modules.library.entity.Book;
+
 import com.empuci.school_mgt_system.modules.library.repository.BookLoanRepository;
 import com.empuci.school_mgt_system.modules.library.repository.BookRepository;
 import com.empuci.school_mgt_system.modules.library.service.LibraryService;
@@ -33,12 +33,13 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.*;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import static org.mockito.Mockito.*;
 
 class Phase3IsolationAndSerializationTest {
 
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final ObjectMapper objectMapper = new ObjectMapper()
+            .registerModule(new JavaTimeModule());
 
     @AfterEach
     void clearRequestContexts() {

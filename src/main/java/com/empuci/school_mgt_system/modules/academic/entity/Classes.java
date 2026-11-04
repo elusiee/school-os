@@ -29,6 +29,7 @@ public class Classes {
     private Integer sequence;
 
     @Column(name = "is_active")
+    @Builder.Default
     private Boolean isActive = true;
 
     @ManyToOne(fetch = FetchType.LAZY)
@@ -38,5 +39,6 @@ public class Classes {
 
     @OneToMany(mappedBy = "classes", cascade = CascadeType.ALL, orphanRemoval = true)
     @JsonIgnore
+    @Builder.Default
     private List<ClassSection> sections = new ArrayList<>();
 }

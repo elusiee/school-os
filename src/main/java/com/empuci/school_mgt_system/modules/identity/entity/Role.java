@@ -40,9 +40,11 @@ public class Role {
     private String description;
 
     @Column(name = "is_system_role", nullable = false)
+    @Builder.Default
     private boolean systemRole = false;
 
     @Column(name = "is_active", nullable = false)
+    @Builder.Default
     private boolean active = true;
 
     @OneToMany(

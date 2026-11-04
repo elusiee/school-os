@@ -97,10 +97,10 @@ public class AttendanceSyncService {
                     "This subject is no longer assigned to the class section.");
         }
         if (request.date().isBefore(LocalDate.now().minusDays(1)))
-            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT,
                     "Attendance date is older than the permitted recording window. Contact an administrator.");
         if (calendarEvents.isSchoolClosedOnDate(org, branch, request.date()))
-            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT,
                     "The selected date is a school closure or holiday.");
         // The backend has no independent attendance-session status entity. Respect academic term locks.
         List<String> termStates = jdbc.query("""

@@ -5,7 +5,6 @@ import com.empuci.school_mgt_system.common.notification.model.AnnouncementAttach
 import com.empuci.school_mgt_system.common.notification.model.AnnouncementBroadcast;
 import com.empuci.school_mgt_system.common.notification.model.AnnouncementDelivery;
 import com.empuci.school_mgt_system.common.notification.model.AnnouncementDelivery.DeliveryStatus;
-import com.empuci.school_mgt_system.common.notification.InternalNotificationEntity;
 import com.empuci.school_mgt_system.security.TenantContext;
 import com.empuci.school_mgt_system.security.BranchContext;
 import jakarta.mail.internet.MimeMessage;
@@ -221,7 +220,7 @@ public class AnnouncementDeliveryProcessor {
                 .isRead(false)
                 .build());
     }
-    private List loadAttachments(UUID broadcastId) {
+    private List<LoadedAttachment> loadAttachments(UUID broadcastId) {
         return attachmentRepository.findAllByBroadcastIdOrderByCreatedAtAsc(broadcastId).stream()
                 .map((AnnouncementAttachment a) ->
                         new LoadedAttachment(a.getFileName(), a.getContentType(), a.getContent()))

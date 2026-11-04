@@ -53,6 +53,7 @@ public class UserRoleAssignment {
 
     @Enumerated(EnumType.STRING)
     @Column(name = "scope_type", nullable = false, length = 20)
+    @Builder.Default
     private ScopeType scopeType = ScopeType.BRANCH;
 
     @CreationTimestamp

@@ -112,5 +112,6 @@ SECURITY-*.md
 
 /semgrep-results.json
 /semgrep-actions.json
-
+/compiler-warnings.txt
+/Backend_Patch_Pack.md
 *.hprof

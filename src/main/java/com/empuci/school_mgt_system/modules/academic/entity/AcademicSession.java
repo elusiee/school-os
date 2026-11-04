@@ -47,5 +47,6 @@ public class AcademicSession {
 
     @OneToMany(mappedBy = "academicSession", cascade = CascadeType.ALL)
     @JsonIgnore
+    @Builder.Default
     private List<Term> terms = new ArrayList<>();
 }

@@ -17,6 +17,7 @@ public class StudentEnrollmentHistory {
     private UUID id;
 
     @Column(name = "transferred_at", nullable = false)
+    @Builder.Default
     private Instant transferredAt = Instant.now();
 
     @ManyToOne(fetch = FetchType.LAZY)

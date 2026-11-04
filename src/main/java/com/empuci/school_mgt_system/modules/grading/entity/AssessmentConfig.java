@@ -35,6 +35,7 @@ public class AssessmentConfig implements TenantScoped {
     private Integer sequence;
 
     @Column(name = "is_locked")
+    @Builder.Default
     private Boolean isLocked = false;
 
     @ManyToOne(fetch = FetchType.LAZY)

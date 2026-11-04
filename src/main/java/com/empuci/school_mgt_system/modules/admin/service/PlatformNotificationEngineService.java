@@ -13,7 +13,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -40,20 +39,18 @@ public class PlatformNotificationEngineService {
         switch (request.audienceScope().toUpperCase()) {
             case "SYSTEM_WIDE":
                 // Fetch every registered user across all school tenants plus platform admins
-                /** @noinspection SqlResolve */
-                emails.addAll(schoolEntityManager.createNativeQuery("SELECT email FROM users WHERE is_active = true").getResultList());
+                emails.addAll(executeStringQuery(schoolEntityManager, "SELECT email FROM users WHERE is_active = true"));
+
                 emails.addAll(adminEntityManager.createQuery("SELECT a.email FROM PlatformAdmin a WHERE a.status = 'ACTIVE'", String.class).getResultList());
 
-                /** @noinspection SqlResolve */
-                phones.addAll(schoolEntityManager.createNativeQuery("SELECT phone FROM users WHERE is_active = true AND phone IS NOT NULL").getResultList());
+                phones.addAll(executeStringQuery(schoolEntityManager, "SELECT phone FROM users WHERE is_active = true AND phone IS NOT NULL"));
                 break;
 
             case "ALL_ORGANIZATIONS":
                 // Target all school-level organizational contact endpoints directly from school_db
-                /** @noinspection SqlResolve */
-                emails.addAll(schoolEntityManager.createNativeQuery("SELECT email FROM organizations WHERE email IS NOT NULL").getResultList());
-                /** @noinspection SqlResolve */
-                phones.addAll(schoolEntityManager.createNativeQuery("SELECT phone FROM organizations WHERE phone IS NOT NULL").getResultList());
+                emails.addAll(executeStringQuery(schoolEntityManager, "SELECT email FROM organizations WHERE email IS NOT NULL"));
+
+                phones.addAll(executeStringQuery(schoolEntityManager, "SELECT phone FROM organizations WHERE phone IS NOT NULL"));
                 break;
 
             case "BY_ADMIN_ROLE":
@@ -133,5 +130,15 @@ public class PlatformNotificationEngineService {
                 log.debug("Dispatching cellular outbound SMS payload to: {}", phone);
             }
         }
+    }
+
+    private List<String> executeStringQuery(EntityManager entityManager, String sql) {
+        List<?> results = entityManager
+                .createNativeQuery(sql)
+                .getResultList();
+
+        return results.stream()
+                .map(String.class::cast)
+                .toList();
     }
 }

@@ -27,15 +27,19 @@ public class FeeStructure {
     private BigDecimal amount;
 
     @Column(name = "is_mandatory", nullable = false)
+    @Builder.Default
     private Boolean isMandatory = true;
 
     @Column(name = "is_active", nullable = false)
+    @Builder.Default
     private Boolean isActive = true;
 
     @Column(name = "created_at", nullable = false)
+    @Builder.Default
     private Instant createdAt = Instant.now();
 
     @Column(name = "updated_at", nullable = false)
+    @Builder.Default
     private Instant updatedAt = Instant.now();
 
     @ManyToOne(fetch = FetchType.LAZY)

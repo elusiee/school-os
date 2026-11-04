@@ -14,7 +14,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.Cache;
-import org.springframework.cache.annotation.Cacheable;
+
 import org.springframework.cache.CacheManager;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -32,18 +32,12 @@ public class OrganizationService {
 
     private final BranchRepository branchRepository;
     private final OrganizationRepository organizationRepository;
+    private final OrganizationQueryService organizationQueryService;
     private final CacheManager cacheManager;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
-    @Cacheable(
-            value = "organizations",
-            key = "T(com.empuci.school_mgt_system.security.TenantContext).getOrganizationId()"
-    )
-    @Transactional(readOnly = true)
     public Organization getMyOrganization() {
-        UUID orgId = TenantContext.getOrganizationId();
-        return organizationRepository.findById(orgId)
-                .orElseThrow(() -> new RuntimeException("Active organization context missing"));
+        return organizationQueryService.getMyOrganization();
     }
 
     @Transactional
@@ -84,7 +78,10 @@ public class OrganizationService {
                 updatedConfig.setCurrentSequenceCounter(liveConfig.getCurrentSequenceCounter());
 
                 // 5. Re-inject the protected mapping back into the clean payload map before writing to database cell blocks
-                Map<String, Object> synchronizedMap = objectMapper.convertValue(updatedConfig, Map.class);
+                Map<String, Object> synchronizedMap = objectMapper.convertValue(
+                        updatedConfig,
+                        new TypeReference<>() {}
+                );
                 parsedConfigMap.put("admissionConfig", synchronizedMap);
 
                 // Commit the safe combined map properties out
@@ -106,27 +103,12 @@ public class OrganizationService {
         return organizationRepository.save(org);
     }
 
-
-    @Cacheable(
-            value = "branch-lists",
-            key = "T(com.empuci.school_mgt_system.security.TenantContext).getOrganizationId()"
-    )
-    @Transactional(readOnly = true)
     public List<Branch> getAllBranches() {
-        UUID orgId = TenantContext.getOrganizationId();
-        return branchRepository.findByOrganizationId(orgId);
+        return organizationQueryService.getAllBranches();
     }
 
-    @Cacheable(
-            value = "branches",
-            key = "T(com.empuci.school_mgt_system.security.TenantContext).getOrganizationId() + ':' + #branchId",
-            unless = "#result == null"
-    )
-    @Transactional(readOnly = true)
     public Branch getBranchById(UUID branchId) {
-        UUID orgId = TenantContext.getOrganizationId();
-        return branchRepository.findByIdAndOrganizationId(branchId, orgId)
-                .orElseThrow(() -> new RuntimeException("Campus resource not found inside your organization domain"));
+        return organizationQueryService.getBranchById(branchId);
     }
 
     @Transactional

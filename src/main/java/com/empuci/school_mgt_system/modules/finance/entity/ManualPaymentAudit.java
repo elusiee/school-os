@@ -18,6 +18,7 @@ public class ManualPaymentAudit {
     private String note;
 
     @Column(name = "logged_at", nullable = false, updatable = false)
+    @Builder.Default
     private Instant loggedAt = Instant.now();
 
     @OneToOne(fetch = FetchType.LAZY)

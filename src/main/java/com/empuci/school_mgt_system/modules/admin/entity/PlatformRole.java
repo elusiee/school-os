@@ -45,14 +45,15 @@ public class PlatformRole {
     private OffsetDateTime updatedAt;
 
     @ManyToMany(mappedBy = "roles")
+    @Builder.Default
     private Set<PlatformAdmin> admins = new LinkedHashSet<>();
 
-    @Builder.Default
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(
             name = "platform_role_permissions",
             joinColumns = @JoinColumn(name = "role_id"),
             inverseJoinColumns = @JoinColumn(name = "permission_id")
     )
+    @Builder.Default
     private Set<PlatformPermission> permissions = new HashSet<>();
 }

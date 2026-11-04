@@ -22,6 +22,7 @@ public class ParentStudentMapping {
     private ParentStudentRelationship relationship;
 
     @Column(name = "is_primary_contact")
+    @Builder.Default
     private Boolean isPrimaryContact = false;
 
     @ManyToOne(fetch = FetchType.LAZY)

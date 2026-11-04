@@ -52,6 +52,7 @@ public class Transaction {
     private UUID paidBy;
 
     @Column(name = "created_at", nullable = false, updatable = false)
+    @Builder.Default
     private Instant createdAt = Instant.now();
 
     @Column(name = "verified_at")
@@ -66,6 +67,7 @@ public class Transaction {
     private StudentProfile studentProfile;
 
     @OneToMany(mappedBy = "transaction", cascade = CascadeType.ALL, orphanRemoval = true)
+    @Builder.Default
     private List<TransactionItem> items = new ArrayList<>();
 
     @PrePersist

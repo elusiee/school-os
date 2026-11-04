@@ -61,6 +61,7 @@ public class TermResult {
     private Map<String, Object> performanceMetadata; // e.g., {"classAverage": 74.2, "classHighest": 92.5}
 
     @Column(name = "generated_at", nullable = false, updatable = false)
+    @Builder.Default
     private Instant generatedAt = Instant.now();
 
     @ManyToOne(fetch = FetchType.LAZY)

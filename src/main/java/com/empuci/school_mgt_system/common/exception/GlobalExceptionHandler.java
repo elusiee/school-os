@@ -95,7 +95,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ResponseEntity<Map<String, Object>> handleUploadTooLarge(MaxUploadSizeExceededException ex) {
-        return build(HttpStatus.PAYLOAD_TOO_LARGE, "That file is too large.", null);
+        return build(HttpStatus.CONTENT_TOO_LARGE, "That file is too large.", null);
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
@@ -105,7 +105,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(IllegalStateException.class)
     public ResponseEntity<Map<String, Object>> handleStateRuleViolations(IllegalStateException ex) {
-        return build(HttpStatus.UNPROCESSABLE_ENTITY, ex.getMessage(), null);
+        return build(HttpStatus.UNPROCESSABLE_CONTENT, ex.getMessage(), null);
     }
 
     @ExceptionHandler(RuntimeException.class)

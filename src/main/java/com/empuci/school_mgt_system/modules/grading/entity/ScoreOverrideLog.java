@@ -25,6 +25,7 @@ public class ScoreOverrideLog {
     private String reason;
 
     @Column(name = "logged_at", nullable = false)
+    @Builder.Default
     private Instant loggedAt = Instant.now();
 
     @ManyToOne(fetch = FetchType.LAZY)

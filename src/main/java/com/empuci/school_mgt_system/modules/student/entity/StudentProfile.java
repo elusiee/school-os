@@ -53,6 +53,7 @@ public class StudentProfile {
     @Enumerated(EnumType.STRING)
     @JdbcType(PostgreSQLEnumJdbcType.class)
     @Column(name = "enrollment_status", nullable = false, columnDefinition = "enrollment_status_enum")
+    @Builder.Default
     private EnrollmentStatus enrollmentStatus = EnrollmentStatus.ACTIVE;
 
     @Column(name = "admission_date", nullable = false)
@@ -70,9 +71,11 @@ public class StudentProfile {
 
     @OneToMany(mappedBy = "studentProfile", cascade = CascadeType.ALL, orphanRemoval = true)
     @JsonIgnore
+    @Builder.Default
     private List<ParentStudentMapping> parentMappings = new ArrayList<>();
 
     @OneToMany(mappedBy = "studentProfile", cascade = CascadeType.ALL, orphanRemoval = true)
     @JsonIgnore
+    @Builder.Default
     private List<StudentBill> bills = new ArrayList<>();
 }

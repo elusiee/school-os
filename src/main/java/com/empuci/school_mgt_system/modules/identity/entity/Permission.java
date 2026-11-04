@@ -42,5 +42,6 @@ public class Permission {
 
     @OneToMany(mappedBy = "permission")
     @JsonIgnore
+    @Builder.Default
     private Set<RolePermission> rolePermissions = new HashSet<>();
 }

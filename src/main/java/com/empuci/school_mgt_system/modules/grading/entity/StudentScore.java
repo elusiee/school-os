@@ -23,9 +23,11 @@ public class StudentScore {
     private UUID recordedBy;
 
     @Column(name = "recorded_at", nullable = false)
+    @Builder.Default
     private Instant recordedAt = Instant.now();
 
     @Column(name = "updated_at", nullable = false)
+    @Builder.Default
     private Instant updatedAt = Instant.now();
 
     @Column(name = "submitted", nullable = false)

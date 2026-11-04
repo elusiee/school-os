@@ -6,7 +6,7 @@ plugins {
 	java
 	id("org.springframework.boot") version "4.1.1"
 	id("io.spring.dependency-management") version "1.1.7"
-	id("org.graalvm.buildtools.native") version "0.11.1"
+	id("org.graalvm.buildtools.native") version "1.1.18"
 	id("org.owasp.dependencycheck") version "13.0.0"
 	id("org.cyclonedx.bom") version "2.2.0"
 }
@@ -108,6 +108,10 @@ dependencyLocking {
 // Required for SpEL parameter-name resolution (#featureKey, #request, etc.)
 tasks.withType<JavaCompile>().configureEach {
 	options.compilerArgs.add("-parameters")
+	options.compilerArgs.add("-proc:full")
+//    options.compilerArgs.addAll(
+//        listOf("-Xlint:deprecation", "-Xlint:unchecked")
+//    )
 }
 
 tasks.withType<Test> {

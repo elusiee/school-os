@@ -32,5 +32,6 @@ public class PlatformPermission {
     private OffsetDateTime createdAt;
 
     @ManyToMany(mappedBy = "permissions")
+    @Builder.Default
     private Set<PlatformRole> roles = new LinkedHashSet<>();
 }

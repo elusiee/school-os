@@ -61,6 +61,7 @@ public class ClassSection implements TenantScoped {
 
     @OneToMany(mappedBy = "classSection", cascade = CascadeType.ALL, orphanRemoval = true)
     @JsonIgnore
+    @Builder.Default
     private List<ClassSectionSubject> sectionSubjects = new ArrayList<>();
 
     @Column(nullable = false, length = 50)
@@ -69,9 +70,11 @@ public class ClassSection implements TenantScoped {
 //    @Column(name = "class_teacher_id")
 //    private UUID classTeacherId;
 
+    @Builder.Default
     private Integer capacity = 40;
 
     @Column(name = "is_active")
+    @Builder.Default
     private Boolean isActive = true;
 
     @Override

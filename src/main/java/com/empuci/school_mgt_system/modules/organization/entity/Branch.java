@@ -27,6 +27,7 @@ public class Branch {
     private String address;
 
     @Column(name = "timezone", columnDefinition = "VARCHAR(50) DEFAULT 'UTC'")
+    @Builder.Default
     private String timezone = "UTC";
 
     @ManyToOne(fetch = FetchType.LAZY)
@@ -37,9 +38,11 @@ public class Branch {
     // Bidirectional links for easy navigation
     @OneToMany(mappedBy = "branch", cascade = CascadeType.ALL, orphanRemoval = true)
     @JsonIgnore
+    @Builder.Default
     private List<ClassSection> classSections = new ArrayList<>();
 
     @OneToMany(mappedBy = "branch", cascade = CascadeType.ALL, orphanRemoval = true)
     @JsonIgnore
+    @Builder.Default
     private List<StudentProfile> studentProfiles = new ArrayList<>();
 }

@@ -33,6 +33,7 @@ public class CalendarEvent {
     private LocalDate endDate;
 
     @Column(name = "is_school_closed")
+    @Builder.Default
     private Boolean isSchoolClosed = true;
 
     @Column(name = "created_at", updatable = false)

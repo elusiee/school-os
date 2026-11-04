@@ -16,6 +16,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
+import org.springframework.core.ParameterizedTypeReference;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
@@ -113,11 +114,11 @@ public class PaystackGatewayStrategy implements PaymentGatewayStrategy {
         headers.setBearerAuth(paystackConfig.getSecretKey());
 
         try {
-            ResponseEntity<Map> response = restTemplate.exchange(
+            ResponseEntity<Map<String, Object>> response = restTemplate.exchange(
                     VERIFY_URL + paymentReference,
                     HttpMethod.GET,
                     new HttpEntity<>(headers),
-                    Map.class
+                    new ParameterizedTypeReference<>() {}
             );
 
             Map<String, Object> verification = response.getBody();
@@ -125,8 +126,11 @@ public class PaystackGatewayStrategy implements PaymentGatewayStrategy {
                 return false;
             }
 
-            Map<String, Object> verifiedData = (Map<String, Object>) verification.get("data");
-            if (verifiedData == null) return false;
+            Object dataObject = verification.get("data");
+
+            if (!(dataObject instanceof Map<?, ?> verifiedData)) {
+                return false;
+            }
 
             BigDecimal expectedKoboAmount = pendingTx.getAmount().multiply(new BigDecimal("100"));
             BigDecimal rawAmount = new BigDecimal(String.valueOf(verifiedData.get("amount")));
