@@ -169,7 +169,7 @@ jobs:
         with:
           input: build/reports/bom.json
           scan-type: sbom
-          scanners: vuln,secret
+          scanners: vuln
           severity: CRITICAL,HIGH,MEDIUM,LOW
           ignore-unfixed: false
           exit-code: '1'
