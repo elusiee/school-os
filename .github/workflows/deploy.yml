@@ -40,10 +40,13 @@ jobs:
     outputs:
       image_ref: ${{ steps.image_ref.outputs.image_ref }}
     steps:
-      - name: Check out source
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Download the exact deployment bundle produced by the build
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: immutable-deployment-bundle
+          path: .
       - name: Validate Gradle wrapper
-        uses: gradle/actions/wrapper-validation@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+        uses: gradle/actions/wrapper-validation@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
       - name: Set up GraalVM JDK 25
         uses: graalvm/setup-graalvm@f70bc8032f90a104502824a54bcb94b6f01715bc # v1
         with:
@@ -67,20 +70,20 @@ jobs:
         id: image
         run: echo "name=ghcr.io/$(echo "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
       - name: Log in to GHCR
-        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Generate image metadata
         id: meta
-        uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5
+        uses: docker/metadata-action@030e881283bb7a6894de51c315a6bfe6a94e05cf # v6.0.0
         with:
           images: ${{ steps.image.outputs.name }}
           tags: type=sha,format=long
       - name: Build and publish immutable ARM64 image
         id: build_image
-        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: docker/backend/Dockerfile.native
@@ -96,7 +99,7 @@ jobs:
           docker buildx imagetools inspect "$IMAGE_REF" | grep -q 'linux/arm64'
           printf '%s\n' "$IMAGE_REF" > image-ref.txt
       - name: Scan exact published image
-        uses: aquasecurity/trivy-action@915b19bbe73b92a6cf82a1bc12b087c9a19a5fe2 # v0.28.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: ${{ steps.image.outputs.name }}@${{ steps.build_image.outputs.digest }}
           scanners: vuln,secret
@@ -105,13 +108,13 @@ jobs:
           ignore-unfixed: false
           exit-code: '1'
       - name: Publish immutable image metadata
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: immutable-image-metadata
           path: image-ref.txt
           if-no-files-found: error
       - name: Publish deployment bundle
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: immutable-deployment-bundle
           path: |
@@ -141,7 +144,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
       - name: Install sshpass
         run: |
           sudo apt-get update
@@ -212,7 +215,6 @@ jobs:
     runs-on: ubuntu-24.04
     environment: staging
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Authenticate against staging
         id: staging_auth
         env:
@@ -223,10 +225,18 @@ jobs:
         run: |
           set -Eeuo pipefail
           test -n "$STAGING_URL" && test -n "$STAGING_USERNAME" && test -n "$STAGING_PASSWORD" && test -n "$STAGING_SCHOOL_SLUG"
+          if [[ "$STAGING_URL" != "https://empuci-staging.duckdns.org" && "$STAGING_URL" != "https://empuci-staging.duckdns.org/" ]]; then
+            echo "::error::STAGING_URL must be exactly https://empuci-staging.duckdns.org (optional trailing slash only)."
+            exit 1
+          fi
+          if [[ ! "$STAGING_SCHOOL_SLUG" =~ ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$ ]]; then
+            echo "::error::STAGING_SCHOOL_SLUG has an invalid format."
+            exit 1
+          fi
           login_url="${STAGING_URL%/}/${STAGING_SCHOOL_SLUG}/api/v1/auth/login"
           response_file="$(mktemp)"
           trap 'rm -f "$response_file"' EXIT
-          http_code="$(curl --silent --show-error --location --output "$response_file" --write-out '%{http_code}' \
+          http_code="$(curl --proto '=https' --tlsv1.2 --connect-timeout 10 --max-time 30 --silent --show-error --output "$response_file" --write-out '%{http_code}' \
             --header 'Content-Type: application/json' \
             --data "$(jq -cn --arg email "$STAGING_USERNAME" --arg password "$STAGING_PASSWORD" '{email:$email,password:$password,recaptchaToken:null}')" \
             "$login_url")"
@@ -244,7 +254,11 @@ jobs:
           STAGING_ACCESS_TOKEN: ${{ steps.staging_auth.outputs.access_token }}
         run: |
           set -Eeuo pipefail
-          test "$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+          if [[ "$STAGING_URL" != "https://empuci-staging.duckdns.org" && "$STAGING_URL" != "https://empuci-staging.duckdns.org/" ]]; then
+            echo "::error::Unexpected STAGING_URL origin."
+            exit 1
+          fi
+          test "$(curl --proto '=https' --tlsv1.2 --connect-timeout 10 --max-time 30 --silent --show-error --output /dev/null --write-out '%{http_code}' \
             --header "Authorization: Bearer $STAGING_ACCESS_TOKEN" \
             "${STAGING_URL%/}/${STAGING_SCHOOL_SLUG}/api/v1/auth/me")" = "200"
           zap_image=ghcr.io/zaproxy/zaproxy:2.16.0
@@ -252,12 +266,12 @@ jobs:
             sh -c 'zap-baseline.py -t "$1" -r zap-baseline.html -J zap-baseline.json -z "-config replacer.full_list(0).description=staging-auth -config replacer.full_list(0).enabled=true -config replacer.full_list(0).matchType=REQ_HEADER -config replacer.full_list(0).matchRegex=false -config replacer.full_list(0).matchString=Authorization -config replacer.full_list(0).replacement=Bearer%20${STAGING_ACCESS_TOKEN}"' -- "$STAGING_URL"
           docker run --rm -e STAGING_ACCESS_TOKEN -v "$PWD:/zap/wrk:rw" -t "$zap_image" \
             sh -c 'zap-api-scan.py -t "$1" -f openapi -r zap-api.html -J zap-api.json -z "-config replacer.full_list(0).description=staging-auth -config replacer.full_list(0).enabled=true -config replacer.full_list(0).matchType=REQ_HEADER -config replacer.full_list(0).matchRegex=false -config replacer.full_list(0).matchString=Authorization -config replacer.full_list(0).replacement=Bearer%20${STAGING_ACCESS_TOKEN}"' -- "${STAGING_URL%/}/v3/api-docs/tenant"
-          test "$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+          test "$(curl --proto '=https' --tlsv1.2 --connect-timeout 10 --max-time 30 --silent --show-error --output /dev/null --write-out '%{http_code}' \
             --header "Authorization: Bearer $STAGING_ACCESS_TOKEN" \
             "${STAGING_URL%/}/${STAGING_SCHOOL_SLUG}/api/v1/auth/me")" = "200"
       - name: Upload staging DAST evidence
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: zap-staging-evidence
           path: |

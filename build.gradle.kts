@@ -11,6 +11,21 @@ plugins {
 	id("org.cyclonedx.bom") version "2.2.0"
 }
 
+// Configure the OWASP plugin settings using Kotlin DSL
+//dependencyCheck {
+//    // Generate both interactive HTML and raw JSON/XML formats
+//    formats = listOf("HTML", "JSON")
+//
+//    // Fail the Gradle build if a CVE score is 7.0 (High) or worse
+//    failBuildOnCVSS = 7.0f
+//
+//    // Strongly recommended to prevent rate-limiting and timeouts
+//    nvd {
+//        // Checks for a command line property first, then falls back to environment
+//        apiKey = (findProperty("nvdApiKey") as? String) ?: ""
+//    }
+//}
+
 group = "com.empuci"
 version = "0.0.1-SNAPSHOT"
 
@@ -22,12 +37,16 @@ java {
 
 repositories {
 	mavenCentral()
+	google()
 }
 
 extra["tomcat.version"] = "11.0.25"
 extra["jackson-2-bom.version"] = "2.22.3"
+extra["netty.version"] = "4.2.18.Final"
+
 
 dependencies {
+	implementation("org.webjars.npm:dompurify:3.4.17")
 	implementation("tools.jackson.core:jackson-core:3.1.7")
 	implementation("tools.jackson.core:jackson-databind:3.1.7")
 	implementation("com.github.ben-manes.caffeine:caffeine")
@@ -39,11 +58,14 @@ dependencies {
 	implementation("org.flywaydb:flyway-database-postgresql")
 	implementation("me.paulschwarz:spring-dotenv:4.0.0")
 	implementation("org.springframework.boot:spring-boot-starter-validation")
-	implementation("org.apache.poi:poi:5.3.0")
+//	implementation("org.apache.poi:poi:5.3.0")
+//	implementation("org.apache.poi:poi-ooxml:5.4.0")
+	implementation("org.apache.poi:poi:5.4.0")
 	implementation("org.apache.poi:poi-ooxml:5.4.0")
 	implementation("org.springframework.boot:spring-boot-starter-mail")
 	implementation("org.springframework.boot:spring-boot-starter-thymeleaf")
 	implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.1.1")
+	implementation("org.webjars:swagger-ui:5.34.1")
 	implementation("net.logstash.logback:logstash-logback-encoder:7.4")
 	implementation("com.twilio.sdk:twilio:13.0.2")
 	implementation("org.jsoup:jsoup:1.23.2")
@@ -109,18 +131,45 @@ graalvmNative {
 	}
 }
 
+//dependencyCheck {
+//	failBuildOnCVSS = 7.0f
+//	data {
+//		directory = file("$rootDir/.gradle/dependency-check-data").path
+//	}
+//	suppressionFile = file("security/dependency-check-suppressions.xml").takeIf { it.exists() }?.path
+//	nvd {
+//		apiKey = providers.gradleProperty("nvd.apiKey").orElse("").get()
+//		delay = 5000
+//		validForHours = 24
+//	}
+//}
+
 dependencyCheck {
-	failBuildOnCVSS = 7.0f
-	data {
-		directory = file("$rootDir/.gradle/dependency-check-data").path
-	}
-	suppressionFile = file("security/dependency-check-suppressions.xml").takeIf { it.exists() }?.path
-	nvd {
-		apiKey = providers.gradleProperty("nvd.apiKey").orElse("").get()
-		delay = 5000
-		validForHours = 24
-	}
+    // Generate both interactive HTML and raw JSON/XML formats
+    formats = listOf("HTML", "JSON")
+    failBuildOnCVSS = 7.0f
+
+    data {
+        directory = file("$rootDir/.gradle/dependency-check-data").path
+    }
+
+	autoUpdate = true
+
+    suppressionFile = file("security/dependency-check-suppressions.xml").takeIf { it.exists() }?.path
+
+    nvd {
+        // Corrected: Grabs 'nvdApiKey' from gradle.properties OR system environment
+        apiKey = providers.gradleProperty("nvdApiKey")
+            .orElse(providers.environmentVariable("NVD_API_KEY"))
+            .orElse("")
+            .get()
+
+        delay = 5000
+        validForHours = 24
+
+    }
 }
+
 
 tasks.named<JavaExec>("processAot") {
 	systemProperty("spring.profiles.active", "prod,migrate")

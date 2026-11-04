@@ -112,3 +112,5 @@ SECURITY-*.md
 
 /semgrep-results.json
 /semgrep-actions.json
+
+*.hprof
