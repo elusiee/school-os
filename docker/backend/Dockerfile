@@ -20,3 +20,6 @@ COPY --from=build --chown=appuser:appuser /workspace/app.jar /app/app.jar
 USER appuser
 EXPOSE 8080
 ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75.0", "-XX:+ExitOnOutOfMemoryError", "-jar", "/app/app.jar"]
+
+HEALTHCHECK --interval=30s --timeout=3s --start-period=60s --retries=3 \
+  CMD wget -qO- http://localhost:9090/actuator/health || exit 1

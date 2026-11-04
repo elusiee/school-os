@@ -2,6 +2,7 @@ package com.empuci.school_mgt_system.common.notification;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.mail.autoconfigure.MailProperties;
 import org.springframework.stereotype.Component;
 
@@ -9,6 +10,7 @@ import jakarta.annotation.PostConstruct;
 
 @Slf4j
 @Component
+@ConditionalOnProperty(name = "spring.mail.host")
 @RequiredArgsConstructor
 public class MailConfigurationDiagnostic {
 

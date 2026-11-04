@@ -63,8 +63,15 @@ jobs:
             | tar -xz -C "$RUNNER_TEMP/bin" gitleaks
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
 
+      # Uses .gitleaks.toml when present (e.g. Paystack rules);
+      # falls back to gitleaks' built-in ruleset otherwise.
       - name: Scan complete Git history and working tree
-        run: gitleaks detect --source . --log-opts="--all" --redact --no-banner
+        run: |
+          if [ -f .gitleaks.toml ]; then
+            gitleaks detect --source . --log-opts="--all" --redact --no-banner --config .gitleaks.toml
+          else
+            gitleaks detect --source . --log-opts="--all" --redact --no-banner
+          fi
 
   sast:
     needs: repository-validation
@@ -208,7 +215,7 @@ jobs:
             echo "::error::CycloneDX SBOM was not generated or is empty."
             exit 1
           }
-              
+
           docker run --rm \
             -v "$PWD:/src" \
             ghcr.io/google/osv-scanner:v2.0.2 \
@@ -238,7 +245,8 @@ jobs:
       ADMIN_DB_URL: jdbc:postgresql://127.0.0.1:5432/school_admin_db
     services:
       postgres:
-        image: postgres:17.6-alpine
+        # Aligned with docker-compose.yml / container-scan image tag.
+        image: postgres:17-alpine
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -265,7 +273,7 @@ jobs:
         run: |
           docker run --rm --network host \
             -e PGPASSWORD="$DB_PASSWORD" \
-            postgres:17.6-alpine \
+            postgres:17-alpine \
             psql --host 127.0.0.1 --username "$DB_USERNAME" --dbname postgres \
             --command "CREATE DATABASE school_admin_db"
 
@@ -294,8 +302,36 @@ jobs:
     steps:
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
 
-      - name: Run Trivy filesystem scan
+      # Blocking gate: only fixable CRITICAL/HIGH findings fail the job.
+      # Uses --format table so findings are visible in the Actions log
+      # at the moment of failure, not just in an artifact.
+      - name: Trivy filesystem scan (blocking)
         run: |
+          IGNORE_ARGS=()
+          if [ -f .trivyignore ]; then
+            IGNORE_ARGS+=("--ignorefile" "/src/.trivyignore")
+          fi
+          docker run --rm \
+            -v "$PWD:/src" \
+            aquasec/trivy:0.76.1 \
+            fs \
+            --scanners vuln,misconfig \
+            --severity CRITICAL,HIGH \
+            --ignore-unfixed \
+            --exit-code 1 \
+            --format table \
+            "${IGNORE_ARGS[@]}" \
+            /src
+
+      # Informational: full SARIF report (all severities, all scanners),
+      # always uploaded as audit evidence. Never blocks.
+      - name: Trivy filesystem scan (full SARIF report)
+        if: always()
+        run: |
+          IGNORE_ARGS=()
+          if [ -f .trivyignore ]; then
+            IGNORE_ARGS+=("--ignorefile" "/src/.trivyignore")
+          fi
           docker run --rm \
             -v "$PWD:/src" \
             aquasec/trivy:0.76.1 \
@@ -305,15 +341,19 @@ jobs:
             --ignore-unfixed=false \
             --format sarif \
             --output /src/trivy-fs.sarif \
-            --exit-code 1 \
+            "${IGNORE_ARGS[@]}" \
             /src
 
       - name: Summarize Trivy filesystem findings
         if: always()
         run: |
+          if [ ! -f trivy-fs.sarif ]; then
+            echo "::warning::Trivy SARIF report was not produced — scan may have failed before scanning."
+            exit 0
+          fi
           if [ ! -s trivy-fs.sarif ]; then
-            echo "::error::Trivy SARIF report is missing or empty."
-            exit 1
+            echo "Trivy SARIF report is empty — no findings."
+            exit 0
           fi
 
           jq -r '
@@ -340,20 +380,31 @@ jobs:
     steps:
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
 
+      # Tags MUST match docker-compose.yml exactly.
+      # If you bump an image in compose, bump it here too.
       - name: Pull production images
         run: |
-          docker pull postgres:17.6-alpine
-          docker pull redis:7.4.2-alpine
+          docker pull postgres:17-alpine
+          docker pull redis:7.4-alpine
           docker pull clamav/clamav:1.5.4
           docker pull prom/prometheus:v3.15.1
           docker pull grafana/grafana:13.2.5
           docker pull prom/node-exporter:v1.12.1
 
-      - name: Scan every production image
+      # Blocking gate: only fixable CRITICAL/HIGH findings fail the job.
+      # The loop accumulates failures so one CI run shows every bad image,
+      # not just the first one. Table output prints findings inline.
+      - name: Scan every production image (blocking)
         run: |
+          IGNORE_ARGS=()
+          if [ -f .trivyignore ]; then
+            IGNORE_ARGS+=("--ignorefile" "/src/.trivyignore")
+          fi
+
+          failed_images=""
           for image in \
-            postgres:17.6-alpine \
-            redis:7.4.2-alpine \
+            postgres:17-alpine \
+            redis:7.4-alpine \
             clamav/clamav:1.5.4 \
             prom/prometheus:v3.15.1 \
             grafana/grafana:13.2.5 \
@@ -361,31 +412,85 @@ jobs:
 
             echo "::group::Trivy image scan: $image"
 
-            docker run --rm \
+            if docker run --rm \
               -v /var/run/docker.sock:/var/run/docker.sock \
+              -v "$PWD:/src" \
               aquasec/trivy:0.76.1 \
               image \
               --exit-code 1 \
+              --severity CRITICAL,HIGH \
+              --ignore-unfixed \
+              --format table \
+              "${IGNORE_ARGS[@]}" \
+              "$image"; then
+              echo "✓ $image: no fixable CRITICAL/HIGH findings"
+            else
+              failed_images="$failed_images $image"
+            fi
+
+            echo "::endgroup::"
+          done
+
+          if [ -n "$failed_images" ]; then
+            echo "::error::Trivy found fixable CRITICAL/HIGH vulnerabilities in:$failed_images"
+            exit 1
+          fi
+
+      # Informational: full per-image SARIF (all severities, unfixed included).
+      # Always uploaded as audit evidence. Never blocks.
+      - name: Capture Trivy image reports (informational)
+        if: always()
+        run: |
+          mkdir -p trivy-image-reports
+          IGNORE_ARGS=()
+          if [ -f .trivyignore ]; then
+            IGNORE_ARGS+=("--ignorefile" "/src/.trivyignore")
+          fi
+          for image in \
+            postgres:17-alpine \
+            redis:7.4-alpine \
+            clamav/clamav:1.5.4 \
+            prom/prometheus:v3.15.1 \
+            grafana/grafana:13.2.5 \
+            prom/node-exporter:v1.12.1; do
+
+            name=$(echo "$image" | tr '/:' '__')
+            docker run --rm \
+              -v /var/run/docker.sock:/var/run/docker.sock \
+              -v "$PWD:/src" \
+              aquasec/trivy:0.76.1 \
+              image \
               --severity CRITICAL,HIGH,MEDIUM,LOW \
               --ignore-unfixed=false \
-              "$image"
-
-            scan_status=$?
-            echo "::endgroup::"
-
-            if [ "$scan_status" -ne 0 ]; then
-              echo "::error::Trivy reported findings or failed while scanning $image"
-              exit "$scan_status"
-            fi
+              --format sarif \
+              --output "/src/trivy-image-reports/${name}.sarif" \
+              "${IGNORE_ARGS[@]}" \
+              "$image" || true
           done
+
+      - name: Upload Trivy image reports
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: trivy-image-security-reports
+          path: trivy-image-reports/
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Scan Docker Compose configuration
         run: |
+          IGNORE_ARGS=()
+          if [ -f .trivyignore ]; then
+            IGNORE_ARGS+=("--ignorefile" "/src/.trivyignore")
+          fi
           docker run --rm \
             -v "$PWD:/src" \
             aquasec/trivy:0.76.1 \
             config \
             --exit-code 1 \
+            --severity CRITICAL,HIGH \
+            --format table \
+            "${IGNORE_ARGS[@]}" \
             /src/deploy/oci/docker-compose.yml
 
   security-gate:

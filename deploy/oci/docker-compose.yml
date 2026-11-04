@@ -1,8 +1,9 @@
 services:
   postgres:
-    image: postgres:17.6-alpine
+    image: postgres:17-alpine
     container_name: school-mgt-database
     restart: unless-stopped
+    user: "postgres"
     env_file:
       - .env.database
     environment:
@@ -12,6 +13,10 @@ services:
       - ./postgres-init:/docker-entrypoint-initdb.d:ro
     networks:
       - school-mgt-network
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U \"$${DB_ADMIN_USERNAME}\" -d school_db"]
       interval: 10s
@@ -32,14 +37,19 @@ services:
         condition: service_healthy
     networks:
       - school-mgt-network
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     restart: "no"
     mem_limit: ${MIGRATION_MEMORY_LIMIT:-768m}
     mem_reservation: ${MIGRATION_MEMORY_RESERVATION:-384m}
 
   redis:
-    image: redis:7.4.2-alpine
+    image: redis:7.4-alpine
     container_name: school-mgt-redis
     restart: unless-stopped
+    user: "redis"
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD must be set}
     command: ["sh", "-c", "exec redis-server --requirepass \"$${REDIS_PASSWORD}\" --appendonly yes --appendfsync everysec --maxmemory 192mb --maxmemory-policy noeviction"]
@@ -47,6 +57,10 @@ services:
       - school-mgt-redis-data:/data
     networks:
       - school-mgt-network
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     healthcheck:
       test: ["CMD-SHELL", "redis-cli -a \"$${REDIS_PASSWORD}\" --no-auth-warning ping | grep -qx PONG"]
       interval: 10s
@@ -64,6 +78,10 @@ services:
       - school-mgt-clamav-data:/var/lib/clamav
     networks:
       - school-mgt-network
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     healthcheck:
       test: ["CMD-SHELL", "clamdscan --ping 1 --wait=5 >/dev/null 2>&1"]
       interval: 30s
@@ -111,6 +129,10 @@ services:
       - school-mgt-backend-data:/app/storage
     networks:
       - school-mgt-network
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     mem_limit: ${APP_MEMORY_LIMIT:-768m}
     mem_reservation: ${APP_MEMORY_RESERVATION:-384m}
 
@@ -128,6 +150,10 @@ services:
       - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
     networks:
       - school-mgt-network
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:9090/-/ready >/dev/null"]
       interval: 15s
@@ -155,6 +181,10 @@ services:
     depends_on:
       prometheus:
         condition: service_healthy
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:3000/api/health >/dev/null"]
       interval: 15s
@@ -176,6 +206,10 @@ services:
       - /:/host:ro,rslave
     networks:
       - school-mgt-network
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:9100/metrics >/dev/null"]
       interval: 15s

@@ -7,3 +7,6 @@ USER nonroot:nonroot
 EXPOSE 8080
 EXPOSE 9090
 ENTRYPOINT ["/app/school-mgt-system"]
+
+HEALTHCHECK --interval=30s --timeout=3s --start-period=60s --retries=3 \
+  CMD wget -qO- http://localhost:9090/actuator/health || exit 1
