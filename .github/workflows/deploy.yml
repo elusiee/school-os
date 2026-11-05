@@ -125,31 +125,64 @@ jobs:
           IMAGE_REF: ${{ steps.image.outputs.name }}@${{ steps.build_image.outputs.digest }}
         run: |
           test -n "$IMAGE_REF"
-          # GHCR can take several seconds to serve the manifest after a push.
-          # Retry up to 10 times with 3s between attempts. Capture output so
-          # failures are visible in the log (grep -q on a pipe hides them).
+          # Two failure modes to tolerate:
+          #   1. GHCR propagation lag — inspect may fail for a few seconds after push.
+          #   2. Single-arch Docker manifest v2 — the buildx "docker" driver does
+          #      NOT wrap single-platform pushes in an OCI index, so `imagetools
+          #      inspect` prints only Name/MediaType/Digest with no Platform line.
+          #      In that case, read `architecture` from the image config JSON.
+          inspect_ok=false
           for attempt in $(seq 1 10); do
-            echo "Attempt $attempt: inspecting $IMAGE_REF"
-            if inspect_output=$(docker buildx imagetools inspect "$IMAGE_REF" 2>&1); then
+            echo "::group::Attempt $attempt: inspecting $IMAGE_REF"
+
+            if ! inspect_output=$(docker buildx imagetools inspect "$IMAGE_REF" 2>&1); then
               printf '%s\n' "$inspect_output"
-              if printf '%s\n' "$inspect_output" | grep -q 'linux/arm64'; then
-                echo "✓ Image is linux/arm64"
-                break
-              else
-                echo "::error::Image manifest does not contain linux/arm64"
-                exit 1
-              fi
-            else
-              printf '%s\n' "$inspect_output"
+              echo "::endgroup::"
               if [ "$attempt" -lt 10 ]; then
                 echo "Inspect failed; retrying in 3s..."
                 sleep 3
+                continue
+              fi
+              echo "::error::Could not inspect $IMAGE_REF after 10 attempts"
+              exit 1
+            fi
+
+            printf '%s\n' "$inspect_output"
+
+            # Path A — multi-arch OCI index: grep the human output for the platform
+            if printf '%s\n' "$inspect_output" | grep -q 'linux/arm64'; then
+              echo "::endgroup::"
+              echo "✓ Image manifest is a multi-arch index containing linux/arm64"
+              inspect_ok=true
+              break
+            fi
+
+            # Path B — single-arch manifest: read architecture from config
+            image_config_arch="$(docker buildx imagetools inspect "$IMAGE_REF" --format '{{json .Image}}' 2>/dev/null \
+              | jq -r '.architecture // empty' 2>/dev/null || true)"
+            if [ -n "$image_config_arch" ]; then
+              echo "::endgroup::"
+              if [ "$image_config_arch" = "arm64" ]; then
+                echo "✓ Image config architecture is '$image_config_arch' (single-arch manifest)"
+                inspect_ok=true
+                break
               else
-                echo "::error::Could not inspect $IMAGE_REF after 10 attempts"
+                echo "::error::Image architecture is '$image_config_arch', expected arm64"
                 exit 1
               fi
             fi
+
+            echo "::endgroup::"
+            if [ "$attempt" -lt 10 ]; then
+              echo "::warning::Could not determine image architecture on attempt $attempt; retrying in 3s..."
+              sleep 3
+            fi
           done
+
+          if [ "$inspect_ok" != "true" ]; then
+            echo "::error::Could not verify image architecture for $IMAGE_REF after 10 attempts"
+            exit 1
+          fi
           printf '%s\n' "$IMAGE_REF" > image-ref.txt
       - name: Scan exact published image
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
