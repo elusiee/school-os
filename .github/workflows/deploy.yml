@@ -49,14 +49,26 @@ jobs:
         with:
           java-version: '25'
           distribution: graalvm
-          native-image: true
           cache: gradle
       - name: Validate Gradle configuration
         run: ./gradlew --no-daemon help
       - name: Verify ARM64 runner
         run: test "$(uname -m)" = aarch64
-#      - name: Run JVM tests
-#        run: ./gradlew --no-daemon test
+      - name: Add swap space for native-image build
+        run: |
+          echo "=== Memory before swap ==="
+          free -h
+          sudo swapon --show || true
+
+          # 8 GB swap file on top of the runner's ~8 GB RAM
+          sudo fallocate -l 8G /swapfile || sudo dd if=/dev/zero of=/swapfile bs=1M count=8192
+          sudo chmod 600 /swapfile
+          sudo mkswap /swapfile
+          sudo swapon /swapfile
+
+          echo "=== Memory after swap ==="
+          free -h
+          sudo swapon --show
       - name: Compile Linux ARM64 native executable
         run: ./gradlew --no-daemon nativeCompile --stacktrace
       - name: Verify native executable
