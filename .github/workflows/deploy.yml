@@ -40,11 +40,8 @@ jobs:
     outputs:
       image_ref: ${{ steps.image_ref.outputs.image_ref }}
     steps:
-      - name: Download the exact deployment bundle produced by the build
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
-        with:
-          name: immutable-deployment-bundle
-          path: .
+      - name: Checkout repository
+        uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
       - name: Validate Gradle wrapper
         uses: gradle/actions/wrapper-validation@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
       - name: Set up GraalVM JDK 25
