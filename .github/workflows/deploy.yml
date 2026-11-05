@@ -9,6 +9,15 @@ on:
         description: Type DEPLOY_MAIN to authorize a manual main-branch staging release
         required: true
         type: string
+      skip_build:
+        description: 'Skip the security and build jobs and deploy an existing image (requires image_ref).'
+        required: false
+        type: boolean
+        default: false
+      image_ref:
+        description: 'Full image reference, e.g. ghcr.io/elusiee/school-mgt-system@sha256:... Required when skip_build=true.'
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -22,7 +31,9 @@ env:
 
 jobs:
   pre-deployment-security:
-    if: github.event_name == 'push' || (github.ref == 'refs/heads/main' && inputs.confirm_main == 'DEPLOY_MAIN')
+    if: |
+      github.event_name == 'push' ||
+      (github.ref == 'refs/heads/main' && inputs.confirm_main == 'DEPLOY_MAIN' && !inputs.skip_build)
     uses: ./.github/workflows/security.yml
     secrets:
       NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
@@ -33,6 +44,11 @@ jobs:
 
   build:
     needs: pre-deployment-security
+    if: |
+      always() &&
+      !cancelled() &&
+      !inputs.skip_build &&
+      (needs.pre-deployment-security.result == 'success' || github.event_name == 'push')
     runs-on: ubuntu-24.04-arm
     permissions:
       contents: read
@@ -109,7 +125,31 @@ jobs:
           IMAGE_REF: ${{ steps.image.outputs.name }}@${{ steps.build_image.outputs.digest }}
         run: |
           test -n "$IMAGE_REF"
-          docker buildx imagetools inspect "$IMAGE_REF" | grep -q 'linux/arm64'
+          # GHCR can take several seconds to serve the manifest after a push.
+          # Retry up to 10 times with 3s between attempts. Capture output so
+          # failures are visible in the log (grep -q on a pipe hides them).
+          for attempt in $(seq 1 10); do
+            echo "Attempt $attempt: inspecting $IMAGE_REF"
+            if inspect_output=$(docker buildx imagetools inspect "$IMAGE_REF" 2>&1); then
+              printf '%s\n' "$inspect_output"
+              if printf '%s\n' "$inspect_output" | grep -q 'linux/arm64'; then
+                echo "✓ Image is linux/arm64"
+                break
+              else
+                echo "::error::Image manifest does not contain linux/arm64"
+                exit 1
+              fi
+            else
+              printf '%s\n' "$inspect_output"
+              if [ "$attempt" -lt 10 ]; then
+                echo "Inspect failed; retrying in 3s..."
+                sleep 3
+              else
+                echo "::error::Could not inspect $IMAGE_REF after 10 attempts"
+                exit 1
+              fi
+            fi
+          done
           printf '%s\n' "$IMAGE_REF" > image-ref.txt
       - name: Scan exact published image
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
@@ -149,7 +189,14 @@ jobs:
         run: echo "image_ref=${IMAGE_NAME}@${IMAGE_DIGEST}" >> "$GITHUB_OUTPUT"
 
   deploy-staging:
-    needs: build
+    needs: [pre-deployment-security, build]
+    if: |
+      always() &&
+      !cancelled() &&
+      (
+        needs.build.result == 'success' ||
+        (inputs.skip_build == true && inputs.image_ref != '')
+      )
     runs-on: ubuntu-24.04
     environment: staging
     env:
@@ -158,6 +205,23 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
+      - name: Resolve and validate image reference
+        env:
+          FROM_BUILD: ${{ needs.build.outputs.image_ref }}
+          FROM_INPUT: ${{ inputs.image_ref }}
+        run: |
+          if [ -n "$FROM_INPUT" ]; then
+            IMAGE_REF="$FROM_INPUT"
+            SOURCE="workflow_dispatch input"
+          elif [ -n "$FROM_BUILD" ]; then
+            IMAGE_REF="$FROM_BUILD"
+            SOURCE="build job output"
+          else
+            echo "::error::No image reference available. Either run the full workflow (build job) or provide image_ref via workflow_dispatch."
+            exit 1
+          fi
+          echo "IMAGE_REF=$IMAGE_REF" >> "$GITHUB_ENV"
+          echo "Deploying image from $SOURCE: $IMAGE_REF"
       - name: Install sshpass
         run: |
           sudo apt-get update
@@ -202,18 +266,18 @@ jobs:
       - name: Deploy exact immutable image to staging
         env:
           STAGING_SSH_PASSWORD: ${{ secrets.STAGING_SSH_PASSWORD }}
-          IMAGE_REF: ${{ needs.build.outputs.image_ref }}
         run: |
           set -Eeuo pipefail
+          test -n "$IMAGE_REF"
           ssh_opts=(-o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/known_hosts")
           SSHPASS="$STAGING_SSH_PASSWORD" sshpass -e ssh "${ssh_opts[@]}" deploy@empuci-staging.duckdns.org \
             "IMAGE_REF='$IMAGE_REF' APP_DIR='$APP_DIR' '$APP_DIR/deploy.sh'"
       - name: Verify staging deployment
         env:
           STAGING_SSH_PASSWORD: ${{ secrets.STAGING_SSH_PASSWORD }}
-          IMAGE_REF: ${{ needs.build.outputs.image_ref }}
         run: |
           set -Eeuo pipefail
+          test -n "$IMAGE_REF"
           ssh_opts=(-o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/known_hosts")
           ssh_cmd() { SSHPASS="$STAGING_SSH_PASSWORD" sshpass -e ssh "${ssh_opts[@]}" deploy@empuci-staging.duckdns.org "$@"; }
           ssh_cmd "test \"\$(uname -m)\" = aarch64"
@@ -225,6 +289,10 @@ jobs:
 
   staging-dast:
     needs: [build, deploy-staging]
+    if: |
+      always() &&
+      !cancelled() &&
+      needs.deploy-staging.result == 'success'
     runs-on: ubuntu-24.04
     environment: staging
     steps:
