@@ -71,7 +71,7 @@ services:
     mem_reservation: 128m
 
   clamav:
-    image: clamav/clamav:1.5.4
+    image: clamav/clamav-debian:1.5.4
     container_name: school-mgt-clamav
     restart: unless-stopped
     volumes:
