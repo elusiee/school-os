@@ -9,7 +9,7 @@ services:
     environment:
       POSTGRES_DB: school_db
     volumes:
-      - school-mgt-database-data:/var/lib/postgresql/data
+      - school-mgt-database-data:/var/lib/postgresql
       - ./postgres-init:/docker-entrypoint-initdb.d:ro
     networks:
       - school-mgt-network
