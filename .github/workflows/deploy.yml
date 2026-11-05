@@ -125,12 +125,6 @@ jobs:
           IMAGE_REF: ${{ steps.image.outputs.name }}@${{ steps.build_image.outputs.digest }}
         run: |
           test -n "$IMAGE_REF"
-          # Two failure modes to tolerate:
-          #   1. GHCR propagation lag — inspect may fail for a few seconds after push.
-          #   2. Single-arch Docker manifest v2 — the buildx "docker" driver does
-          #      NOT wrap single-platform pushes in an OCI index, so `imagetools
-          #      inspect` prints only Name/MediaType/Digest with no Platform line.
-          #      In that case, read `architecture` from the image config JSON.
           inspect_ok=false
           for attempt in $(seq 1 10); do
             echo "::group::Attempt $attempt: inspecting $IMAGE_REF"
@@ -149,7 +143,6 @@ jobs:
 
             printf '%s\n' "$inspect_output"
 
-            # Path A — multi-arch OCI index: grep the human output for the platform
             if printf '%s\n' "$inspect_output" | grep -q 'linux/arm64'; then
               echo "::endgroup::"
               echo "✓ Image manifest is a multi-arch index containing linux/arm64"
@@ -157,7 +150,6 @@ jobs:
               break
             fi
 
-            # Path B — single-arch manifest: read architecture from config
             image_config_arch="$(docker buildx imagetools inspect "$IMAGE_REF" --format '{{json .Image}}' 2>/dev/null \
               | jq -r '.architecture // empty' 2>/dev/null || true)"
             if [ -n "$image_config_arch" ]; then
@@ -303,8 +295,27 @@ jobs:
           set -Eeuo pipefail
           test -n "$IMAGE_REF"
           ssh_opts=(-o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/known_hosts")
-          SSHPASS="$STAGING_SSH_PASSWORD" sshpass -e ssh "${ssh_opts[@]}" deploy@empuci-staging.duckdns.org \
-            "IMAGE_REF='$IMAGE_REF' APP_DIR='$APP_DIR' '$APP_DIR/deploy.sh'"
+          ssh_cmd() { SSHPASS="$STAGING_SSH_PASSWORD" sshpass -e ssh "${ssh_opts[@]}" deploy@empuci-staging.duckdns.org "$@"; }
+
+          dump_logs() {
+            echo "::group::docker compose ps"
+            ssh_cmd "cd '$APP_DIR' && IMAGE_REF='$IMAGE_REF' docker compose --env-file .env.deploy --env-file .env.database --env-file .env.runtime --env-file .env.monitoring -f docker-compose.yml ps" || true
+            echo "::endgroup::"
+            for service in school-mgt-database school-mgt-redis school-mgt-clamav \
+                          school-mgt-prometheus school-mgt-grafana school-mgt-node-exporter \
+                          school-mgt-migrate school-mgt-backend; do
+              echo "::group::docker logs $service (last 100)"
+              ssh_cmd "docker logs --tail=100 '$service' 2>&1" || true
+              echo "::endgroup::"
+            done
+          }
+
+          if ! ssh_cmd "IMAGE_REF='$IMAGE_REF' APP_DIR='$APP_DIR' '$APP_DIR/deploy.sh'"; then
+            echo "::error::deploy.sh failed on the staging server"
+            dump_logs
+            exit 1
+          fi
+
       - name: Verify staging deployment
         env:
           STAGING_SSH_PASSWORD: ${{ secrets.STAGING_SSH_PASSWORD }}
@@ -313,12 +324,47 @@ jobs:
           test -n "$IMAGE_REF"
           ssh_opts=(-o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/known_hosts")
           ssh_cmd() { SSHPASS="$STAGING_SSH_PASSWORD" sshpass -e ssh "${ssh_opts[@]}" deploy@empuci-staging.duckdns.org "$@"; }
-          ssh_cmd "test \"\$(uname -m)\" = aarch64"
-          ssh_cmd "docker inspect --format '{{.Config.Image}}' school-mgt-backend | grep -Fxq '$IMAGE_REF'"
-          for service in school-mgt-database school-mgt-redis school-mgt-clamav school-mgt-prometheus school-mgt-grafana school-mgt-node-exporter; do
-            ssh_cmd "docker inspect --format '{{.State.Health.Status}}' '$service' | grep -qx healthy"
+
+          dump_logs() {
+            echo "::group::docker compose ps"
+            ssh_cmd "cd '$APP_DIR' && IMAGE_REF='$IMAGE_REF' docker compose --env-file .env.deploy --env-file .env.database --env-file .env.runtime --env-file .env.monitoring -f docker-compose.yml ps" || true
+            echo "::endgroup::"
+            for service in school-mgt-database school-mgt-redis school-mgt-clamav \
+                          school-mgt-prometheus school-mgt-grafana school-mgt-node-exporter \
+                          school-mgt-migrate school-mgt-backend; do
+              echo "::group::docker logs $service (last 100)"
+              ssh_cmd "docker logs --tail=100 '$service' 2>&1" || true
+              echo "::endgroup::"
+            done
+          }
+
+          fail_with_logs() {
+            echo "::error::$1"
+            dump_logs
+            exit 1
+          }
+
+          # Give the stack 30 more seconds to settle in case deploy.sh's --wait
+          # timeout was tight and services just need a bit more time.
+          echo "Waiting 30s for the stack to settle..."
+          sleep 30
+
+          ssh_cmd "test \"\$(uname -m)\" = aarch64" \
+            || fail_with_logs "staging host is not aarch64"
+
+          deployed_image=$(ssh_cmd "docker inspect --format '{{.Config.Image}}' school-mgt-backend 2>/dev/null || echo missing")
+          [ "$deployed_image" = "$IMAGE_REF" ] \
+            || fail_with_logs "backend is running '$deployed_image', expected '$IMAGE_REF'"
+
+          for service in school-mgt-database school-mgt-redis school-mgt-clamav \
+                        school-mgt-prometheus school-mgt-grafana school-mgt-node-exporter; do
+            status=$(ssh_cmd "docker inspect --format '{{.State.Health.Status}}' '$service' 2>/dev/null || echo missing")
+            [ "$status" = "healthy" ] \
+              || fail_with_logs "$service is not healthy (status=$status)"
           done
-          ssh_cmd "curl --fail --silent --show-error http://127.0.0.1:9090/actuator/health | grep -q 'UP'"
+
+          ssh_cmd "curl --fail --silent --show-error http://127.0.0.1:9090/actuator/health | grep -q 'UP'" \
+            || fail_with_logs "backend /actuator/health did not return UP"
 
   staging-dast:
     needs: [build, deploy-staging]
