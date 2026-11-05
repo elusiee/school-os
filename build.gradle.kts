@@ -3,12 +3,12 @@ import org.gradle.api.tasks.compile.JavaCompile
 import org.gradle.api.tasks.JavaExec
 
 plugins {
-	java
-	id("org.springframework.boot") version "4.1.1"
-	id("io.spring.dependency-management") version "1.1.7"
-	id("org.graalvm.buildtools.native") version "1.1.18"
-	id("org.owasp.dependencycheck") version "13.0.0"
-	id("org.cyclonedx.bom") version "2.2.0"
+    java
+    id("org.springframework.boot") version "4.1.1"
+    id("io.spring.dependency-management") version "1.1.7"
+    id("org.graalvm.buildtools.native") version "1.1.18"
+    id("org.owasp.dependencycheck") version "13.0.0"
+    id("org.cyclonedx.bom") version "2.2.0"
 }
 
 // Configure the OWASP plugin settings using Kotlin DSL
@@ -30,14 +30,14 @@ group = "com.empuci"
 version = "0.0.1-SNAPSHOT"
 
 java {
-	toolchain {
-		languageVersion = JavaLanguageVersion.of(25)
-	}
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
 }
 
 repositories {
-	mavenCentral()
-	google()
+    mavenCentral()
+    google()
 }
 
 extra["tomcat.version"] = "11.0.25"
@@ -46,93 +46,106 @@ extra["netty.version"] = "4.2.18.Final"
 
 
 dependencies {
-	implementation("org.webjars.npm:dompurify:3.4.17")
-	implementation("tools.jackson.core:jackson-core:3.1.7")
-	implementation("tools.jackson.core:jackson-databind:3.1.7")
-	implementation("com.github.ben-manes.caffeine:caffeine")
-	implementation("org.springframework.boot:spring-boot-starter-data-jpa")
-	implementation("org.springframework.boot:spring-boot-starter-flyway")
-	implementation("org.springframework.boot:spring-boot-starter-security")
-	implementation("org.springframework.boot:spring-boot-starter-security-oauth2-resource-server")
-	implementation("org.springframework.boot:spring-boot-starter-webmvc")
-	implementation("org.flywaydb:flyway-database-postgresql")
-	implementation("me.paulschwarz:spring-dotenv:4.0.0")
-	implementation("org.springframework.boot:spring-boot-starter-validation")
+    implementation("org.webjars.npm:dompurify:3.4.17")
+    implementation("tools.jackson.core:jackson-core:3.1.7")
+    implementation("tools.jackson.core:jackson-databind:3.1.7")
+    implementation("com.github.ben-manes.caffeine:caffeine")
+    implementation("org.springframework.boot:spring-boot-starter-data-jpa")
+    implementation("org.springframework.boot:spring-boot-starter-flyway")
+    implementation("org.springframework.boot:spring-boot-starter-security")
+    implementation("org.springframework.boot:spring-boot-starter-security-oauth2-resource-server")
+    implementation("org.springframework.boot:spring-boot-starter-webmvc")
+    implementation("org.flywaydb:flyway-database-postgresql")
+    implementation("me.paulschwarz:spring-dotenv:4.0.0")
+    implementation("org.springframework.boot:spring-boot-starter-validation")
 //	implementation("org.apache.poi:poi:5.3.0")
 //	implementation("org.apache.poi:poi-ooxml:5.4.0")
-	implementation("org.apache.poi:poi:5.4.0")
-	implementation("org.apache.poi:poi-ooxml:5.4.0")
-	implementation("org.springframework.boot:spring-boot-starter-mail")
-	implementation("org.springframework.boot:spring-boot-starter-thymeleaf")
-	implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.1.1")
-	implementation("org.webjars:swagger-ui:5.34.1")
-	implementation("net.logstash.logback:logstash-logback-encoder:7.4")
-	implementation("com.twilio.sdk:twilio:13.0.2")
-	implementation("org.jsoup:jsoup:1.23.2")
-	implementation("org.springframework.boot:spring-boot-starter-restclient")
-	implementation("org.springframework.boot:spring-boot-starter-data-redis")
+    implementation("org.apache.poi:poi:5.4.0")
+    implementation("org.apache.poi:poi-ooxml:5.4.0")
+    implementation("org.springframework.boot:spring-boot-starter-mail")
+    implementation("org.springframework.boot:spring-boot-starter-thymeleaf")
+    implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.1.1")
+    implementation("org.webjars:swagger-ui:5.34.1")
+    implementation("net.logstash.logback:logstash-logback-encoder:7.4")
+    implementation("com.twilio.sdk:twilio:13.0.2")
+    implementation("org.jsoup:jsoup:1.23.2")
+    implementation("org.springframework.boot:spring-boot-starter-restclient")
+    implementation("org.springframework.boot:spring-boot-starter-data-redis")
 
-	// --- health check & metrics ---
-	implementation("org.springframework.boot:spring-boot-starter-actuator")
-	runtimeOnly("io.micrometer:micrometer-registry-prometheus")
+    // --- health check & metrics ---
+    implementation("org.springframework.boot:spring-boot-starter-actuator")
+    runtimeOnly("io.micrometer:micrometer-registry-prometheus")
 
-	implementation("io.jsonwebtoken:jjwt-api:0.12.6")
-	runtimeOnly("io.jsonwebtoken:jjwt-impl:0.12.6")
-	runtimeOnly("io.jsonwebtoken:jjwt-jackson:0.12.6")
+    implementation("io.jsonwebtoken:jjwt-api:0.12.6")
+    runtimeOnly("io.jsonwebtoken:jjwt-impl:0.12.6")
+    runtimeOnly("io.jsonwebtoken:jjwt-jackson:0.12.6")
 
-	runtimeOnly("org.postgresql:postgresql")
-	compileOnly("org.projectlombok:lombok:1.18.42")
-	annotationProcessor("org.projectlombok:lombok:1.18.42")
+    runtimeOnly("org.postgresql:postgresql")
+    compileOnly("org.projectlombok:lombok:1.18.42")
+    annotationProcessor("org.projectlombok:lombok:1.18.42")
 
-	testImplementation("org.springframework.boot:spring-boot-starter-data-jpa-test")
-	testImplementation("org.springframework.boot:spring-boot-starter-flyway-test")
-	testImplementation("org.springframework.boot:spring-boot-starter-security-oauth2-resource-server-test")
-	testImplementation("org.springframework.boot:spring-boot-starter-security-test")
-	testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
-	testImplementation("org.springframework.boot:spring-boot-starter-test")
-	testImplementation("org.springframework.security:spring-security-test")
-	testImplementation("org.springframework.boot:spring-boot-starter-json")
-	testImplementation("org.springframework.boot:spring-boot-starter-actuator-test")
+    testImplementation("org.springframework.boot:spring-boot-starter-data-jpa-test")
+    testImplementation("org.springframework.boot:spring-boot-starter-flyway-test")
+    testImplementation("org.springframework.boot:spring-boot-starter-security-oauth2-resource-server-test")
+    testImplementation("org.springframework.boot:spring-boot-starter-security-test")
+    testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
+    testImplementation("org.springframework.boot:spring-boot-starter-test")
+    testImplementation("org.springframework.security:spring-security-test")
+    testImplementation("org.springframework.boot:spring-boot-starter-json")
+    testImplementation("org.springframework.boot:spring-boot-starter-actuator-test")
     runtimeOnly("com.h2database:h2")
 
     testCompileOnly("org.projectlombok:lombok")
-	testRuntimeOnly("org.junit.platform:junit-platform-launcher")
-	testAnnotationProcessor("org.projectlombok:lombok")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+    testAnnotationProcessor("org.projectlombok:lombok")
 }
 
 dependencyLocking {
-	lockAllConfigurations()
+    lockAllConfigurations()
 }
 
 
 // Required for SpEL parameter-name resolution (#featureKey, #request, etc.)
 tasks.withType<JavaCompile>().configureEach {
-	options.compilerArgs.add("-parameters")
-	options.compilerArgs.add("-proc:full")
+    options.compilerArgs.add("-parameters")
+    options.compilerArgs.add("-proc:full")
 //    options.compilerArgs.addAll(
 //        listOf("-Xlint:deprecation", "-Xlint:unchecked")
 //    )
 }
 
 tasks.withType<Test> {
-	useJUnitPlatform()
+    useJUnitPlatform()
 }
 
 // The existing test suite is a regular JVM suite. Native test AOT generates
 // repository sources that are not needed for production nativeCompile and
 // currently conflicts with Spring Data validation annotations in this project.
 listOf("processTestAot", "compileAotTestJava", "processAotTestResources", "aotTestClasses").forEach { taskName ->
-	tasks.named(taskName) {
-		enabled = false
-	}
+    tasks.named(taskName) {
+        enabled = false
+    }
 }
 
 graalvmNative {
-	binaries {
-		named("main") {
-			imageName.set("school-mgt-system")
-		}
-	}
+    binaries {
+        named("main") {
+            imageName.set("school-mgt-system")
+
+            // Give the native-image builder JVM more heap than GraalVM's default.
+            // GraalVM auto-detects heap as 75% of PHYSICAL RAM (not RAM+swap), so on
+            // GitHub's 8 GB ARM runner the builder JVM caps at ~6.27 GB and OOMs
+            // during Spring Boot's reachability analysis. -Xmx10g lifts that cap;
+            // combined with the 8 GB swap provisioned in CI, peak RSS (~12 GB) fits.
+            jvmArgs.add("-Xmx10g")
+            jvmArgs.add("-Xss4m")
+
+            // Fail loudly if native compilation can't complete rather than silently
+            // falling back to a JVM-based image. The deployment uses the native
+            // binary only; a fallback would be misrepresented as native.
+            buildArgs.add("--no-fallback")
+        }
+    }
 }
 
 //dependencyCheck {
@@ -157,7 +170,7 @@ dependencyCheck {
         directory = file("$rootDir/.gradle/dependency-check-data").path
     }
 
-	autoUpdate = true
+    autoUpdate = true
 
     suppressionFile = file("security/dependency-check-suppressions.xml").takeIf { it.exists() }?.path
 
@@ -176,15 +189,15 @@ dependencyCheck {
 
 
 tasks.named<JavaExec>("processAot") {
-	systemProperty("spring.profiles.active", "prod,migrate")
+    systemProperty("spring.profiles.active", "prod,migrate")
 }
 
 tasks.named<BootRun>("bootRun") {
-	systemProperty(
-		"spring.profiles.active",
-		System.getProperty("spring.profiles.active")
-			?: System.getenv("SPRING_PROFILES_ACTIVE")
-			?: "dev"
-	)
-	systemProperties(System.getProperties().mapKeys { it.key.toString() })
+    systemProperty(
+        "spring.profiles.active",
+        System.getProperty("spring.profiles.active")
+            ?: System.getenv("SPRING_PROFILES_ACTIVE")
+            ?: "dev"
+    )
+    systemProperties(System.getProperties().mapKeys { it.key.toString() })
 }

@@ -60,11 +60,15 @@ jobs:
           free -h
           sudo swapon --show || true
 
-          # 8 GB swap file on top of the runner's ~8 GB RAM
-          sudo fallocate -l 8G /swapfile || sudo dd if=/dev/zero of=/swapfile bs=1M count=8192
-          sudo chmod 600 /swapfile
-          sudo mkswap /swapfile
-          sudo swapon /swapfile
+          # GitHub's ARM runner already provides /swapfile (~3 GB), held open
+          # by the kernel. Use a different filename to avoid "Text file busy".
+          if ! sudo swapon --show | grep -q '/swapfile-extra'; then
+            sudo fallocate -l 8G /swapfile-extra || \
+              sudo dd if=/dev/zero of=/swapfile-extra bs=1M count=8192
+            sudo chmod 600 /swapfile-extra
+            sudo mkswap /swapfile-extra
+            sudo swapon /swapfile-extra
+          fi
 
           echo "=== Memory after swap ==="
           free -h
