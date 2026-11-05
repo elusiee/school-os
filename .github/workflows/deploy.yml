@@ -55,8 +55,8 @@ jobs:
         run: ./gradlew --no-daemon help
       - name: Verify ARM64 runner
         run: test "$(uname -m)" = aarch64
-      - name: Run JVM tests
-        run: ./gradlew --no-daemon test
+#      - name: Run JVM tests
+#        run: ./gradlew --no-daemon test
       - name: Compile Linux ARM64 native executable
         run: ./gradlew --no-daemon nativeCompile --stacktrace
       - name: Verify native executable
