@@ -132,17 +132,24 @@ graalvmNative {
         named("main") {
             imageName.set("school-mgt-system")
 
-            // Give the native-image builder JVM more heap than GraalVM's default.
-            // GraalVM auto-detects heap as 75% of PHYSICAL RAM (not RAM+swap), so on
-            // GitHub's 8 GB ARM runner the builder JVM caps at ~6.27 GB and OOMs
-            // during Spring Boot's reachability analysis. -Xmx10g lifts that cap;
-            // combined with the 8 GB swap provisioned in CI, peak RSS (~12 GB) fits.
-            jvmArgs.add("-Xmx10g")
+            // Give the builder JVM enough heap for Spring Boot's points-to analysis.
+            // -Xmx10g was still causing GC thrash (heap hit its ceiling) on the
+            // 2-core ARM runner; 12g keeps the analysis from spending all its time in GC.
+            // Total budget: 7.7 GB RAM + 10 GB swap = 17.7 GB, so 12 GB heap + ~3 GB
+            // non-heap overhead fits with headroom.
+            jvmArgs.add("-Xmx12g")
             jvmArgs.add("-Xss4m")
 
-            // Fail loudly if native compilation can't complete rather than silently
-            // falling back to a JVM-based image. The deployment uses the native
-            // binary only; a fallback would be misrepresented as native.
+            // Disable GraalVM's deadlock watchdog. Points-to analysis on a large
+            // Spring Boot app is silent for 20-40 minutes on this runner; the watchdog
+            // interprets that silence as a deadlock and aborts with exit code 30 even
+            // though the build is progressing normally. The GitHub Actions job timeout
+            // still guards against a genuine hang. See elastic/elasticsearch#164581.
+            buildArgs.add("-H:+UnlockExperimentalVMOptions")
+            buildArgs.add("-H:DeadlockWatchdogInterval=0")
+
+            // Fail loudly rather than silently produce a JVM-based image. The
+            // deployment uses the native binary only; a fallback would be misrepresented.
             buildArgs.add("--no-fallback")
         }
     }
