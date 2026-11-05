@@ -243,6 +243,7 @@ jobs:
       DB_MIGRATION_PASSWORD: postgres
       SCHOOL_DB_URL: jdbc:postgresql://127.0.0.1:5432/school_db
       ADMIN_DB_URL: jdbc:postgresql://127.0.0.1:5432/school_admin_db
+      JWT_SECRET_KEY: development-default-not-a-real-secret-override-via-env-var-it-can-be-anything-we-so-desire
     services:
       postgres:
         # Aligned with docker-compose.yml / container-scan image tag.
