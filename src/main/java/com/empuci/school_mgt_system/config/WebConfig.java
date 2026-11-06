@@ -29,12 +29,19 @@ public class WebConfig implements WebMvcConfigurer {
         WebConfig.apiVersion = version;
     }
 
+    // 1. Inject the configured origins as an array
+    @Value("${app.cors.allowed-origins}")
+    private String[] allowedOrigins;
+
     @PostConstruct
     public void verifyActiveGatewayOnBoot() {
         log.info("========== WEB CONFIG CHECK ==========");
         log.info("The actual api version loaded by the JVM is: [{}]", apiVersion);
+        // Use Arrays.toString() to safely print the array contents
+        log.info("The actual allowed origins loaded by the JVM is: {}", java.util.Arrays.toString(allowedOrigins));
         log.info("================================================");
     }
+
 
     private final TenantInterceptor tenantInterceptor;
     private final BranchInterceptor branchInterceptor;
@@ -128,7 +135,7 @@ public class WebConfig implements WebMvcConfigurer {
     @Override
     public void addCorsMappings(CorsRegistry registry) {
         registry.addMapping("/**") // Apply to every endpoint across the application
-                .allowedOriginPatterns("*") // Whitelist your Next.js local development node server
+                .allowedOriginPatterns(allowedOrigins) // Whitelist your Next.js local development node server
                 .allowedMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
                 .allowedHeaders("*") // Accept all incoming custom context headers like X-Active-Branch
                 .exposedHeaders("Authorization", "X-Active-Branch", "X-Idempotency-Key") // Expose headers back to Axios

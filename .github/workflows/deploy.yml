@@ -269,7 +269,13 @@ jobs:
           ssh_opts=(-o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/known_hosts")
           ssh_cmd() { SSHPASS="$STAGING_SSH_PASSWORD" sshpass -e ssh "${ssh_opts[@]}" deploy@empuci-staging.duckdns.org "$@"; }
           scp_cmd() { SSHPASS="$STAGING_SSH_PASSWORD" sshpass -e scp "${ssh_opts[@]}" "$@"; }
-          ssh_cmd "umask 022 && mkdir -p '$APP_DIR/postgres-init' '$APP_DIR/monitoring/grafana/provisioning' '$APP_DIR/monitoring/grafana/dashboards'"
+
+          # /opt is root-owned; APP_DIR may also still be root-owned from an admin
+          # provisioning run. Create the required directories with sudo, then hand
+          # ownership to deploy so the scp/chmod calls below work without sudo.
+          ssh_cmd "sudo mkdir -p '$APP_DIR/postgres-init' '$APP_DIR/monitoring/grafana/provisioning' '$APP_DIR/monitoring/grafana/dashboards'"
+          ssh_cmd "sudo chown -R deploy:deploy '$APP_DIR'"
+
           scp_cmd deploy/oci/docker-compose.yml deploy/oci/deploy.sh deploy/oci/rollback.sh \
             deploy/oci/prepare-host.sh deploy/oci/backup-postgres.sh deploy@empuci-staging.duckdns.org:"$APP_DIR/"
           scp_cmd deploy/oci/postgres-init/* deploy@empuci-staging.duckdns.org:"$APP_DIR/postgres-init/"
