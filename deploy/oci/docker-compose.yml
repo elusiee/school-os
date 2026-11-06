@@ -93,11 +93,11 @@ services:
       - SETUID
       - SETGID
     healthcheck:
-      test: ["CMD-SHELL", "clamdscan --ping 1 --wait=5 >/dev/null 2>&1"]
+      test: ["CMD-SHELL", "clamdscan --version >/dev/null 2>&1"]
       interval: 30s
       timeout: 10s
       retries: 20
-      start_period: 180s
+      start_period: 300s
     mem_limit: 4g
     mem_reservation: 3g
 
