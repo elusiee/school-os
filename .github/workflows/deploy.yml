@@ -76,8 +76,6 @@ jobs:
           free -h
           sudo swapon --show || true
 
-          # GitHub's ARM runner already provides /swapfile (~3 GB), held open
-          # by the kernel. Use a different filename to avoid "Text file busy".
           if ! sudo swapon --show | grep -q '/swapfile-extra'; then
             sudo fallocate -l 8G /swapfile-extra || \
               sudo dd if=/dev/zero of=/swapfile-extra bs=1M count=8192
@@ -270,7 +268,7 @@ jobs:
           ssh_opts=(-o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/known_hosts")
           ssh_cmd() { SSHPASS="$STAGING_SSH_PASSWORD" sshpass -e ssh "${ssh_opts[@]}" deploy@empuci-staging.duckdns.org "$@"; }
           scp_cmd() { SSHPASS="$STAGING_SSH_PASSWORD" sshpass -e scp "${ssh_opts[@]}" "$@"; }
-          ssh_cmd "mkdir -p '$APP_DIR/postgres-init' '$APP_DIR/monitoring/grafana/provisioning' '$APP_DIR/monitoring/grafana/dashboards'"
+          ssh_cmd "umask 022 && mkdir -p '$APP_DIR/postgres-init' '$APP_DIR/monitoring/grafana/provisioning' '$APP_DIR/monitoring/grafana/dashboards'"
           scp_cmd deploy/oci/docker-compose.yml deploy/oci/deploy.sh deploy/oci/rollback.sh \
             deploy/oci/prepare-host.sh deploy/oci/backup-postgres.sh deploy@empuci-staging.duckdns.org:"$APP_DIR/"
           scp_cmd deploy/oci/postgres-init/* deploy@empuci-staging.duckdns.org:"$APP_DIR/postgres-init/"
@@ -278,6 +276,53 @@ jobs:
           scp_cmd -r docker/grafana/provisioning/* deploy@empuci-staging.duckdns.org:"$APP_DIR/monitoring/grafana/provisioning/"
           scp_cmd -r docker/grafana/dashboards/* deploy@empuci-staging.duckdns.org:"$APP_DIR/monitoring/grafana/dashboards/"
           ssh_cmd "chmod 700 '$APP_DIR/deploy.sh' '$APP_DIR/rollback.sh' '$APP_DIR/prepare-host.sh' '$APP_DIR/backup-postgres.sh'"
+      - name: Fix bind-mount permissions on staging host
+        env:
+          STAGING_SSH_PASSWORD: ${{ secrets.STAGING_SSH_PASSWORD }}
+        run: |
+          set -Eeuo pipefail
+          test -n "$STAGING_SSH_PASSWORD"
+          ssh_opts=(-o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/known_hosts")
+          ssh_cmd() { SSHPASS="$STAGING_SSH_PASSWORD" sshpass -e ssh "${ssh_opts[@]}" deploy@empuci-staging.duckdns.org "$@"; }
+
+          # deploy has passwordless sudo (via /etc/sudoers.d/90-deploy).
+          # Container UIDs baked into the official images:
+          #   postgres  70        (alpine) -- needs read on /docker-entrypoint-initdb.d
+          #   grafana   472                -- needs read on /etc/grafana/provisioning + /var/lib/grafana/dashboards
+          #   clamav    101:102   (debian) -- needs rw on /var/lib/clamav + /run/clamav
+          # Adjust the ClamAV path list below if your docker-compose.yml mounts from a different source.
+          ssh_cmd "APP_DIR='$APP_DIR' bash -s" <<'REMOTE'
+          set -Eeuo pipefail
+
+          # 1. Postgres init scripts (initdb runs as UID 70 and must be able to read+traverse).
+          if [ -d "$APP_DIR/postgres-init" ]; then
+            sudo chmod -R a+rX "$APP_DIR/postgres-init"
+          fi
+
+          # 2. Grafana provisioning + dashboards (container runs as UID 472).
+          for d in "$APP_DIR/monitoring/grafana/provisioning" "$APP_DIR/monitoring/grafana/dashboards"; do
+            if [ -d "$d" ]; then
+              sudo chmod -R a+rX "$d"
+            fi
+          done
+
+          # 3. ClamAV bind mounts (container runs as UID 101 / GID 102).
+          for d in \
+            "$APP_DIR/clamav" \
+            "$APP_DIR/clamav-db" \
+            "$APP_DIR/clamav-data" \
+            "$APP_DIR/clamav-run" \
+            "$APP_DIR/clamav-logs" \
+            "$APP_DIR/clamav-database"; do
+            if [ -d "$d" ]; then
+              sudo chown -R 101:102 "$d"
+              sudo chmod -R u+rwX,g+rwX "$d"
+            fi
+          done
+
+          # 4. Silence the Redis overcommit warning (non-fatal, but noisy).
+          sudo sysctl -w vm.overcommit_memory=1 >/dev/null || true
+          REMOTE
       - name: Log in to GHCR on staging
         env:
           STAGING_SSH_PASSWORD: ${{ secrets.STAGING_SSH_PASSWORD }}

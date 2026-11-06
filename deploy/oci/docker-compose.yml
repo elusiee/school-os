@@ -80,8 +80,18 @@ services:
       - school-mgt-network
     security_opt:
       - no-new-privileges:true
+    # The clamav-debian entrypoint runs as root to fix ownership of
+    # /run/clamav and /var/lib/clamav, then drops to UID 101 (clamav).
+    # That requires CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID.
+    # Dropping ALL breaks the entrypoint with EPERM on chown.
     cap_drop:
       - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETUID
+      - SETGID
     healthcheck:
       test: ["CMD-SHELL", "clamdscan --ping 1 --wait=5 >/dev/null 2>&1"]
       interval: 30s
