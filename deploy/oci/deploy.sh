@@ -1,6 +1,13 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
+docker network inspect school-mgt-network >/dev/null 2>&1 \
+  || docker network create school-mgt-network
+for v in school-mgt-database-data school-mgt-backend-data school-mgt-redis-data \
+         school-mgt-clamav-data school-mgt-prometheus-data school-mgt-grafana-data; do
+  docker volume create "$v" >/dev/null
+done
+
 APP_DIR="${APP_DIR:-/opt/school-mgt-system}"
 COMPOSE_FILE="$APP_DIR/docker-compose.yml"
 DEPLOY_ENV="$APP_DIR/.env.deploy"
