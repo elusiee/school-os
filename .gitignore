@@ -93,6 +93,7 @@ test-results/
 # Internal notes and documentation
 notes/
 docs/
+extras/
 
 # Build outputs
 **/build/
