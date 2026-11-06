@@ -55,15 +55,38 @@ rollback() {
 }
 trap rollback ERR
 
+# Per-service health budget, in 2-second polls.
+#
+# ClamAV on a fresh volume downloads ~250 MB of signature databases and
+# then test-loads them (peak RSS ~2.5 GB) before clamd starts. That takes
+# 8-12 minutes on first run. The other services come up in tens of seconds.
+# 900 polls = 30 minutes for ClamAV, 90-180 polls for the rest, so a slow
+# first-run ClamAV no longer aborts the deploy while still bounding the
+# wait so a genuinely broken service doesn't hang forever.
+declare -A SERVICE_HEALTH_POLLS=(
+  [school-mgt-database]=90          # 3 min
+  [school-mgt-redis]=90             # 3 min
+  [school-mgt-clamav]=900           # 30 min (first-run DB download + test)
+  [school-mgt-prometheus]=90        # 3 min
+  [school-mgt-node-exporter]=90     # 3 min
+  [school-mgt-grafana]=180          # 6 min
+)
+
 IMAGE_REF="$IMAGE_REF" compose up -d postgres redis clamav prometheus node-exporter grafana
 for service in school-mgt-database school-mgt-redis school-mgt-clamav school-mgt-prometheus school-mgt-node-exporter school-mgt-grafana; do
-  for attempt in $(seq 1 120); do
+  max_polls="${SERVICE_HEALTH_POLLS[$service]:-120}"
+  health=""
+  for attempt in $(seq 1 "$max_polls"); do
     health="$(docker inspect --format '{{.State.Health.Status}}' "$service" 2>/dev/null || true)"
     [[ "$health" == "healthy" ]] && break
     [[ "$health" == "unhealthy" ]] && { echo "$service is unhealthy" >&2; exit 1; }
     sleep 2
   done
-  [[ "$health" == "healthy" ]] || { echo "$service did not become healthy" >&2; exit 1; }
+  if [[ "$health" != "healthy" ]]; then
+    echo "$service did not become healthy after $((max_polls * 2))s" >&2
+    docker logs --tail=80 "$service" >&2 || true
+    exit 1
+  fi
 done
 
 IMAGE_REF="$IMAGE_REF" compose pull migrate backend
@@ -72,7 +95,9 @@ printf '%s\n' "$IMAGE_REF" > "$MIGRATION_FILE.tmp"
 mv -f "$MIGRATION_FILE.tmp" "$MIGRATION_FILE"
 IMAGE_REF="$IMAGE_REF" compose up -d --no-deps backend
 
-for attempt in $(seq 1 60); do
+# Backend is a native image: 90 polls x 2s = 3 min floor, ~10 min ceiling
+# (if curl itself times out each attempt). Plenty for cold start.
+for attempt in $(seq 1 90); do
   if curl --fail --silent --show-error --max-time 5 "$HEALTH_URL" >/dev/null; then
     running_image="$(docker inspect --format '{{.Config.Image}}' school-mgt-backend)"
     [[ "$running_image" == "$IMAGE_REF" ]] || {
@@ -93,4 +118,5 @@ for attempt in $(seq 1 60); do
 done
 
 echo "Backend did not become healthy at $HEALTH_URL" >&2
+docker logs --tail=100 school-mgt-backend >&2 || true
 exit 1
