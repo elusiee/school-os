@@ -132,24 +132,32 @@ graalvmNative {
         named("main") {
             imageName.set("school-mgt-system")
 
-            // Give the builder JVM enough heap for Spring Boot's points-to analysis.
-            // -Xmx10g was still causing GC thrash (heap hit its ceiling) on the
-            // 2-core ARM runner; 12g keeps the analysis from spending all its time in GC.
-            // Total budget: 7.7 GB RAM + 10 GB swap = 17.7 GB, so 12 GB heap + ~3 GB
-            // non-heap overhead fits with headroom.
+            // Builder JVM heap. Your reasoning is sound: 12g fits within the
+            // 7.7 GB RAM + 10 GB swap budget on the ARM runner.
             jvmArgs.add("-Xmx12g")
             jvmArgs.add("-Xss4m")
 
-            // Disable GraalVM's deadlock watchdog. Points-to analysis on a large
-            // Spring Boot app is silent for 20-40 minutes on this runner; the watchdog
-            // interprets that silence as a deadlock and aborts with exit code 30 even
-            // though the build is progressing normally. The GitHub Actions job timeout
-            // still guards against a genuine hang. See elastic/elasticsearch#164581.
+            // Deadlock watchdog workaround — keep as-is.
             buildArgs.add("-H:+UnlockExperimentalVMOptions")
             buildArgs.add("-H:DeadlockWatchdogInterval=0")
 
-            // Fail loudly rather than silently produce a JVM-based image. The
-            // deployment uses the native binary only; a fallback would be misrepresented.
+            // --- GC tuning for build-time thrashing -------------------------
+            // Switch from the default "adaptive" policy (very aggressive,
+            // keeps footprint low but GCs constantly on memory-constrained
+            // runners) to "space/time" (lazier, fewer collections, better
+            // throughput during analysis). See GraalVM Serial GC policy docs.
+            buildArgs.add(
+                "-H:InitialCollectionPolicy=" +
+                        "com.oracle.svm.core.genscavenge.CollectionPolicy\$BySpaceAndTime"
+            )
+
+            // Tell the builder to use only the 2 cores available on the
+            // runner rather than oversubscribing with more threads than
+            // physical cores. Prevents context-switch overhead during
+            // the points-to analysis.
+            buildArgs.add("-H:NumberOfThreads=2")
+
+            // Fail loudly rather than silently produce a JVM-based image.
             buildArgs.add("--no-fallback")
         }
     }

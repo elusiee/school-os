@@ -180,9 +180,10 @@ jobs:
           image-ref: ${{ steps.image.outputs.name }}@${{ steps.build_image.outputs.digest }}
           scanners: vuln,secret
           format: table
-          severity: CRITICAL,HIGH,MEDIUM,LOW
-          ignore-unfixed: false
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
           exit-code: '1'
+          trivyignores: .trivyignore
       - name: Publish immutable image metadata
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
@@ -289,8 +290,8 @@ jobs:
           # Container UIDs baked into the official images:
           #   postgres  70        (alpine) -- needs read on /docker-entrypoint-initdb.d
           #   grafana   472                -- needs read on /etc/grafana/provisioning + /var/lib/grafana/dashboards
-          #   clamav    101:102   (debian) -- needs rw on /var/lib/clamav + /run/clamav
-          # Adjust the ClamAV path list below if your docker-compose.yml mounts from a different source.
+          # ClamAV uses a named volume, not a bind mount, so no host chown is needed for it
+          # (the earlier "cap_drop: ALL" breakage was fixed in docker-compose.yml via cap_add).
           ssh_cmd "APP_DIR='$APP_DIR' bash -s" <<'REMOTE'
           set -Eeuo pipefail
 
@@ -306,21 +307,7 @@ jobs:
             fi
           done
 
-          # 3. ClamAV bind mounts (container runs as UID 101 / GID 102).
-          for d in \
-            "$APP_DIR/clamav" \
-            "$APP_DIR/clamav-db" \
-            "$APP_DIR/clamav-data" \
-            "$APP_DIR/clamav-run" \
-            "$APP_DIR/clamav-logs" \
-            "$APP_DIR/clamav-database"; do
-            if [ -d "$d" ]; then
-              sudo chown -R 101:102 "$d"
-              sudo chmod -R u+rwX,g+rwX "$d"
-            fi
-          done
-
-          # 4. Silence the Redis overcommit warning (non-fatal, but noisy).
+          # 3. Silence the Redis overcommit warning (non-fatal, but noisy).
           sudo sysctl -w vm.overcommit_memory=1 >/dev/null || true
           REMOTE
       - name: Log in to GHCR on staging

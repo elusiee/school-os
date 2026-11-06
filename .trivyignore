@@ -104,3 +104,16 @@ CVE-2026-97031
 
 # ClamAV Debian image - CVE-2026-109518
 CVE-2026-109518
+
+# ============================================================================
+# ghcr.io/elusiee/school-mgt-system — distroless base (libssl3)
+# ============================================================================
+# The pinned gcr.io/distroless/base-debian12:nonroot digest still carries
+# libssl3 3.0.20-1~deb12u2. Fixed upstream in 3.0.22-1~deb12u2; requires a
+# newer distroless release. The backend native binary links only
+# `dl, pthread, rt, z` (confirmed in the GraalVM native-image build output),
+# uses Java's JSSE for TLS, and never calls OpenSSL — CVE-2026-84782 is not
+# reachable in this deployment. Remove this entry when a distroless digest
+# containing libssl3 >= 3.0.22 is published.
+# Review date: 2026-12-04
+CVE-2026-84782   # libssl3 HIGH — DTLS handshake retransmission info leak
