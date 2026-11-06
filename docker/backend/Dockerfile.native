@@ -1,4 +1,28 @@
+# ---------- libz provider ------------------------------------------------------
+# distroless/base-debian12 ships glibc, libssl, ca-certs and tzdata, but NOT
+# zlib. The GraalVM native binary links against libz (native-image log:
+# "4 native libraries: dl, pthread, rt, z"), so without libz.so.1 the container
+# fails at exec with:
+#     /app/school-mgt-system: error while loading shared libraries:
+#     libz.so.1: cannot open shared object file
+# Copy the shared library from a plain Debian image into the same multiarch
+# path Debian uses, which is already in ld.so's default search path — no
+# ldconfig, no RPATH changes required.
+#
+# Note: the /usr/lib/aarch64-linux-gnu/ path is arm64-specific. If you ever
+# build for amd64 too (linux/amd64), this becomes /usr/lib/x86_64-linux-gnu/.
+FROM debian:12-slim AS libz
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends zlib1g \
+ && rm -rf /var/lib/apt/lists/*
+
+# ---------- runtime ------------------------------------------------------------
 FROM gcr.io/distroless/base-debian12:nonroot
+
+# Bring in libz.so.1 and its real file (libz.so.1.x.y).
+# The glob matches both the symlink and its target; Docker preserves symlinks
+# on COPY --from, so the link stays valid.
+COPY --from=libz /usr/lib/aarch64-linux-gnu/libz.so.1* /usr/lib/aarch64-linux-gnu/
 
 WORKDIR /app
 COPY --chown=nonroot:nonroot build/native/nativeCompile/school-mgt-system /app/school-mgt-system
@@ -8,5 +32,11 @@ EXPOSE 8080
 EXPOSE 9090
 ENTRYPOINT ["/app/school-mgt-system"]
 
-HEALTHCHECK --interval=30s --timeout=3s --start-period=60s --retries=3 \
-  CMD wget -qO- http://localhost:9090/actuator/health || exit 1
+# No HEALTHCHECK: distroless has no shell, no wget, no curl — the previous
+# `CMD wget ...` could never succeed, so the container always reported
+# "unhealthy" while the app was running fine. Backend health is verified
+# externally by deploy.sh via `curl http://127.0.0.1:9090/actuator/health`
+# from the host, and by the workflow's verify step. If you want a Docker-level
+# health status later, either exec a tiny static healthcheck binary copied
+# into the image, or switch the base to distroless/base-debian12:debug during
+# staging (it includes busybox).
