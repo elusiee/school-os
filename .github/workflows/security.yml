@@ -285,12 +285,7 @@ jobs:
         run: |
           bash ./gradlew --no-daemon bootRun \
             --args='--spring.main.web-application-type=none --debug' \
-            --stacktrace \
-            -x processAot \
-            -x compileAotJava \
-            -x processTestAot \
-            -x compileAotTestJava \
-            -x processAotTestResources
+            --stacktrace
 
       - name: JVM security and regression tests
         run: bash ./gradlew --no-daemon test
