@@ -26,7 +26,7 @@ env:
 jobs:
   validate-staging-run:
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04
+    runs-on: self-hosted
     steps:
       - name: Verify successful staging workflow run
         id: run
@@ -67,7 +67,7 @@ jobs:
 
   production:
     needs: validate-staging-run
-    runs-on: ubuntu-24.04
+    runs-on: self-hosted
     environment: production
     env:
       APP_DIR: ${{ vars.OCI_APP_DIR || '/opt/school-mgt-system' }}
@@ -76,6 +76,11 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
+
+      # Lightweight cleanup just to clear out old artifacts from previous runs
+      - name: Clean up runner workspace
+        run: |
+          rm -rf image-metadata bundle || true
 
       - name: Download staging image metadata
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0

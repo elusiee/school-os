@@ -49,7 +49,7 @@ jobs:
       !cancelled() &&
       !inputs.skip_build &&
       needs.pre-deployment-security.result == 'success'
-    runs-on: ubuntu-24.04-arm
+    runs-on: self-hosted
     permissions:
       contents: read
       packages: write
@@ -58,6 +58,19 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
+
+      - name: Clean up runner disk space
+        run: |
+          echo "Disk space before cleanup:"
+          df -h /
+          # Remove all stopped containers, unused networks, dangling images, and unused build cache
+          docker system prune -af
+          docker buildx prune -af || true
+          # Clean out runner temp directories
+          rm -rf ~/actions-runner/_work/*/_temp/* || true
+          echo "Disk space after cleanup:"
+          df -h /
+
       - name: Validate Gradle wrapper
         uses: gradle/actions/wrapper-validation@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
       - name: Set up JDK 25 (Temurin)
@@ -66,10 +79,10 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: gradle
-#      - name: Validate Gradle configuration
-#        run: ./gradlew --no-daemon help
-#      - name: Build JVM Executable
-#        run: ./gradlew --no-daemon bootJar --stacktrace
+      #      - name: Validate Gradle configuration
+      #        run: ./gradlew --no-daemon help
+      #      - name: Build JVM Executable
+      #        run: ./gradlew --no-daemon bootJar --stacktrace
       - name: Normalize image reference
         id: image
         run: echo "name=ghcr.io/$(echo "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
@@ -198,7 +211,7 @@ jobs:
         needs.build.result == 'success' ||
         inputs.skip_build == true
       )
-    runs-on: ubuntu-24.04
+    runs-on: self-hosted
     environment: staging
     env:
       APP_DIR: ${{ vars.OCI_APP_DIR || '/opt/school-mgt-system' }}
@@ -377,7 +390,7 @@ jobs:
       always() &&
       !cancelled() &&
       needs.deploy-staging.result == 'success'
-    runs-on: ubuntu-24.04
+    runs-on: self-hosted
     environment: staging
     steps:
       - name: Authenticate against staging

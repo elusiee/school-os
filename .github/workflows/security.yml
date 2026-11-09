@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   repository-validation:
-    runs-on: ubuntu-24.04
+    runs-on: self-hosted
     steps:
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
         with:
@@ -49,7 +49,7 @@ jobs:
 
   secret-scan:
     needs: repository-validation
-    runs-on: ubuntu-24.04
+    runs-on: self-hosted
     steps:
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
         with:
@@ -59,7 +59,8 @@ jobs:
         run: |
           version=8.28.0
           mkdir -p "$RUNNER_TEMP/bin"
-          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${version}/gitleaks_${version}_linux_x64.tar.gz" \
+          # FIXED: changed linux_x64 to linux_arm64
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${version}/gitleaks_${version}_linux_arm64.tar.gz" \
             | tar -xz -C "$RUNNER_TEMP/bin" gitleaks
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
 
@@ -75,12 +76,17 @@ jobs:
 
   sast:
     needs: repository-validation
-    runs-on: ubuntu-24.04
+    runs-on: self-hosted
     permissions:
       actions: read
       contents: read
     steps:
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
+
+      - name: Clean up runner disk space
+        run: |
+          docker system prune -af
+          rm -rf ~/actions-runner/_work/*/_temp/* || true
 
       - name: Initialize CodeQL
         uses: github/codeql-action/init@1fc58d04a4d4374f921bdac573c3811c240f9c26 # v4
@@ -137,7 +143,7 @@ jobs:
 
   dependency-scan:
     needs: repository-validation
-    runs-on: ubuntu-24.04
+    runs-on: self-hosted
     steps:
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
 
@@ -195,7 +201,7 @@ jobs:
 
   osv-scan:
     needs: repository-validation
-    runs-on: ubuntu-24.04
+    runs-on: self-hosted
     steps:
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
 
@@ -235,7 +241,7 @@ jobs:
 
   tests:
     needs: repository-validation
-    runs-on: ubuntu-24.04-arm
+    runs-on: self-hosted
     env:
       DB_USERNAME: postgres
       DB_PASSWORD: postgres
@@ -262,6 +268,11 @@ jobs:
           --health-start-period 20s
     steps:
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
+
+      - name: Clean up runner disk space
+        run: |
+          docker system prune -af
+          rm -rf ~/actions-runner/_work/*/_temp/* || true
 
       - uses: actions/setup-java@f2beeb24e141e01a676f977032f5a29d81c9e27e # v5.1.0
         with:
@@ -292,7 +303,7 @@ jobs:
 
   infrastructure-scan:
     needs: repository-validation
-    runs-on: ubuntu-24.04
+    runs-on: self-hosted
     permissions:
       contents: read
     steps:
@@ -372,9 +383,14 @@ jobs:
 
   container-scan:
     needs: repository-validation
-    runs-on: ubuntu-24.04
+    runs-on: self-hosted
     steps:
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
+
+      - name: Clean up runner disk space
+        run: |
+          docker system prune -af
+          rm -rf ~/actions-runner/_work/*/_temp/* || true
 
       # Tags MUST match docker-compose.yml exactly.
       # If you bump an image in compose, bump it here too.
@@ -498,7 +514,7 @@ jobs:
       - tests
       - infrastructure-scan
       - container-scan
-    runs-on: ubuntu-24.04
+    runs-on: self-hosted
     steps:
       - name: Mandatory security jobs completed
         run: echo "All mandatory pre-build security gates completed successfully."
