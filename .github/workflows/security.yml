@@ -383,7 +383,7 @@ jobs:
           docker pull postgres:18-alpine
           docker pull redis:7.4-alpine
           docker pull clamav/clamav-debian:stable
-          docker pull prom/prometheus:v3.15.1
+          docker pull prom/prometheus:v3.16.0
           docker pull grafana/grafana:13.3.0
           docker pull prom/node-exporter:v1.12.1
 
@@ -402,7 +402,7 @@ jobs:
             postgres:18-alpine \
             redis:7.4-alpine \
             clamav/clamav-debian:stable \
-            prom/prometheus:v3.15.1 \
+            prom/prometheus:v3.16.0 \
             grafana/grafana:13.3.0 \
             prom/node-exporter:v1.12.1; do
 
@@ -446,7 +446,7 @@ jobs:
             postgres:18-alpine \
             redis:7.4-alpine \
             clamav/clamav-debian:stable \
-            prom/prometheus:v3.15.1 \
+            prom/prometheus:v3.16.0 \
             grafana/grafana:13.3.0 \
             prom/node-exporter:v1.12.1; do
 

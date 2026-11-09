@@ -117,3 +117,12 @@ CVE-2026-109518
 # containing libssl3 >= 3.0.22 is published.
 # Review date: 2026-12-04
 CVE-2026-84782   # libssl3 HIGH — DTLS handshake retransmission info leak
+
+# CVE-2026-78661 (HIGH) — golang.org/x/net/html DoS via crafted HTML input.
+# Fix is in golang.org/x/net 0.62.0.
+# Prometheus v3.16.0 ships the fix and is NOT covered by this ignore.
+# These two images have NOT yet been rebuilt with x/net 0.62.0:
+#   - grafana/grafana:13.3.0     (installed 0.58.0-0.61.0; no newer tag exists)
+#   - prom/node-exporter:v1.12.1 (installed 0.57.0;      no newer tag exists)
+# Remove each line independently once its image publishes a rebuilt tag.
+CVE-2026-78661 exp:2026-12-31

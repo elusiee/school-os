@@ -147,7 +147,7 @@ services:
     mem_reservation: ${APP_MEMORY_RESERVATION:-384m}
 
   prometheus:
-    image: prom/prometheus:v3.15.1
+    image: prom/prometheus:v3.16.0
     container_name: school-mgt-prometheus
     restart: unless-stopped
     command:
