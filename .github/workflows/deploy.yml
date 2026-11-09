@@ -402,6 +402,14 @@ jobs:
           STAGING_SCHOOL_SLUG: ${{ secrets.STAGING_SCHOOL_SLUG }}
         run: |
           set -Eeuo pipefail
+          # Normalize whitespace/quotes that routinely creep in from copy-paste.
+          # The exact-value check below remains the security boundary.
+          trim() { printf '%s' "$1" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' \
+                                     -e 's/^"//' -e 's/"$//' -e "s/^'//" -e "s/'$//"; }
+          STAGING_URL="$(trim "$STAGING_URL")"
+          STAGING_USERNAME="$(trim "$STAGING_USERNAME")"
+          STAGING_PASSWORD="$(trim "$STAGING_PASSWORD")"
+          STAGING_SCHOOL_SLUG="$(trim "$STAGING_SCHOOL_SLUG")"
           test -n "$STAGING_URL" && test -n "$STAGING_USERNAME" && test -n "$STAGING_PASSWORD" && test -n "$STAGING_SCHOOL_SLUG"
           if [[ "$STAGING_URL" != "https://empuci-staging.duckdns.org" && "$STAGING_URL" != "https://empuci-staging.duckdns.org/" ]]; then
             echo "::error::STAGING_URL must be exactly https://empuci-staging.duckdns.org (optional trailing slash only)."
@@ -432,6 +440,11 @@ jobs:
           STAGING_ACCESS_TOKEN: ${{ steps.staging_auth.outputs.access_token }}
         run: |
           set -Eeuo pipefail
+          # Same normalization as above — the URL and slug checks below stay intact.
+          trim() { printf '%s' "$1" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' \
+                                     -e 's/^"//' -e 's/"$//' -e "s/^'//" -e "s/'$//"; }
+          STAGING_URL="$(trim "$STAGING_URL")"
+          STAGING_SCHOOL_SLUG="$(trim "$STAGING_SCHOOL_SLUG")"
           if [[ "$STAGING_URL" != "https://empuci-staging.duckdns.org" && "$STAGING_URL" != "https://empuci-staging.duckdns.org/" ]]; then
             echo "::error::Unexpected STAGING_URL origin."
             exit 1
