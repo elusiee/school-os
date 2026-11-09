@@ -90,14 +90,24 @@ for service in school-mgt-database school-mgt-redis school-mgt-clamav school-mgt
 done
 
 IMAGE_REF="$IMAGE_REF" compose pull migrate backend
-#IMAGE_REF="$IMAGE_REF" compose run --rm --no-deps migrate
-#printf '%s\n' "$IMAGE_REF" > "$MIGRATION_FILE.tmp"
-#mv -f "$MIGRATION_FILE.tmp" "$MIGRATION_FILE"
+
+# Run Flyway migrations using the dedicated migration role (school_migrator,
+# which owns the public schema). The backend container is not allowed to run
+# Flyway: it connects as school_runtime, which has USAGE but not CREATE on
+# public, so it can only do DML, not schema changes.
+echo "Running database migrations (profile: migrate)..." >&2
+if ! IMAGE_REF="$IMAGE_REF" compose run --rm --no-deps migrate; then
+  echo "Migration failed; aborting before backend restart" >&2
+  exit 1
+fi
+printf '%s\n' "$IMAGE_REF" > "$MIGRATION_FILE.tmp"
+mv -f "$MIGRATION_FILE.tmp" "$MIGRATION_FILE"
+
 docker run --rm -v school-mgt-backend-data:/data alpine:3 \
   chown -R 65532:65532 /data >/dev/null 2>&1 || true
 IMAGE_REF="$IMAGE_REF" compose up -d --no-deps backend
 
-# Backend is a native image: 90 polls x 2s = 3 min floor, ~10 min ceiling
+# Backend is a JVM container: 90 polls x 2s = 3 min floor, ~10 min ceiling
 # (if curl itself times out each attempt). Plenty for cold start.
 for attempt in $(seq 1 90); do
   if curl --fail --silent --show-error --max-time 5 "$HEALTH_URL" >/dev/null; then

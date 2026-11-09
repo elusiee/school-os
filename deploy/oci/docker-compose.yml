@@ -28,8 +28,10 @@ services:
 
   migrate:
     image: ${IMAGE_REF:?IMAGE_REF must be set}
+    profiles: [migrate]
     env_file:
       - .env.migration
+      - .env.database
     environment:
       SPRING_PROFILES_ACTIVE: migrate
     depends_on:
@@ -80,10 +82,6 @@ services:
       - school-mgt-network
     security_opt:
       - no-new-privileges:true
-    # The clamav-debian entrypoint runs as root to fix ownership of
-    # /run/clamav and /var/lib/clamav, then drops to UID 101 (clamav).
-    # That requires CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID.
-    # Dropping ALL breaks the entrypoint with EPERM on chown.
     cap_drop:
       - ALL
     cap_add:
@@ -109,6 +107,7 @@ services:
     stop_grace_period: 40s
     env_file:
       - .env.runtime
+      - .env.database
     environment:
       SPRING_PROFILES_ACTIVE: prod
       SERVER_SHUTDOWN: graceful
