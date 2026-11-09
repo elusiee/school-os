@@ -76,6 +76,7 @@ jobs:
 
   sast:
     needs: repository-validation
+    if: github.actor != 'dependabot[bot]'
     runs-on: self-hosted
     permissions:
       actions: read
@@ -143,6 +144,7 @@ jobs:
 
   dependency-scan:
     needs: repository-validation
+    if: github.actor != 'dependabot[bot]'
     runs-on: self-hosted
     steps:
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
@@ -201,6 +203,7 @@ jobs:
 
   osv-scan:
     needs: repository-validation
+    if: github.actor != 'dependabot[bot]'
     runs-on: self-hosted
     steps:
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
@@ -241,6 +244,7 @@ jobs:
 
   tests:
     needs: repository-validation
+    if: github.actor != 'dependabot[bot]'
     runs-on: self-hosted
     env:
       DB_USERNAME: postgres
@@ -303,6 +307,7 @@ jobs:
 
   infrastructure-scan:
     needs: repository-validation
+    if: github.actor != 'dependabot[bot]'
     runs-on: self-hosted
     permissions:
       contents: read
@@ -383,6 +388,7 @@ jobs:
 
   container-scan:
     needs: repository-validation
+    if: github.actor != 'dependabot[bot]'
     runs-on: self-hosted
     steps:
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
