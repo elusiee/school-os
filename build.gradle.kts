@@ -7,7 +7,7 @@ plugins {
     id("org.springframework.boot") version "4.1.1"
     id("io.spring.dependency-management") version "1.1.7"
     id("org.owasp.dependencycheck") version "13.0.0"
-    id("org.cyclonedx.bom") version "2.2.0"
+    id("org.cyclonedx.bom") version "3.5.1"
 }
 
 group = "com.empuci"
