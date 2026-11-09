@@ -30,7 +30,7 @@ extra["netty.version"] = "4.2.18.Final"
 
 dependencies {
     implementation("org.webjars.npm:dompurify:3.4.17")
-    implementation("tools.jackson.core:jackson-core:3.1.7")
+    implementation("tools.jackson.core:jackson-core:3.2.4")
     implementation("tools.jackson.core:jackson-databind:3.1.7")
     implementation("com.github.ben-manes.caffeine:caffeine")
     implementation("org.springframework.boot:spring-boot-starter-data-jpa")
