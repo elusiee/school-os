@@ -116,3 +116,13 @@ SECURITY-*.md
 /compiler-warnings.txt
 /Backend_Patch_Pack.md
 *.hprof
+
+.agents/
+.agignore
+GEMINI.md
+aula-web-08/
+aula-admin-fe/
+credentials/
+
+school_db_data.sql
+school_admin_db_data.sql

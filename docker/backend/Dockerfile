@@ -13,13 +13,25 @@ RUN set -eux; \
 
 FROM eclipse-temurin:25-jre
 WORKDIR /app
-RUN useradd --system --uid 10001 --create-home appuser \
+
+# UID 65532 matches the volume's current ownership.
+# If you prefer 10001, change this AND re-chown the volume on the host.
+RUN useradd --system --uid 65532 --create-home appuser \
     && mkdir -p /app/storage \
     && chown -R appuser:appuser /app
-COPY --from=build --chown=appuser:appuser /workspace/app.jar /app/app.jar
-USER appuser
-EXPOSE 8080
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75.0", "-XX:+ExitOnOutOfMemoryError", "-jar", "/app/app.jar"]
 
-HEALTHCHECK --interval=30s --timeout=3s --start-period=60s --retries=3 \
-  CMD wget -qO- http://localhost:9090/actuator/health || exit 1
+COPY --from=build --chown=appuser:appuser /workspace/app.jar /app/app.jar
+
+USER appuser
+
+EXPOSE 8080
+EXPOSE 9090
+
+ENTRYPOINT ["java", \
+    "-XX:MaxRAMPercentage=75.0", \
+    "-XX:+ExitOnOutOfMemoryError", \
+    "-jar", "/app/app.jar"]
+
+# No HEALTHCHECK: eclipse-temurin:25-jre doesn't ship wget/curl.
+# deploy.sh gates deployment via `curl http://127.0.0.1:9090/actuator/health`
+# from the host, which is the source of truth.

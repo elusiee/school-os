@@ -48,7 +48,7 @@ jobs:
       always() &&
       !cancelled() &&
       !inputs.skip_build &&
-      (needs.pre-deployment-security.result == 'success' || github.event_name == 'push')
+      needs.pre-deployment-security.result == 'success'
     runs-on: ubuntu-24.04-arm
     permissions:
       contents: read
@@ -60,39 +60,16 @@ jobs:
         uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
       - name: Validate Gradle wrapper
         uses: gradle/actions/wrapper-validation@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
-      - name: Set up GraalVM JDK 25
-        uses: graalvm/setup-graalvm@f70bc8032f90a104502824a54bcb94b6f01715bc # v1
+      - name: Set up JDK 25 (Temurin)
+        uses: actions/setup-java@v4
         with:
+          distribution: temurin
           java-version: '25'
-          distribution: graalvm
           cache: gradle
-      - name: Validate Gradle configuration
-        run: ./gradlew --no-daemon help
-      - name: Verify ARM64 runner
-        run: test "$(uname -m)" = aarch64
-      - name: Add swap space for native-image build
-        run: |
-          echo "=== Memory before swap ==="
-          free -h
-          sudo swapon --show || true
-
-          if ! sudo swapon --show | grep -q '/swapfile-extra'; then
-            sudo fallocate -l 8G /swapfile-extra || \
-              sudo dd if=/dev/zero of=/swapfile-extra bs=1M count=8192
-            sudo chmod 600 /swapfile-extra
-            sudo mkswap /swapfile-extra
-            sudo swapon /swapfile-extra
-          fi
-
-          echo "=== Memory after swap ==="
-          free -h
-          sudo swapon --show
-      - name: Compile Linux ARM64 native executable
-        run: ./gradlew --no-daemon nativeCompile --stacktrace
-      - name: Verify native executable
-        run: |
-          test -x build/native/nativeCompile/school-mgt-system
-          file build/native/nativeCompile/school-mgt-system
+#      - name: Validate Gradle configuration
+#        run: ./gradlew --no-daemon help
+#      - name: Build JVM Executable
+#        run: ./gradlew --no-daemon bootJar --stacktrace
       - name: Normalize image reference
         id: image
         run: echo "name=ghcr.io/$(echo "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
@@ -113,7 +90,7 @@ jobs:
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
-          file: docker/backend/Dockerfile.native
+          file: docker/backend/Dockerfile
           platforms: linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
@@ -219,7 +196,7 @@ jobs:
       !cancelled() &&
       (
         needs.build.result == 'success' ||
-        (inputs.skip_build == true && inputs.image_ref != '')
+        inputs.skip_build == true
       )
     runs-on: ubuntu-24.04
     environment: staging
@@ -242,6 +219,10 @@ jobs:
             SOURCE="build job output"
           else
             echo "::error::No image reference available. Either run the full workflow (build job) or provide image_ref via workflow_dispatch."
+            exit 1
+          fi
+          if [[ ! "$IMAGE_REF" =~ ^ghcr\.io/.+@sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::IMAGE_REF '$IMAGE_REF' does not match ghcr.io/<repo>@sha256:<64-hex>."
             exit 1
           fi
           echo "IMAGE_REF=$IMAGE_REF" >> "$GITHUB_ENV"
@@ -270,9 +251,6 @@ jobs:
           ssh_cmd() { SSHPASS="$STAGING_SSH_PASSWORD" sshpass -e ssh "${ssh_opts[@]}" deploy@empuci-staging.duckdns.org "$@"; }
           scp_cmd() { SSHPASS="$STAGING_SSH_PASSWORD" sshpass -e scp "${ssh_opts[@]}" "$@"; }
 
-          # /opt is root-owned; APP_DIR may also still be root-owned from an admin
-          # provisioning run. Create the required directories with sudo, then hand
-          # ownership to deploy so the scp/chmod calls below work without sudo.
           ssh_cmd "sudo mkdir -p '$APP_DIR/postgres-init' '$APP_DIR/monitoring/grafana/provisioning' '$APP_DIR/monitoring/grafana/dashboards'"
           ssh_cmd "sudo chown -R deploy:deploy '$APP_DIR'"
 
@@ -292,28 +270,19 @@ jobs:
           ssh_opts=(-o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/known_hosts")
           ssh_cmd() { SSHPASS="$STAGING_SSH_PASSWORD" sshpass -e ssh "${ssh_opts[@]}" deploy@empuci-staging.duckdns.org "$@"; }
 
-          # deploy has passwordless sudo (via /etc/sudoers.d/90-deploy).
-          # Container UIDs baked into the official images:
-          #   postgres  70        (alpine) -- needs read on /docker-entrypoint-initdb.d
-          #   grafana   472                -- needs read on /etc/grafana/provisioning + /var/lib/grafana/dashboards
-          # ClamAV uses a named volume, not a bind mount, so no host chown is needed for it
-          # (the earlier "cap_drop: ALL" breakage was fixed in docker-compose.yml via cap_add).
           ssh_cmd "APP_DIR='$APP_DIR' bash -s" <<'REMOTE'
           set -Eeuo pipefail
 
-          # 1. Postgres init scripts (initdb runs as UID 70 and must be able to read+traverse).
           if [ -d "$APP_DIR/postgres-init" ]; then
             sudo chmod -R a+rX "$APP_DIR/postgres-init"
           fi
 
-          # 2. Grafana provisioning + dashboards (container runs as UID 472).
           for d in "$APP_DIR/monitoring/grafana/provisioning" "$APP_DIR/monitoring/grafana/dashboards"; do
             if [ -d "$d" ]; then
               sudo chmod -R a+rX "$d"
             fi
           done
 
-          # 3. Silence the Redis overcommit warning (non-fatal, but noisy).
           sudo sysctl -w vm.overcommit_memory=1 >/dev/null || true
           REMOTE
       - name: Log in to GHCR on staging
@@ -382,8 +351,6 @@ jobs:
             exit 1
           }
 
-          # Give the stack 30 more seconds to settle in case deploy.sh's --wait
-          # timeout was tight and services just need a bit more time.
           echo "Waiting 30s for the stack to settle..."
           sleep 30
 

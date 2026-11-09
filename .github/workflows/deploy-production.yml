@@ -64,6 +64,7 @@ jobs:
               core.setFailed('The selected run is not a successful main-branch staging release.');
               return;
             }
+
   production:
     needs: validate-staging-run
     runs-on: ubuntu-24.04
@@ -74,6 +75,8 @@ jobs:
       actions: read
       contents: read
     steps:
+      - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
+
       - name: Download staging image metadata
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
@@ -81,18 +84,22 @@ jobs:
           path: image-metadata
           github-token: ${{ github.token }}
           run-id: ${{ inputs.staging_run_id }}
+
       - name: Download staging deployment bundle
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: immutable-deployment-bundle
+          path: bundle
           github-token: ${{ github.token }}
           run-id: ${{ inputs.staging_run_id }}
+
       - name: Validate immutable image reference
         run: |
           set -Eeuo pipefail
           IMAGE_REF="$(cat image-metadata/image-ref.txt)"
           [[ "$IMAGE_REF" =~ ^ghcr\.io/.+@sha256:[0-9a-f]{64}$ ]]
           printf 'IMAGE_REF=%s\n' "$IMAGE_REF" >> "$GITHUB_ENV"
+
       - name: Configure production SSH host key
         env:
           PRODUCTION_KNOWN_HOSTS: ${{ secrets.PRODUCTION_KNOWN_HOSTS }}
@@ -102,27 +109,37 @@ jobs:
           chmod 700 "$HOME/.ssh"
           printf '%s\n' "$PRODUCTION_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
           chmod 600 "$HOME/.ssh/known_hosts"
+
       - name: Install production SSH key
         env:
           PRODUCTION_SSH_KEY: ${{ secrets.PRODUCTION_SSH_KEY }}
         run: |
+          set -Eeuo pipefail
           test -n "$PRODUCTION_SSH_KEY"
           install -m 600 /dev/null "$HOME/.ssh/production_key"
           printf '%s\n' "$PRODUCTION_SSH_KEY" > "$HOME/.ssh/production_key"
+
       - name: Upload deployment bundle to production
         run: |
           set -Eeuo pipefail
           ssh_opts=(-i "$HOME/.ssh/production_key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/known_hosts")
-          ssh_cmd() { ssh "${ssh_opts[@]}" empuci@empuci.duckdns.org "$@"; }
+          ssh_cmd() { ssh "${ssh_opts[@]}" deploy@empuci.duckdns.org "$@"; }
           scp_cmd() { scp "${ssh_opts[@]}" "$@"; }
-          ssh_cmd "mkdir -p '$APP_DIR/postgres-init' '$APP_DIR/monitoring/grafana/provisioning' '$APP_DIR/monitoring/grafana/dashboards'"
-          scp_cmd deploy/oci/docker-compose.yml deploy/oci/deploy.sh deploy/oci/rollback.sh \
-            deploy/oci/prepare-host.sh deploy/oci/backup-postgres.sh empuci@empuci.duckdns.org:"$APP_DIR/"
-          scp_cmd deploy/oci/postgres-init/* empuci@empuci.duckdns.org:"$APP_DIR/postgres-init/"
-          scp_cmd docker/prometheus/prometheus.yml empuci@empuci.duckdns.org:"$APP_DIR/monitoring/prometheus.yml"
-          scp_cmd -r docker/grafana/provisioning/* empuci@empuci.duckdns.org:"$APP_DIR/monitoring/grafana/provisioning/"
-          scp_cmd -r docker/grafana/dashboards/* empuci@empuci.duckdns.org:"$APP_DIR/monitoring/grafana/dashboards/"
+
+          ssh_cmd "umask 022 && mkdir -p '$APP_DIR/postgres-init' '$APP_DIR/monitoring/grafana/provisioning' '$APP_DIR/monitoring/grafana/dashboards'"
+
+          scp_cmd bundle/deploy/oci/docker-compose.yml \
+            bundle/deploy/oci/deploy.sh \
+            bundle/deploy/oci/rollback.sh \
+            bundle/deploy/oci/prepare-host.sh \
+            bundle/deploy/oci/backup-postgres.sh \
+            deploy@empuci.duckdns.org:"$APP_DIR/"
+          scp_cmd bundle/deploy/oci/postgres-init/* deploy@empuci.duckdns.org:"$APP_DIR/postgres-init/"
+          scp_cmd bundle/docker/prometheus/prometheus.yml deploy@empuci.duckdns.org:"$APP_DIR/monitoring/prometheus.yml"
+          scp_cmd -r bundle/docker/grafana/provisioning/* deploy@empuci.duckdns.org:"$APP_DIR/monitoring/grafana/provisioning/"
+          scp_cmd -r bundle/docker/grafana/dashboards/* deploy@empuci.duckdns.org:"$APP_DIR/monitoring/grafana/dashboards/"
           ssh_cmd "chmod 700 '$APP_DIR/deploy.sh' '$APP_DIR/rollback.sh' '$APP_DIR/prepare-host.sh' '$APP_DIR/backup-postgres.sh'"
+
       - name: Log in to GHCR on production
         env:
           GHCR_DEPLOY_TOKEN: ${{ secrets.GHCR_DEPLOY_TOKEN }}
@@ -130,19 +147,50 @@ jobs:
           set -Eeuo pipefail
           test -n "$GHCR_DEPLOY_TOKEN"
           ssh_opts=(-i "$HOME/.ssh/production_key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/known_hosts")
-          printf '%s' "$GHCR_DEPLOY_TOKEN" | ssh "${ssh_opts[@]}" empuci@empuci.duckdns.org \
+          printf '%s' "$GHCR_DEPLOY_TOKEN" | ssh "${ssh_opts[@]}" deploy@empuci.duckdns.org \
             "docker login ghcr.io --username '$GITHUB_REPOSITORY_OWNER' --password-stdin"
+
       - name: Deploy exact staging-tested image to production
         run: |
           set -Eeuo pipefail
+          test -n "$IMAGE_REF"
           ssh_opts=(-i "$HOME/.ssh/production_key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/known_hosts")
-          ssh "${ssh_opts[@]}" empuci@empuci.duckdns.org \
-            "IMAGE_REF='$IMAGE_REF' APP_DIR='$APP_DIR' '$APP_DIR/deploy.sh'"
+          ssh_cmd() { ssh "${ssh_opts[@]}" deploy@empuci.duckdns.org "$@"; }
+
+          dump_logs() {
+            echo "::group::docker compose ps"
+            ssh_cmd "cd '$APP_DIR' && IMAGE_REF='$IMAGE_REF' docker compose --env-file .env.deploy --env-file .env.database --env-file .env.runtime --env-file .env.monitoring -f docker-compose.yml ps" || true
+            echo "::endgroup::"
+            for service in school-mgt-database school-mgt-redis school-mgt-clamav \
+                          school-mgt-prometheus school-mgt-grafana school-mgt-node-exporter \
+                          school-mgt-migrate school-mgt-backend; do
+              echo "::group::docker logs $service (last 100)"
+              ssh_cmd "docker logs --tail=100 '$service' 2>&1" || true
+              echo "::endgroup::"
+            done
+          }
+
+          if ! ssh_cmd "IMAGE_REF='$IMAGE_REF' APP_DIR='$APP_DIR' '$APP_DIR/deploy.sh'"; then
+            echo "::error::deploy.sh failed on the production server"
+            dump_logs
+            exit 1
+          fi
+
       - name: Verify production deployment
         run: |
           set -Eeuo pipefail
+          test -n "$IMAGE_REF"
           ssh_opts=(-i "$HOME/.ssh/production_key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/known_hosts")
-          ssh "${ssh_opts[@]}" empuci@empuci.duckdns.org \
-            "docker inspect --format '{{.Config.Image}}' school-mgt-backend | grep -Fxq '$IMAGE_REF'"
-          ssh "${ssh_opts[@]}" empuci@empuci.duckdns.org \
-            "curl --fail --silent --show-error http://127.0.0.1:9090/actuator/health | grep -q 'UP'"
+          ssh_cmd() { ssh "${ssh_opts[@]}" deploy@empuci.duckdns.org "$@"; }
+
+          deployed_image=$(ssh_cmd "docker inspect --format '{{.Config.Image}}' school-mgt-backend 2>/dev/null || echo missing")
+          [ "$deployed_image" = "$IMAGE_REF" ] || {
+            echo "::error::backend running '$deployed_image', expected '$IMAGE_REF'"
+            exit 1
+          }
+
+          ssh_cmd "curl --fail --silent --show-error http://127.0.0.1:9090/actuator/health | grep -q 'UP'" || {
+            echo "::error::backend /actuator/health did not return UP"
+            ssh_cmd "docker logs --tail=100 school-mgt-backend 2>&1" || true
+            exit 1
+          }

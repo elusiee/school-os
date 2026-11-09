@@ -90,9 +90,11 @@ for service in school-mgt-database school-mgt-redis school-mgt-clamav school-mgt
 done
 
 IMAGE_REF="$IMAGE_REF" compose pull migrate backend
-IMAGE_REF="$IMAGE_REF" compose run --rm --no-deps migrate
-printf '%s\n' "$IMAGE_REF" > "$MIGRATION_FILE.tmp"
-mv -f "$MIGRATION_FILE.tmp" "$MIGRATION_FILE"
+#IMAGE_REF="$IMAGE_REF" compose run --rm --no-deps migrate
+#printf '%s\n' "$IMAGE_REF" > "$MIGRATION_FILE.tmp"
+#mv -f "$MIGRATION_FILE.tmp" "$MIGRATION_FILE"
+docker run --rm -v school-mgt-backend-data:/data alpine:3 \
+  chown -R 65532:65532 /data >/dev/null 2>&1 || true
 IMAGE_REF="$IMAGE_REF" compose up -d --no-deps backend
 
 # Backend is a native image: 90 polls x 2s = 3 min floor, ~10 min ceiling
