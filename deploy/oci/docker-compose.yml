@@ -28,7 +28,6 @@ services:
 
   migrate:
     image: ${IMAGE_REF:?IMAGE_REF must be set}
-    profiles: [migrate]
     env_file:
       - .env.migration
       - .env.database
