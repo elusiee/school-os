@@ -80,6 +80,12 @@ dependencies {
     testAnnotationProcessor("org.projectlombok:lombok")
 }
 
+configurations.all {
+    resolutionStrategy {
+        force("org.json:json:20260719")
+    }
+}
+
 dependencyLocking {
     lockAllConfigurations()
 }
