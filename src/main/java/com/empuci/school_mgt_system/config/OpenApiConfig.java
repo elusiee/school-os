@@ -158,4 +158,30 @@ public class OpenApiConfig {
                 .addOpenApiCustomizer(stripSchoolSlugCustomizer())
                 .build();
     }
+
+    // -----------------------------------------------------------------
+    // ZAP Scanner group (Hardcoded slug specifically for automated tools)
+    // -----------------------------------------------------------------
+    @Bean
+    public GroupedOpenApi zapApi() {
+        return GroupedOpenApi.builder()
+                .group("zap-scan")
+                .displayName("ZAP Security Scan API")
+                .pathsToMatch("/**") // Matches everything, including platform and tenant endpoints
+                .addOpenApiCustomizer(openApi -> {
+                    openApi.setInfo(new Info()
+                            .title("ZAP Scan Target API")
+                            .version("1.0.0"));
+
+                    // Force the base URL to compile with your chosen test slug directly
+                    openApi.setServers(List.of(
+                            new Server()
+                                    .url(publicBaseUrl + "/greenfield-academy")
+                                    .description("Active Security Testing Target Server")
+                    ));
+                })
+                .addOpenApiCustomizer(stripSchoolSlugCustomizer()) // Cleans the /{schoolSlug} out of paths
+                .build();
+    }
+
 }
