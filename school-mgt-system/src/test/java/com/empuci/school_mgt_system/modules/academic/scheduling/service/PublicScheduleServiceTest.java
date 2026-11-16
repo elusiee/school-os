@@ -207,10 +207,10 @@ class PublicScheduleServiceTest {
                 .venue(venue).status(AssessmentSessionStatus.SCHEDULED).build();
         ClassSection section = ClassSection.builder().id(UUID.randomUUID()).branch(branch)
                 .organization(organization).name("A").build();
-        session.setClassSections(new java.util.ArrayList<>(List.of(
+        session.setClassSections(new java.util.LinkedHashSet<>(List.of(
                 AssessmentSessionClass.builder().id(UUID.randomUUID()).session(session)
                         .classSection(section).build())));
-        session.setInvigilators(new java.util.ArrayList<>(List.of(
+        session.setInvigilators(new java.util.LinkedHashSet<>(List.of(
                 AssessmentInvigilator.builder().id(UUID.randomUUID()).session(session)
                         .user(invigilator).invigilatorRole(InvigilatorRole.INVIGILATOR).build())));
         return session;

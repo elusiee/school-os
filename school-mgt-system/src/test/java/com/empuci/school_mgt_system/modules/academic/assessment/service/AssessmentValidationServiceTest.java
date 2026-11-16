@@ -31,6 +31,7 @@ import org.junit.jupiter.api.Test;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.UUID;
 
@@ -181,7 +182,7 @@ class AssessmentValidationServiceTest {
                 .version(version).subject(subject).assessmentDate(date)
                 .startTime(LocalTime.parse(start)).endTime(LocalTime.parse(end))
                 .venue(room).build();
-        session.setClassSections(new ArrayList<>(List.of(
+        session.setClassSections(new LinkedHashSet<>(List.of(
                 AssessmentSessionClass.builder().id(UUID.randomUUID()).session(session)
                         .classSection(section).build())));
         return session;

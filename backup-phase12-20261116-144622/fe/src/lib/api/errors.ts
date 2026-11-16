@@ -1,0 +1,90 @@
+import axios from 'axios'
+
+export type ApiErrorKind =
+  | 'validation'
+  | 'unauthorized'
+  | 'forbidden'
+  | 'not_found'
+  | 'conflict'
+  | 'server'
+  | 'network'
+  | 'cancelled'
+  | 'unknown'
+
+/** The one error type the UI ever sees. */
+export class ApiError extends Error {
+  readonly status: number | null
+  readonly kind: ApiErrorKind
+  readonly fieldErrors: Record<string, string>
+
+  constructor(init: { message: string; status?: number | null; kind: ApiErrorKind; fieldErrors?: Record<string, string> }) {
+    super(init.message)
+    this.name = 'ApiError'
+    this.status = init.status ?? null
+    this.kind = init.kind
+    this.fieldErrors = init.fieldErrors ?? {}
+  }
+}
+
+const FRIENDLY: Record<ApiErrorKind, string> = {
+  validation: 'Some of the information is missing or not valid. Check the highlighted fields.',
+  unauthorized: 'Your session has ended. Please sign in again.',
+  forbidden: "You don't have permission to do this in the current branch.",
+  not_found: "We couldn't find what you were looking for.",
+  conflict: 'This conflicts with existing data. Refresh and try again.',
+  server: 'Something went wrong on our side. Please try again in a moment.',
+  network: "We couldn't reach the server. Check your connection and try again.",
+  cancelled: 'The request was cancelled.',
+  unknown: 'Something unexpected happened.',
+}
+
+function kindFromStatus(status: number | null): ApiErrorKind {
+  if (status === null) return 'network'
+  if (status === 400 || status === 422) return 'validation'
+  if (status === 401) return 'unauthorized'
+  if (status === 403) return 'forbidden'
+  if (status === 404) return 'not_found'
+  if (status === 409) return 'conflict'
+  if (status >= 500) return 'server'
+  return 'unknown'
+}
+
+// The contract declares no error body, so read the common shapes defensively.
+function readBody(data: unknown): { message?: string; fieldErrors: Record<string, string> } {
+  const fieldErrors: Record<string, string> = {}
+  if (typeof data === 'string') return { message: data.trim().length < 200 ? data.trim() || undefined : undefined, fieldErrors }
+  if (!data || typeof data !== 'object') return { fieldErrors }
+  const body = data as Record<string, unknown>
+  const raw = body.errors ?? body.fieldErrors ?? body.violations
+  if (Array.isArray(raw)) {
+    for (const item of raw) {
+      if (item && typeof item === 'object') {
+        const it = item as Record<string, unknown>
+        const field = String(it.field ?? it.name ?? it.path ?? '')
+        const msg = String(it.message ?? it.defaultMessage ?? it.error ?? '')
+        if (field && msg) fieldErrors[field] = msg
+      }
+    }
+  } else if (raw && typeof raw === 'object') {
+    for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+      fieldErrors[k] = Array.isArray(v) ? String(v[0]) : String(v)
+    }
+  }
+  // Backend shape: { timestamp, status, error, message }. `error` is just the HTTP reason phrase, so it is ignored.
+  const candidate = body.message ?? body.detail ?? body.title
+  return { message: typeof candidate === 'string' && candidate ? candidate : undefined, fieldErrors }
+}
+
+export function normalizeError(err: unknown): ApiError {
+  if (err instanceof ApiError) return err
+  if (axios.isCancel(err)) return new ApiError({ message: FRIENDLY.cancelled, kind: 'cancelled' })
+  if (axios.isAxiosError(err)) {
+    const status = err.response?.status ?? null
+    const kind = kindFromStatus(status)
+    const { message, fieldErrors } = readBody(err.response?.data)
+    // Server text is shown for 4xx (it is meant for people); 5xx and network use friendly copy.
+    const useServerText = message && status !== null && status < 500 && kind !== 'unauthorized' && kind !== 'forbidden'
+    return new ApiError({ message: useServerText ? message : FRIENDLY[kind], status, kind, fieldErrors })
+  }
+  return new ApiError({ message: FRIENDLY.unknown, kind: 'unknown' })
+}

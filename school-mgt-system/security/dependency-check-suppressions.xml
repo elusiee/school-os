@@ -5,15 +5,35 @@
         xsi:schemaLocation="https://jeremylong.github.io/DependencyCheck/dependency-suppression.1.4.xsd
                         https://dependency-check.github.io/DependencyCheck/dependency-suppression.1.4.xsd">
 
-<!--    <suppress>-->
-<!--        <notes><![CDATA[-->
-<!--            Suppressing false positive JavaScript alerts inside the Java WebJar container.-->
-<!--            These suppressions require individual verification.-->
-<!--        ]]></notes>-->
-<!--        <packageUrl regex="true">^pkg:javascript/DOMPurify@.*$</packageUrl>-->
-<!--        <cve>CVE-2026-116803</cve>-->
-<!--        <cve>CVE-2026-116804</cve>-->
-<!--        <cve>CVE-2026-65898</cve>-->
-<!--    </suppress>-->
+    <!--
+      DOMPurify 3.4.13 is bundled inside swagger-ui-5.32.14.jar (WebJar).
+      It is a browser-only library that executes only when /swagger-ui.html is opened.
+
+      Production runs with SPRINGDOC_ENABLED=false (see application.yml), which disables
+      both /v3/api-docs and /swagger-ui.html. The vulnerable bundle is never served to
+      clients, so these CVEs are not reachable.
+
+      Scoping:
+        - packageUrl regex pins to exactly 3.4.13. If DOMPurify 3.4.17+ is ever added
+          as a real dependency, findings for that version will NOT be hidden.
+        - Only these five CVEs are suppressed. A new CVE against 3.4.13 will fire.
+
+      Fixed upstream in DOMPurify 3.4.17. Re-check swagger-ui releases; upgrade the
+      swagger-ui jar when a version bundling DOMPurify >= 3.4.17 is available, then
+      delete this suppression block.
+
+      Reviewed 2026-11-16.
+    -->
+    <suppress>
+        <notes><![CDATA[
+            DOMPurify bundled inside swagger-ui WebJar; Swagger UI disabled in prod via SPRINGDOC_ENABLED=false. Not reachable.
+        ]]></notes>
+        <packageUrl regex="true">^pkg:javascript/DOMPurify@3\.4\.13$</packageUrl>
+        <cve>CVE-2026-116802</cve>
+        <cve>CVE-2026-116803</cve>
+        <cve>CVE-2026-116804</cve>
+        <cve>CVE-2026-109344</cve>
+        <cve>CVE-2026-109345</cve>
+    </suppress>
 
 </suppressions>

@@ -1,0 +1,164 @@
+import { createRootRoute, createRoute, createRouter, Navigate, Outlet } from '@tanstack/react-router'
+import type { ComponentType } from 'react'
+import { ALL_ITEMS } from './navigation'
+import { WorkspaceProvider } from './workspace'
+import { AppShell } from '@/components/layout/app-shell'
+import { NotFoundPage } from '@/components/layout/forbidden'
+import { AuthGate } from '@/features/auth/auth-gate'
+import { BrandProvider } from '@/features/settings/brand-context'
+import { LoginPage } from '@/features/auth/login-page'
+import { SchoolPicker } from '@/features/auth/school-picker'
+import { RegisterPage } from '@/features/auth/register-page'
+import { ForgotPasswordPage, ResetPasswordPage } from '@/features/auth/recovery-pages'
+import { DashboardPage } from '@/features/dashboard/dashboard-page'
+import { PlannedPage, RouteGuard } from '@/features/planned-page'
+import { AttendancePage } from '@/features/attendance/attendance-page'
+import { GradingPage } from '@/features/grading/grading-page'
+import { FeesPage } from '@/features/finance/fees-page'
+import { BillsPage } from '@/features/finance/bills-page'
+import { PaymentsPage } from '@/features/finance/payments-page'
+import { FinancialReportsPage } from '@/features/finance/reports-page'
+import { NewsPage } from '@/features/communication/news-page'
+import { BroadcastsPage } from '@/features/communication/broadcasts-page'
+import { MessagesPage } from '@/features/communication/messages-page'
+import { NotificationsPage } from '@/features/notifications/notifications-page'
+import { StudentsPage } from '@/features/students/students-page'
+import { StudentDetailPage } from '@/features/students/student-detail-page'
+import { ReportCardsPage } from '@/features/report-cards/report-cards-page'
+import { OrganizationPage } from '@/features/settings/organization-page'
+import { BranchesPage } from '@/features/settings/branches-page'
+import { UsersPage } from '@/features/access/users-page'
+import { UserDetailPage } from '@/features/access/user-detail-page'
+import { RolesPage } from '@/features/access/roles-page'
+import { StaffPage } from '@/features/staff/staff-page'
+import { ParentsPage } from '@/features/parents/parents-page'
+import { SessionsPage } from '@/features/academics/sessions-page'
+import { ClassesPage } from '@/features/academics/classes-page'
+import { SubjectsPage } from '@/features/academics/subjects-page'
+import { CalendarPage } from '@/features/academics/calendar-page'
+import { LegalPage } from '@/features/legal/legal-page'
+import { SupportPage } from '@/features/support/support-page'
+import { LibraryPage } from '@/features/library/library-page'
+import { ReportsPage } from '@/features/reports/reports-page'
+import { AuditPage } from '@/features/audit/audit-page'
+import { FilesPage } from '@/features/files/files-page'
+import { TicketDetailPage } from '@/features/support/ticket-detail-page'
+import { LegalGate } from '@/features/legal/legal-gate'
+import { PoliciesPage, PolicyPage, PrivacyRequestPage } from '@/features/legal/public-pages'
+import { scope } from '@/lib/tenant/scope'
+import { useAuth } from '@/stores/auth'
+import { Toaster } from '@/components/ui/toaster'
+
+const root = createRootRoute({ component: () => (<><Outlet /><Toaster /></>), notFoundComponent: NotFoundPage })
+
+const indexRoute = createRoute({
+  getParentRoute: () => root,
+  path: '/',
+  component: SchoolPicker,
+})
+
+/** The school in the address is applied synchronously, before any child can send a request. */
+const schoolRoute = createRoute({
+  getParentRoute: () => root,
+  path: '$schoolSlug',
+  beforeLoad: ({ params }) => {
+    scope.setSlug(params.schoolSlug)
+    useAuth.getState().switchTenant(params.schoolSlug)
+  },
+  component: Outlet,
+})
+
+const loginRoute = createRoute({
+  getParentRoute: () => schoolRoute,
+  path: 'login',
+  validateSearch: (s: Record<string, unknown>) => ({ redirect: typeof s.redirect === 'string' ? s.redirect : undefined }),
+  component: function Login() { return <LoginPage slug={schoolRoute.useParams().schoolSlug} /> },
+})
+const forgotRoute = createRoute({ getParentRoute: () => schoolRoute, path: 'forgot-password', component: function Forgot() { return <ForgotPasswordPage slug={schoolRoute.useParams().schoolSlug} /> } })
+const resetRoute = createRoute({
+  getParentRoute: () => schoolRoute,
+  path: 'reset-password',
+  validateSearch: (s: Record<string, unknown>) => ({ token: typeof s.token === 'string' ? s.token : undefined }),
+  component: function Reset() { return <ResetPasswordPage slug={schoolRoute.useParams().schoolSlug} /> },
+})
+// Registering a school happens before the school exists, so it lives outside any school address.
+const registerRoute = createRoute({ getParentRoute: () => root, path: 'register', component: RegisterPage })
+
+// Public pages: anyone can read the terms and send a data request, signed in or not.
+const policiesRoute = createRoute({ getParentRoute: () => schoolRoute, path: 'policies', component: function P() { return <PoliciesPage slug={schoolRoute.useParams().schoolSlug} /> } })
+const policyRoute = createRoute({ getParentRoute: () => schoolRoute, path: 'policies/$docKey', component: function P() { return <PolicyPage slug={schoolRoute.useParams().schoolSlug} docKey={policyRoute.useParams().docKey} /> } })
+const privacyRoute = createRoute({ getParentRoute: () => schoolRoute, path: 'privacy-request', component: function P() { return <PrivacyRequestPage slug={schoolRoute.useParams().schoolSlug} /> } })
+// The same pages without a school, for the registration screen.
+const rootPoliciesRoute = createRoute({ getParentRoute: () => root, path: 'policies', component: () => <PoliciesPage /> })
+const rootPolicyRoute = createRoute({ getParentRoute: () => root, path: 'policies/$docKey', component: function P() { return <PolicyPage docKey={rootPolicyRoute.useParams().docKey} /> } })
+const rootPrivacyRoute = createRoute({ getParentRoute: () => root, path: 'privacy-request', component: () => <PrivacyRequestPage /> })
+
+const appRoute = createRoute({
+  getParentRoute: () => schoolRoute,
+  id: 'app',
+  component: () => (
+    <AuthGate>
+      <WorkspaceProvider>
+        <BrandProvider>
+          <AppShell />
+          <LegalGate />
+        </BrandProvider>
+      </WorkspaceProvider>
+    </AuthGate>
+  ),
+})
+const dashboardRoute = createRoute({ getParentRoute: () => appRoute, path: '/', component: DashboardPage })
+
+// Screens that are built. Everything else in the navigation opens a labelled placeholder until its phase lands.
+const BUILT: Record<string, ComponentType> = {
+  '/students': StudentsPage, '/parents': ParentsPage, '/staff': StaffPage,
+  '/academics/sessions': SessionsPage, '/academics/classes': ClassesPage, '/academics/subjects': SubjectsPage, '/calendar': CalendarPage,
+  '/report-cards': ReportCardsPage, '/attendance': AttendancePage, '/grading': GradingPage,
+  '/finance/fees': FeesPage, '/finance/bills': BillsPage, '/finance/payments': PaymentsPage, '/finance/reports': FinancialReportsPage,
+  '/communication/news': NewsPage, '/communication/broadcasts': BroadcastsPage, '/communication/messages': MessagesPage, '/notifications': NotificationsPage,
+
+  '/admin/users': UsersPage, '/admin/roles': RolesPage, '/admin/branches': BranchesPage, '/admin/organization': OrganizationPage, '/legal': LegalPage, '/support': SupportPage, '/library': LibraryPage, '/reports': ReportsPage, '/audit': AuditPage, '/files': FilesPage,
+}
+
+
+const itemRoutes = ALL_ITEMS.filter((i) => i.path !== '').map((item) => {
+  const Page = BUILT[item.path]
+  return createRoute({
+    getParentRoute: () => appRoute,
+    path: item.path.slice(1),
+    component: () => (Page ? <RouteGuard item={item}><Page /></RouteGuard> : <PlannedPage item={item} />),
+  })
+})
+const studentsItem = ALL_ITEMS.find((i) => i.path === '/students')!
+const studentDetailRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: 'students/$studentId',
+  component: () => <RouteGuard item={studentsItem}><StudentDetailPage /></RouteGuard>,
+})
+
+const usersItem = ALL_ITEMS.find((i) => i.path === '/admin/users')!
+const userDetailRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: 'admin/users/$userId',
+  component: () => <RouteGuard item={usersItem}><UserDetailPage /></RouteGuard>,
+})
+
+const supportItem = ALL_ITEMS.find((i) => i.path === '/support')!
+const ticketDetailRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: 'support/$ticketId',
+  component: () => <RouteGuard item={supportItem}><TicketDetailPage /></RouteGuard>,
+})
+
+const routeTree = root.addChildren([
+  indexRoute,
+  registerRoute, rootPoliciesRoute, rootPolicyRoute, rootPrivacyRoute,
+  schoolRoute.addChildren([loginRoute, forgotRoute, resetRoute, policiesRoute, policyRoute, privacyRoute, appRoute.addChildren([dashboardRoute, studentDetailRoute, userDetailRoute, ticketDetailRoute, ...itemRoutes])]),
+])
+
+export const router = createRouter({ routeTree, defaultPreload: 'intent', scrollRestoration: true })
+
+declare module '@tanstack/react-router' {
+  interface Register { router: typeof router }
+}
+export { Navigate }

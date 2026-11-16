@@ -188,7 +188,7 @@ jobs:
           fi
 
           bash ./gradlew --no-daemon dependencyCheckAnalyze \
-            -Pnvd.apiKey="$NVD_API_KEY" --info
+            -Pnvd.apiKey="$NVD_API_KEY"
 
       - name: Generate CycloneDX SBOM
         run: bash ./gradlew --no-daemon cyclonedxBom

@@ -37,10 +37,7 @@ import org.mockito.ArgumentCaptor;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -162,12 +159,12 @@ class AssessmentLifecycleServiceTest {
         AssessmentSession origin = AssessmentSession.builder().id(UUID.randomUUID())
                 .version(published).subject(subject).assessmentDate(LocalDate.of(2026, 11, 21))
                 .startTime(LocalTime.of(9, 0)).endTime(LocalTime.of(11, 0)).build();
-        origin.setClassSections(new ArrayList<>(List.of(AssessmentSessionClass.builder()
+        origin.setClassSections(new LinkedHashSet<>(List.of(AssessmentSessionClass.builder()
                 .id(UUID.randomUUID()).session(origin).classSection(section).build())));
-        origin.setCandidates(new ArrayList<>(List.of(AssessmentCandidate.builder()
+        origin.setCandidates(new LinkedHashSet<>(List.of(AssessmentCandidate.builder()
                 .id(UUID.randomUUID()).session(origin).studentProfile(student)
                 .source(CandidateSource.CLASS_DERIVED).included(true).build())));
-        origin.setInvigilators(new ArrayList<>(List.of(AssessmentInvigilator.builder()
+        origin.setInvigilators(new LinkedHashSet<>(List.of(AssessmentInvigilator.builder()
                 .id(UUID.randomUUID()).session(origin).user(admin)
                 .invigilatorRole(InvigilatorRole.CHIEF).build())));
 

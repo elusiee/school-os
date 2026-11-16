@@ -126,7 +126,8 @@ class TimetableLifecycleServiceTest {
         assertThat(published.getSupersededAt()).isNotNull();
         // Publication must take the pessimistic lock before checking the active version.
         verify(versionRepository).findForUpdate(draft.getId());
-        verify(versionRepository, times(2)).save(any(TimetableVersion.class));
+        verify(versionRepository).saveAndFlush(published);
+        verify(versionRepository).save(draft);
     }
 
     @Test
