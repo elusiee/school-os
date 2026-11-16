@@ -123,26 +123,85 @@ jobs:
           install -m 600 /dev/null "$HOME/.ssh/production_key"
           printf '%s\n' "$PRODUCTION_SSH_KEY" > "$HOME/.ssh/production_key"
 
+
       - name: Upload deployment bundle to production
         run: |
           set -Eeuo pipefail
-          ssh_opts=(-i "$HOME/.ssh/production_key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/known_hosts")
-          ssh_cmd() { ssh "${ssh_opts[@]}" deploy@empuci.duckdns.org "$@"; }
-          scp_cmd() { scp "${ssh_opts[@]}" "$@"; }
 
+          # Validate the downloaded artifact before making any server changes.
+          required_files=(
+            bundle/deploy/oci/docker-compose.yml
+            bundle/deploy/oci/deploy.sh
+            bundle/deploy/oci/rollback.sh
+            bundle/deploy/oci/prepare-host.sh
+            bundle/deploy/oci/backup-postgres.sh
+            bundle/deploy/oci/postgres-init/00-create-databases.sh
+            bundle/deploy/oci/postgres-init/10-provision-roles.sh
+            bundle/docker/prometheus/prometheus.yml
+            bundle/docker/grafana/provisioning/dashboards/dashboards.yml
+            bundle/docker/grafana/provisioning/datasources/prometheus.yml
+            bundle/docker/grafana/dashboards/school-management-overview.json
+          )
+
+          echo "Validating immutable deployment bundle..."
+
+          for file in "${required_files[@]}"; do
+            if [[ ! -s "$file" ]]; then
+              echo "::error::Required deployment artifact is missing or empty: $file"
+              exit 1
+            fi
+            echo "Verified: $file"
+          done
+
+          echo "All 11 deployment files verified."
+
+          ssh_opts=(
+            -i "$HOME/.ssh/production_key"
+            -o IdentitiesOnly=yes
+            -o StrictHostKeyChecking=yes
+            -o UserKnownHostsFile="$HOME/.ssh/known_hosts"
+          )
+
+          ssh_cmd() {
+            ssh "${ssh_opts[@]}" deploy@empuci.duckdns.org "$@"
+          }
+
+          scp_cmd() {
+            scp "${ssh_opts[@]}" "$@"
+          }
+
+          # Create destination directories only after local validation passes.
           ssh_cmd "umask 022 && mkdir -p '$APP_DIR/postgres-init' '$APP_DIR/monitoring/grafana/provisioning' '$APP_DIR/monitoring/grafana/dashboards'"
 
-          scp_cmd bundle/school-mgt-system/deploy/oci/docker-compose.yml \
-            bundle/school-mgt-system/deploy/oci/deploy.sh \
-            bundle/school-mgt-system/deploy/oci/rollback.sh \
-            bundle/school-mgt-system/deploy/oci/prepare-host.sh \
-            bundle/school-mgt-system/deploy/oci/backup-postgres.sh \
+          # Upload deployment scripts and Compose configuration.
+          scp_cmd \
+            bundle/deploy/oci/docker-compose.yml \
+            bundle/deploy/oci/deploy.sh \
+            bundle/deploy/oci/rollback.sh \
+            bundle/deploy/oci/prepare-host.sh \
+            bundle/deploy/oci/backup-postgres.sh \
             deploy@empuci.duckdns.org:"$APP_DIR/"
-          scp_cmd bundle/school-mgt-system/deploy/oci/postgres-init/* deploy@empuci.duckdns.org:"$APP_DIR/postgres-init/"
-          scp_cmd bundle/school-mgt-system/docker/prometheus/prometheus.yml deploy@empuci.duckdns.org:"$APP_DIR/monitoring/prometheus.yml"
-          scp_cmd -r bundle/school-mgt-system/docker/grafana/provisioning/* deploy@empuci.duckdns.org:"$APP_DIR/monitoring/grafana/provisioning/"
-          scp_cmd -r bundle/school-mgt-system/docker/grafana/dashboards/* deploy@empuci.duckdns.org:"$APP_DIR/monitoring/grafana/dashboards/"
+
+          # Upload PostgreSQL initialization scripts.
+          scp_cmd bundle/deploy/oci/postgres-init/* \
+            deploy@empuci.duckdns.org:"$APP_DIR/postgres-init/"
+
+          # Upload Prometheus configuration.
+          scp_cmd bundle/docker/prometheus/prometheus.yml \
+            deploy@empuci.duckdns.org:"$APP_DIR/monitoring/prometheus.yml"
+
+          # Upload Grafana provisioning configuration.
+          scp_cmd -r bundle/docker/grafana/provisioning/* \
+            deploy@empuci.duckdns.org:"$APP_DIR/monitoring/grafana/provisioning/"
+
+          # Upload Grafana dashboards.
+          scp_cmd -r bundle/docker/grafana/dashboards/* \
+            deploy@empuci.duckdns.org:"$APP_DIR/monitoring/grafana/dashboards/"
+
+          # Set executable permissions on deployment scripts.
           ssh_cmd "chmod 700 '$APP_DIR/deploy.sh' '$APP_DIR/rollback.sh' '$APP_DIR/prepare-host.sh' '$APP_DIR/backup-postgres.sh'"
+
+          echo "Production deployment bundle uploaded successfully."
 
       - name: Log in to GHCR on production
         env:
