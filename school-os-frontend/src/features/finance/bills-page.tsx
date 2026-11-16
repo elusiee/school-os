@@ -1,0 +1,120 @@
+import { useMemo, useState } from 'react'
+import { FilePlus2 } from 'lucide-react'
+import { useRun } from '@/features/shared/actions'
+import { StudentPicker } from '@/features/shared/student-picker'
+import { useSessionTerm } from '@/features/academics/options'
+import { useLocale } from '@/features/settings/brand-context'
+import { usePermissions } from '@/lib/permissions/use-permissions'
+import { useAuth } from '@/stores/auth'
+import { useToasts } from '@/stores/toast'
+import { fullName } from '@/lib/format'
+import { useGetStudentBills, useInitializeCheckout, useTriggerMassInvoicing } from '@/lib/api/generated/endpoints/finance-controller/finance-controller'
+import { useGetMyChildrenCrossBranch } from '@/lib/api/generated/endpoints/parent-lifecycle-controller/parent-lifecycle-controller'
+import { getGetStudentBillsQueryKey } from '@/lib/api/generated/endpoints/finance-controller/finance-controller'
+import { useRefresh } from '@/features/shared/actions'
+import type { StudentBillResponse } from '@/lib/api/generated/model'
+import { Button } from '@/components/ui/button'
+import { ConfirmDialog, Modal } from '@/components/ui/dialog'
+import { Badge, Card, Field, Input, Skeleton } from '@/components/ui/primitives'
+import { Combobox, Select } from '@/components/ui/controls'
+import { EmptyState, ErrorState, PageHeader } from '@/components/ui/states'
+
+const STATUS: Record<string, { label: string; tone: 'ok' | 'warn' | 'neutral' }> = { PAID: { label: 'Paid', tone: 'ok' }, PARTIALLY_PAID: { label: 'Part paid', tone: 'warn' }, PENDING: { label: 'Unpaid', tone: 'neutral' }, UNPAID: { label: 'Unpaid', tone: 'neutral' } }
+
+function MassInvoiceDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
+  const st = useSessionTerm(open)
+  const mass = useTriggerMassInvoicing(), run = useRun()
+  const [confirm, setConfirm] = useState(false)
+  const termName = st.termOptions.find((t) => t.value === st.termId)?.label
+  const go = async () => {
+    let message = ''
+    const ok = await run(async () => { const r = await mass.mutateAsync({ data: { academicSessionId: st.sessionId, termId: st.termId } }); message = Object.values(r ?? {})[0] ?? '' }, undefined)
+    if (ok) { onOpenChange(false); useToasts.getState().push(message || 'Bills are being generated.', 'ok') }
+  }
+  return (
+    <>
+      <Modal open={open && !confirm} onOpenChange={onOpenChange} size="sm" title="Generate bills for a term" description="Creates a bill for every active student from the compulsory fees of that session."
+        footer={<><Button variant="secondary" onClick={() => onOpenChange(false)}>Cancel</Button><Button disabled={!st.sessionId || !st.termId} onClick={() => setConfirm(true)}>Continue</Button></>}>
+        <div className="space-y-4">
+          <Field id="mi-session" label="Session" required>{(a) => <Combobox id={a.id} value={st.sessionId} onChange={st.setSessionId} options={st.sessionOptions} loading={st.loading} />}</Field>
+          <Field id="mi-term" label="Term" required>{(a) => <Combobox id={a.id} value={st.termId} onChange={st.setTermId} options={st.termOptions} loading={st.loading} placeholder="Choose a term" />}</Field>
+        </div>
+      </Modal>
+      <ConfirmDialog open={open && confirm} onOpenChange={(o) => { if (!o) setConfirm(false) }} title={`Generate bills for ${termName ?? 'this term'}?`} confirmLabel="Generate bills" description="Students who already have a bill for a fee are not billed twice. Check the fee catalogue before you continue."
+        onConfirm={async () => { setConfirm(false); await go() }} />
+    </>
+  )
+}
+
+export function BillsPage() {
+  const { has } = usePermissions()
+  const { money } = useLocale()
+  const user = useAuth((s) => s.user)
+  const run = useRun(), refresh = useRefresh()
+  const staffView = has('STUDENT_VIEW')
+  const children = useGetMyChildrenCrossBranch({ query: { enabled: !staffView, retry: false } })
+  const [studentId, setStudentId] = useState('')
+  const [studentName, setStudentName] = useState('')
+  const bills = useGetStudentBills({ studentProfileId: studentId }, { query: { enabled: !!studentId } })
+  const checkout = useInitializeCheckout()
+  const [pay, setPay] = useState<Record<string, string>>({})
+  const [invoicing, setInvoicing] = useState(false)
+
+  const rows = bills.data ?? []
+  const outstanding = rows.filter((b) => (b.balanceDue ?? 0) > 0)
+  const totals = useMemo(() => ({ billed: rows.reduce((s, b) => s + (b.totalAmount ?? 0), 0), paid: rows.reduce((s, b) => s + (b.amountPaid ?? 0), 0), due: rows.reduce((s, b) => s + (b.balanceDue ?? 0), 0) }), [rows])
+  const selected = Object.entries(pay).filter(([, v]) => Number(v) > 0)
+  const invalid = (b: StudentBillResponse) => { const v = Number(pay[b.id!] ?? 0); return v > (b.balanceDue ?? 0) || v < 0 }
+  const canPay = has('PAYMENT_VIEW') && selected.length > 0 && !outstanding.some((b) => b.id && b.id in pay && invalid(b))
+
+  const toggle = (b: StudentBillResponse, on: boolean) => setPay((p) => { const n = { ...p }; if (on) n[b.id!] = String(b.balanceDue ?? 0); else delete n[b.id!]; return n })
+  const goPay = async () => {
+    let url: string | undefined
+    const ok = await run(async () => { const r = await checkout.mutateAsync({ data: { parentEmail: user?.email, selectedPayments: selected.map(([id, v]) => ({ studentProfileId: studentId, studentBillId: id, amountToPay: Number(v) })) } }); url = r.checkoutUrl })
+    if (ok && url) window.location.assign(url)
+  }
+
+  return (
+    <>
+      <PageHeader title="Bills" description="What each student owes, and what has been paid." actions={has('FEE_CREATE') ? <Button variant="secondary" onClick={() => setInvoicing(true)}><FilePlus2 className="h-4 w-4" aria-hidden />Generate bills</Button> : undefined} />
+      <div className="mb-5 max-w-sm">
+        <Field id="bills-student" label="Student">
+          {(a) => staffView
+            ? <StudentPicker id={a.id} value={studentId} onChange={(id, label) => { setStudentId(id); setStudentName(label); setPay({}) }} />
+            : <Select {...a} value={studentId} onChange={(e) => { setStudentId(e.target.value); setStudentName(fullName(children.data?.find((c) => c.studentProfileId === e.target.value))); setPay({}) }} placeholder={children.isPending ? 'Loading…' : 'Choose a child'}>{(children.data ?? []).map((c) => <option key={c.studentProfileId} value={c.studentProfileId}>{fullName(c)}{c.branchName ? ` · ${c.branchName}` : ''}</option>)}</Select>}
+        </Field>
+      </div>
+      {!studentId ? <EmptyState title="Choose a student" description="Their bills will show here." />
+        : bills.isError ? <ErrorState error={bills.error} onRetry={() => bills.refetch()} />
+        : bills.isPending ? <Skeleton className="h-40 w-full" />
+        : rows.length === 0 ? <EmptyState title="No bills yet" description={`${studentName || 'This student'} has not been billed. Bills appear after they are generated for a term.`} />
+        : <>
+            <div className="mb-4 grid gap-3 sm:grid-cols-3">
+              {[['Billed', totals.billed], ['Paid', totals.paid], ['Balance due', totals.due]].map(([l, v]) => <Card key={l as string} className="p-4"><p className="text-xs text-ink-3">{l}</p><p className="mt-1 text-xl font-semibold tabular-nums text-ink">{money(v as number)}</p></Card>)}
+            </div>
+            <Card className="divide-y divide-line">
+              {rows.map((b) => {
+                const s = STATUS[b.status ?? ''] ?? { label: b.status ?? '', tone: 'neutral' as const }
+                const due = (b.balanceDue ?? 0) > 0, checked = !!b.id && b.id in pay
+                return (
+                  <div key={b.id} className="flex flex-wrap items-center gap-3 p-4">
+                    {has('PAYMENT_VIEW') && <input type="checkbox" aria-label={`Pay ${b.feeName}`} disabled={!due} checked={checked} onChange={(e) => toggle(b, e.target.checked)} className="h-4 w-4 accent-[var(--brand)]" />}
+                    <div className="min-w-40 flex-1"><p className="font-medium text-ink">{b.feeName}</p><p className="text-xs text-ink-3">Billed {money(b.totalAmount)} · Paid {money(b.amountPaid)}</p></div>
+                    <Badge tone={s.tone}>{s.label}</Badge>
+                    <p className="w-28 text-right text-sm font-medium tabular-nums">{money(b.balanceDue)}</p>
+                    {checked && <div className="w-36"><Input aria-label={`Amount to pay for ${b.feeName}`} aria-invalid={invalid(b)} type="number" min="0" step="0.01" value={pay[b.id!]} onChange={(e) => setPay((p) => ({ ...p, [b.id!]: e.target.value }))} /></div>}
+                  </div>
+                )
+              })}
+            </Card>
+            {has('PAYMENT_VIEW') && outstanding.length > 0 && (
+              <div className="mt-4 flex items-center justify-between gap-3">
+                <p className="text-sm text-ink-2">{selected.length ? `Paying ${money(selected.reduce((s, [, v]) => s + Number(v), 0))} online` : 'Tick the bills you want to pay.'}</p>
+                <Button onClick={goPay} disabled={!canPay} loading={checkout.isPending}>Pay online</Button>
+              </div>
+            )}
+          </>}
+      <MassInvoiceDialog open={invoicing} onOpenChange={(o) => { setInvoicing(o); if (!o && studentId) void refresh(getGetStudentBillsQueryKey({ studentProfileId: studentId })) }} />
+    </>
+  )
+}

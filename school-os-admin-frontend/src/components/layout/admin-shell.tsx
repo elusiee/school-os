@@ -1,0 +1,256 @@
+import { useState } from 'react'
+import { Link, Outlet, useRouterState } from '@tanstack/react-router'
+import {
+  LogOut,
+  Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Sun,
+  Monitor,
+  KeyRound,
+  Shield,
+  Menu as MenuIcon,
+  X,
+} from 'lucide-react'
+import { ADMIN_NAV, type AdminNavItem } from '@/app/navigation'
+import { useAdminPermissions } from '@/lib/permissions/use-admin-permissions'
+import { useAdminAuth } from '@/stores/auth'
+import { useTheme, type ThemeChoice } from '@/stores/theme'
+import { config } from '@/lib/config'
+import { cn, initials } from '@/lib/utils'
+import {
+  Menu,
+  MenuContent,
+  MenuItem,
+  MenuLabel,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuSeparator,
+  MenuTrigger,
+} from '@/components/ui/dropdown'
+import { Toaster } from '@/components/ui/toaster'
+
+function useVisibleNav() {
+  const { allows } = useAdminPermissions()
+  return ADMIN_NAV.map((g) => ({
+    ...g,
+    items: g.items.filter((i) => allows(i.rule)),
+  })).filter((g) => g.items.length > 0)
+}
+
+function NavList({
+  onNavigate,
+  collapsed = false,
+}: {
+  onNavigate?: () => void
+  collapsed?: boolean
+}) {
+  const pathname = useRouterState({ select: (s) => s.location.pathname })
+  const groups = useVisibleNav()
+
+  const isActive = (item: AdminNavItem) => {
+    if (item.path === '/') return pathname === '/'
+    return pathname === item.path || pathname.startsWith(`${item.path}/`)
+  }
+
+  return (
+    <nav aria-label="Administration" className="space-y-6">
+      {groups.map((g) => (
+        <div key={g.label}>
+          <p
+            className={cn(
+              'px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[color:var(--sidebar-ink-2)] opacity-80',
+              collapsed && 'sr-only'
+            )}
+          >
+            {g.label}
+          </p>
+          <ul className="space-y-0.5">
+            {g.items.map((i) => {
+              const active = isActive(i)
+              return (
+                <li key={i.path}>
+                  <Link
+                    to={i.path}
+                    onClick={onNavigate}
+                    aria-current={active ? 'page' : undefined}
+                    title={collapsed ? i.label : undefined}
+                    className={cn(
+                      'relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
+                      collapsed && 'justify-center',
+                      active
+                        ? 'bg-[color:var(--sidebar-active-bg)] text-[color:var(--sidebar-active-ink)]'
+                        : 'text-[color:var(--sidebar-ink-2)] hover:bg-[color:var(--sidebar-hover)] hover:text-[color:var(--sidebar-ink)]'
+                    )}
+                  >
+                    {active && (
+                      <span
+                        className="absolute inset-y-1.5 left-0 w-[3px] rounded-full bg-[color:var(--accent)]"
+                        aria-hidden
+                      />
+                    )}
+                    <i.icon className="h-[18px] w-[18px] shrink-0" aria-hidden />
+                    <span className={cn('truncate', collapsed && 'sr-only')}>{i.label}</span>
+                  </Link>
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      ))}
+    </nav>
+  )
+}
+
+export function AdminShell() {
+  const [collapsed, setCollapsed] = useState(false)
+  const [mobileOpen, setMobileOpen] = useState(false)
+  const user = useAdminAuth((s) => s.user)
+  const logout = useAdminAuth((s) => s.logout)
+  const { theme, setTheme } = useTheme()
+
+  return (
+    <div className="flex h-screen w-screen overflow-hidden bg-bg text-ink">
+      {/* Desktop Sidebar */}
+      <aside
+        className={cn(
+          'hidden flex-col border-r border-line bg-surface transition-[width] duration-200 md:flex',
+          collapsed ? 'w-16' : 'w-64'
+        )}
+      >
+        <div className="flex h-16 shrink-0 items-center justify-between border-b border-line px-3">
+          <div className={cn('flex items-center gap-2.5 min-w-0', collapsed && 'justify-center w-full')}>
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand text-brand-ink">
+              <Shield className="h-5 w-5" />
+            </div>
+            {!collapsed && (
+              <div className="min-w-0 leading-tight">
+                <p className="truncate text-sm font-semibold">{config.appName}</p>
+                <p className="truncate text-xs text-ink-3">Central Administration</p>
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="flex-1 overflow-y-auto px-3 py-4">
+          <NavList collapsed={collapsed} />
+        </div>
+
+        <div className="border-t border-line p-3">
+          <button
+            type="button"
+            onClick={() => setCollapsed(!collapsed)}
+            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            className="flex h-9 w-full items-center justify-center gap-2 rounded-lg text-xs font-medium text-ink-3 hover:bg-surface-2 hover:text-ink"
+          >
+            {collapsed ? <PanelLeftOpen className="h-4 w-4" /> : <><PanelLeftClose className="h-4 w-4" /><span>Collapse Sidebar</span></>}
+          </button>
+        </div>
+      </aside>
+
+      {/* Mobile Drawer */}
+      {mobileOpen && (
+        <div className="fixed inset-0 z-50 flex md:hidden">
+          <div className="fixed inset-0 bg-black/40" onClick={() => setMobileOpen(false)} />
+          <div className="relative flex w-72 flex-col bg-surface border-r border-line shadow-xl">
+            <div className="flex h-16 items-center justify-between border-b border-line px-4">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand text-brand-ink">
+                  <Shield className="h-5 w-5" />
+                </div>
+                <div>
+                  <p className="text-sm font-semibold">{config.appName}</p>
+                  <p className="text-xs text-ink-3">Central Administration</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMobileOpen(false)}
+                className="rounded-lg p-1.5 text-ink-3 hover:bg-surface-2"
+                aria-label="Close navigation"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-4">
+              <NavList onNavigate={() => setMobileOpen(false)} />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Main Content Area */}
+      <div className="flex flex-1 flex-col overflow-hidden">
+        {/* Top Header */}
+        <header className="flex h-16 shrink-0 items-center justify-between border-b border-line bg-surface px-4 md:px-6">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setMobileOpen(true)}
+              className="rounded-lg p-2 text-ink-2 hover:bg-surface-2 md:hidden"
+              aria-label="Open menu"
+            >
+              <MenuIcon className="h-5 w-5" />
+            </button>
+            <span className="hidden text-xs font-semibold uppercase tracking-wider text-ink-3 md:inline">
+              Platform Admin Console
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {/* Theme Selector */}
+            <Menu>
+              <MenuTrigger
+                className="flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-surface text-ink-2 hover:bg-surface-2"
+                aria-label="Theme selector"
+              >
+                {theme === 'dark' ? <Moon className="h-4 w-4" /> : theme === 'light' ? <Sun className="h-4 w-4" /> : <Monitor className="h-4 w-4" />}
+              </MenuTrigger>
+              <MenuContent>
+                <MenuLabel>Theme</MenuLabel>
+                <MenuRadioGroup value={theme} onValueChange={(v) => setTheme(v as ThemeChoice)}>
+                  <MenuRadioItem value="light">Light</MenuRadioItem>
+                  <MenuRadioItem value="dark">Dark</MenuRadioItem>
+                  <MenuRadioItem value="system">System</MenuRadioItem>
+                </MenuRadioGroup>
+              </MenuContent>
+            </Menu>
+
+            {/* Profile Dropdown */}
+            <Menu>
+              <MenuTrigger
+                className="flex items-center gap-2.5 rounded-lg border border-line bg-surface p-1.5 hover:bg-surface-2"
+                aria-label="User account menu"
+              >
+                <div className="flex h-7 w-7 items-center justify-center rounded-md bg-brand text-xs font-semibold text-brand-ink">
+                  {initials(user?.firstName, user?.lastName, 'AD')}
+                </div>
+                <div className="hidden text-left text-xs leading-tight sm:block pr-1">
+                  <p className="font-medium text-ink">{user?.firstName ? `${user.firstName} ${user.lastName}` : 'Administrator'}</p>
+                  <p className="text-ink-3 max-w-32 truncate">{user?.email}</p>
+                </div>
+              </MenuTrigger>
+              <MenuContent>
+                <MenuLabel>Account</MenuLabel>
+                <div className="px-2.5 py-1 text-xs text-ink-3">{user?.email}</div>
+                <MenuSeparator />
+                <MenuItem onClick={() => logout()}>
+                  <LogOut className="h-4 w-4 text-danger" />
+                  <span className="text-danger">Sign Out</span>
+                </MenuItem>
+              </MenuContent>
+            </Menu>
+          </div>
+        </header>
+
+        {/* Page View Container */}
+        <main className="flex-1 overflow-y-auto p-4 md:p-6 lg:p-8">
+          <Outlet />
+        </main>
+      </div>
+
+      <Toaster />
+    </div>
+  )
+}
+

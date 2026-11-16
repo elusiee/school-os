@@ -1,0 +1,36 @@
+
+env:
+  contexts:
+    - name: public-api
+      urls:
+        - http://localhost:8080
+      includePaths:
+        - 'http://localhost:8080/api/v1/.*'
+      excludePaths:
+        - 'http://localhost:8080/api/v1/admin/.*'
+
+  parameters:
+    failOnError: true
+    failOnWarning: false
+    continueOnFailure: false
+    progressToStdout: true
+
+jobs:
+  - type: openapi
+    parameters:
+      apiFile: zap-public-readonly.json
+      context: public-api
+      targetUrl: http://localhost:8080
+
+  - type: passiveScan-wait
+    parameters:
+      maxDuration: 5
+
+  - type: report
+    parameters:
+      template: risk-confidence-html
+      reportDir: reports/public
+      reportFile: zap-public-report.html
+      reportTitle: School Management System - Public API Security Report
+      reportDescription: OWASP ZAP passive security assessment of global public API endpoints.
+

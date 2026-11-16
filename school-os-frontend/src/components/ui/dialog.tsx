@@ -1,0 +1,64 @@
+import { useState, type ReactNode } from 'react'
+import * as D from '@radix-ui/react-dialog'
+import { X } from 'lucide-react'
+import { Button } from './button'
+import { cn } from '@/lib/utils'
+
+export function Modal({ open, onOpenChange, title, description, children, footer, size = 'md' }: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  title: string
+  description?: string
+  children: ReactNode
+  footer?: ReactNode
+  size?: 'sm' | 'md' | 'lg'
+}) {
+  return (
+    <D.Root open={open} onOpenChange={onOpenChange}>
+      <D.Portal>
+        <D.Overlay className="fixed inset-0 z-50 bg-black/40" />
+        <D.Content
+          aria-describedby={description ? undefined : undefined}
+          className={cn(
+            'fixed left-1/2 top-1/2 z-50 flex max-h-[90vh] w-[calc(100vw-1.5rem)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-2xl border border-line bg-surface shadow-xl',
+            size === 'sm' && 'max-w-md', size === 'md' && 'max-w-xl', size === 'lg' && 'max-w-3xl',
+          )}
+        >
+          <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
+            <div>
+              <D.Title className="text-base font-semibold text-ink">{title}</D.Title>
+              {description && <D.Description className="mt-0.5 text-sm text-ink-2">{description}</D.Description>}
+            </div>
+            <D.Close className="rounded-lg p-1.5 text-ink-3 hover:bg-surface-2" aria-label="Close"><X className="h-4 w-4" /></D.Close>
+          </div>
+          <div className="overflow-y-auto px-5 py-4">{children}</div>
+          {footer && <div className="flex justify-end gap-2 border-t border-line px-5 py-3">{footer}</div>}
+        </D.Content>
+      </D.Portal>
+    </D.Root>
+  )
+}
+
+/** Confirmation step for anything destructive or hard to undo. Says what will happen. */
+export function ConfirmDialog({ open, onOpenChange, title, description, confirmLabel, danger, onConfirm }: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  title: string
+  description: ReactNode
+  confirmLabel: string
+  danger?: boolean
+  onConfirm: () => Promise<unknown> | unknown
+}) {
+  const [busy, setBusy] = useState(false)
+  return (
+    <Modal
+      open={open} onOpenChange={(o) => !busy && onOpenChange(o)} title={title} size="sm"
+      footer={<>
+        <Button variant="secondary" onClick={() => onOpenChange(false)} disabled={busy}>Cancel</Button>
+        <Button variant={danger ? 'danger' : 'primary'} loading={busy} onClick={async () => { setBusy(true); try { await onConfirm(); onOpenChange(false) } finally { setBusy(false) } }}>{confirmLabel}</Button>
+      </>}
+    >
+      <div className="text-sm text-ink-2">{description}</div>
+    </Modal>
+  )
+}

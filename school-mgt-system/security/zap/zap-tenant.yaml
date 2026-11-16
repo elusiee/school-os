@@ -1,0 +1,34 @@
+env:
+  contexts:
+    - name: tenant-api
+      urls:
+        - http://localhost:8080/greenfield-academy
+      includePaths:
+        - 'http://localhost:8080/greenfield-academy/api/v1/.*'
+      excludePaths:
+        - 'http://localhost:8080/greenfield-academy/api/v1/admin/.*'
+
+  parameters:
+    failOnError: true
+    failOnWarning: false
+    continueOnFailure: false
+    progressToStdout: true
+
+jobs:
+  - type: openapi
+    parameters:
+      apiFile: zap-tenant-readonly.json
+      context: tenant-api
+      targetUrl: http://localhost:8080/greenfield-academy
+
+  - type: passiveScan-wait
+    parameters:
+      maxDuration: 5
+
+  - type: report
+    parameters:
+      template: risk-confidence-html
+      reportDir: reports/tenant
+      reportFile: zap-tenant-report.html
+      reportTitle: School Management System - Tenant API Security Report
+      reportDescription: Authenticated, read-only OWASP ZAP passive security assessment of tenant API endpoints.

@@ -1,0 +1,64 @@
+package com.empuci.schoolmgt.core.security
+
+/** Result of checking one API operation against the permissions a user holds in the current context. */
+data class AccessDecision(val allowed: Boolean, val missing: List<String>)
+
+fun EndpointRule.decide(granted: Set<String>): AccessDecision {
+    val missing = all.filter { it !in granted }.toMutableList()
+    if (any.isNotEmpty() && any.none { it in granted }) missing += any.joinToString(" or ")
+    return AccessDecision(missing.isEmpty(), missing)
+}
+
+private val catalogByCode: Map<String, PermissionInfo> = PERMISSION_CATALOG.associateBy { it.code }
+
+/** Friendly name of a permission code, e.g. STUDENT_VIEW -> "View Students". */
+fun permissionName(code: String): String = catalogByCode[code]?.name ?: code.lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() }
+
+/** "A or B" strings produced for any-of groups are mapped name by name. */
+fun describeMissing(missing: List<String>): String = missing.joinToString(", ") { item ->
+    item.split(" or ").joinToString(" or ") { permissionName(it) }
+}
+
+object EndpointAccess {
+    private val index: Map<String, EndpointRule> = ENDPOINT_RULES.associateBy { it.method + " " + it.path }
+
+    fun rule(method: String, path: String): EndpointRule? = index[method.uppercase() + " " + path]
+
+    /** True only when the operation is known and the user holds everything it needs. */
+    fun allowed(granted: Set<String>, method: String, path: String): Boolean =
+        rule(method, path)?.decide(granted)?.allowed == true
+}
+
+/**
+ * Which app modules a user should see. A module is shown when the user can call at least one of its landing
+ * operations, using the real backend requirements (including the URL-level prerequisites), so nobody is shown
+ * a screen whose first request would be refused.
+ */
+object ModuleAccess {
+    internal val probes: Map<String, List<Pair<String, String>>> = mapOf(
+        "CAMPUSES_MODULE" to listOf("GET" to "/branches"),
+        "GRADE_SCALES_MODULE" to listOf("GET" to "/grade-scales"),
+        "SETTINGS_MODULE" to listOf("GET" to "/organizations/settings"),
+        "SCHOOL_VIEW" to listOf("GET" to "/organizations/me"),
+        "STUDENT_VIEW" to listOf("GET" to "/students"),
+        "ACADEMIC_SESSION_VIEW" to listOf("GET" to "/academic-sessions"),
+        "CLASS_SECTION_VIEW" to listOf("GET" to "/academics/class-sections", "GET" to "/academics/classes", "GET" to "/academics/subjects"),
+        "STAFF_VIEW" to listOf("GET" to "/staff"),
+        "PARENT_VIEW" to listOf("GET" to "/parents/me/children", "GET" to "/users/branch/parents"),
+        "ATTENDANCE_VIEW" to listOf("POST" to "/attendance/sync", "GET" to "/attendance/missed"),
+        "ASSESSMENT_VIEW" to listOf("GET" to "/grading/assessments", "GET" to "/grading/scores/subject"),
+        "ANNOUNCEMENT_VIEW" to listOf("GET" to "/notifications/broadcasts", "POST" to "/notifications/broadcast"),
+        "REPORTS_AUDIT_MODULE" to listOf("GET" to "/reports/jobs", "GET" to "/audit/logs"),
+        "LIBRARY_MODULE" to listOf("GET" to "/library/books", "GET" to "/library/loans", "GET" to "/library/reports"),
+        "COMMUNICATION_MODULE" to listOf("GET" to "/communication/announcements", "GET" to "/communication/messages", "GET" to "/notifications"),
+        "CALENDAR_MODULE" to listOf("GET" to "/calendar-events"),
+        "FINANCE_MODULE" to listOf("GET" to "/finance/bills", "GET" to "/fee-structures", "GET" to "/finance/transactions", "GET" to "/finance/reports"),
+        "RESULT_VIEW" to listOf("GET" to "/report-card/results/staff/student/{studentId}/term/{termId}"),
+        "MANAGE_ACCESS" to listOf("GET" to "/users", "GET" to "/roles")
+    )
+
+    fun visible(moduleId: String, granted: Set<String>): Boolean {
+        val checks = probes[moduleId] ?: return moduleId in granted
+        return checks.any { (method, path) -> EndpointAccess.allowed(granted, method, path) }
+    }
+}

@@ -1,0 +1,16 @@
+requirement,area,status,evidence,test_coverage,missing_controls,remediation
+V1.1,Architecture,PARTIAL,Threat model and deployment docs,No automated architecture gate,Runtime staging review,Complete staging review
+V1.2,Authentication,PARTIAL,Spring Security/JWT configuration,Existing tests; full negative matrix absent,Issuer audience algorithm refresh replay evidence,Add authenticated integration matrix
+V2.1,Session management,PARTIAL,JWT and refresh token services,Replay/revocation staging tests absent,End-to-end rotation and reuse detection evidence,Add integration tests
+V3.1,Authorization,PARTIAL,PreAuthorize added to platform controllers,Annotation regression test; HTTP role tests absent,Service-entry authorization and tenant matrix,Add multi-tenant integration tests
+V4.1,Access control,PARTIAL,Admin permission repository/filter,Controller checks verified by unit test,Alternate entry-point and stale-cache tests,Add service-level authorization tests
+V5.1,Validation,PARTIAL,Jakarta validation DTOs,Existing tests; full API fuzzing absent,Global input/resource-bound checks,Run DAST/API tests
+V6.1,Cryptography,NOT_VERIFIED,Environment-bound secrets and password encoder,No key rotation/crypto audit executed,Verify parameters and rotation impact,Run cryptographic review
+V7.1,Error handling,PARTIAL,Central Spring handlers,No production log redaction scan,Prove no secret/PII leakage,Run log and DAST checks
+V8.1,Data protection,PARTIAL,Private storage and persistent volumes,Backup encryption not verified,Encrypted backup evidence,Validate backup procedure
+V9.1,Communications,NOT_VERIFIED,Internal Compose network and TLS settings,OCI TLS/firewall not executed,Verify external TLS and internal boundaries,Staging/host review
+V10.1,Malicious code,PARTIAL,ClamAV fail-closed integration,No runtime EICAR test on this host,Timeout/unavailable scanner evidence,Execute staging tests
+V11.1,Business logic,NOT_VERIFIED,Payment and notification services reviewed,Replay/idempotency tests absent,Payment integrity evidence,Add provider staging tests
+V12.1,Files and resources,PARTIAL,Multipart limits and persistent storage configured,Traversal/type/signature tests incomplete,Archive and download authorization evidence,Add file security matrix
+V13.1,API security,PARTIAL,Private management endpoints and bounded support paging,Authenticated ZAP not executed,OpenAPI/API scan evidence,Run isolated staging ZAP
+V14.1,Configuration,PARTIAL,Production properties require environment secrets,CI secret/history/image scans pending,Complete scanner gates,Run CI security workflow

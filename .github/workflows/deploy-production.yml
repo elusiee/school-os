@@ -133,16 +133,16 @@ jobs:
 
           ssh_cmd "umask 022 && mkdir -p '$APP_DIR/postgres-init' '$APP_DIR/monitoring/grafana/provisioning' '$APP_DIR/monitoring/grafana/dashboards'"
 
-          scp_cmd bundle/deploy/oci/docker-compose.yml \
-            bundle/deploy/oci/deploy.sh \
-            bundle/deploy/oci/rollback.sh \
-            bundle/deploy/oci/prepare-host.sh \
-            bundle/deploy/oci/backup-postgres.sh \
+          scp_cmd bundle/school-mgt-system/deploy/oci/docker-compose.yml \
+            bundle/school-mgt-system/deploy/oci/deploy.sh \
+            bundle/school-mgt-system/deploy/oci/rollback.sh \
+            bundle/school-mgt-system/deploy/oci/prepare-host.sh \
+            bundle/school-mgt-system/deploy/oci/backup-postgres.sh \
             deploy@empuci.duckdns.org:"$APP_DIR/"
-          scp_cmd bundle/deploy/oci/postgres-init/* deploy@empuci.duckdns.org:"$APP_DIR/postgres-init/"
-          scp_cmd bundle/docker/prometheus/prometheus.yml deploy@empuci.duckdns.org:"$APP_DIR/monitoring/prometheus.yml"
-          scp_cmd -r bundle/docker/grafana/provisioning/* deploy@empuci.duckdns.org:"$APP_DIR/monitoring/grafana/provisioning/"
-          scp_cmd -r bundle/docker/grafana/dashboards/* deploy@empuci.duckdns.org:"$APP_DIR/monitoring/grafana/dashboards/"
+          scp_cmd bundle/school-mgt-system/deploy/oci/postgres-init/* deploy@empuci.duckdns.org:"$APP_DIR/postgres-init/"
+          scp_cmd bundle/school-mgt-system/docker/prometheus/prometheus.yml deploy@empuci.duckdns.org:"$APP_DIR/monitoring/prometheus.yml"
+          scp_cmd -r bundle/school-mgt-system/docker/grafana/provisioning/* deploy@empuci.duckdns.org:"$APP_DIR/monitoring/grafana/provisioning/"
+          scp_cmd -r bundle/school-mgt-system/docker/grafana/dashboards/* deploy@empuci.duckdns.org:"$APP_DIR/monitoring/grafana/dashboards/"
           ssh_cmd "chmod 700 '$APP_DIR/deploy.sh' '$APP_DIR/rollback.sh' '$APP_DIR/prepare-host.sh' '$APP_DIR/backup-postgres.sh'"
 
       - name: Log in to GHCR on production

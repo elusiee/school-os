@@ -15,7 +15,7 @@ on:
         type: boolean
         default: false
       image_ref:
-        description: 'Full image reference, e.g. ghcr.io/elusiee/school-mgt-system@sha256:... Required when skip_build=true.'
+        description: 'Full image reference, e.g. ghcr.io/elusiee/school-os@sha256:... Required when skip_build=true.'
         required: false
         type: string
 
@@ -79,10 +79,6 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: gradle
-      #      - name: Validate Gradle configuration
-      #        run: ./gradlew --no-daemon help
-      #      - name: Build JVM Executable
-      #        run: ./gradlew --no-daemon bootJar --stacktrace
       - name: Normalize image reference
         id: image
         run: echo "name=ghcr.io/$(echo "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
@@ -102,7 +98,7 @@ jobs:
         id: build_image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
-          context: .
+          context: school-mgt-system
           file: docker/backend/Dockerfile
           platforms: linux/arm64
           push: true
@@ -173,7 +169,7 @@ jobs:
           severity: CRITICAL,HIGH
           ignore-unfixed: true
           exit-code: '1'
-          trivyignores: .trivyignore
+          trivyignores: school-mgt-system/.trivyignore
       - name: Publish immutable image metadata
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
@@ -185,15 +181,15 @@ jobs:
         with:
           name: immutable-deployment-bundle
           path: |
-            deploy/oci/docker-compose.yml
-            deploy/oci/deploy.sh
-            deploy/oci/rollback.sh
-            deploy/oci/prepare-host.sh
-            deploy/oci/backup-postgres.sh
-            deploy/oci/postgres-init/**
-            docker/prometheus/prometheus.yml
-            docker/grafana/provisioning/**
-            docker/grafana/dashboards/**
+            school-mgt-system/deploy/oci/docker-compose.yml
+            school-mgt-system/deploy/oci/deploy.sh
+            school-mgt-system/deploy/oci/rollback.sh
+            school-mgt-system/deploy/oci/prepare-host.sh
+            school-mgt-system/deploy/oci/backup-postgres.sh
+            school-mgt-system/deploy/oci/postgres-init/**
+            school-mgt-system/docker/prometheus/prometheus.yml
+            school-mgt-system/docker/grafana/provisioning/**
+            school-mgt-system/docker/grafana/dashboards/**
           if-no-files-found: error
       - name: Set immutable image output
         id: image_ref
@@ -212,6 +208,9 @@ jobs:
         inputs.skip_build == true
       )
     runs-on: self-hosted
+    defaults:
+      run:
+        working-directory: school-mgt-system
     environment: staging
     env:
       APP_DIR: ${{ vars.OCI_APP_DIR || '/opt/school-mgt-system' }}

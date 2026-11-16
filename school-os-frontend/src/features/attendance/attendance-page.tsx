@@ -1,0 +1,250 @@
+import { useEffect, useMemo, useState } from 'react'
+import { keepPreviousData } from '@tanstack/react-query'
+import { Download } from 'lucide-react'
+import { useSectionOptions } from '@/features/academics/options'
+import { RowMenu, useRun } from '@/features/shared/actions'
+import { useQueryClient } from '@tanstack/react-query'
+import { StudentPicker } from '@/features/shared/student-picker'
+import { useLocale } from '@/features/settings/brand-context'
+import { usePermissions } from '@/lib/permissions/use-permissions'
+import { downloadFile } from '@/lib/download'
+import { fullName } from '@/lib/format'
+import { useListAssignedSubjects } from '@/lib/api/generated/endpoints/classroom-structure-controller/classroom-structure-controller'
+import { useLoadDirectory } from '@/lib/api/generated/endpoints/student-lifecycle-controller/student-lifecycle-controller'
+import { useGetMyChildrenCrossBranch } from '@/lib/api/generated/endpoints/parent-lifecycle-controller/parent-lifecycle-controller'
+import { useDeleteAttendance, useGetMissedAttendanceRecords, useGetStudentSummary, useRecordDailyBatch, useRecordSubjectBatch, useReportAttendance, useUpdateAttendance } from '@/lib/api/generated/endpoints/attendance-controller/attendance-controller'
+import type { AttendanceEntryStatus, AttendanceLine, MissedAttendanceResponse } from '@/lib/api/generated/model'
+import { DataTable, Pagination, type Column } from '@/components/ui/data-table'
+import { Button } from '@/components/ui/button'
+import { ConfirmDialog, Modal } from '@/components/ui/dialog'
+import { Badge, Card, Field, Input, Skeleton } from '@/components/ui/primitives'
+import { Combobox, Segmented, Select, Tabs } from '@/components/ui/controls'
+import { EmptyState, ErrorState, PageHeader } from '@/components/ui/states'
+import { cn } from '@/lib/utils'
+
+type Status = 'PRESENT' | 'ABSENT' | 'LATE' | 'EXCUSED'
+const STATUSES: { value: Status; label: string; tone: 'ok' | 'danger' | 'warn' | 'neutral'; on: string }[] = [
+  { value: 'PRESENT', label: 'Present', tone: 'ok', on: 'bg-ok text-white border-ok' },
+  { value: 'ABSENT', label: 'Absent', tone: 'danger', on: 'bg-danger text-white border-danger' },
+  { value: 'LATE', label: 'Late', tone: 'warn', on: 'bg-warn text-white border-warn' },
+  { value: 'EXCUSED', label: 'Excused', tone: 'neutral', on: 'bg-ink-2 text-white border-ink-2' },
+]
+const statusMeta = (s?: string) => STATUSES.find((x) => x.value === s)
+/** Every attendance query (reports, missed list, per-student summaries) starts with this path, so one call refreshes them all. */
+function useRefreshAttendance() {
+  const qc = useQueryClient()
+  return () => qc.invalidateQueries({ predicate: (q) => typeof q.queryKey[0] === 'string' && (q.queryKey[0] as string).startsWith('/attendance') })
+}
+const toDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+const today = () => toDay(new Date())
+const daysAgo = (n: number) => { const d = new Date(); d.setDate(d.getDate() - n); return toDay(d) }
+
+/* ------------------------------------------------------------------ Mark */
+function MarkTab() {
+  const run = useRun(), refresh = useRefreshAttendance()
+  const { has } = usePermissions()
+  const sections = useSectionOptions()
+  const [sectionId, setSectionId] = useState('')
+  const [date, setDate] = useState(today())
+  const [mode, setMode] = useState<'daily' | 'subject'>('daily')
+  const [subjectId, setSubjectId] = useState('')
+  const subjects = useListAssignedSubjects(sectionId, { query: { enabled: !!sectionId && mode === 'subject' } })
+  const roster = useLoadDirectory({ criteria: { classSectionId: sectionId, enrollmentStatus: 'ACTIVE' }, page: 0, size: 300 }, { query: { enabled: !!sectionId } })
+  const students = useMemo(() => [...(roster.data?.content ?? [])].filter((s) => s.id).sort((a, b) => (a.lastName ?? '').localeCompare(b.lastName ?? '')), [roster.data])
+  // What is already recorded for that day, so reopening a register shows what was saved.
+  const existing = useReportAttendance({ from: date, to: date }, { query: { enabled: !!sectionId && has('ATTENDANCE_REPORT'), retry: false } })
+  const [marks, setMarks] = useState<Record<string, Status>>({})
+  const [savedKey, setSavedKey] = useState('')
+  const daily = useRecordDailyBatch(), bySubject = useRecordSubjectBatch()
+
+  useEffect(() => { setSubjectId('') }, [sectionId])
+  const ready = !!sectionId && !roster.isPending && (!has('ATTENDANCE_REPORT') || !existing.isPending)
+  const key = `${sectionId}|${date}|${mode}|${subjectId}`
+  useEffect(() => {
+    if (!ready) return
+    const prior = new Map<string, Status>()
+    for (const r of existing.data?.records ?? []) if (r.studentId && (mode === 'daily' ? !r.subjectId : r.subjectId === subjectId) && r.date === date) prior.set(r.studentId, r.status as Status)
+    setMarks(Object.fromEntries(students.map((s) => [s.id!, prior.get(s.id!) ?? 'PRESENT'])))
+    setSavedKey(prior.size ? key : '')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, key, students, existing.data])
+
+  const counts = STATUSES.map((s) => ({ ...s, n: Object.values(marks).filter((m) => m === s.value).length }))
+  const canSave = students.length > 0 && !!date && (mode === 'daily' || !!subjectId)
+  const save = async () => {
+    const records = students.map((s) => ({ studentProfileId: s.id!, status: marks[s.id!] as AttendanceEntryStatus }))
+    const ok = await run(async () => {
+      if (mode === 'daily') await daily.mutateAsync({ data: { classSectionId: sectionId, date, records } })
+      else await bySubject.mutateAsync({ data: { classSectionId: sectionId, subjectId, date, records } })
+      await refresh()
+    }, 'Attendance saved.')
+    if (ok) setSavedKey(key)
+  }
+
+  return (
+    <>
+      <Card className="mb-5 grid gap-4 p-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Field id="at-section" label="Class section" required>{(a) => <Combobox id={a.id} value={sectionId} onChange={setSectionId} options={sections.options} loading={sections.loading} placeholder="Choose a section" emptyText={sections.loading ? 'Loading…' : 'No class sections in this branch'} />}</Field>
+        <Field id="at-date" label="Date" required>{(a) => <Input {...a} type="date" max={today()} value={date} onChange={(e) => setDate(e.target.value)} />}</Field>
+        <Field id="at-mode" label="Register">{() => <Segmented label="Register type" value={mode} onChange={setMode} options={[{ value: 'daily', label: 'Daily' }, { value: 'subject', label: 'By subject' }]} />}</Field>
+        {mode === 'subject' && <Field id="at-subject" label="Subject" required>{(a) => <Combobox id={a.id} value={subjectId} onChange={setSubjectId} options={(subjects.data ?? []).filter((x) => x.subjectId).map((x) => ({ value: x.subjectId!, label: x.subjectName ?? 'Subject', hint: x.teacherName }))} loading={subjects.isPending} placeholder="Choose a subject" emptyText="No subjects assigned to this section" />}</Field>}
+      </Card>
+      {!sectionId ? <EmptyState title="Choose a class section" description="The register for that class opens here." />
+        : roster.isError ? <ErrorState error={roster.error} onRetry={() => roster.refetch()} />
+        : roster.isPending ? <Skeleton className="h-48 w-full" />
+        : students.length === 0 ? <EmptyState title="No active students in this section" description="Enrol students into the section first." />
+        : (
+          <>
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+              {counts.map((c) => <Badge key={c.value} tone={c.tone}>{c.label} {c.n}</Badge>)}
+              <span className="flex-1" />
+              {savedKey === key && <span className="text-xs text-ink-3">Saved for this date</span>}
+              <Button variant="secondary" onClick={() => setMarks(Object.fromEntries(students.map((s) => [s.id!, 'PRESENT'])))}>Mark everyone present</Button>
+              <Button onClick={save} disabled={!canSave || !has('ATTENDANCE_MARK')} loading={daily.isPending || bySubject.isPending}>Save register</Button>
+            </div>
+            <Card className="divide-y divide-line">
+              {students.map((s, i) => (
+                <div key={s.id} className="flex flex-wrap items-center gap-3 p-3">
+                  <span className="w-6 text-right text-xs text-ink-3">{i + 1}</span>
+                  <div className="min-w-40 flex-1"><p className="text-sm font-medium text-ink">{fullName(s)}</p><p className="text-xs text-ink-3">{s.admissionNumber}</p></div>
+                  <div role="radiogroup" aria-label={`Attendance for ${fullName(s)}`} className="flex gap-1.5">
+                    {STATUSES.map((st) => (
+                      <button key={st.value} type="button" role="radio" aria-checked={marks[s.id!] === st.value} onClick={() => setMarks((m) => ({ ...m, [s.id!]: st.value }))}
+                        className={cn('min-w-[4.25rem] rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors', marks[s.id!] === st.value ? st.on : 'border-line bg-surface text-ink-2 hover:bg-surface-2')}>{st.label}</button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </Card>
+          </>
+        )}
+    </>
+  )
+}
+
+/* ---------------------------------------------------------------- Report */
+function EditDialog({ line, onClose }: { line: AttendanceLine | null; onClose: () => void }) {
+  const update = useUpdateAttendance(), run = useRun(), refresh = useRefreshAttendance()
+  const [status, setStatus] = useState<Status>('PRESENT'), [date, setDate] = useState('')
+  useEffect(() => { if (line) { setStatus((line.status as Status) ?? 'PRESENT'); setDate(line.date ?? '') } }, [line])
+  return (
+    <Modal open={!!line} onOpenChange={(o) => !o && onClose()} size="sm" title="Correct this record"
+      footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button loading={update.isPending} onClick={async () => { if (line?.id && await run(async () => { await update.mutateAsync({ recordId: line.id!, data: { status: status as AttendanceEntryStatus, date } }); await refresh() }, 'Record updated.')) onClose() }}>Save</Button></>}>
+      <div className="space-y-4">
+        <Field id="ed-status" label="Status" required>{(a) => <Select {...a} value={status} onChange={(e) => setStatus(e.target.value as Status)}>{STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</Select>}</Field>
+        <Field id="ed-date" label="Date" required>{(a) => <Input {...a} type="date" max={today()} value={date} onChange={(e) => setDate(e.target.value)} />}</Field>
+      </div>
+    </Modal>
+  )
+}
+
+function ReportTab() {
+  const { has } = usePermissions()
+  const { date: fmt } = useLocale()
+  const run = useRun(), refresh = useRefreshAttendance()
+  const [from, setFrom] = useState(daysAgo(29)), [to, setTo] = useState(today())
+  const [page, setPage] = useState(0)
+  const q = useReportAttendance({ from, to }, { query: { placeholderData: keepPreviousData } })
+  const names = useLoadDirectory({ criteria: {}, page: 0, size: 300 }, { query: { enabled: has('STUDENT_VIEW'), staleTime: 60_000, retry: false } })
+  const nameOf = useMemo(() => new Map((names.data?.content ?? []).map((s) => [s.id, fullName(s)])), [names.data])
+  const [editing, setEditing] = useState<AttendanceLine | null>(null), [removing, setRemoving] = useState<AttendanceLine | null>(null)
+  const del = useDeleteAttendance()
+  const rows = useMemo(() => [...(q.data?.records ?? [])].sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '')), [q.data])
+  const PAGE = 25
+  const shown = rows.slice(page * PAGE, page * PAGE + PAGE)
+  useEffect(() => setPage(0), [from, to])
+  const columns: Column<AttendanceLine>[] = [
+    { header: 'Student', primary: true, cell: (r) => nameOf.get(r.studentId) ?? <span className="text-ink-3">Student {r.studentId?.slice(0, 8)}</span> },
+    { header: 'Date', cell: (r) => fmt(r.date) },
+    { header: 'Register', cell: (r) => (r.subjectId ? 'Subject' : 'Daily') },
+    { header: 'Status', cell: (r) => { const m = statusMeta(r.status); return <Badge tone={m?.tone}>{m?.label ?? r.status}</Badge> } },
+    { header: '', className: 'w-10 text-right', cell: (r) => <RowMenu label="record" actions={[{ label: 'Correct record', hidden: !has('ATTENDANCE_UPDATE'), onSelect: () => setEditing(r) }, { label: 'Delete record', danger: true, separatorBefore: true, hidden: !has('ATTENDANCE_DELETE'), onSelect: () => setRemoving(r) }]} /> },
+  ]
+  return (
+    <>
+      <div className="mb-4 flex flex-wrap items-end gap-3">
+        <Field id="rp-from" label="From">{(a) => <Input {...a} type="date" max={to} value={from} onChange={(e) => setFrom(e.target.value)} />}</Field>
+        <Field id="rp-to" label="To">{(a) => <Input {...a} type="date" min={from} max={today()} value={to} onChange={(e) => setTo(e.target.value)} />}</Field>
+        <span className="flex-1" />
+        {has('ATTENDANCE_EXPORT') && <Button variant="secondary" onClick={() => run(() => downloadFile(`/attendance/report/export?from=${from}&to=${to}`, `attendance-${from}-to-${to}.csv`))}><Download className="h-4 w-4" aria-hidden />Export CSV</Button>}
+      </div>
+      {q.isError ? <ErrorState error={q.error} onRetry={() => q.refetch()} /> : q.isPending ? <Skeleton className="h-40 w-full" /> : (
+        <>
+          <div className="mb-4 grid gap-3 sm:grid-cols-4">{[['Present', q.data?.present, 'ok'], ['Absent', q.data?.absent, 'danger'], ['Late', q.data?.late, 'warn'], ['Excused', q.data?.excused, 'neutral']].map(([l, v]) => <Card key={l as string} className="p-4"><p className="text-xs text-ink-3">{l}</p><p className="mt-1 text-xl font-semibold tabular-nums text-ink">{v ?? 0}</p></Card>)}</div>
+          {rows.length === 0 ? <EmptyState title="No attendance in this period" description="Pick different dates, or mark a register first." /> : <>
+            <div className={q.isPlaceholderData ? 'opacity-60' : ''}><DataTable columns={columns} rows={shown} rowKey={(r) => r.id ?? ''} /></div>
+            <Pagination page={page} meta={{ totalPages: Math.ceil(rows.length / PAGE), totalElements: rows.length }} size={PAGE} onPage={setPage} />
+          </>}
+        </>
+      )}
+      <EditDialog line={editing} onClose={() => setEditing(null)} />
+      <ConfirmDialog open={!!removing} onOpenChange={(o) => !o && setRemoving(null)} danger title="Delete this record?" confirmLabel="Delete record" description="The student will show no attendance for that day until it is marked again."
+        onConfirm={async () => { if (removing?.id) await run(async () => { await del.mutateAsync({ recordId: removing.id! }); await refresh() }, 'Record deleted.') }} />
+    </>
+  )
+}
+
+/* ---------------------------------------------------------------- Missed */
+function MissedTab() {
+  const { date } = useLocale()
+  const [page, setPage] = useState(0)
+  const q = useGetMissedAttendanceRecords({ page, size: 20 }, { query: { placeholderData: keepPreviousData } })
+  const rows = q.data?.content ?? []
+  const columns: Column<MissedAttendanceResponse>[] = [
+    { header: 'Student', primary: true, cell: (r) => <div><p className="font-medium text-ink">{r.studentName || 'Student'}</p><p className="text-xs text-ink-3">{r.admissionNumber}</p></div> },
+    { header: 'Class', cell: (r) => r.classSectionName || <span className="text-ink-3">Not set</span> },
+    { header: 'Date', cell: (r) => date(r.date) },
+    { header: 'Status', cell: (r) => { const m = statusMeta(r.status); return <Badge tone={m?.tone}>{m?.label ?? r.status}</Badge> } },
+  ]
+  return q.isError ? <ErrorState error={q.error} onRetry={() => q.refetch()} />
+    : !q.isPending && rows.length === 0 ? <EmptyState title="Nothing missed" description="Students who were absent or late with no follow-up show here." />
+    : <><div className={q.isPlaceholderData ? 'opacity-60' : ''}><DataTable columns={columns} rows={rows} rowKey={(r) => `${r.studentProfileId}|${r.date}|${r.classSectionId}`} loading={q.isPending} /></div><Pagination page={page} meta={q.data?.page} size={20} onPage={setPage} /></>
+}
+
+/* --------------------------------------------------------------- Student */
+function StudentTab() {
+  const { has } = usePermissions()
+  const { date } = useLocale()
+  const staffView = has('STUDENT_VIEW')
+  const children = useGetMyChildrenCrossBranch({ query: { enabled: !staffView, retry: false } })
+  const [studentId, setStudentId] = useState('')
+  const [from, setFrom] = useState(daysAgo(89)), [to, setTo] = useState(today())
+  const q = useGetStudentSummary(studentId, { from, to }, { query: { enabled: !!studentId } })
+  const records = [...(q.data?.records ?? [])].sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''))
+  return (
+    <>
+      <div className="mb-4 flex flex-wrap items-end gap-3">
+        <div className="w-72"><Field id="st-student" label="Student">{(a) => staffView ? <StudentPicker id={a.id} value={studentId} onChange={(id) => setStudentId(id)} /> : <Select {...a} value={studentId} onChange={(e) => setStudentId(e.target.value)} placeholder={children.isPending ? 'Loading…' : 'Choose a child'}>{(children.data ?? []).map((c) => <option key={c.studentProfileId} value={c.studentProfileId}>{fullName(c)}</option>)}</Select>}</Field></div>
+        <Field id="st-from" label="From">{(a) => <Input {...a} type="date" max={to} value={from} onChange={(e) => setFrom(e.target.value)} />}</Field>
+        <Field id="st-to" label="To">{(a) => <Input {...a} type="date" min={from} max={today()} value={to} onChange={(e) => setTo(e.target.value)} />}</Field>
+      </div>
+      {!studentId ? <EmptyState title="Choose a student" description="Their attendance for the period shows here." />
+        : q.isError ? <ErrorState error={q.error} onRetry={() => q.refetch()} /> : q.isPending ? <Skeleton className="h-40 w-full" /> : (
+          <>
+            <div className="mb-4 grid gap-3 sm:grid-cols-4">{[['Present', q.data?.presentCount], ['Absent', q.data?.absentCount], ['Late', q.data?.lateCount], ['Excused', q.data?.excusedCount]].map(([l, v]) => <Card key={l as string} className="p-4"><p className="text-xs text-ink-3">{l}</p><p className="mt-1 text-xl font-semibold tabular-nums text-ink">{v ?? 0}</p></Card>)}</div>
+            {records.length === 0 ? <EmptyState title="No records in this period" /> : <Card className="divide-y divide-line">{records.map((r) => { const m = statusMeta(r.status); return <div key={r.id} className="flex items-center justify-between p-3 text-sm"><span className="text-ink">{date(r.date)}{r.subjectId ? ' · subject' : ''}</span><Badge tone={m?.tone}>{m?.label ?? r.status}</Badge></div> })}</Card>}
+          </>
+        )}
+    </>
+  )
+}
+
+type Tab = 'mark' | 'report' | 'missed' | 'student'
+export function AttendancePage() {
+  const { has, hasAny } = usePermissions()
+  const tabs = ([
+    has('ATTENDANCE_MARK') && { value: 'mark' as Tab, label: 'Mark register' },
+    has('ATTENDANCE_REPORT') && { value: 'report' as Tab, label: 'Report' },
+    has('ATTENDANCE_VIEW') && { value: 'missed' as Tab, label: 'Missed' },
+    hasAny(['ATTENDANCE_VIEW']) && { value: 'student' as Tab, label: 'By student' },
+  ].filter(Boolean)) as { value: Tab; label: string }[]
+  const [tab, setTab] = useState<Tab>(tabs[0]?.value ?? 'student')
+  const current = tabs.some((t) => t.value === tab) ? tab : tabs[0]?.value
+  return (
+    <>
+      <PageHeader title="Attendance" description="Mark registers, review who was in class, and fix mistakes." />
+      <Tabs label="Attendance sections" value={current ?? 'student'} onChange={setTab} tabs={tabs} />
+      {current === 'mark' && <MarkTab />}{current === 'report' && <ReportTab />}{current === 'missed' && <MissedTab />}{current === 'student' && <StudentTab />}
+    </>
+  )
+}

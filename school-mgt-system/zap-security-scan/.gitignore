@@ -1,0 +1,15 @@
+# Managed ZAP runtime state and generated output
+.zap-home/
+generated/
+reports/
+__pycache__/
+*.pyc
+
+# ZAP session artifacts
+*.session
+*.session.data
+*.session.lock
+*.session.script
+
+# Local configuration contains credentials - never commit it
+zap-scan.config.json

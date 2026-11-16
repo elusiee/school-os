@@ -1,0 +1,576 @@
+// Derives openapi/derived.json from openapi/openapi.yaml (the source of truth, never edited).
+// The only changes: strip the "/{schoolSlug}/api/v1" prefix and the schoolSlug path parameter,
+// because the API client injects the tenant into the base URL once, for every request.
+import { readFileSync, writeFileSync } from 'node:fs'
+import { parse } from 'yaml'
+
+const spec = parse(readFileSync('openapi/openapi.yaml', 'utf8'))
+const PREFIX = '/{schoolSlug}/api/v1'
+const paths = {}
+let count = 0
+for (const [path, item] of Object.entries(spec.paths)) {
+  // Platform-admin endpoints live under /admin/api/v1, not under a school. They get their own client later.
+  if (/^(\/\{schoolSlug\})?\/api\/v1\/admin(\/|$)/.test(path)) continue
+  const next = path.startsWith(PREFIX) ? path.slice(PREFIX.length) : path.startsWith('/api/v1/') ? path.slice('/api/v1'.length) : path
+  const copy = structuredClone(item)
+  for (const [method, op] of Object.entries(copy)) {
+    if (!op || typeof op !== 'object' || !op.operationId) continue
+    count++
+    if (Array.isArray(op.parameters)) {
+      op.parameters = op.parameters.filter((p) => !(p.in === 'path' && p.name === 'schoolSlug'))
+    }
+  }
+  paths[next] = copy
+}
+spec.paths = paths
+
+// Contract changes the backend has agreed but openapi.yaml does not contain yet.
+// They are applied to the DERIVED copy only, and each one switches itself off once the real
+// contract already has the change, so a fresh export from the backend simply replaces them.
+const ref = (name) => ({ $ref: `#/components/schemas/${name}` })
+/** Point every successful response of an operation at a different schema. */
+const retype = (op, schema) => {
+  for (const [code, res] of Object.entries(op?.responses ?? {})) {
+    if (!code.startsWith('2') || !res.content) continue
+    for (const media of Object.values(res.content)) media.schema = schema
+  }
+}
+const op = (paths, path, method) => paths[path]?.[method]
+const arrayOf = (schema) => ({ type: 'array', items: schema })
+
+const PENDING = [
+  {
+    name: 'ReportCardResponse carries term, classSection, academicSession and classTeacherName',
+    apply(schemas) {
+      const rc = schemas.ReportCardResponse
+      if (!rc || rc.properties.classTeacherName) return false
+      for (const k of ['termId', 'classSectionId', 'academicYearId']) delete rc.properties[k]
+      Object.assign(rc.properties, { term: ref('Term'), classSection: ref('ClassSection'), academicSession: ref('AcademicSession'), classTeacherName: { type: 'string' } })
+      return true
+    },
+  },
+  {
+    name: 'StudentCreateRequest.admissionNumber is optional (the backend generates it when automatic numbering is on)',
+    apply(schemas) {
+      const req = schemas.StudentCreateRequest
+      if (!req?.required?.includes('admissionNumber')) return false
+      req.required = req.required.filter((r) => r !== 'admissionNumber')
+      return true
+    },
+  },
+  {
+    name: 'ClassSectionResponse (class, session and teacher names) for the three section operations',
+    apply(schemas, paths) {
+      if (schemas.ClassSectionResponse) return false
+      schemas.ClassSectionResponse = { type: 'object', properties: {
+        id: { type: 'string', format: 'uuid' }, name: { type: 'string' }, capacity: { type: 'integer', format: 'int32' }, isActive: { type: 'boolean' },
+        classId: { type: 'string', format: 'uuid' }, className: { type: 'string' },
+        academicSessionId: { type: 'string', format: 'uuid' }, academicSessionName: { type: 'string' },
+        classTeacherId: { type: 'string', format: 'uuid' }, classTeacherName: { type: 'string' } } }
+      const one = ref('ClassSectionResponse')
+      retype(op(paths, '/academics/class-sections', 'get'), arrayOf(one))
+      retype(op(paths, '/academics/class-sections', 'post'), one)
+      retype(op(paths, '/academics/class-sections/{sectionId}', 'patch'), one)
+      return true
+    },
+  },
+  {
+    name: 'UserRoleAssignmentResponse (limits with readable names) for the three role assignment operations',
+    apply(schemas, paths) {
+      if (schemas.UserRoleAssignmentResponse) return false
+      schemas.AssignmentResource = { type: 'object', properties: {
+        id: { type: 'string', format: 'uuid' }, resourceType: { type: 'string', enum: ['CLASS_SECTION', 'CLASS', 'SUBJECT', 'STUDENT', 'RESULT', 'ASSESSMENT_CONFIG'] },
+        resourceId: { type: 'string', format: 'uuid' }, name: { type: 'string' } } }
+      schemas.UserRoleAssignmentResponse = { type: 'object', properties: {
+        id: { type: 'string', format: 'uuid' }, role: ref('RoleInfo'), scopeType: { type: 'string', enum: ['ORGANIZATION', 'BRANCH'] },
+        branchId: { type: 'string', format: 'uuid' }, branchName: { type: 'string' }, resources: arrayOf(ref('AssignmentResource')), createdAt: { type: 'string', format: 'date-time' } } }
+      const one = ref('UserRoleAssignmentResponse')
+      retype(op(paths, '/users/{userId}/roles', 'get'), arrayOf(one))
+      retype(op(paths, '/users/{userId}/roles/effective', 'get'), arrayOf(one))
+      retype(op(paths, '/users/{userId}/roles', 'post'), one)
+      return true
+    },
+  },
+  {
+    name: 'GET /parents/{parentId}/students (children linked to a parent)',
+    apply(schemas, paths) {
+      if (paths['/parents/{parentId}/students']?.get) return false
+      const item = (paths['/parents/{parentId}/students'] ??= {})
+      schemas.LinkedChildResponse = { type: 'object', properties: {
+        studentProfileId: { type: 'string', format: 'uuid' }, firstName: { type: 'string' }, lastName: { type: 'string' }, admissionNumber: { type: 'string' },
+        branchId: { type: 'string', format: 'uuid' }, branchName: { type: 'string' }, classSectionName: { type: 'string' }, relationship: { type: 'string' }, isPrimaryContact: { type: 'boolean' } } }
+      const parentId = { name: 'parentId', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }
+      item.get = { tags: ['parent-lifecycle-controller'], operationId: 'listLinkedChildren', parameters: [parentId],
+        responses: { 200: { description: 'OK', content: { '*/*': { schema: arrayOf(ref('LinkedChildResponse')) } } } } }
+      return true
+    },
+  },
+  {
+    name: 'ScopeInfo.resources (the classes, subjects or students an assignment is limited to)',
+    apply(schemas) {
+      const scopeInfo = schemas.ScopeInfo
+      if (!scopeInfo || scopeInfo.properties?.resources) return false
+      schemas.ResourceInfo ??= { type: 'object', properties: {
+        id: { type: 'string', format: 'uuid' },
+        type: { type: 'string', enum: ['CLASS_SECTION', 'CLASS', 'SUBJECT', 'STUDENT', 'RESULT', 'ASSESSMENT_CONFIG'] },
+        resourceId: { type: 'string', format: 'uuid' } } }
+      scopeInfo.properties.resources = arrayOf(ref('ResourceInfo'))
+      return true
+    },
+  },
+  {
+    name: 'Excel score uploads are multipart/form-data (the export labels them application/json, but the controller takes @RequestParam MultipartFile)',
+    apply(_schemas, paths) {
+      let changed = false
+      for (const [path, method] of [['/grading/scores/upload', 'post'], ['/grading/scores/subject/upload', 'post']]) {
+        const body = op(paths, path, method)?.requestBody
+        const json = body?.content?.['application/json']
+        if (!json || body.content['multipart/form-data']) continue
+        body.content = { 'multipart/form-data': json }
+        changed = true
+      }
+      return changed
+    },
+  },
+  {
+    name: 'SubjectAssessmentsResponse.assessments items are { id, name, maxScore, weightPercentage, sequence } (springdoc merged them with the request-side Item)',
+    apply(schemas) {
+      const res = schemas.SubjectAssessmentsResponse
+      // The backend now names this schema itself (AssessmentItemResponse), so there is nothing to correct.
+      if (!res || schemas.AssessmentItemResponse || res.properties?.assessments?.items?.$ref === '#/components/schemas/SubjectAssessmentItem') return false
+      schemas.SubjectAssessmentItem = {
+        type: 'object',
+        properties: { id: { type: 'string', format: 'uuid' }, name: { type: 'string' }, maxScore: { type: 'number' }, weightPercentage: { type: 'number' }, sequence: { type: 'integer', format: 'int32' } },
+      }
+      res.properties.assessments.items = { $ref: '#/components/schemas/SubjectAssessmentItem' }
+      return true
+    },
+  },
+  {
+    name: 'AssessmentConfigResponse carries termName, subjectName, className, branchId, organizationId',
+    apply(schemas) {
+      const res = schemas.AssessmentConfigResponse
+      if (!res || res.properties?.termName) return false
+      Object.assign(res.properties, {
+        termName: { type: 'string' }, subjectName: { type: 'string' }, className: { type: 'string' },
+        branchId: { type: 'string', format: 'uuid' }, organizationId: { type: 'string', format: 'uuid' },
+      })
+      return true
+    },
+  },
+  {
+    name: 'Timetable, assessment, venue, personal and public scheduling endpoints',
+    apply(schemas, paths) {
+      // Already exported by a later backend build.
+      if (paths['/timetables']?.get) return false
+
+      const uuid = { type: 'string', format: 'uuid' }
+      const str = { type: 'string' }
+      const optStr = { type: 'string', nullable: true }
+      const int = { type: 'integer', format: 'int32' }
+      const date = { type: 'string', format: 'date' }
+      const time = { type: 'string', format: 'time' }
+      const dateTime = { type: 'string', format: 'date-time' }
+      const bool = { type: 'boolean' }
+      const list = (items) => ({ type: 'array', items })
+      const object = (properties, required) => ({ type: 'object', properties, ...(required ? { required } : {}) })
+      const ok = (schema) => ({ description: 'OK', content: { 'application/json': { schema } } })
+      const created = (schema) => ({ description: 'Created', content: { 'application/json': { schema } } })
+      const noContent = { description: 'No content' }
+      const pathParam = (name) => ({ name, in: 'path', required: true, schema: uuid })
+      const queryParam = (name, schema = uuid) => ({ name, in: 'query', required: false, schema })
+      const jsonBody = (schema) => ({ required: true, content: { 'application/json': { schema } } })
+      const paged = (method, path, operationId, tag, summary, options = {}) => {
+        const item = (paths[path] ??= {})
+        item[method] = {
+          tags: [tag], operationId, summary,
+          ...(options.parameters ? { parameters: options.parameters } : {}),
+          ...(options.body ? { requestBody: jsonBody(options.body) } : {}),
+          responses: options.responses ?? { 200: ok(options.response), ...(options.created ? { 201: created(options.response) } : {}) },
+        }
+      }
+
+      // ---------- schemas ----------
+      schemas.ClassSectionRefResponse = object({ id: uuid, name: str })
+      schemas.ScheduleValidationResponse = object({
+        valid: bool, errors: list(ref('ValidationIssueResponse')), warnings: list(ref('ValidationIssueResponse')), validatedAt: dateTime,
+      }, ['valid'])
+      schemas.ValidationIssueResponse = object({ code: str, message: str, field: optStr, entityId: uuid })
+
+      schemas.TimetablePeriodResponse = object({
+        id: uuid, name: str, sequence: int, startTime: time, endTime: time, isBreak: bool, isActive: bool,
+      })
+      schemas.TimetablePeriodRequest = object({
+        name: str, sequence: int, startTime: time, endTime: time, isBreak: bool, isActive: bool,
+      }, ['name', 'sequence', 'startTime', 'endTime'])
+      schemas.VenueResponse = object({
+        id: uuid, name: str, venueType: { type: 'string', enum: ['CLASSROOM', 'EXAMINATION_HALL', 'LABORATORY', 'OTHER'] },
+        capacity: int, isExamVenue: bool, isActive: bool,
+      })
+      schemas.VenueRequest = object({
+        name: str, venueType: { type: 'string', enum: ['CLASSROOM', 'EXAMINATION_HALL', 'LABORATORY', 'OTHER'] },
+        capacity: int, isExamVenue: bool, isActive: bool,
+      }, ['name', 'venueType'])
+      schemas.TimetableEntryResponse = object({
+        id: uuid, groupId: uuid, classSectionId: uuid, classSectionName: str,
+        subjectId: uuid, subjectName: str, subjectCode: str, teacherId: uuid, teacherName: str,
+        venueId: uuid, venueName: str, dayOfWeek: str,
+        startPeriodId: uuid, startPeriodName: str, startPeriodSequence: int, startTime: time,
+        endPeriodId: uuid, endPeriodName: str, endPeriodSequence: int, endTime: time,
+      })
+      schemas.TimetableEntryRequest = object({
+        classSectionId: uuid, subjectId: uuid, teacherId: uuid, venueId: uuid,
+        dayOfWeek: { type: 'string', enum: ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'] },
+        startPeriodId: uuid, endPeriodId: uuid, groupId: uuid,
+      }, ['classSectionId', 'subjectId', 'teacherId', 'dayOfWeek', 'startPeriodId', 'endPeriodId'])
+      schemas.BulkTimetableEntriesRequest = object({ entries: list(ref('TimetableEntryRequest')) }, ['entries'])
+      schemas.CreateTimetableRequest = object({ name: str, academicSessionId: uuid, termId: uuid }, ['name', 'academicSessionId', 'termId'])
+      schemas.UpdateTimetableRequest = object({ name: str })
+      schemas.TimetableSummaryResponse = object({
+        id: uuid, name: str, organizationId: uuid, branchId: uuid,
+        academicSessionId: uuid, academicSessionName: str, termId: uuid, termName: str,
+        activeVersionId: uuid, draftVersionId: uuid, versionCount: int, createdAt: dateTime,
+      })
+      schemas.TimetableVersionResponse = object({
+        id: uuid, versionNumber: int, status: { type: 'string', enum: ['DRAFT', 'PUBLISHED', 'SUPERSEDED', 'ARCHIVED'] },
+        periodSnapshot: list({ type: 'object', additionalProperties: true }),
+        validatedAt: dateTime, publishedAt: dateTime, publishedBy: uuid, publishedByName: str,
+        supersededAt: dateTime, createdAt: dateTime, entryCount: int,
+      })
+      schemas.TimetableVersionDetailResponse = object({
+        version: ref('TimetableVersionResponse'), entries: list(ref('TimetableEntryResponse')),
+      })
+      schemas.TimetableDetailResponse = object({
+        timetable: ref('TimetableSummaryResponse'), versions: list(ref('TimetableVersionResponse')),
+      })
+
+      schemas.AssessmentSummaryResponse = object({
+        id: uuid, name: str, assessmentType: str, description: str, organizationId: uuid, branchId: uuid,
+        academicSessionId: uuid, academicSessionName: str, termId: uuid, termName: str,
+        startDate: date, endDate: date, isActive: bool,
+        activeVersionId: uuid, draftVersionId: uuid, versionCount: int,
+        classSections: list(ref('ClassSectionRefResponse')), createdAt: dateTime,
+      })
+      schemas.AssessmentVersionResponse = object({
+        id: uuid, versionNumber: int, status: { type: 'string', enum: ['DRAFT', 'PUBLISHED', 'SUPERSEDED', 'ARCHIVED'] },
+        validatedAt: dateTime, publishedAt: dateTime, publishedBy: uuid, publishedByName: str,
+        supersededAt: dateTime, createdAt: dateTime, sessionCount: int,
+      })
+      schemas.AssessmentSessionResponse = object({
+        id: uuid, assessmentName: str, assessmentType: str,
+        subjectId: uuid, subjectName: str, subjectCode: str,
+        assessmentDate: date, startTime: time, endTime: time, durationMinutes: { type: 'integer', format: 'int64' },
+        venueId: uuid, venueName: str, status: str, notes: str,
+        classSections: list(ref('ClassSectionRefResponse')), candidateCount: { type: 'integer', format: 'int64' },
+        invigilators: list(ref('AssessmentInvigilatorResponse')),
+      })
+      schemas.AssessmentSessionRequest = object({
+        subjectId: uuid, assessmentDate: date, startTime: time, endTime: time,
+        venueId: uuid, classSectionIds: list(uuid), notes: str,
+      }, ['subjectId', 'assessmentDate', 'startTime', 'endTime'])
+      schemas.BulkAssessmentSessionsRequest = object({ sessions: list(ref('AssessmentSessionRequest')) }, ['sessions'])
+      schemas.AssessmentCandidateResponse = object({
+        id: uuid, studentProfileId: uuid, admissionNumber: str, firstName: str, lastName: str, source: str, included: bool,
+      })
+      schemas.CandidateAllocationRequest = object({
+        classSectionIds: list(uuid), addStudentProfileIds: list(uuid), excludeStudentProfileIds: list(uuid), recreateClassDerived: bool,
+      })
+      schemas.AssessmentInvigilatorResponse = object({ id: uuid, userId: uuid, name: str, role: str })
+      schemas.AssessmentInvigilatorRequest = object({
+        userId: uuid, role: { type: 'string', enum: ['CHIEF', 'INVIGILATOR', 'ASSISTANT'] },
+      }, ['userId'])
+      schemas.AssessmentChangeResponse = object({
+        id: uuid, versionId: uuid, actorId: uuid, actorName: str, changeType: str, details: str, createdAt: dateTime,
+      })
+      schemas.CreateAssessmentRequest = object({
+        name: str, assessmentType: { type: 'string', enum: ['QUIZ', 'CONTINUOUS_ASSESSMENT', 'TEST', 'MID_TERM_EXAMINATION', 'FINAL_EXAMINATION', 'OTHER'] },
+        description: str, academicSessionId: uuid, termId: uuid, startDate: date, endDate: date, classSectionIds: list(uuid),
+      }, ['name', 'assessmentType', 'academicSessionId', 'termId', 'startDate', 'endDate'])
+      schemas.UpdateAssessmentRequest = object({
+        name: str, assessmentType: { type: 'string', enum: ['QUIZ', 'CONTINUOUS_ASSESSMENT', 'TEST', 'MID_TERM_EXAMINATION', 'FINAL_EXAMINATION', 'OTHER'] },
+        description: str, startDate: date, endDate: date, classSectionIds: list(uuid), isActive: bool,
+      })
+      schemas.AssessmentDetailResponse = object({
+        assessment: ref('AssessmentSummaryResponse'), versions: list(ref('AssessmentVersionResponse')),
+      })
+      schemas.AssessmentVersionDetailResponse = object({
+        version: ref('AssessmentVersionResponse'), sessions: list(ref('AssessmentSessionResponse')),
+      })
+
+      schemas.PublicSettingsResponse = object({
+        branchId: uuid, publicTimetableEnabled: bool, publicShowTeacherNames: bool, publicShowRoomNames: bool,
+        publicTimetableSearchEngineIndexing: bool, publicAssessmentsEnabled: bool,
+        publicAssessmentsShowInvigilatorNames: bool, publicAssessmentsShowVenues: bool,
+        publicAssessmentsSearchEngineIndexing: bool, updatedAt: dateTime,
+      })
+      schemas.UpdatePublicSettingsRequest = object({
+        publicTimetableEnabled: bool, publicShowTeacherNames: bool, publicShowRoomNames: bool,
+        publicTimetableSearchEngineIndexing: bool, publicAssessmentsEnabled: bool,
+        publicAssessmentsShowInvigilatorNames: bool, publicAssessmentsShowVenues: bool,
+        publicAssessmentsSearchEngineIndexing: bool,
+      })
+      schemas.PersonalTimetableResponse = object({
+        timetableId: uuid, timetableName: str, classSectionId: uuid, classSectionName: str, termName: str,
+        versionId: uuid, versionNumber: int, publishedAt: dateTime,
+        periods: list({ type: 'object', additionalProperties: true }), entries: list(ref('TimetableEntryResponse')),
+      })
+      schemas.StudentAssessmentScheduleResponse = object({
+        studentProfileId: uuid, studentName: str, sessions: list(ref('AssessmentSessionResponse')),
+      })
+      schemas.PublicTimetablePeriod = object({
+        name: str, sequence: int, startTime: time, endTime: time, isBreak: bool,
+      })
+      schemas.PublicTimetableEntry = object({
+        classSectionName: str, subjectName: str, subjectCode: str, teacherName: str, venueName: str,
+        dayOfWeek: str, periodName: str, startTime: time, endTime: time,
+      })
+      schemas.PublicTimetableResponse = object({
+        schoolName: str, branchName: str, academicSessionName: str, termName: str, generatedAt: dateTime,
+        searchEngineIndexing: bool, periods: list(ref('PublicTimetablePeriod')), entries: list(ref('PublicTimetableEntry')),
+      })
+      schemas.PublicAssessmentSession = object({
+        subjectName: str, subjectCode: str, date: date, startTime: time, endTime: time, venueName: str,
+        invigilatorNames: list(str), classSectionNames: list(str),
+      })
+      schemas.PublicAssessmentEvent = object({
+        name: str, assessmentType: str, startDate: date, endDate: date, sessions: list(ref('PublicAssessmentSession')),
+      })
+      schemas.PublicAssessmentResponse = object({
+        schoolName: str, branchName: str, academicSessionName: str, termName: str, generatedAt: dateTime,
+        searchEngineIndexing: bool, assessments: list(ref('PublicAssessmentEvent')),
+      })
+
+      // ---------- regular timetable ----------
+      const TT = 'timetable-controller'
+      paged('get', '/timetables', 'listTimetables', TT, 'List timetables', {
+        parameters: [queryParam('academicSessionId'), queryParam('termId')], response: list(ref('TimetableSummaryResponse')),
+      })
+      paged('post', '/timetables', 'createTimetable', TT, 'Create a timetable', {
+        body: ref('CreateTimetableRequest'), response: ref('TimetableSummaryResponse'), created: true,
+        responses: { 201: created(ref('TimetableSummaryResponse')) },
+      })
+      paged('get', '/timetables/{timetableId}', 'getTimetable', TT, 'Get a timetable', {
+        parameters: [pathParam('timetableId')], response: ref('TimetableDetailResponse'),
+      })
+      paged('patch', '/timetables/{timetableId}', 'updateTimetable', TT, 'Rename a timetable', {
+        parameters: [pathParam('timetableId')], body: ref('UpdateTimetableRequest'), response: ref('TimetableSummaryResponse'),
+      })
+      paged('delete', '/timetables/{timetableId}', 'deleteTimetable', TT, 'Delete a timetable', {
+        parameters: [pathParam('timetableId')], responses: { 204: noContent },
+      })
+      paged('get', '/timetables/{timetableId}/versions', 'listTimetableVersions', TT, 'List timetable versions', {
+        parameters: [pathParam('timetableId')], response: list(ref('TimetableVersionResponse')),
+      })
+      paged('post', '/timetables/{timetableId}/versions', 'createTimetableVersion', TT, 'Create a draft version', {
+        parameters: [pathParam('timetableId')], response: ref('TimetableVersionDetailResponse'),
+        responses: { 201: created(ref('TimetableVersionDetailResponse')) },
+      })
+      paged('get', '/timetables/{timetableId}/versions/{versionId}', 'getTimetableVersion', TT, 'Get a timetable version', {
+        parameters: [pathParam('timetableId'), pathParam('versionId')], response: ref('TimetableVersionDetailResponse'),
+      })
+      paged('post', '/timetables/{timetableId}/versions/{versionId}/validate', 'validateTimetableVersion', TT, 'Validate a timetable version', {
+        parameters: [pathParam('timetableId'), pathParam('versionId')], response: ref('ScheduleValidationResponse'),
+      })
+      paged('post', '/timetables/{timetableId}/versions/{versionId}/publish', 'publishTimetableVersion', TT, 'Publish a timetable version', {
+        parameters: [pathParam('timetableId'), pathParam('versionId')], response: ref('TimetableVersionDetailResponse'),
+      })
+      paged('get', '/timetables/{timetableId}/entries', 'listTimetableEntries', TT, 'List timetable entries', {
+        parameters: [pathParam('timetableId'), queryParam('versionId')], response: ref('TimetableVersionDetailResponse'),
+      })
+      paged('post', '/timetables/{timetableId}/entries', 'createTimetableEntry', TT, 'Add a lesson', {
+        parameters: [pathParam('timetableId')], body: ref('TimetableEntryRequest'), response: ref('TimetableEntryResponse'),
+        responses: { 201: created(ref('TimetableEntryResponse')) },
+      })
+      paged('post', '/timetables/{timetableId}/entries/bulk', 'bulkCreateTimetableEntries', TT, 'Add many lessons', {
+        parameters: [pathParam('timetableId')], body: ref('BulkTimetableEntriesRequest'), response: list(ref('TimetableEntryResponse')),
+        responses: { 201: created(list(ref('TimetableEntryResponse'))) },
+      })
+      paged('put', '/timetables/{timetableId}/entries/{entryId}', 'updateTimetableEntry', TT, 'Edit a lesson', {
+        parameters: [pathParam('timetableId'), pathParam('entryId')], body: ref('TimetableEntryRequest'), response: ref('TimetableEntryResponse'),
+      })
+      paged('delete', '/timetables/{timetableId}/entries/{entryId}', 'deleteTimetableEntry', TT, 'Remove a lesson', {
+        parameters: [pathParam('timetableId'), pathParam('entryId')], responses: { 204: noContent },
+      })
+
+      // ---------- periods ----------
+      const PERIOD = 'timetable-period-controller'
+      paged('get', '/timetable-periods', 'listTimetablePeriods', PERIOD, 'List periods', {
+        parameters: [queryParam('includeInactive', bool)], response: list(ref('TimetablePeriodResponse')),
+      })
+      paged('post', '/timetable-periods', 'createTimetablePeriod', PERIOD, 'Create a period', {
+        body: ref('TimetablePeriodRequest'), response: ref('TimetablePeriodResponse'),
+        responses: { 201: created(ref('TimetablePeriodResponse')) },
+      })
+      paged('put', '/timetable-periods/{periodId}', 'updateTimetablePeriod', PERIOD, 'Edit a period', {
+        parameters: [pathParam('periodId')], body: ref('TimetablePeriodRequest'), response: ref('TimetablePeriodResponse'),
+      })
+      paged('post', '/timetable-periods/{periodId}/deactivate', 'deactivateTimetablePeriod', PERIOD, 'Deactivate a period', {
+        parameters: [pathParam('periodId')], response: ref('TimetablePeriodResponse'),
+      })
+      paged('post', '/timetable-periods/{periodId}/reactivate', 'reactivateTimetablePeriod', PERIOD, 'Reactivate a period', {
+        parameters: [pathParam('periodId')], response: ref('TimetablePeriodResponse'),
+      })
+
+      // ---------- venues ----------
+      const VENUE = 'venue-controller'
+      paged('get', '/venues', 'listVenues', VENUE, 'List venues', {
+        parameters: [queryParam('includeInactive', bool), queryParam('examOnly', bool)], response: list(ref('VenueResponse')),
+      })
+      paged('post', '/venues', 'createVenue', VENUE, 'Create a venue', {
+        body: ref('VenueRequest'), response: ref('VenueResponse'),
+        responses: { 201: created(ref('VenueResponse')) },
+      })
+      paged('put', '/venues/{venueId}', 'updateVenue', VENUE, 'Edit a venue', {
+        parameters: [pathParam('venueId')], body: ref('VenueRequest'), response: ref('VenueResponse'),
+      })
+      paged('post', '/venues/{venueId}/deactivate', 'deactivateVenue', VENUE, 'Deactivate a venue', {
+        parameters: [pathParam('venueId')], response: ref('VenueResponse'),
+      })
+      paged('post', '/venues/{venueId}/reactivate', 'reactivateVenue', VENUE, 'Reactivate a venue', {
+        parameters: [pathParam('venueId')], response: ref('VenueResponse'),
+      })
+
+      // ---------- public settings ----------
+      const SETTINGS = 'schedule-public-settings-controller'
+      paged('get', '/schedule-public-settings', 'getSchedulePublicSettings', SETTINGS, 'Read public visibility settings', {
+        response: ref('PublicSettingsResponse'),
+      })
+      paged('put', '/schedule-public-settings/timetable', 'updateTimetablePublicSettings', SETTINGS, 'Update public timetable settings', {
+        body: ref('UpdatePublicSettingsRequest'), response: ref('PublicSettingsResponse'),
+      })
+      paged('put', '/schedule-public-settings/assessments', 'updateAssessmentPublicSettings', SETTINGS, 'Update public assessment settings', {
+        body: ref('UpdatePublicSettingsRequest'), response: ref('PublicSettingsResponse'),
+      })
+
+      // ---------- personal views ----------
+      const PERSONAL = 'personal-schedule-controller'
+      paged('get', '/me/timetable', 'getMyTimetable', PERSONAL, 'My teaching timetable', {
+        parameters: [queryParam('termId')], response: list(ref('PersonalTimetableResponse')),
+      })
+      paged('get', '/me/assessments', 'getMyAssessments', PERSONAL, 'Assessment sessions relevant to me', {
+        parameters: [queryParam('termId'), queryParam('from', date), queryParam('to', date)],
+        response: list(ref('AssessmentSessionResponse')),
+      })
+      paged('get', '/me/invigilation', 'getMyInvigilation', PERSONAL, 'My invigilation schedule', {
+        parameters: [queryParam('from', date), queryParam('to', date)], response: list(ref('AssessmentSessionResponse')),
+      })
+      paged('get', '/children/{studentId}/timetable', 'getChildTimetable', PERSONAL, 'A linked child timetable', {
+        parameters: [pathParam('studentId'), queryParam('termId')], response: list(ref('PersonalTimetableResponse')),
+      })
+      paged('get', '/children/{studentId}/assessments', 'getChildAssessments', PERSONAL, 'A linked child assessment schedule', {
+        parameters: [pathParam('studentId'), queryParam('from', date), queryParam('to', date)],
+        response: ref('StudentAssessmentScheduleResponse'),
+      })
+
+      // ---------- assessments ----------
+      const AS = 'assessment-controller'
+      paged('get', '/assessments', 'listAssessments', AS, 'List assessment events', {
+        parameters: [queryParam('academicSessionId'), queryParam('termId'), queryParam('activeOnly', bool)],
+        response: list(ref('AssessmentSummaryResponse')),
+      })
+      paged('post', '/assessments', 'createAssessment', AS, 'Create an assessment event', {
+        body: ref('CreateAssessmentRequest'), response: ref('AssessmentSummaryResponse'),
+        responses: { 201: created(ref('AssessmentSummaryResponse')) },
+      })
+      paged('get', '/assessments/{assessmentId}', 'getAssessment', AS, 'Get an assessment event', {
+        parameters: [pathParam('assessmentId')], response: ref('AssessmentDetailResponse'),
+      })
+      paged('patch', '/assessments/{assessmentId}', 'updateAssessment', AS, 'Edit an assessment event', {
+        parameters: [pathParam('assessmentId')], body: ref('UpdateAssessmentRequest'), response: ref('AssessmentSummaryResponse'),
+      })
+      paged('delete', '/assessments/{assessmentId}', 'deleteAssessment', AS, 'Delete an assessment event', {
+        parameters: [pathParam('assessmentId')], responses: { 204: noContent },
+      })
+      paged('get', '/assessments/{assessmentId}/versions', 'listAssessmentVersions', AS, 'List assessment versions', {
+        parameters: [pathParam('assessmentId')], response: list(ref('AssessmentVersionResponse')),
+      })
+      paged('post', '/assessments/{assessmentId}/versions', 'createAssessmentVersion', AS, 'Create a draft version', {
+        parameters: [pathParam('assessmentId')], response: ref('AssessmentVersionDetailResponse'),
+        responses: { 201: created(ref('AssessmentVersionDetailResponse')) },
+      })
+      paged('get', '/assessments/{assessmentId}/versions/{versionId}', 'getAssessmentVersion', AS, 'Get an assessment version', {
+        parameters: [pathParam('assessmentId'), pathParam('versionId')], response: ref('AssessmentVersionDetailResponse'),
+      })
+      paged('post', '/assessments/{assessmentId}/versions/{versionId}/validate', 'validateAssessmentVersion', AS, 'Validate an assessment version', {
+        parameters: [pathParam('assessmentId'), pathParam('versionId')], response: ref('ScheduleValidationResponse'),
+      })
+      paged('post', '/assessments/{assessmentId}/versions/{versionId}/publish', 'publishAssessmentVersion', AS, 'Publish an assessment version', {
+        parameters: [pathParam('assessmentId'), pathParam('versionId')], response: ref('AssessmentVersionDetailResponse'),
+      })
+      paged('get', '/assessments/{assessmentId}/changes', 'listAssessmentChanges', AS, 'Assessment change history', {
+        parameters: [pathParam('assessmentId')], response: list(ref('AssessmentChangeResponse')),
+      })
+      paged('get', '/assessments/{assessmentId}/sessions', 'listAssessmentSessions', AS, 'List assessment sessions', {
+        parameters: [pathParam('assessmentId'), queryParam('versionId')], response: list(ref('AssessmentSessionResponse')),
+      })
+      paged('post', '/assessments/{assessmentId}/sessions', 'createAssessmentSession', AS, 'Add an assessment session', {
+        parameters: [pathParam('assessmentId')], body: ref('AssessmentSessionRequest'), response: ref('AssessmentSessionResponse'),
+        responses: { 201: created(ref('AssessmentSessionResponse')) },
+      })
+      paged('post', '/assessments/{assessmentId}/sessions/bulk', 'bulkCreateAssessmentSessions', AS, 'Add many assessment sessions', {
+        parameters: [pathParam('assessmentId')], body: ref('BulkAssessmentSessionsRequest'), response: list(ref('AssessmentSessionResponse')),
+        responses: { 201: created(list(ref('AssessmentSessionResponse'))) },
+      })
+      paged('put', '/assessments/{assessmentId}/sessions/{sessionId}', 'updateAssessmentSession', AS, 'Edit an assessment session', {
+        parameters: [pathParam('assessmentId'), pathParam('sessionId')], body: ref('AssessmentSessionRequest'), response: ref('AssessmentSessionResponse'),
+      })
+      paged('delete', '/assessments/{assessmentId}/sessions/{sessionId}', 'deleteAssessmentSession', AS, 'Remove an assessment session', {
+        parameters: [pathParam('assessmentId'), pathParam('sessionId')], responses: { 204: noContent },
+      })
+      paged('get', '/assessments/{assessmentId}/sessions/{sessionId}/candidates', 'listAssessmentCandidates', AS, 'List session candidates', {
+        parameters: [pathParam('assessmentId'), pathParam('sessionId')], response: list(ref('AssessmentCandidateResponse')),
+      })
+      paged('post', '/assessments/{assessmentId}/sessions/{sessionId}/candidates', 'allocateAssessmentCandidates', AS, 'Allocate session candidates', {
+        parameters: [pathParam('assessmentId'), pathParam('sessionId')], body: ref('CandidateAllocationRequest'), response: list(ref('AssessmentCandidateResponse')),
+      })
+      paged('delete', '/assessments/{assessmentId}/sessions/{sessionId}/candidates/{candidateId}', 'removeAssessmentCandidate', AS, 'Remove a candidate', {
+        parameters: [pathParam('assessmentId'), pathParam('sessionId'), pathParam('candidateId')], responses: { 204: noContent },
+      })
+      paged('get', '/assessments/{assessmentId}/sessions/{sessionId}/invigilators', 'listAssessmentInvigilators', AS, 'List session invigilators', {
+        parameters: [pathParam('assessmentId'), pathParam('sessionId')], response: list(ref('AssessmentInvigilatorResponse')),
+      })
+      paged('post', '/assessments/{assessmentId}/sessions/{sessionId}/invigilators', 'assignAssessmentInvigilator', AS, 'Assign an invigilator', {
+        parameters: [pathParam('assessmentId'), pathParam('sessionId')], body: ref('AssessmentInvigilatorRequest'), response: list(ref('AssessmentInvigilatorResponse')),
+      })
+      paged('delete', '/assessments/{assessmentId}/sessions/{sessionId}/invigilators/{invigilatorId}', 'removeAssessmentInvigilator', AS, 'Remove an invigilator', {
+        parameters: [pathParam('assessmentId'), pathParam('sessionId'), pathParam('invigilatorId')], responses: { 204: noContent },
+      })
+
+      // ---------- public read-only views ----------
+      const PUBLIC = 'public-schedule-controller'
+      paged('get', '/public/timetable', 'getPublicTimetable', PUBLIC, 'Public timetable', {
+        parameters: [queryParam('branchId'), queryParam('termId')], response: ref('PublicTimetableResponse'),
+      })
+      paged('get', '/public/assessments', 'getPublicAssessments', PUBLIC, 'Public assessment schedule', {
+        parameters: [queryParam('branchId'), queryParam('termId'), queryParam('from', date), queryParam('to', date)],
+        response: ref('PublicAssessmentResponse'),
+      })
+
+      return true
+    },
+  },
+]
+for (const change of PENDING) console.log(`${change.apply(spec.components.schemas, spec.paths) ? 'applied pending contract change' : 'already in contract, skipped'}: ${change.name}`)
+// Springdoc de-duplicates operation names by numbering them (update, update_1, update_2 ...) in code order, so adding one
+// endpoint anywhere renames the generated hooks of unrelated ones. Every name that more than one operation shares is
+// given its controller's name instead (updateRole, deleteAttendance), which does not move when endpoints are added.
+{
+  const base = (id) => id.replace(/_\d+$/, '')
+  const pascal = (tag) => tag.replace(/-controller$/, '').split('-').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join('')
+  const all = []
+  for (const [path, item] of Object.entries(spec.paths)) for (const [method, o] of Object.entries(item)) if (o?.operationId) all.push({ path, method, o })
+  const groups = new Map()
+  for (const x of all) groups.set(base(x.o.operationId), [...(groups.get(base(x.o.operationId)) ?? []), x])
+  for (const [b, members] of groups) if (members.length > 1) for (const x of members) x.o.operationId = b + pascal(x.o.tags?.[0] ?? 'general')
+  const ids = all.map((x) => x.o.operationId)
+  const dup = ids.filter((id, i) => ids.indexOf(id) !== i)
+  if (dup.length) throw new Error(`operation names are still not unique: ${[...new Set(dup)].join(', ')}`)
+  writeFileSync('openapi/operation-ids.json', JSON.stringify(Object.fromEntries(all.map((x) => [`${x.method.toUpperCase()} ${x.path}`, x.o.operationId])), null, 1))
+}
+spec.servers = [{ url: '/' }]
+// openapi.yaml puts a stray "name" on an http bearer scheme, which is invalid for http schemes.
+for (const scheme of Object.values(spec.components?.securitySchemes ?? {})) {
+  if (scheme.type === 'http') delete scheme.name
+}
+writeFileSync('openapi/derived.json', JSON.stringify(spec))
+console.log(`derived spec written: ${count} operations`)

@@ -1,7 +1,7 @@
 version: 2
 updates:
   - package-ecosystem: gradle
-    directory: "/"
+    directory: "/school-mgt-system"
     schedule:
       interval: weekly
     cooldown:

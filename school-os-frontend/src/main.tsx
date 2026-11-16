@@ -1,0 +1,22 @@
+import { StrictMode } from 'react'
+import { createRoot } from 'react-dom/client'
+import { RouterProvider } from '@tanstack/react-router'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { router } from '@/app/router'
+import { bootstrapClient } from '@/lib/api/query-client'
+import { applyTheme, useTheme } from '@/stores/theme'
+import './styles.css'
+
+applyTheme(useTheme.getState().choice)
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => applyTheme(useTheme.getState().choice))
+document.title = import.meta.env.VITE_APP_NAME ?? 'Aula'
+
+// Public pages (sign-in, register) use the bootstrap client. The signed-in app swaps in a
+// branch-scoped client below WorkspaceProvider.
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <QueryClientProvider client={bootstrapClient}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>
+  </StrictMode>,
+)

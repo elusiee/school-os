@@ -1,0 +1,462 @@
+import { useState, useEffect } from 'react'
+import {
+  Settings,
+  Shield,
+  Server,
+  Plus,
+  Search,
+  CheckCircle2,
+  Lock,
+  Cpu,
+  Database,
+  HardDrive,
+  Activity,
+  Edit2,
+  Save,
+  Key,
+} from 'lucide-react'
+import {
+  useGetAllSettings,
+  useSaveOrUpdateSetting,
+  useRead,
+  useUpdate4,
+  getGetAllSettingsQueryKey,
+} from '@/lib/api/generated/endpoints/platform-setting-controller/platform-setting-controller'
+import {
+  useGetPlatformHealthDiagnostics,
+  useGetPlatformInfoDiagnostics,
+} from '@/lib/api/generated/endpoints/platform-system-health-controller/platform-system-health-controller'
+import type {
+  PlatformSettingResponse,
+  PlatformSettingUpsertRequest,
+  RecaptchaUpdateRequest,
+} from '@/lib/api/generated/model'
+import { DataTable, type Column } from '@/components/ui/data-table'
+import { Card, Badge, Input, Field, Textarea } from '@/components/ui/primitives'
+import { Switch } from '@/components/ui/controls'
+import { Button } from '@/components/ui/button'
+import { Modal } from '@/components/ui/dialog'
+import { PageHeader, EmptyState, ErrorState } from '@/components/ui/states'
+import { useToasts } from '@/stores/toast'
+import { queryClient } from '@/lib/api/query-client'
+
+export function SettingsPage() {
+  const [activeTab, setActiveTab] = useState<'settings' | 'recaptcha' | 'diagnostics'>('settings')
+  const [search, setSearch] = useState('')
+  const [settingModalOpen, setSettingModalOpen] = useState(false)
+
+  const { push: toast } = useToasts()
+
+  // Queries
+  const settingsQuery = useGetAllSettings({
+    query: { enabled: activeTab === 'settings' },
+  })
+  const recaptchaQuery = useRead({
+    query: { enabled: activeTab === 'recaptcha' },
+  })
+  const healthQuery = useGetPlatformHealthDiagnostics({
+    query: { enabled: activeTab === 'diagnostics' },
+  })
+  const infoQuery = useGetPlatformInfoDiagnostics({
+    query: { enabled: activeTab === 'diagnostics' },
+  })
+
+  // Mutations
+  const saveSettingMutation = useSaveOrUpdateSetting()
+  const updateRecaptchaMutation = useUpdate4()
+
+  // Setting form
+  const initialSettingForm: PlatformSettingUpsertRequest = {
+    settingKey: '',
+    settingValue: '',
+    description: '',
+    isSensitive: false,
+  }
+  const [settingForm, setSettingForm] = useState<PlatformSettingUpsertRequest>(initialSettingForm)
+  const [settingError, setSettingError] = useState<string | null>(null)
+
+  // Recaptcha form
+  const [recaptchaForm, setRecaptchaForm] = useState<RecaptchaUpdateRequest>({
+    siteKey: '',
+    secretKey: '',
+    minScore: 0.5,
+  })
+
+  useEffect(() => {
+    if (recaptchaQuery.data) {
+      const data = recaptchaQuery.data as any
+      setRecaptchaForm({
+        siteKey: data.siteKey ?? '',
+        secretKey: data.secretKey ?? '',
+        minScore: data.minScore ?? 0.5,
+      })
+    }
+  }, [recaptchaQuery.data])
+
+  const handleSettingSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!settingForm.settingKey) {
+      setSettingError('Setting key is required.')
+      return
+    }
+
+    try {
+      await saveSettingMutation.mutateAsync({ data: settingForm })
+      toast(`Setting "${settingForm.settingKey}" stored successfully.`, 'ok')
+      queryClient.invalidateQueries({ queryKey: getGetAllSettingsQueryKey() })
+      setSettingModalOpen(false)
+      setSettingForm(initialSettingForm)
+      setSettingError(null)
+    } catch (err: any) {
+      setSettingError(err?.message ?? 'Failed to save configuration setting.')
+    }
+  }
+
+  const handleRecaptchaSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    try {
+      await updateRecaptchaMutation.mutateAsync({ data: recaptchaForm })
+      toast('reCAPTCHA security settings updated successfully.', 'ok')
+    } catch (err: any) {
+      toast(err?.message ?? 'Failed to update reCAPTCHA configuration.', 'danger')
+    }
+  }
+
+  const handleEditSetting = (row: PlatformSettingResponse) => {
+    setSettingForm({
+      settingKey: row.settingKey ?? '',
+      settingValue: row.settingValue ?? '',
+      description: row.description ?? '',
+      isSensitive: row.isSensitive ?? false,
+    })
+    setSettingError(null)
+    setSettingModalOpen(true)
+  }
+
+  const filteredSettings = (settingsQuery.data ?? []).filter((s) => {
+    return (
+      !search ||
+      s.settingKey?.toLowerCase().includes(search.toLowerCase()) ||
+      s.description?.toLowerCase().includes(search.toLowerCase())
+    )
+  })
+
+  const columns: Column<PlatformSettingResponse>[] = [
+    {
+      header: 'Configuration Key',
+      primary: true,
+      cell: (row) => (
+        <div>
+          <span className="font-mono font-semibold text-ink">{row.settingKey}</span>
+          <p className="text-xs text-ink-3 line-clamp-1">{row.description || 'No description'}</p>
+        </div>
+      ),
+    },
+    {
+      header: 'Value',
+      cell: (row) => (
+        <span className="font-mono text-xs text-ink-2">
+          {row.isSensitive ? '••••••••••••••••' : row.settingValue || '(empty)'}
+        </span>
+      ),
+    },
+    {
+      header: 'Security Classification',
+      cell: (row) => (
+        <Badge tone={row.isSensitive ? 'warn' : 'neutral'}>
+          {row.isSensitive ? 'Encrypted / Secret' : 'Standard Config'}
+        </Badge>
+      ),
+    },
+    {
+      header: 'Last Modifier',
+      cell: (row) => (
+        <span className="text-xs text-ink-3">
+          {row.updatedByAdminEmail || 'System'}
+        </span>
+      ),
+    },
+    {
+      header: 'Actions',
+      className: 'text-right',
+      cell: (row) => (
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => handleEditSetting(row)}
+          title="Edit Configuration"
+        >
+          <Edit2 className="h-4 w-4" />
+        </Button>
+      ),
+    },
+  ]
+
+  const health = healthQuery.data
+  const info = infoQuery.data as any
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="System Settings & Diagnostics"
+        description="Global platform parameters, Google reCAPTCHA bot mitigation, and live JVM / infrastructure telemetry."
+      />
+
+      {/* Tabs */}
+      <div className="flex border-b border-line">
+        {[
+          { id: 'settings', label: 'Platform Properties', icon: Settings },
+          { id: 'recaptcha', label: 'Bot & reCAPTCHA v3', icon: Shield },
+          { id: 'diagnostics', label: 'System Diagnostics & Telemetry', icon: Server },
+        ].map((tab) => {
+          const Icon = tab.icon
+          const active = activeTab === tab.id
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id as any)}
+              className={`flex items-center gap-2 border-b-2 px-5 py-3 text-sm font-medium transition-colors ${
+                active
+                  ? 'border-brand text-brand font-semibold'
+                  : 'border-transparent text-ink-3 hover:text-ink'
+              }`}
+            >
+              <Icon className="h-4 w-4" />
+              {tab.label}
+            </button>
+          )
+        })}
+      </div>
+
+      {/* Tab 1: Platform Properties */}
+      {activeTab === 'settings' && (
+        <div className="space-y-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="relative flex-1 max-w-md">
+              <Search className="absolute left-3 top-2.5 h-4 w-4 text-ink-3" />
+              <Input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search settings by key or description..."
+                className="pl-9"
+              />
+            </div>
+            <Button onClick={() => { setSettingForm(initialSettingForm); setSettingModalOpen(true); }}>
+              <Plus className="h-4 w-4 mr-1.5" />
+              Add Setting
+            </Button>
+          </div>
+
+          {filteredSettings.length === 0 && !settingsQuery.isLoading ? (
+            <EmptyState
+              title="No platform properties found"
+              description="Platform properties configure global URLs, thresholds, and SaaS integrations."
+            />
+          ) : (
+            <DataTable
+              columns={columns}
+              rows={filteredSettings}
+              loading={settingsQuery.isLoading}
+              rowKey={(r) => r.settingKey ?? Math.random().toString()}
+            />
+          )}
+        </div>
+      )}
+
+      {/* Tab 2: reCAPTCHA */}
+      {activeTab === 'recaptcha' && (
+        <Card className="max-w-2xl p-6">
+          <form onSubmit={handleRecaptchaSubmit} className="space-y-5">
+            <div className="flex items-center gap-2.5 border-b border-line pb-3">
+              <Shield className="h-5 w-5 text-brand" />
+              <div>
+                <h3 className="text-sm font-semibold text-ink">Google reCAPTCHA v3 Defense</h3>
+                <p className="text-xs text-ink-3">Defend tenant portals and authentication endpoints against automated abuse.</p>
+              </div>
+            </div>
+
+            <Field id="rcSite" label="Site Key (Public)">
+              {(a) => (
+                <Input
+                  {...a}
+                  value={recaptchaForm.siteKey ?? ''}
+                  onChange={(e) => setRecaptchaForm((p) => ({ ...p, siteKey: e.target.value }))}
+                  placeholder="6Ld..."
+                />
+              )}
+            </Field>
+
+            <Field id="rcSecret" label="Secret Key (Private)">
+              {(a) => (
+                <Input
+                  {...a}
+                  type="password"
+                  value={recaptchaForm.secretKey ?? ''}
+                  onChange={(e) => setRecaptchaForm((p) => ({ ...p, secretKey: e.target.value }))}
+                  placeholder="6Ld..."
+                />
+              )}
+            </Field>
+
+            <Field id="rcScore" label="Minimum Confidence Score (0.0 - 1.0)" hint="Requests scoring lower than this threshold will challenge or block the visitor.">
+              {(a) => (
+                <Input
+                  {...a}
+                  type="number"
+                  min="0.1"
+                  max="1.0"
+                  step="0.05"
+                  value={recaptchaForm.minScore ?? 0.5}
+                  onChange={(e) => setRecaptchaForm((p) => ({ ...p, minScore: parseFloat(e.target.value) || 0.5 }))}
+                />
+              )}
+            </Field>
+
+            <div className="border-t border-line pt-4 flex justify-end">
+              <Button type="submit" loading={updateRecaptchaMutation.isPending}>
+                <Save className="h-4 w-4 mr-1.5" />
+                Save reCAPTCHA Policy
+              </Button>
+            </div>
+          </form>
+        </Card>
+      )}
+
+      {/* Tab 3: System Diagnostics */}
+      {activeTab === 'diagnostics' && (
+        <div className="space-y-6">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <Card className="p-4">
+              <div className="flex items-center gap-3">
+                <Database className="h-5 w-5 text-brand" />
+                <div>
+                  <p className="text-xs text-ink-3">Platform DB Cluster</p>
+                  <p className="text-sm font-semibold text-ink">
+                    {health?.platformDatabase?.status ?? 'ONLINE'}
+                  </p>
+                </div>
+              </div>
+            </Card>
+
+            <Card className="p-4">
+              <div className="flex items-center gap-3">
+                <Database className="h-5 w-5 text-ok" />
+                <div>
+                  <p className="text-xs text-ink-3">School Tenant DB</p>
+                  <p className="text-sm font-semibold text-ink">
+                    {health?.schoolDatabase?.status ?? 'ONLINE'}
+                  </p>
+                </div>
+              </div>
+            </Card>
+
+            <Card className="p-4">
+              <div className="flex items-center gap-3">
+                <HardDrive className="h-5 w-5 text-warn" />
+                <div>
+                  <p className="text-xs text-ink-3">Disk File Storage</p>
+                  <p className="text-sm font-semibold text-ink">
+                    {health?.diskStorage?.status ?? 'HEALTHY'}
+                  </p>
+                </div>
+              </div>
+            </Card>
+
+            <Card className="p-4">
+              <div className="flex items-center gap-3">
+                <Cpu className="h-5 w-5 text-brand" />
+                <div>
+                  <p className="text-xs text-ink-3">Memory & GC</p>
+                  <p className="text-sm font-semibold text-ink">
+                    {health?.memoryUsage?.status ?? 'OPTIMAL'}
+                  </p>
+                </div>
+              </div>
+            </Card>
+          </div>
+
+          {info && (
+            <Card className="p-5 space-y-3">
+              <h3 className="text-sm font-semibold text-ink">Application Build & Environment Info</h3>
+              <pre className="max-h-64 overflow-auto rounded-lg border border-line bg-surface-2 p-3 text-xs font-mono text-ink">
+                {JSON.stringify(info, null, 2)}
+              </pre>
+            </Card>
+          )}
+        </div>
+      )}
+
+      {/* Setting Upsert Modal */}
+      <Modal
+        open={settingModalOpen}
+        onOpenChange={setSettingModalOpen}
+        title={settingForm.settingKey ? 'Edit Configuration' : 'Add Platform Setting'}
+        description="Configure runtime platform properties and integration parameters."
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setSettingModalOpen(false)} disabled={saveSettingMutation.isPending}>
+              Cancel
+            </Button>
+            <Button onClick={handleSettingSubmit} loading={saveSettingMutation.isPending}>
+              Save Property
+            </Button>
+          </>
+        }
+      >
+        <form onSubmit={handleSettingSubmit} className="space-y-4">
+          {settingError && (
+            <div className="rounded-lg bg-danger-soft p-3 text-xs font-medium text-danger" role="alert">
+              {settingError}
+            </div>
+          )}
+
+          <Field id="setKey" label="Setting Key" required hint="e.g. platform.billing.stripe.webhook_secret">
+            {(a) => (
+              <Input
+                {...a}
+                value={settingForm.settingKey}
+                onChange={(e) => setSettingForm((p) => ({ ...p, settingKey: e.target.value }))}
+                placeholder="platform.core.setting"
+              />
+            )}
+          </Field>
+
+          <Field id="setValue" label="Value">
+            {(a) => (
+              <Input
+                {...a}
+                value={settingForm.settingValue ?? ''}
+                onChange={(e) => setSettingForm((p) => ({ ...p, settingValue: e.target.value }))}
+                placeholder="Configuration value string"
+              />
+            )}
+          </Field>
+
+          <Field id="setDesc" label="Description">
+            {(a) => (
+              <Input
+                {...a}
+                value={settingForm.description ?? ''}
+                onChange={(e) => setSettingForm((p) => ({ ...p, description: e.target.value }))}
+                placeholder="Purpose of this setting"
+              />
+            )}
+          </Field>
+
+          <div className="flex items-center gap-3 pt-2">
+            <Switch
+              label="Encrypted / Secret Property"
+              checked={settingForm.isSensitive}
+              onCheckedChange={(v) => setSettingForm((p) => ({ ...p, isSensitive: v }))}
+            />
+            <span className="text-xs text-ink-2">
+              Hide value on UI and encrypt at rest
+            </span>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  )
+}
+
