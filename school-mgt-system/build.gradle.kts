@@ -4,7 +4,7 @@ import org.gradle.api.tasks.JavaExec
 
 plugins {
     java
-    id("org.springframework.boot") version "4.1.1"
+    id("org.springframework.boot") version "4.1.2"
     id("io.spring.dependency-management") version "1.1.7"
     id("org.owasp.dependencycheck") version "13.0.0"
     id("org.cyclonedx.bom") version "2.2.0"
