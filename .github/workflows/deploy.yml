@@ -425,14 +425,37 @@ jobs:
             --header 'Content-Type: application/json' \
             --data "$(jq -cn --arg email "$STAGING_USERNAME" --arg password "$STAGING_PASSWORD" '{email:$email,password:$password,recaptchaToken:null}')" \
             "$login_url")"
-          test "$http_code" = "200" || { echo "::error::Staging authentication failed."; exit 1; }
+
+          if [ "$http_code" != "200" ]; then
+            echo "::group::authentication response body (accessToken redacted)"
+            jq 'if .accessToken then .accessToken = "REDACTED" else . end' "$response_file" 2>/dev/null \
+              || cat "$response_file"
+            echo "::endgroup::"
+
+            # Clean-DB detection: Flyway does not seed tenants, so a fresh
+            # schema returns 404 with "School workspace not found" from the
+            # tenant resolver. That is expected when no business data has been
+            # imported yet. Skip DAST with a notice instead of failing.
+            body="$(cat "$response_file" 2>/dev/null || true)"
+            if [ "$http_code" = "404" ] && printf '%s' "$body" | grep -q 'School workspace not found'; then
+              echo "::notice::Clean DB detected (no tenant seeded for '$STAGING_SCHOOL_SLUG'). DAST will skip until business data is imported."
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+
+            echo "::error::Staging authentication failed (HTTP $http_code)."
+            exit 1
+          fi
+
           access_token="$(jq -er '.accessToken | strings | select(length > 0)' "$response_file")"
           stop_marker="$(openssl rand -hex 16)"
           echo "::stop-commands::$stop_marker"
           printf '\x3a\x3aadd-mask\x3a\x3a%s\n' "$access_token"
           echo "::$stop_marker::"
           printf 'access_token=%s\n' "$access_token" >> "$GITHUB_OUTPUT"
+          printf 'skip=false\n' >> "$GITHUB_OUTPUT"
       - name: Run authenticated ZAP scans against staging
+        if: steps.staging_auth.outputs.skip != 'true'
         env:
           STAGING_URL: ${{ secrets.STAGING_URL }}
           STAGING_SCHOOL_SLUG: ${{ secrets.STAGING_SCHOOL_SLUG }}
