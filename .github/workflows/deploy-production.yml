@@ -58,8 +58,7 @@ jobs:
               run.path !== '.github/workflows/deploy.yml' ||
               run.head_branch !== 'main' ||
               run.status !== 'completed' ||
-              run.conclusion !== 'success' ||
-              !run.completed_at
+              run.conclusion !== 'success'
             ) {
               core.setFailed('The selected run is not a successful main-branch staging release.');
               return;
