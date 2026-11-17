@@ -72,12 +72,15 @@ public class PlatformPaymentManagerService {
         p.setProviderReference(request.providerReference());
         p.setPaidAt(OffsetDateTime.now());
 
-        // Append operational manual override markers to metadata safely
-        String updatedMetadata = p.getMetadata() == null ? "{}" : p.getMetadata();
-        if (request.notes() != null) {
-            updatedMetadata = updatedMetadata.substring(0, updatedMetadata.length() - 1)
-                    + ", \"manualVerificationNotes\": \"" + request.notes() + "\"}";
+        // Append operational manual override markers to JSON metadata.
+        Map<String, Object> updatedMetadata = p.getMetadata() == null
+                ? new HashMap<>()
+                : new HashMap<>(p.getMetadata());
+
+        if (request.notes() != null && !request.notes().isBlank()) {
+            updatedMetadata.put("manualVerificationNotes", request.notes());
         }
+
         p.setMetadata(updatedMetadata);
 
         Payment updated = adminEntityManager.merge(p);

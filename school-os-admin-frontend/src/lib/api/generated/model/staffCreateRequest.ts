@@ -5,6 +5,7 @@
  * Derived OpenAPI contract for platform administration endpoints (/api/v1/admin/**).
  * OpenAPI spec version: 1.0.0
  */
+import type { StaffCreateRequestCustomFields } from './staffCreateRequestCustomFields';
 
 export interface StaffCreateRequest {
   /** @minLength 1 */
@@ -20,4 +21,5 @@ export interface StaffCreateRequest {
      * @maxLength 72
      */
   password?: string;
+  customFields?: StaffCreateRequestCustomFields;
 }

@@ -5,17 +5,17 @@
  * Derived OpenAPI contract for platform administration endpoints (/api/v1/admin/**).
  * OpenAPI spec version: 1.0.0
  */
-import type { List6Category } from './list6Category';
-import type { List6Priority } from './list6Priority';
-import type { List6Status } from './list6Status';
+import type { List12Category } from './list12Category';
+import type { List12Priority } from './list12Priority';
+import type { List12Status } from './list12Status';
 import type { Pageable } from './pageable';
 
-export type List6Params = {
+export type List12Params = {
   organizationId?: string;
   branchId?: string;
-  status?: List6Status;
-  priority?: List6Priority;
-  category?: List6Category;
+  status?: List12Status;
+  priority?: List12Priority;
+  category?: List12Category;
   assignedTo?: string;
   unassigned?: boolean;
   createdFrom?: string;

@@ -17,10 +17,10 @@ import {
   useDocuments,
   useCreateDocument,
   useDocument1,
-  useCreateVersion,
+  useCreateVersion2,
   useUpdateDraft1,
   usePreview,
-  usePublish1,
+  usePublish4,
   useSettings,
   useUpdateSetting,
   useDataRequests,
@@ -76,14 +76,14 @@ export function LegalPage() {
   const previewQuery = usePreview(previewVersionId ?? '', {
     query: { enabled: !!previewVersionId },
   })
-  const dsrQuery = useDataRequests(undefined, { query: { enabled: activeTab === 'dsr' } })
-  const acceptancesQuery = useAcceptances(undefined, { query: { enabled: activeTab === 'acceptances' } })
+  const dsrQuery = useDataRequests({ pageable: { page: 0, size: 50 } }, { query: { enabled: activeTab === 'dsr' } })
+  const acceptancesQuery = useAcceptances({ pageable: { page: 0, size: 50 } }, { query: { enabled: activeTab === 'acceptances' } })
   const legalSettingsQuery = useSettings({ query: { enabled: activeTab === 'settings' } })
 
   // Mutations
   const createDocMutation = useCreateDocument()
-  const createVersionMutation = useCreateVersion()
-  const publishMutation = usePublish1()
+  const createVersionMutation = useCreateVersion2()
+  const publishMutation = usePublish4()
   const updateDsrMutation = useUpdateDataRequest()
   const updateSettingMutation = useUpdateSetting()
 
@@ -93,7 +93,7 @@ export function LegalPage() {
     title: '',
     description: '',
     category: 'TERMS',
-    acceptanceScope: 'GLOBAL',
+    acceptanceScope: 'ORGANIZATION',
     requiresAcceptance: true,
     publicDocument: true,
     content: '',
@@ -120,7 +120,7 @@ export function LegalPage() {
         title: '',
         description: '',
         category: 'TERMS',
-        acceptanceScope: 'GLOBAL',
+        acceptanceScope: 'ORGANIZATION',
         requiresAcceptance: true,
         publicDocument: true,
         content: '',
@@ -291,7 +291,7 @@ export function LegalPage() {
       primary: true,
       cell: (row) => (
         <div>
-          <span className="font-semibold text-ink">{row.documentTitle ?? row.documentKey}</span>
+          <span className="font-semibold text-ink">{row.title ?? row.documentKey}</span>
           <p className="text-xs text-ink-3">v{row.versionLabel}</p>
         </div>
       ),
@@ -492,10 +492,9 @@ export function LegalPage() {
                   value={docForm.acceptanceScope}
                   onChange={(e) => setDocForm((p) => ({ ...p, acceptanceScope: e.target.value as any }))}
                 >
-                  <option value="GLOBAL">All Users & Visitors</option>
                   <option value="ORGANIZATION">School Tenant Administrators</option>
-                  <option value="STAFF">Educators & Staff</option>
-                  <option value="STUDENTS">Students & Guardians</option>
+                  <option value="USER">All End Users & Guardians</option>
+                  <option value="NONE">Informational Only (No Gate)</option>
                 </Select>
               )}
             </Field>

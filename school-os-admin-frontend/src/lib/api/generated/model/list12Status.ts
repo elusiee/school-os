@@ -6,10 +6,10 @@
  * OpenAPI spec version: 1.0.0
  */
 
-export type List6Status = typeof List6Status[keyof typeof List6Status];
+export type List12Status = typeof List12Status[keyof typeof List12Status];
 
 
-export const List6Status = {
+export const List12Status = {
   OPEN: 'OPEN',
   IN_PROGRESS: 'IN_PROGRESS',
   WAITING_FOR_CUSTOMER: 'WAITING_FOR_CUSTOMER',

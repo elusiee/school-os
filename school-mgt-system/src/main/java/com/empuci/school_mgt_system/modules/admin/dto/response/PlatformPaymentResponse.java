@@ -2,6 +2,7 @@ package com.empuci.school_mgt_system.modules.admin.dto.response;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
+import java.util.Map;
 import java.util.UUID;
 
 public record PlatformPaymentResponse(
@@ -15,6 +16,6 @@ public record PlatformPaymentResponse(
         String providerReference,
         String paymentMethod,
         OffsetDateTime paidAt,
-        String metadata,
+        Map<String, Object> metadata,
         OffsetDateTime createdAt
 ) {}

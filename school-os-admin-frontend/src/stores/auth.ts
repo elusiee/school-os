@@ -74,13 +74,15 @@ export const useAdminAuth = create<AuthState>((set, get) => ({
       lastName: data.user.lastName ?? '',
     }
 
+    const assignments = (data.user.assignments as any[]) ?? []
+
     tokens.setAccess(data.accessToken)
-    tokens.saveSession({ refreshToken: data.refreshToken, profile })
+    tokens.saveSession({ refreshToken: data.refreshToken, profile, assignments })
 
     set({
       status: 'authenticated',
       user: profile,
-      assignments: data.user.assignments ?? [],
+      assignments,
       error: null,
     })
   },
@@ -95,12 +97,11 @@ export const useAdminAuth = create<AuthState>((set, get) => ({
     set({ status: 'restoring', error: null })
     try {
       await refreshAccessToken()
-      // Profile can be verified against /auth/me or cached assignments from session
+      const restoredAssignments = session.assignments ?? get().assignments ?? []
       set({
         status: 'authenticated',
         user: session.profile,
-        // Assignments restored
-        assignments: get().assignments.length > 0 ? get().assignments : [],
+        assignments: restoredAssignments,
         error: null,
       })
     } catch (e) {

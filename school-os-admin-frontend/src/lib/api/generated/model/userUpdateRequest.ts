@@ -5,6 +5,7 @@
  * Derived OpenAPI contract for platform administration endpoints (/api/v1/admin/**).
  * OpenAPI spec version: 1.0.0
  */
+import type { UserUpdateRequestCustomFields } from './userUpdateRequestCustomFields';
 
 export interface UserUpdateRequest {
   /**
@@ -30,4 +31,5 @@ export interface UserUpdateRequest {
      */
   email?: string;
   isActive?: boolean;
+  customFields?: UserUpdateRequestCustomFields;
 }

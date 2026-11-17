@@ -66,6 +66,32 @@ export const useAuth = create<AuthState>((set, get) => ({
   async restore() {
     const slug = get().tenantSlug
     if (!slug || get().status === 'restoring') return
+
+    // 1. Support active impersonation sessions without refresh tokens
+    const imp = tokens.getImpersonation(slug)
+    if (imp?.token) {
+      set({ status: 'restoring', error: null })
+      try {
+        tokens.setAccess(imp.token, slug)
+        const me = await getCurrentUserInfo()
+        if (get().tenantSlug !== slug) return
+        set({
+          status: 'authenticated',
+          user: imp.profile,
+          organizationId: me.organizationId ?? null,
+          assignments: (me.assignments as AuthorizationAssignment[] | undefined) ?? [],
+          error: null,
+        })
+        return
+      } catch (e) {
+        tokens.clearImpersonation(slug)
+        tokens.clearAccess()
+        set({ status: 'anonymous', ...blank })
+        return
+      }
+    }
+
+    // 2. Standard user session
     const session = tokens.readSession(slug)
     if (!session) return set({ status: 'anonymous', ...blank })
     set({ status: 'restoring', error: null })
@@ -106,7 +132,10 @@ export const useAuth = create<AuthState>((set, get) => ({
   /** Local sign-out: forget everything about this session. */
   expire() {
     const slug = get().tenantSlug
-    if (slug) tokens.clearSession(slug)
+    if (slug) {
+      tokens.clearSession(slug)
+      tokens.clearImpersonation(slug)
+    }
     tokens.clearAccess()
     scope.setBranchId(null)
     bootstrapClient.clear()

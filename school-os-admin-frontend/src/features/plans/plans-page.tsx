@@ -127,7 +127,7 @@ export function PlansPage() {
     try {
       if (toggleTarget.isActive) {
         await deactivateMutation.mutateAsync({ id: toggleTarget.id })
-        toast(`Plan "${toggleTarget.name}" deactivated.`, 'warn')
+        toast(`Plan "${toggleTarget.name}" deactivated.`, 'neutral')
       } else {
         await activateMutation.mutateAsync({ id: toggleTarget.id })
         toast(`Plan "${toggleTarget.name}" activated.`, 'ok')

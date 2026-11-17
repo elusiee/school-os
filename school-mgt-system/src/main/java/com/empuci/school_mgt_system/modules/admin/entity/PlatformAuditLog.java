@@ -6,6 +6,11 @@ import org.hibernate.annotations.CreationTimestamp;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
+import java.util.Map;
+
 @Entity
 @Table(name = "platform_audit_logs", indexes = {
         @Index(name = "idx_platform_audit_admin", columnList = "admin_id"),
@@ -57,8 +62,9 @@ public class PlatformAuditLog {
     @Column(nullable = false)
     private Boolean success = true;
 
+    @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb")
-    private String metadata;
+    private Map<String, Object> metadata;
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)

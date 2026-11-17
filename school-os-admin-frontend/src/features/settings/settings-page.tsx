@@ -19,7 +19,8 @@ import {
   useGetAllSettings,
   useSaveOrUpdateSetting,
   useRead,
-  useUpdate4,
+  useUpdate7,
+  useGetSettingByKey,
   getGetAllSettingsQueryKey,
 } from '@/lib/api/generated/endpoints/platform-setting-controller/platform-setting-controller'
 import {
@@ -44,12 +45,16 @@ export function SettingsPage() {
   const [activeTab, setActiveTab] = useState<'settings' | 'recaptcha' | 'diagnostics'>('settings')
   const [search, setSearch] = useState('')
   const [settingModalOpen, setSettingModalOpen] = useState(false)
+  const [selectedKey, setSelectedKey] = useState<string | null>(null)
 
   const { push: toast } = useToasts()
 
   // Queries
   const settingsQuery = useGetAllSettings({
     query: { enabled: activeTab === 'settings' },
+  })
+  const singleSettingQuery = useGetSettingByKey(selectedKey ?? '', {
+    query: { enabled: !!selectedKey },
   })
   const recaptchaQuery = useRead({
     query: { enabled: activeTab === 'recaptcha' },
@@ -63,7 +68,7 @@ export function SettingsPage() {
 
   // Mutations
   const saveSettingMutation = useSaveOrUpdateSetting()
-  const updateRecaptchaMutation = useUpdate4()
+  const updateRecaptchaMutation = useUpdate7()
 
   // Setting form
   const initialSettingForm: PlatformSettingUpsertRequest = {
@@ -123,6 +128,7 @@ export function SettingsPage() {
   }
 
   const handleEditSetting = (row: PlatformSettingResponse) => {
+    setSelectedKey(row.settingKey ?? null)
     setSettingForm({
       settingKey: row.settingKey ?? '',
       settingValue: row.settingValue ?? '',
@@ -390,7 +396,10 @@ export function SettingsPage() {
       {/* Setting Upsert Modal */}
       <Modal
         open={settingModalOpen}
-        onOpenChange={setSettingModalOpen}
+        onOpenChange={(open) => {
+          setSettingModalOpen(open)
+          if (!open) setSelectedKey(null)
+        }}
         title={settingForm.settingKey ? 'Edit Configuration' : 'Add Platform Setting'}
         description="Configure runtime platform properties and integration parameters."
         footer={

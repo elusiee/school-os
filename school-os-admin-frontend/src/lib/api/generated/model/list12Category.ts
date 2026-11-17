@@ -6,10 +6,10 @@
  * OpenAPI spec version: 1.0.0
  */
 
-export type List6Category = typeof List6Category[keyof typeof List6Category];
+export type List12Category = typeof List12Category[keyof typeof List12Category];
 
 
-export const List6Category = {
+export const List12Category = {
   TECHNICAL_ISSUE: 'TECHNICAL_ISSUE',
   ACCOUNT_ACCESS: 'ACCOUNT_ACCESS',
   BILLING: 'BILLING',

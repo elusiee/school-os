@@ -138,7 +138,7 @@ export function useGetAll<TData = Awaited<ReturnType<typeof getAll>>, TError = E
 
 
 
-export const create8 = (
+export const create13 = (
     platformOrganizationCreateRequest: BodyType<PlatformOrganizationCreateRequest>,
  options?: SecondParameter<typeof adminApiRequest>,signal?: AbortSignal
 ) => {
@@ -155,13 +155,13 @@ export const create8 = (
 
 
 
-export const getCreate8MutationKey = () => ['create8'] as const;
+export const getCreate13MutationKey = () => ['create13'] as const;
 
-export const getCreate8MutationOptions = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof create8>>, TError,Create8MutationVariables, TContext>, request?: SecondParameter<typeof adminApiRequest>}
-): UseMutationOptions<Awaited<ReturnType<typeof create8>>, TError,Create8MutationVariables, TContext> => {
+export const getCreate13MutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof create13>>, TError,Create13MutationVariables, TContext>, request?: SecondParameter<typeof adminApiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof create13>>, TError,Create13MutationVariables, TContext> => {
 
-const mutationKey = getCreate8MutationKey();
+const mutationKey = getCreate13MutationKey();
 const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
@@ -171,10 +171,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof create8>>, Create8MutationVariables> = (props) => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof create13>>, Create13MutationVariables> = (props) => {
           const {data} = props ?? {};
 
-          return  create8(data,requestOptions)
+          return  create13(data,requestOptions)
         }
 
 
@@ -184,20 +184,20 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
   return  { mutationFn, ...mutationOptions }}
 
-    export type Create8MutationResult = NonNullable<Awaited<ReturnType<typeof create8>>>
-    export type Create8MutationBody = BodyType<PlatformOrganizationCreateRequest>
-    export type Create8MutationError = ErrorType<unknown>
-    export type Create8MutationVariables = {data: BodyType<PlatformOrganizationCreateRequest>}
+    export type Create13MutationResult = NonNullable<Awaited<ReturnType<typeof create13>>>
+    export type Create13MutationBody = BodyType<PlatformOrganizationCreateRequest>
+    export type Create13MutationError = ErrorType<unknown>
+    export type Create13MutationVariables = {data: BodyType<PlatformOrganizationCreateRequest>}
 
-    export const useCreate8 = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof create8>>, TError,Create8MutationVariables, TContext>, request?: SecondParameter<typeof adminApiRequest>}
+    export const useCreate13 = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof create13>>, TError,Create13MutationVariables, TContext>, request?: SecondParameter<typeof adminApiRequest>}
  , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof create8>>,
+        Awaited<ReturnType<typeof create13>>,
         TError,
-        Create8MutationVariables,
+        Create13MutationVariables,
         TContext
       > => {
-      return useMutation(getCreate8MutationOptions(options), queryClient);
+      return useMutation(getCreate13MutationOptions(options), queryClient);
     }
     export const suspend = (
     id: string,

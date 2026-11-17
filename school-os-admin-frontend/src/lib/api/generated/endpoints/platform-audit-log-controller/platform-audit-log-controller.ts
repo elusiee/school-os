@@ -22,7 +22,6 @@ import type {
 
 import type {
   GetPlatformLogsParams,
-  GetTenantAuditLogsParams,
   PlatformAuditLogResponse
 } from '../../model';
 
@@ -138,14 +137,12 @@ export function useGetPlatformLogs<TData = Awaited<ReturnType<typeof getPlatform
 
 export const getTenantAuditLogs = (
     id: string,
-    params: GetTenantAuditLogsParams,
  options?: SecondParameter<typeof adminApiRequest>,signal?: AbortSignal
 ) => {
 
 
       return adminApiRequest<PlatformAuditLogResponse[]>(
-      {url: `/audit-logs/${id}/audit-logs`, method: 'GET',
-        params, signal
+      {url: `/audit-logs/${id}/audit-logs`, method: 'GET', signal
     },
       options);
     }
@@ -153,25 +150,23 @@ export const getTenantAuditLogs = (
 
 
 
-export const getGetTenantAuditLogsQueryKey = (id: string,
-    params?: GetTenantAuditLogsParams,) => {
+export const getGetTenantAuditLogsQueryKey = (id: string,) => {
     return [
-    `/audit-logs/${id}/audit-logs`, ...(params ? [params] : [])
+    `/audit-logs/${id}/audit-logs`
     ] as const;
     }
 
 
-export const getGetTenantAuditLogsQueryOptions = <TData = Awaited<ReturnType<typeof getTenantAuditLogs>>, TError = ErrorType<unknown>>(id: string,
-    params: GetTenantAuditLogsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTenantAuditLogs>>, TError, TData>>, request?: SecondParameter<typeof adminApiRequest>}
+export const getGetTenantAuditLogsQueryOptions = <TData = Awaited<ReturnType<typeof getTenantAuditLogs>>, TError = ErrorType<unknown>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTenantAuditLogs>>, TError, TData>>, request?: SecondParameter<typeof adminApiRequest>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getGetTenantAuditLogsQueryKey(id,params);
+  const queryKey =  queryOptions?.queryKey ?? getGetTenantAuditLogsQueryKey(id);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTenantAuditLogs>>> = ({ signal }) => getTenantAuditLogs(id,params, requestOptions, signal);
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTenantAuditLogs>>> = ({ signal }) => getTenantAuditLogs(id, requestOptions, signal);
 
 
 
@@ -185,8 +180,7 @@ export type GetTenantAuditLogsQueryError = ErrorType<unknown>
 
 
 export function useGetTenantAuditLogs<TData = Awaited<ReturnType<typeof getTenantAuditLogs>>, TError = ErrorType<unknown>>(
- id: string,
-    params: GetTenantAuditLogsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTenantAuditLogs>>, TError, TData>> & Pick<
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTenantAuditLogs>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getTenantAuditLogs>>,
           TError,
@@ -196,8 +190,7 @@ export function useGetTenantAuditLogs<TData = Awaited<ReturnType<typeof getTenan
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useGetTenantAuditLogs<TData = Awaited<ReturnType<typeof getTenantAuditLogs>>, TError = ErrorType<unknown>>(
- id: string,
-    params: GetTenantAuditLogsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTenantAuditLogs>>, TError, TData>> & Pick<
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTenantAuditLogs>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getTenantAuditLogs>>,
           TError,
@@ -207,18 +200,16 @@ export function useGetTenantAuditLogs<TData = Awaited<ReturnType<typeof getTenan
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useGetTenantAuditLogs<TData = Awaited<ReturnType<typeof getTenantAuditLogs>>, TError = ErrorType<unknown>>(
- id: string,
-    params: GetTenantAuditLogsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTenantAuditLogs>>, TError, TData>>, request?: SecondParameter<typeof adminApiRequest>}
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTenantAuditLogs>>, TError, TData>>, request?: SecondParameter<typeof adminApiRequest>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 
 export function useGetTenantAuditLogs<TData = Awaited<ReturnType<typeof getTenantAuditLogs>>, TError = ErrorType<unknown>>(
- id: string,
-    params: GetTenantAuditLogsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTenantAuditLogs>>, TError, TData>>, request?: SecondParameter<typeof adminApiRequest>}
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTenantAuditLogs>>, TError, TData>>, request?: SecondParameter<typeof adminApiRequest>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const queryOptions = getGetTenantAuditLogsQueryOptions(id,params,options)
+  const queryOptions = getGetTenantAuditLogsQueryOptions(id,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

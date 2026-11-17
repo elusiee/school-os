@@ -6,4 +6,7 @@
  * OpenAPI spec version: 1.0.0
  */
 
-export interface PlatformAuditLogService {}
+export interface ClassSectionRefResponse {
+  id?: string;
+  name?: string;
+}

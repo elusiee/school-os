@@ -67,8 +67,10 @@ export function createApiClient(): AxiosInstance {
       cfg.baseURL = `${config.apiBaseUrl}/${encodeURIComponent(slug)}/api/v1`
     }
     if (slug && !isPublic(cfg.url)) {
-      const token = tokens.getAccess()
-      if (token && tokens.accessBelongsTo(slug)) cfg.headers.set('Authorization', `Bearer ${token}`)
+      if (tokens.accessBelongsTo(slug)) {
+        const token = tokens.getAccess(slug)
+        if (token) cfg.headers.set('Authorization', `Bearer ${token}`)
+      }
       const branch = scope.getBranchId()
       if (branch) cfg.headers.set('X-Active-Branch', branch)
     }
@@ -84,6 +86,12 @@ export function createApiClient(): AxiosInstance {
       const cfg = error.config as Retriable | undefined
       if (error.response?.status === 401 && cfg && !cfg._retried && !isPublic(cfg.url)) {
         cfg._retried = true
+        const currentSlug = scope.getSlug()
+        const isImpersonating = currentSlug ? !!tokens.getImpersonation(currentSlug) : false
+        if (isImpersonating) {
+          sessionHooks.onSessionExpired()
+          throw normalizeError(error)
+        }
         try {
           await refreshAccessToken()
           return await client.request(cfg)

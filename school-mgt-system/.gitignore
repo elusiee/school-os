@@ -129,3 +129,8 @@ META-INF/
 
 tools/
 
+
+# Keep the non-secret bootstrap template tracked; the real .env.admin remains ignored.
+!deploy/oci/.env.admin.example
+
+2FA-TASK.txt

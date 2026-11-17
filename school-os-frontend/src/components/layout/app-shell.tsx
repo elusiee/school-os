@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useState, useEffect, type ReactNode } from 'react'
 import { Link, Outlet, useNavigate, useRouterState } from '@tanstack/react-router'
 import * as Dialog from '@radix-ui/react-dialog'
 import { Bell, Building2, Check, ChevronDown, ChevronRight, LogOut, Menu as MenuIcon, Monitor, Moon, PanelLeftClose, PanelLeftOpen, Sun, X } from 'lucide-react'
@@ -6,6 +6,7 @@ import { NAV, ALL_ITEMS, type NavItem } from '@/app/navigation'
 import { useBranches } from '@/app/workspace'
 import { usePermissions } from '@/lib/permissions/use-permissions'
 import { useAuth } from '@/stores/auth'
+import { tokens } from '@/lib/auth/tokens'
 import { useTheme, type ThemeChoice } from '@/stores/theme'
 import { config } from '@/lib/config'
 import { cn, initials } from '@/lib/utils'
@@ -178,6 +179,69 @@ function Breadcrumbs({ orgName }: { orgName: string }) {
 
 const COLLAPSE_KEY = 'aula:sidebar-collapsed'
 
+function ImpersonationBanner() {
+  const slug = useAuth((s) => s.tenantSlug)
+  if (!slug) return null
+  const imp = tokens.getImpersonation(slug)
+  const [timeLeft, setTimeLeft] = useState<string>('')
+
+  useEffect(() => {
+    if (!imp?.exp) return
+    const updateCountdown = () => {
+      const remainingSec = Math.max(0, Math.floor(imp.exp! - Date.now() / 1000))
+      if (remainingSec <= 0) {
+        setTimeLeft('Expired')
+      } else {
+        const m = Math.floor(remainingSec / 60)
+        const s = remainingSec % 60
+        setTimeLeft(`${m}:${s.toString().padStart(2, '0')}`)
+      }
+    }
+    updateCountdown()
+    const timer = setInterval(updateCountdown, 1000)
+    return () => clearInterval(timer)
+  }, [imp?.exp])
+
+  if (!imp) return null
+
+  const handleExit = () => {
+    tokens.clearImpersonation(slug)
+    tokens.clearAccess()
+    useAuth.getState().expire()
+    try {
+      window.close()
+    } catch {
+      /* ignore */
+    }
+    window.location.href = '/'
+  }
+
+  return (
+    <div className="flex shrink-0 items-center justify-between gap-3 border-b border-amber-600/30 bg-amber-500/15 px-4 py-2 text-xs font-medium text-amber-900 dark:text-amber-200">
+      <div className="flex items-center gap-2 truncate">
+        <span className="rounded bg-amber-500/25 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300">
+          Impersonation Session
+        </span>
+        <span className="truncate">
+          Logged in as {imp.profile?.email ? <strong className="font-semibold">{imp.profile.email}</strong> : 'tenant user'} on <strong>{slug}</strong>
+          {timeLeft && (
+            <span className="ml-1.5 font-normal text-amber-800/80 dark:text-amber-300/80">
+              (Expires in {timeLeft})
+            </span>
+          )}.
+        </span>
+      </div>
+      <button
+        type="button"
+        onClick={handleExit}
+        className="shrink-0 rounded bg-amber-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-amber-700 transition-colors"
+      >
+        Exit Impersonation
+      </button>
+    </div>
+  )
+}
+
 export function AppShell({ children }: { children?: ReactNode }) {
   const slug = useAuth((s) => s.tenantSlug)!
   const [open, setOpen] = useState(false)
@@ -227,6 +291,7 @@ export function AppShell({ children }: { children?: ReactNode }) {
       </Dialog.Root>
 
       <div className="flex min-w-0 flex-1 flex-col">
+        <ImpersonationBanner />
         <header className="flex h-14 shrink-0 items-center gap-3 border-b border-line bg-surface px-4">
           <button className="rounded-lg p-2 text-ink-2 hover:bg-surface-2 lg:hidden" aria-label="Open menu" onClick={() => setOpen(true)}><MenuIcon className="h-5 w-5" /></button>
           <Breadcrumbs orgName={orgName} />

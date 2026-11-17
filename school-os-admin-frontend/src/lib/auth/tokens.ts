@@ -8,6 +8,7 @@ export interface StoredAdminProfile {
 export interface StoredAdminSession {
   refreshToken: string
   profile: StoredAdminProfile
+  assignments?: any[]
 }
 
 const STORAGE_KEY = 'aula_admin_session'

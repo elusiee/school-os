@@ -5,8 +5,13 @@
  * Derived OpenAPI contract for platform administration endpoints (/api/v1/admin/**).
  * OpenAPI spec version: 1.0.0
  */
-import type { PlatformAuditLogService } from './platformAuditLogService';
 
-export type GetTenantAuditLogsParams = {
-  auditLogService: PlatformAuditLogService;
-};
+export interface CreateTimetableRequest {
+  /**
+     * @minLength 0
+     * @maxLength 150
+     */
+  name: string;
+  academicSessionId: string;
+  termId: string;
+}

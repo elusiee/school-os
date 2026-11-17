@@ -14,15 +14,15 @@ import {
   Download,
 } from 'lucide-react'
 import {
-  useList6,
-  useGet5,
+  useList12,
+  useGet10,
   useReply1,
   useChangeStatus,
   useChangePriority,
   useAssign,
   download1,
-  getList6QueryKey,
-  getGet5QueryKey,
+  getList12QueryKey,
+  getGet10QueryKey,
 } from '@/lib/api/generated/endpoints/platform-support-controller/platform-support-controller'
 import { useGetAllAdmins } from '@/lib/api/generated/endpoints/platform-admin-manager-controller/platform-admin-manager-controller'
 import type {
@@ -57,8 +57,8 @@ export function SupportPage() {
   const { push: toast } = useToasts()
 
   // Queries
-  const { data: tickets, isLoading, error, refetch } = useList6()
-  const detailQuery = useGet5(activeTicketId ?? '', {
+  const { data: tickets, isLoading, error, refetch } = useList12({ pageable: { page: 0, size: 50 } })
+  const detailQuery = useGet10(activeTicketId ?? '', {
     query: { enabled: !!activeTicketId },
   })
   const { data: admins } = useGetAllAdmins()
@@ -83,8 +83,8 @@ export function SupportPage() {
       })
       toast(isInternal ? 'Internal staff note added.' : 'Reply sent to school administrator.', 'ok')
       setReplyMessage('')
-      queryClient.invalidateQueries({ queryKey: getGet5QueryKey(activeTicketId) })
-      queryClient.invalidateQueries({ queryKey: getList6QueryKey() })
+      queryClient.invalidateQueries({ queryKey: getGet10QueryKey(activeTicketId) })
+      queryClient.invalidateQueries({ queryKey: getList12QueryKey() })
     } catch (err: any) {
       toast(err?.message ?? 'Failed to post reply.', 'danger')
     }
@@ -98,8 +98,8 @@ export function SupportPage() {
         data: { status: newStatus },
       })
       toast(`Status updated to ${newStatus}.`, 'ok')
-      queryClient.invalidateQueries({ queryKey: getGet5QueryKey(activeTicketId) })
-      queryClient.invalidateQueries({ queryKey: getList6QueryKey() })
+      queryClient.invalidateQueries({ queryKey: getGet10QueryKey(activeTicketId) })
+      queryClient.invalidateQueries({ queryKey: getList12QueryKey() })
     } catch (err: any) {
       toast(err?.message ?? 'Failed to update ticket status.', 'danger')
     }
@@ -113,8 +113,8 @@ export function SupportPage() {
         data: { priority: newPriority },
       })
       toast(`Priority adjusted to ${newPriority}.`, 'ok')
-      queryClient.invalidateQueries({ queryKey: getGet5QueryKey(activeTicketId) })
-      queryClient.invalidateQueries({ queryKey: getList6QueryKey() })
+      queryClient.invalidateQueries({ queryKey: getGet10QueryKey(activeTicketId) })
+      queryClient.invalidateQueries({ queryKey: getList12QueryKey() })
     } catch (err: any) {
       toast(err?.message ?? 'Failed to update ticket priority.', 'danger')
     }
@@ -129,8 +129,8 @@ export function SupportPage() {
       })
       toast('Ticket reallocated to agent.', 'ok')
       setAssignModalOpen(false)
-      queryClient.invalidateQueries({ queryKey: getGet5QueryKey(activeTicketId) })
-      queryClient.invalidateQueries({ queryKey: getList6QueryKey() })
+      queryClient.invalidateQueries({ queryKey: getGet10QueryKey(activeTicketId) })
+      queryClient.invalidateQueries({ queryKey: getList12QueryKey() })
     } catch (err: any) {
       toast(err?.message ?? 'Failed to assign ticket.', 'danger')
     }
@@ -148,7 +148,7 @@ export function SupportPage() {
     }
   }
 
-  const filteredTickets = (tickets ?? []).filter((t) => {
+  const filteredTickets = (tickets?.content ?? []).filter((t: TicketSummaryResponse) => {
     const matchesSearch =
       !search ||
       t.subject?.toLowerCase().includes(search.toLowerCase()) ||
@@ -186,7 +186,7 @@ export function SupportPage() {
         const tone =
           row.priority === 'URGENT' || row.priority === 'HIGH'
             ? 'danger'
-            : row.priority === 'MEDIUM'
+            : row.priority === 'NORMAL'
               ? 'warn'
               : 'neutral'
         return <Badge tone={tone}>{row.priority ?? 'NORMAL'}</Badge>
@@ -278,7 +278,7 @@ export function SupportPage() {
             >
               <option value="ALL">All Priority</option>
               <option value="LOW">Low</option>
-              <option value="MEDIUM">Medium</option>
+              <option value="NORMAL">Normal</option>
               <option value="HIGH">High</option>
               <option value="URGENT">Urgent</option>
             </Select>
@@ -331,12 +331,12 @@ export function SupportPage() {
 
               <span className="text-xs font-medium text-ink-3 ml-2">Priority:</span>
               <Select
-                value={activeTicket?.priority ?? 'MEDIUM'}
+                value={activeTicket?.priority ?? 'NORMAL'}
                 onChange={(e) => handleChangePriority(e.target.value as any)}
                 className="w-32 h-8 text-xs"
               >
                 <option value="LOW">Low</option>
-                <option value="MEDIUM">Medium</option>
+                <option value="NORMAL">Normal</option>
                 <option value="HIGH">High</option>
                 <option value="URGENT">Urgent</option>
               </Select>
@@ -367,7 +367,7 @@ export function SupportPage() {
             <div className="space-y-1.5">
               <h4 className="text-xs font-semibold uppercase tracking-wider text-ink-3">Attachments</h4>
               <div className="flex flex-wrap gap-2">
-                {activeTicket?.attachments?.map((att) => (
+                {activeTicket?.attachments?.map((att: any) => (
                   <button
                     key={att.id}
                     type="button"
@@ -388,8 +388,8 @@ export function SupportPage() {
               Message History ({activeTicket?.messages?.length ?? 0})
             </h4>
             <div className="max-h-72 space-y-3 overflow-y-auto pr-1">
-              {(activeTicket?.messages ?? []).map((msg, i) => {
-                const isAdmin = msg.senderType === 'ADMIN' || msg.senderType === 'PLATFORM_ADMIN'
+              {(activeTicket?.messages ?? []).map((msg: any, i: number) => {
+                const isAdmin = msg.senderType === 'PLATFORM_ADMIN'
                 return (
                   <div
                     key={msg.id ?? i}
@@ -401,7 +401,7 @@ export function SupportPage() {
                   >
                     <div className="flex items-center justify-between text-xs text-ink-3 mb-1">
                       <span className="font-semibold text-ink">
-                        {msg.senderName ?? (isAdmin ? 'Platform Support' : 'School Admin')}
+                        {msg.sender?.name ?? (isAdmin ? 'Platform Support' : 'School Admin')}
                       </span>
                       <span>{msg.createdAt ? new Date(msg.createdAt).toLocaleString() : ''}</span>
                     </div>

@@ -86,7 +86,7 @@
         "tags": [
           "platform-setting-controller"
         ],
-        "operationId": "update_4",
+        "operationId": "update_7",
         "requestBody": {
           "content": {
             "application/json": {
@@ -783,7 +783,7 @@
         "tags": [
           "platform-organization-manager-controller"
         ],
-        "operationId": "create_8",
+        "operationId": "create_13",
         "requestBody": {
           "content": {
             "application/json": {
@@ -895,7 +895,7 @@
         "tags": [
           "platform-legal-controller"
         ],
-        "operationId": "publish_1",
+        "operationId": "publish_4",
         "parameters": [
           {
             "name": "versionId",
@@ -986,7 +986,7 @@
         "tags": [
           "platform-legal-controller"
         ],
-        "operationId": "createVersion",
+        "operationId": "createVersion_2",
         "parameters": [
           {
             "name": "documentId",
@@ -2040,7 +2040,7 @@
         "tags": [
           "platform-support-controller"
         ],
-        "operationId": "list_6",
+        "operationId": "list_12",
         "parameters": [
           {
             "name": "organizationId",
@@ -2180,7 +2180,7 @@
         "tags": [
           "platform-support-controller"
         ],
-        "operationId": "get_5",
+        "operationId": "get_10",
         "parameters": [
           {
             "name": "ticketId",
@@ -3101,14 +3101,6 @@
               "type": "string",
               "format": "uuid"
             }
-          },
-          {
-            "name": "auditLogService",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "$ref": "#/components/schemas/PlatformAuditLogService"
-            }
           }
         ],
         "responses": {
@@ -3188,6 +3180,65 @@
   },
   "components": {
     "schemas": {
+      "VenueRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 150,
+            "minLength": 0
+          },
+          "venueType": {
+            "type": "string",
+            "enum": [
+              "CLASSROOM",
+              "EXAMINATION_HALL",
+              "LABORATORY",
+              "OTHER"
+            ]
+          },
+          "capacity": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "isExamVenue": {
+            "type": "boolean"
+          },
+          "isActive": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "venueType"
+        ]
+      },
+      "VenueResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "venueType": {
+            "type": "string"
+          },
+          "capacity": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "isExamVenue": {
+            "type": "boolean"
+          },
+          "isActive": {
+            "type": "boolean"
+          }
+        }
+      },
       "UserUpdateRequest": {
         "type": "object",
         "properties": {
@@ -3218,6 +3269,10 @@
           },
           "isActive": {
             "type": "boolean"
+          },
+          "customFields": {
+            "type": "object",
+            "additionalProperties": {}
           }
         }
       },
@@ -3256,6 +3311,205 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "customFields": {
+            "type": "object",
+            "additionalProperties": {}
+          }
+        }
+      },
+      "TimetableEntryRequest": {
+        "type": "object",
+        "properties": {
+          "classSectionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "subjectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "teacherId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "venueId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "dayOfWeek": {
+            "type": "string",
+            "enum": [
+              "MONDAY",
+              "TUESDAY",
+              "WEDNESDAY",
+              "THURSDAY",
+              "FRIDAY",
+              "SATURDAY",
+              "SUNDAY"
+            ]
+          },
+          "startPeriodId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "endPeriodId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "groupId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "classSectionId",
+          "dayOfWeek",
+          "endPeriodId",
+          "startPeriodId",
+          "subjectId",
+          "teacherId"
+        ]
+      },
+      "TimetableEntryResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "groupId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "classSectionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "classSectionName": {
+            "type": "string"
+          },
+          "subjectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "subjectName": {
+            "type": "string"
+          },
+          "subjectCode": {
+            "type": "string"
+          },
+          "teacherId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "teacherName": {
+            "type": "string"
+          },
+          "venueId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "venueName": {
+            "type": "string"
+          },
+          "dayOfWeek": {
+            "type": "string"
+          },
+          "startPeriodId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "startPeriodName": {
+            "type": "string"
+          },
+          "startPeriodSequence": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "startTime": {
+            "type": "string",
+            "format": "time-local"
+          },
+          "endPeriodId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "endPeriodName": {
+            "type": "string"
+          },
+          "endPeriodSequence": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "endTime": {
+            "type": "string",
+            "format": "time-local"
+          }
+        }
+      },
+      "TimetablePeriodRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 50,
+            "minLength": 0
+          },
+          "sequence": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "startTime": {
+            "type": "string",
+            "format": "time-local"
+          },
+          "endTime": {
+            "type": "string",
+            "format": "time-local"
+          },
+          "isBreak": {
+            "type": "boolean"
+          },
+          "isActive": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "endTime",
+          "name",
+          "sequence",
+          "startTime"
+        ]
+      },
+      "TimetablePeriodResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "sequence": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "startTime": {
+            "type": "string",
+            "format": "time-local"
+          },
+          "endTime": {
+            "type": "string",
+            "format": "time-local"
+          },
+          "isBreak": {
+            "type": "boolean"
+          },
+          "isActive": {
+            "type": "boolean"
           }
         }
       },
@@ -3300,6 +3554,10 @@
             "format": "int32",
             "maximum": 365,
             "minimum": 0
+          },
+          "customFields": {
+            "type": "object",
+            "additionalProperties": {}
           }
         }
       },
@@ -3369,6 +3627,10 @@
           "organizationId": {
             "type": "string",
             "format": "uuid"
+          },
+          "customFields": {
+            "type": "object",
+            "additionalProperties": {}
           }
         }
       },
@@ -3388,6 +3650,10 @@
           },
           "phone": {
             "type": "string"
+          },
+          "customFields": {
+            "type": "object",
+            "additionalProperties": {}
           }
         },
         "required": [
@@ -3431,6 +3697,72 @@
             }
           },
           "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "UpdatePublicSettingsRequest": {
+        "type": "object",
+        "properties": {
+          "publicTimetableEnabled": {
+            "type": "boolean"
+          },
+          "publicShowTeacherNames": {
+            "type": "boolean"
+          },
+          "publicShowRoomNames": {
+            "type": "boolean"
+          },
+          "publicTimetableSearchEngineIndexing": {
+            "type": "boolean"
+          },
+          "publicAssessmentsEnabled": {
+            "type": "boolean"
+          },
+          "publicAssessmentsShowInvigilatorNames": {
+            "type": "boolean"
+          },
+          "publicAssessmentsShowVenues": {
+            "type": "boolean"
+          },
+          "publicAssessmentsSearchEngineIndexing": {
+            "type": "boolean"
+          }
+        }
+      },
+      "PublicSettingsResponse": {
+        "type": "object",
+        "properties": {
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "publicTimetableEnabled": {
+            "type": "boolean"
+          },
+          "publicShowTeacherNames": {
+            "type": "boolean"
+          },
+          "publicShowRoomNames": {
+            "type": "boolean"
+          },
+          "publicTimetableSearchEngineIndexing": {
+            "type": "boolean"
+          },
+          "publicAssessmentsEnabled": {
+            "type": "boolean"
+          },
+          "publicAssessmentsShowInvigilatorNames": {
+            "type": "boolean"
+          },
+          "publicAssessmentsShowVenues": {
+            "type": "boolean"
+          },
+          "publicAssessmentsSearchEngineIndexing": {
+            "type": "boolean"
+          },
+          "updatedAt": {
             "type": "string",
             "format": "date-time"
           }
@@ -3816,6 +4148,249 @@
           }
         }
       },
+      "FormUpdateRequest": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 0
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 0
+          },
+          "opensAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "closesAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "allowMultipleSubmissions": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "allowMultipleSubmissions",
+          "title"
+        ]
+      },
+      "FieldResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fieldKey": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "helpText": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "TEXT",
+              "TEXTAREA",
+              "NUMBER",
+              "DATE",
+              "BOOLEAN",
+              "SELECT",
+              "MULTI_SELECT",
+              "EMAIL",
+              "PHONE",
+              "URL"
+            ]
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "sensitive": {
+            "type": "boolean"
+          },
+          "sortOrder": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "minLength": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "maxLength": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "minValue": {
+            "type": "number"
+          },
+          "maxValue": {
+            "type": "number"
+          },
+          "pattern": {
+            "type": "string"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "FormResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "USER_REGISTRATION",
+              "STUDENT_ONBOARDING",
+              "STANDALONE"
+            ]
+          },
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "PUBLISHED",
+              "CLOSED",
+              "ARCHIVED"
+            ]
+          },
+          "schemaVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "allowMultipleSubmissions": {
+            "type": "boolean"
+          },
+          "opensAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "closesAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FieldResponse"
+            }
+          }
+        }
+      },
+      "FieldUpdateRequest": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 0
+          },
+          "helpText": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 0
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "sensitive": {
+            "type": "boolean"
+          },
+          "minLength": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 5000,
+            "minimum": 0
+          },
+          "maxLength": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 5000,
+            "minimum": 1
+          },
+          "minValue": {
+            "type": "number",
+            "maximum": 1000000000000000,
+            "minimum": -1000000000000000
+          },
+          "maxValue": {
+            "type": "number",
+            "maximum": 1000000000000000,
+            "minimum": -1000000000000000
+          },
+          "pattern": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 0
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 100,
+              "minLength": 0
+            },
+            "maxItems": 50,
+            "minItems": 0
+          }
+        },
+        "required": [
+          "label",
+          "required",
+          "sensitive"
+        ]
+      },
+      "FieldReorderRequest": {
+        "type": "object",
+        "properties": {
+          "fieldIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "maxItems": 100,
+            "minItems": 0
+          }
+        },
+        "required": [
+          "fieldIds"
+        ]
+      },
       "AnnouncementRequest": {
         "type": "object",
         "properties": {
@@ -3976,6 +4551,11 @@
             "type": "string",
             "maxLength": 64,
             "minLength": 0
+          },
+          "code": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 0
           }
         }
       },
@@ -3989,6 +4569,9 @@
           "name": {
             "type": "string"
           },
+          "code": {
+            "type": "string"
+          },
           "isDefault": {
             "type": "boolean"
           },
@@ -4000,6 +4583,148 @@
           },
           "organization": {
             "$ref": "#/components/schemas/Ref"
+          }
+        }
+      },
+      "AssessmentSessionRequest": {
+        "type": "object",
+        "properties": {
+          "subjectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "assessmentDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "startTime": {
+            "type": "string",
+            "format": "time-local"
+          },
+          "endTime": {
+            "type": "string",
+            "format": "time-local"
+          },
+          "venueId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "classSectionIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "notes": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "assessmentDate",
+          "endTime",
+          "startTime",
+          "subjectId"
+        ]
+      },
+      "AssessmentInvigilatorResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          }
+        }
+      },
+      "AssessmentSessionResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "assessmentName": {
+            "type": "string"
+          },
+          "assessmentType": {
+            "type": "string"
+          },
+          "subjectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "subjectName": {
+            "type": "string"
+          },
+          "subjectCode": {
+            "type": "string"
+          },
+          "assessmentDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "startTime": {
+            "type": "string",
+            "format": "time-local"
+          },
+          "endTime": {
+            "type": "string",
+            "format": "time-local"
+          },
+          "durationMinutes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "venueId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "venueName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "classSections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClassSectionRefResponse"
+            }
+          },
+          "candidateCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "invigilators": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssessmentInvigilatorResponse"
+            }
+          }
+        }
+      },
+      "ClassSectionRefResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
           }
         }
       },
@@ -4345,6 +5070,10 @@
             "type": "string",
             "maxLength": 50,
             "minLength": 0
+          },
+          "customFields": {
+            "type": "object",
+            "additionalProperties": {}
           }
         },
         "required": [
@@ -4495,6 +5224,200 @@
             "format": "date-time"
           }
         }
+      },
+      "CreateTimetableRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 150,
+            "minLength": 0
+          },
+          "academicSessionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "termId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "academicSessionId",
+          "name",
+          "termId"
+        ]
+      },
+      "TimetableSummaryResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "academicSessionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "academicSessionName": {
+            "type": "string"
+          },
+          "termId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "termName": {
+            "type": "string"
+          },
+          "activeVersionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "draftVersionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "versionCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "TimetableVersionDetailResponse": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "$ref": "#/components/schemas/TimetableVersionResponse"
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TimetableEntryResponse"
+            }
+          }
+        }
+      },
+      "TimetableVersionResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "versionNumber": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "status": {
+            "type": "string"
+          },
+          "periodSnapshot": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": {}
+            }
+          },
+          "validatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "publishedBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "publishedByName": {
+            "type": "string"
+          },
+          "supersededAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "entryCount": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ScheduleValidationResponse": {
+        "type": "object",
+        "properties": {
+          "valid": {
+            "type": "boolean"
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ValidationIssueResponse"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ValidationIssueResponse"
+            }
+          },
+          "validatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ValidationIssueResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "field": {
+            "type": "string"
+          },
+          "entityId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "BulkTimetableEntriesRequest": {
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TimetableEntryRequest"
+            },
+            "minItems": 1
+          }
+        },
+        "required": [
+          "entries"
+        ]
       },
       "CreateTicketRequest": {
         "type": "object",
@@ -4822,6 +5745,10 @@
           "termId": {
             "type": "string",
             "format": "uuid"
+          },
+          "customFields": {
+            "type": "object",
+            "additionalProperties": {}
           }
         },
         "required": [
@@ -4871,6 +5798,10 @@
             "type": "string",
             "maxLength": 72,
             "minLength": 8
+          },
+          "customFields": {
+            "type": "object",
+            "additionalProperties": {}
           }
         },
         "required": [
@@ -5665,6 +6596,178 @@
           }
         }
       },
+      "FieldCreateRequest": {
+        "type": "object",
+        "properties": {
+          "fieldKey": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 0,
+            "pattern": "^[a-z][a-z0-9_]{0,63}$"
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 0
+          },
+          "helpText": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 0
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "TEXT",
+              "TEXTAREA",
+              "NUMBER",
+              "DATE",
+              "BOOLEAN",
+              "SELECT",
+              "MULTI_SELECT",
+              "EMAIL",
+              "PHONE",
+              "URL"
+            ]
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "sensitive": {
+            "type": "boolean"
+          },
+          "sortOrder": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 10000,
+            "minimum": 0
+          },
+          "minLength": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 5000,
+            "minimum": 0
+          },
+          "maxLength": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 5000,
+            "minimum": 1
+          },
+          "minValue": {
+            "type": "number",
+            "maximum": 1000000000000000,
+            "minimum": -1000000000000000
+          },
+          "maxValue": {
+            "type": "number",
+            "maximum": 1000000000000000,
+            "minimum": -1000000000000000
+          },
+          "pattern": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 0
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 100,
+              "minLength": 0
+            },
+            "maxItems": 50,
+            "minItems": 0
+          }
+        },
+        "required": [
+          "fieldKey",
+          "label",
+          "type"
+        ]
+      },
+      "FormCreateRequest": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 0
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 0
+          },
+          "opensAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "closesAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "allowMultipleSubmissions": {
+            "type": "boolean"
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FieldCreateRequest"
+            },
+            "maxItems": 100,
+            "minItems": 0
+          }
+        },
+        "required": [
+          "title"
+        ]
+      },
+      "SubmissionRequest": {
+        "type": "object",
+        "properties": {
+          "answers": {
+            "type": "object",
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "answers"
+        ]
+      },
+      "SubmissionResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "formId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "formSchemaVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "submittedBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "answers": {
+            "type": "object",
+            "additionalProperties": {}
+          }
+        }
+      },
       "ManualVerifyRequest": {
         "type": "object",
         "properties": {
@@ -6188,6 +7291,11 @@
             "type": "string",
             "maxLength": 64,
             "minLength": 0
+          },
+          "code": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 0
           }
         },
         "required": [
@@ -6647,6 +7755,282 @@
           "classSectionId",
           "date",
           "records"
+        ]
+      },
+      "CreateAssessmentRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 180,
+            "minLength": 0
+          },
+          "assessmentType": {
+            "type": "string",
+            "enum": [
+              "QUIZ",
+              "CONTINUOUS_ASSESSMENT",
+              "TEST",
+              "MID_TERM_EXAMINATION",
+              "FINAL_EXAMINATION",
+              "OTHER"
+            ]
+          },
+          "description": {
+            "type": "string"
+          },
+          "academicSessionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "termId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "endDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "classSectionIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "academicSessionId",
+          "assessmentType",
+          "endDate",
+          "name",
+          "startDate",
+          "termId"
+        ]
+      },
+      "AssessmentSummaryResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "assessmentType": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "academicSessionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "academicSessionName": {
+            "type": "string"
+          },
+          "termId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "termName": {
+            "type": "string"
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "endDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "activeVersionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "draftVersionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "versionCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "classSections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClassSectionRefResponse"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "AssessmentVersionDetailResponse": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "$ref": "#/components/schemas/AssessmentVersionResponse"
+          },
+          "sessions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssessmentSessionResponse"
+            }
+          }
+        }
+      },
+      "AssessmentVersionResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "versionNumber": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "status": {
+            "type": "string"
+          },
+          "validatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "publishedBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "publishedByName": {
+            "type": "string"
+          },
+          "supersededAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "sessionCount": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "AssessmentInvigilatorRequest": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "CHIEF",
+              "INVIGILATOR"
+            ]
+          }
+        },
+        "required": [
+          "userId"
+        ]
+      },
+      "CandidateAllocationRequest": {
+        "type": "object",
+        "properties": {
+          "classSectionIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "addStudentProfileIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "excludeStudentProfileIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "recreateClassDerived": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AssessmentCandidateResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "studentProfileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "admissionNumber": {
+            "type": "string"
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "lastName": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "included": {
+            "type": "boolean"
+          }
+        }
+      },
+      "BulkAssessmentSessionsRequest": {
+        "type": "object",
+        "properties": {
+          "sessions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssessmentSessionRequest"
+            },
+            "minItems": 1
+          }
+        },
+        "required": [
+          "sessions"
         ]
       },
       "AssessmentConfigBulkLockRequest": {
@@ -7900,6 +9284,16 @@
           }
         }
       },
+      "UpdateTimetableRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 150,
+            "minLength": 0
+          }
+        }
+      },
       "ResultStatusUpdateRequest": {
         "type": "object",
         "properties": {
@@ -8441,6 +9835,48 @@
           }
         }
       },
+      "UpdateAssessmentRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 180,
+            "minLength": 0
+          },
+          "assessmentType": {
+            "type": "string",
+            "enum": [
+              "QUIZ",
+              "CONTINUOUS_ASSESSMENT",
+              "TEST",
+              "MID_TERM_EXAMINATION",
+              "FINAL_EXAMINATION",
+              "OTHER"
+            ]
+          },
+          "description": {
+            "type": "string"
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "endDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "classSectionIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "isActive": {
+            "type": "boolean"
+          }
+        }
+      },
       "AssessmentConfigUpdateRequest": {
         "type": "object",
         "properties": {
@@ -8799,6 +10235,20 @@
           },
           "page": {
             "$ref": "#/components/schemas/PageMetadata"
+          }
+        }
+      },
+      "TimetableDetailResponse": {
+        "type": "object",
+        "properties": {
+          "timetable": {
+            "$ref": "#/components/schemas/TimetableSummaryResponse"
+          },
+          "versions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TimetableVersionResponse"
+            }
           }
         }
       },
@@ -9275,6 +10725,192 @@
           }
         }
       },
+      "PublicTimetableEntry": {
+        "type": "object",
+        "properties": {
+          "classSectionName": {
+            "type": "string"
+          },
+          "subjectName": {
+            "type": "string"
+          },
+          "subjectCode": {
+            "type": "string"
+          },
+          "teacherName": {
+            "type": "string"
+          },
+          "venueName": {
+            "type": "string"
+          },
+          "dayOfWeek": {
+            "type": "string"
+          },
+          "periodName": {
+            "type": "string"
+          },
+          "startTime": {
+            "type": "string",
+            "format": "time-local"
+          },
+          "endTime": {
+            "type": "string",
+            "format": "time-local"
+          }
+        }
+      },
+      "PublicTimetablePeriod": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "sequence": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "startTime": {
+            "type": "string",
+            "format": "time-local"
+          },
+          "endTime": {
+            "type": "string",
+            "format": "time-local"
+          },
+          "isBreak": {
+            "type": "boolean"
+          }
+        }
+      },
+      "PublicTimetableResponse": {
+        "type": "object",
+        "properties": {
+          "schoolName": {
+            "type": "string"
+          },
+          "branchName": {
+            "type": "string"
+          },
+          "academicSessionName": {
+            "type": "string"
+          },
+          "termName": {
+            "type": "string"
+          },
+          "generatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "searchEngineIndexing": {
+            "type": "boolean"
+          },
+          "periods": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicTimetablePeriod"
+            }
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicTimetableEntry"
+            }
+          }
+        }
+      },
+      "PublicAssessmentEvent": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "assessmentType": {
+            "type": "string"
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "endDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "sessions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicAssessmentSession"
+            }
+          }
+        }
+      },
+      "PublicAssessmentResponse": {
+        "type": "object",
+        "properties": {
+          "schoolName": {
+            "type": "string"
+          },
+          "branchName": {
+            "type": "string"
+          },
+          "academicSessionName": {
+            "type": "string"
+          },
+          "termName": {
+            "type": "string"
+          },
+          "generatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "searchEngineIndexing": {
+            "type": "boolean"
+          },
+          "assessments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicAssessmentEvent"
+            }
+          }
+        }
+      },
+      "PublicAssessmentSession": {
+        "type": "object",
+        "properties": {
+          "subjectName": {
+            "type": "string"
+          },
+          "subjectCode": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "startTime": {
+            "type": "string",
+            "format": "time-local"
+          },
+          "endTime": {
+            "type": "string",
+            "format": "time-local"
+          },
+          "venueName": {
+            "type": "string"
+          },
+          "invigilatorNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "classSectionNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "LinkedChildResponse": {
         "type": "object",
         "properties": {
@@ -9606,6 +11242,53 @@
           }
         }
       },
+      "PersonalTimetableResponse": {
+        "type": "object",
+        "properties": {
+          "timetableId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "timetableName": {
+            "type": "string"
+          },
+          "classSectionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "classSectionName": {
+            "type": "string"
+          },
+          "termName": {
+            "type": "string"
+          },
+          "versionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "versionNumber": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "periods": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": {}
+            }
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TimetableEntryResponse"
+            }
+          }
+        }
+      },
       "LibraryReportResponse": {
         "type": "object",
         "properties": {
@@ -9818,6 +11501,67 @@
           }
         }
       },
+      "FormSummaryResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "USER_REGISTRATION",
+              "STUDENT_ONBOARDING",
+              "STANDALONE"
+            ]
+          },
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "PUBLISHED",
+              "CLOSED",
+              "ARCHIVED"
+            ]
+          },
+          "schemaVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "opensAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "closesAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "PagedModelSubmissionResponse": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SubmissionResponse"
+            }
+          },
+          "page": {
+            "$ref": "#/components/schemas/PageMetadata"
+          }
+        }
+      },
       "PagedModelTransactionResponse": {
         "type": "object",
         "properties": {
@@ -9939,6 +11683,24 @@
           },
           "page": {
             "$ref": "#/components/schemas/PageMetadata"
+          }
+        }
+      },
+      "StudentAssessmentScheduleResponse": {
+        "type": "object",
+        "properties": {
+          "studentProfileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "studentName": {
+            "type": "string"
+          },
+          "sessions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssessmentSessionResponse"
+            }
           }
         }
       },
@@ -10142,6 +11904,50 @@
           "limitBytes": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "AssessmentDetailResponse": {
+        "type": "object",
+        "properties": {
+          "assessment": {
+            "$ref": "#/components/schemas/AssessmentSummaryResponse"
+          },
+          "versions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssessmentVersionResponse"
+            }
+          }
+        }
+      },
+      "AssessmentChangeResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "versionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "actorId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "actorName": {
+            "type": "string"
+          },
+          "changeType": {
+            "type": "string"
+          },
+          "details": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -10628,7 +12434,6 @@
           }
         }
       },
-      "PlatformAuditLogService": {},
       "PlatformPermissionResponse": {
         "type": "object",
         "properties": {

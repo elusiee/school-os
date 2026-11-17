@@ -74,7 +74,7 @@ export function ForgotPasswordPage() {
               )}
             </Field>
 
-            <Button type="submit" variant="primary" className="w-full" loading={loading} disabled={!email}>
+            <Button type="submit" variant="primary" className="w-full" loading={loading}>
               Send Reset Instructions
             </Button>
 
@@ -184,7 +184,6 @@ export function ResetPasswordPage({ token }: { token?: string }) {
               variant="primary"
               className="w-full"
               loading={loading}
-              disabled={!password || !confirmPassword || !token}
             >
               Update Password
             </Button>

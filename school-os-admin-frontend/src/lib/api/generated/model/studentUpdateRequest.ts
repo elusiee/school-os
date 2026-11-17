@@ -5,6 +5,7 @@
  * Derived OpenAPI contract for platform administration endpoints (/api/v1/admin/**).
  * OpenAPI spec version: 1.0.0
  */
+import type { StudentUpdateRequestCustomFields } from './studentUpdateRequestCustomFields';
 import type { StudentUpdateRequestEnrollmentStatus } from './studentUpdateRequestEnrollmentStatus';
 import type { StudentUpdateRequestGender } from './studentUpdateRequestGender';
 
@@ -31,4 +32,5 @@ export interface StudentUpdateRequest {
      * @maximum 365
      */
   suspendedDays?: number;
+  customFields?: StudentUpdateRequestCustomFields;
 }

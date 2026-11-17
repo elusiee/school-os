@@ -40,11 +40,26 @@ public class PlatformImpersonationController {
         if (organizationCount != 1) {
             throw new NoResultException("Target organization does not exist.");
         }
-        // 1. Look up the master user account details directly inside the school tenant database workspace boundary
+        // 1. Look up the master user account details directly inside the school tenant database workspace boundary,
+        // prioritizing the SCHOOL_OWNER and organization-wide administrators to ensure full permissions and branch access
         Object[] rawUserRow;
         try {
-            rawUserRow = (Object[]) schoolEntityManager.createNativeQuery(
-                            "SELECT id, email FROM users WHERE organization_id = :orgId AND is_active = true LIMIT 1")
+            rawUserRow = (Object[]) schoolEntityManager.createNativeQuery("""
+                            SELECT u.id, u.email
+                            FROM users u
+                            LEFT JOIN user_role_assignments ura ON ura.user_id = u.id AND ura.organization_id = :orgId
+                            LEFT JOIN roles r ON ura.role_id = r.id
+                            WHERE u.organization_id = :orgId AND u.is_active = true
+                            ORDER BY
+                                CASE 
+                                    WHEN r.name = 'SCHOOL_OWNER' THEN 1
+                                    WHEN ura.scope_type = 'ORGANIZATION' THEN 2
+                                    WHEN r.name ILIKE '%ADMIN%' THEN 3
+                                    ELSE 4
+                                END ASC,
+                                u.created_at ASC
+                            LIMIT 1
+                            """)
                     .setParameter("orgId", id)
                     .getSingleResult();
         } catch (NoResultException ex) {
@@ -58,11 +73,14 @@ public class PlatformImpersonationController {
         UUID userId = (UUID) rawUserRow[0];
         String targetEmail = (String) rawUserRow[1];
 
-        // 2. Hydrate lightweight entity wrappers to safely comply with your JwtService method signature requirements
-        Organization organizationContext = schoolEntityManager.getReference(Organization.class, id);
-        User userContext = schoolEntityManager.getReference(User.class, userId);
+        // 2. JwtService only needs id/email/org id, so use plain detached objects.
+        //    (getReference() returns lazy proxies that throw LazyInitializationException
+        //    because open-in-view=false and there is no active session here.)
+        Organization organizationContext = new Organization();
+        organizationContext.setId(id);
 
-        // Ensure email field string properties match the criteria
+        User userContext = new User();
+        userContext.setId(userId);
         userContext.setEmail(targetEmail);
 
         // 3. Issue the authentic tenant-scoped token context payload safely signed by your production keys

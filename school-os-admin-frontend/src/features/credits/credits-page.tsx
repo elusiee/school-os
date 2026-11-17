@@ -169,7 +169,7 @@ export function CreditsPage() {
             columns={columns}
             rows={transactionsQuery.data ?? []}
             loading={transactionsQuery.isLoading}
-            rowKey={(r, i) => `${r.organizationId ?? ''}-${i}`}
+            rowKey={(r) => r.organizationId ?? Math.random().toString()}
           />
         </div>
       ) : filteredWallets.length === 0 && !walletsQuery.isLoading ? (

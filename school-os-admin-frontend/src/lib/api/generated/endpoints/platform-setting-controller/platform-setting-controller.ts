@@ -287,7 +287,7 @@ export function useRead<TData = Awaited<ReturnType<typeof read>>, TError = Error
 
 
 
-export const update4 = (
+export const update7 = (
     recaptchaUpdateRequest: BodyType<RecaptchaUpdateRequest>,
  options?: SecondParameter<typeof adminApiRequest>,signal?: AbortSignal
 ) => {
@@ -304,13 +304,13 @@ export const update4 = (
 
 
 
-export const getUpdate4MutationKey = () => ['update4'] as const;
+export const getUpdate7MutationKey = () => ['update7'] as const;
 
-export const getUpdate4MutationOptions = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof update4>>, TError,Update4MutationVariables, TContext>, request?: SecondParameter<typeof adminApiRequest>}
-): UseMutationOptions<Awaited<ReturnType<typeof update4>>, TError,Update4MutationVariables, TContext> => {
+export const getUpdate7MutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof update7>>, TError,Update7MutationVariables, TContext>, request?: SecondParameter<typeof adminApiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof update7>>, TError,Update7MutationVariables, TContext> => {
 
-const mutationKey = getUpdate4MutationKey();
+const mutationKey = getUpdate7MutationKey();
 const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
@@ -320,10 +320,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof update4>>, Update4MutationVariables> = (props) => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof update7>>, Update7MutationVariables> = (props) => {
           const {data} = props ?? {};
 
-          return  update4(data,requestOptions)
+          return  update7(data,requestOptions)
         }
 
 
@@ -333,20 +333,20 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
   return  { mutationFn, ...mutationOptions }}
 
-    export type Update4MutationResult = NonNullable<Awaited<ReturnType<typeof update4>>>
-    export type Update4MutationBody = BodyType<RecaptchaUpdateRequest>
-    export type Update4MutationError = ErrorType<unknown>
-    export type Update4MutationVariables = {data: BodyType<RecaptchaUpdateRequest>}
+    export type Update7MutationResult = NonNullable<Awaited<ReturnType<typeof update7>>>
+    export type Update7MutationBody = BodyType<RecaptchaUpdateRequest>
+    export type Update7MutationError = ErrorType<unknown>
+    export type Update7MutationVariables = {data: BodyType<RecaptchaUpdateRequest>}
 
-    export const useUpdate4 = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof update4>>, TError,Update4MutationVariables, TContext>, request?: SecondParameter<typeof adminApiRequest>}
+    export const useUpdate7 = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof update7>>, TError,Update7MutationVariables, TContext>, request?: SecondParameter<typeof adminApiRequest>}
  , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof update4>>,
+        Awaited<ReturnType<typeof update7>>,
         TError,
-        Update4MutationVariables,
+        Update7MutationVariables,
         TContext
       > => {
-      return useMutation(getUpdate4MutationOptions(options), queryClient);
+      return useMutation(getUpdate7MutationOptions(options), queryClient);
     }
     export const getSettingByKey = (
     key: string,

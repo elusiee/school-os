@@ -67,7 +67,8 @@ export function SubscriptionsPage() {
   const { data: orgs } = useGetAll()
   const { data: plans } = useGetAllPlans()
 
-  const subscriptions = selectedOrgId === 'ALL' ? allSubsQuery.data : orgSubsQuery.data
+  const rawSubs = selectedOrgId === 'ALL' ? allSubsQuery.data : orgSubsQuery.data
+  const subscriptions: PlatformSubscriptionResponse[] = Array.isArray(rawSubs) ? rawSubs : rawSubs ? [rawSubs] : []
   const isLoading = selectedOrgId === 'ALL' ? allSubsQuery.isLoading : orgSubsQuery.isLoading
   const error = selectedOrgId === 'ALL' ? allSubsQuery.error : orgSubsQuery.error
   const refetch = selectedOrgId === 'ALL' ? allSubsQuery.refetch : orgSubsQuery.refetch
@@ -119,7 +120,7 @@ export function SubscriptionsPage() {
           break
         case 'suspend':
           await suspendMutation.mutateAsync({ id })
-          toast('Subscription suspended.', 'warn')
+          toast('Subscription suspended.', 'neutral')
           break
         case 'resume':
           await resumeMutation.mutateAsync({ id })

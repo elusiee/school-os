@@ -19,6 +19,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+import java.util.Map;
+
 @Service
 public class PlatformAuditLogService {
 
@@ -47,7 +49,7 @@ public class PlatformAuditLogService {
                 .ipAddress(ipAddress)
                 .userAgent(userAgent)
                 .success(true)
-                .metadata("{\"tokenType\":\"impersonation\"}")
+                .metadata(Map.of("tokenType", "impersonation"))
                 .build();
         adminEntityManager.persist(auditLog);
     }

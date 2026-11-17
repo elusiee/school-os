@@ -8,6 +8,10 @@ import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+import java.util.Map;
+
 @Entity
 @Table(name = "payments", indexes = {
         @Index(name = "idx_payments_organization", columnList = "organization_id"),
@@ -56,8 +60,9 @@ public class Payment {
     @Column(name = "paid_at")
     private OffsetDateTime paidAt;
 
+    @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb")
-    private String metadata;
+    private Map<String, Object> metadata;
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)

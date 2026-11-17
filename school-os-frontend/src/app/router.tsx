@@ -9,6 +9,7 @@ import { BrandProvider } from '@/features/settings/brand-context'
 import { LoginPage } from '@/features/auth/login-page'
 import { SchoolPicker } from '@/features/auth/school-picker'
 import { RegisterPage } from '@/features/auth/register-page'
+import { ImpersonatePage } from '@/features/auth/impersonate-page'
 import { ForgotPasswordPage, ResetPasswordPage } from '@/features/auth/recovery-pages'
 import { DashboardPage } from '@/features/dashboard/dashboard-page'
 import { PlannedPage, RouteGuard } from '@/features/planned-page'
@@ -101,6 +102,7 @@ const resetRoute = createRoute({
 })
 // Registering a school happens before the school exists, so it lives outside any school address.
 const registerRoute = createRoute({ getParentRoute: () => root, path: 'register', component: RegisterPage })
+const impersonateRoute = createRoute({ getParentRoute: () => root, path: 'impersonate', component: ImpersonatePage })
 
 // Public pages: anyone can read the terms and send a data request, signed in or not.
 const policiesRoute = createRoute({ getParentRoute: () => schoolRoute, path: 'policies', component: function P() { return <PoliciesPage slug={schoolRoute.useParams().schoolSlug} /> } })
@@ -199,7 +201,7 @@ const formResponsesRoute = createRoute({ getParentRoute: () => appRoute, path: '
 
 const routeTree = root.addChildren([
   indexRoute,
-  registerRoute, rootPoliciesRoute, rootPolicyRoute, rootPrivacyRoute,
+  registerRoute, impersonateRoute, rootPoliciesRoute, rootPolicyRoute, rootPrivacyRoute,
   schoolRoute.addChildren([loginRoute, forgotRoute, resetRoute, policiesRoute, policyRoute, privacyRoute, publicTimetableRoute, publicAssessmentsRoute, appRoute.addChildren([dashboardRoute, studentDetailRoute, userDetailRoute, ticketDetailRoute, timetableDetailRoute, assessmentDetailRoute, formBuilderRoute, formFillRoute, formResponsesRoute, ...itemRoutes])]),
 ])
 

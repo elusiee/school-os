@@ -16,7 +16,10 @@ import {
   GitBranch,
 } from 'lucide-react'
 import { useGetDashboardMetrics } from '@/lib/api/generated/endpoints/platform-dashboard-controller/platform-dashboard-controller'
-import { useGetGlobalUsageStatistics } from '@/lib/api/generated/endpoints/platform-usage-analytics-controller/platform-usage-analytics-controller'
+import {
+  useGetGlobalUsageStatistics,
+  useGetGlobalUsageStatisticsAlias,
+} from '@/lib/api/generated/endpoints/platform-usage-analytics-controller/platform-usage-analytics-controller'
 import { useGetPlatformHealthDiagnostics } from '@/lib/api/generated/endpoints/platform-system-health-controller/platform-system-health-controller'
 import { useAdminAuth } from '@/stores/auth'
 import { Card, Badge, Skeleton } from '@/components/ui/primitives'
@@ -76,18 +79,20 @@ export function DashboardPage() {
 
   const metricsQuery = useGetDashboardMetrics()
   const usageQuery = useGetGlobalUsageStatistics()
+  const usageAliasQuery = useGetGlobalUsageStatisticsAlias()
   const healthQuery = useGetPlatformHealthDiagnostics()
 
   const metrics = metricsQuery.data
-  const usage = usageQuery.data
+  const usage = usageQuery.data?.[0] ?? usageAliasQuery.data?.[0]
   const health = healthQuery.data
 
   const isLoading = metricsQuery.isPending
-  const isRefreshing = metricsQuery.isFetching || usageQuery.isFetching || healthQuery.isFetching
+  const isRefreshing = metricsQuery.isFetching || usageQuery.isFetching || usageAliasQuery.isFetching || healthQuery.isFetching
 
   const handleRefresh = () => {
     metricsQuery.refetch()
     usageQuery.refetch()
+    usageAliasQuery.refetch()
     healthQuery.refetch()
   }
 
@@ -168,7 +173,7 @@ export function DashboardPage() {
                 </p>
               </div>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Badge
                 tone={
                   health?.overallStatus === 'UP' || health?.overallStatus === 'HEALTHY'
@@ -181,9 +186,25 @@ export function DashboardPage() {
                 {health?.overallStatus ? `System: ${health.overallStatus}` : 'Health: OK'}
               </Badge>
               {metrics?.systemHealth && (
-                <Badge tone="brand">
-                  Engine: {String(metrics.systemHealth)}
-                </Badge>
+                typeof metrics.systemHealth === 'object' ? (
+                  Object.entries(metrics.systemHealth).map(([k, v]) => {
+                    const valStr = typeof v === 'object' && v !== null ? JSON.stringify(v) : String(v ?? '')
+                    const upper = valStr.toUpperCase()
+                    const isOk = ['UP', 'HEALTHY', 'ONLINE', 'RUNNING', 'ACTIVE', 'READY'].includes(upper)
+                    const isWarn = ['DEGRADED', 'WARNING', 'BUSY'].includes(upper)
+                    const isDanger = ['DOWN', 'ERROR', 'FAILED', 'OUT_OF_SERVICE'].includes(upper)
+                    const tone = isOk ? 'ok' : isWarn ? 'warn' : isDanger ? 'danger' : 'brand'
+                    return (
+                      <Badge key={k} tone={tone}>
+                        <span className="capitalize">{k}</span>: {valStr}
+                      </Badge>
+                    )
+                  })
+                ) : (
+                  <Badge tone="brand">
+                    Engine: {String(metrics.systemHealth)}
+                  </Badge>
+                )
               )}
             </div>
           </div>

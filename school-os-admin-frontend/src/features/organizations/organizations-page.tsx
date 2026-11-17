@@ -17,7 +17,7 @@ import {
 } from 'lucide-react'
 import {
   useGetAll,
-  useCreate8,
+  useCreate13,
   useSuspend,
   useActivate,
   useGetById2,
@@ -25,6 +25,9 @@ import {
 } from '@/lib/api/generated/endpoints/platform-organization-manager-controller/platform-organization-manager-controller'
 import { useGetAllPlans } from '@/lib/api/generated/endpoints/platform-plan-manager-controller/platform-plan-manager-controller'
 import { useImpersonateTenantSuperAdmin } from '@/lib/api/generated/endpoints/platform-impersonation-controller/platform-impersonation-controller'
+import { useGetUsageByOrganization } from '@/lib/api/generated/endpoints/platform-usage-analytics-controller/platform-usage-analytics-controller'
+import { useAdminPermissions } from '@/lib/permissions/use-admin-permissions'
+import { config } from '@/lib/config'
 import type {
   PlatformOrganizationDetailResponse,
   PlatformOrganizationCreateRequest,
@@ -45,7 +48,7 @@ export function OrganizationsPage() {
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'SUSPENDED'>('ALL')
   const [createOpen, setCreateOpen] = useState(false)
   const [detailOrgId, setDetailOrgId] = useState<string | null>(null)
-  const [activeSegment, setActiveSegment] = useState<'general' | 'billing' | 'limits'>('general')
+  const [activeSegment, setActiveSegment] = useState<'general' | 'billing' | 'limits' | 'usage'>('general')
 
   // Action states
   const [suspendTarget, setSuspendTarget] = useState<PlatformOrganizationDetailResponse | null>(null)
@@ -53,13 +56,15 @@ export function OrganizationsPage() {
   const [impersonateTarget, setImpersonateTarget] = useState<PlatformOrganizationDetailResponse | null>(null)
 
   const { push: toast } = useToasts()
+  const { allows } = useAdminPermissions()
+  const canImpersonate = allows({ permission: 'IMPERSONATION_USE' })
 
   // Queries
   const { data: orgs, isLoading, error, refetch } = useGetAll()
   const { data: plans } = useGetAllPlans()
 
   // Mutations
-  const createMutation = useCreate8()
+  const createMutation = useCreate13()
   const suspendMutation = useSuspend()
   const activateMutation = useActivate()
   const impersonateMutation = useImpersonateTenantSuperAdmin()
@@ -71,8 +76,14 @@ export function OrganizationsPage() {
 
   // Segment query
   const segmentQuery = useGetMetadataSegment(detailOrgId ?? '', activeSegment, {
-    query: { enabled: !!detailOrgId },
+    query: { enabled: !!detailOrgId && activeSegment !== 'usage' },
   })
+
+  // Organization usage telemetry
+  const usageQuery = useGetUsageByOrganization(detailOrgId ?? '', {
+    query: { enabled: !!detailOrgId && activeSegment === 'usage' },
+  })
+  const usageData = usageQuery.data
 
   // Form state
   const [formData, setFormData] = useState<PlatformOrganizationCreateRequest>({
@@ -121,7 +132,7 @@ export function OrganizationsPage() {
     if (!suspendTarget?.id) return
     try {
       await suspendMutation.mutateAsync({ id: suspendTarget.id })
-      toast(`Organization "${suspendTarget.name}" suspended.`, 'warn')
+      toast(`Organization "${suspendTarget.name}" suspended.`, 'neutral')
       queryClient.invalidateQueries({ queryKey: getGetAllQueryKey() })
       setSuspendTarget(null)
     } catch (err: any) {
@@ -143,17 +154,43 @@ export function OrganizationsPage() {
 
   const handleImpersonate = async () => {
     if (!impersonateTarget?.id) return
+
+    // Popup blocker mitigation: open target tab synchronously on user click
+    const newTab = window.open('about:blank', '_blank')
+    if (newTab) {
+      newTab.opener = null
+    }
+
     try {
       const res = await impersonateMutation.mutateAsync({ id: impersonateTarget.id })
-      toast(`Impersonation session established for "${impersonateTarget.name}".`, 'ok')
-      // If a redirect URL or token was returned, navigate to tenant portal
-      if (res?.redirectUrl) {
-        window.open(res.redirectUrl, '_blank')
-      } else if (res?.token) {
-        toast('Impersonation token created. Opening tenant console...', 'ok')
+      const token = res?.impersonationToken || (res as any)?.token
+      const targetEmail = res?.targetUserEmail
+      const slug = impersonateTarget.slug || (res as any)?.slug
+
+      if (!token || !slug) {
+        if (newTab) newTab.close()
+        toast('Incomplete impersonation session payload returned by platform backend.', 'danger')
+        return
       }
+
+      // Pass token and slug in URL fragment so token is never sent in HTTP headers or access logs
+      const targetUrl = `${config.schoolAppUrl}/impersonate#token=${encodeURIComponent(token)}&slug=${encodeURIComponent(slug)}`
+
+      if (newTab) {
+        newTab.location.href = targetUrl
+      } else {
+        window.open(targetUrl, '_blank', 'noopener')
+      }
+
+      toast(
+        targetEmail
+          ? `Delegated session started for ${targetEmail} at "${impersonateTarget.name}". Opening school workspace...`
+          : `Impersonation session established for "${impersonateTarget.name}". Opening school workspace...`,
+        'ok'
+      )
       setImpersonateTarget(null)
     } catch (err: any) {
+      if (newTab) newTab.close()
       toast(err?.message ?? 'Failed to impersonate tenant admin.', 'danger')
     }
   }
@@ -235,10 +272,12 @@ export function OrganizationsPage() {
               </Button>
             </MenuTrigger>
             <MenuContent>
-              <MenuItem onClick={() => setImpersonateTarget(row)}>
-                <LogIn className="h-4 w-4 mr-2 text-brand" />
-                Impersonate Admin
-              </MenuItem>
+              {canImpersonate && (
+                <MenuItem onClick={() => setImpersonateTarget(row)}>
+                  <LogIn className="h-4 w-4 mr-2 text-brand" />
+                  Impersonate Admin
+                </MenuItem>
+              )}
               {row.subscriptionStatus === 'ACTIVE' ? (
                 <MenuItem onClick={() => setSuspendTarget(row)}>
                   <XCircle className="h-4 w-4 mr-2 text-danger" />
@@ -430,15 +469,27 @@ export function OrganizationsPage() {
         description={`Identifier: ${detailQuery.data?.id ?? detailOrgId}`}
         size="lg"
         footer={
-          <Button variant="secondary" onClick={() => setDetailOrgId(null)}>
-            Close
-          </Button>
+          <div className="flex w-full items-center justify-between">
+            {canImpersonate && detailQuery.data ? (
+              <Button
+                variant="primary"
+                onClick={() => setImpersonateTarget(detailQuery.data as any)}
+                disabled={impersonateMutation.isPending}
+              >
+                <LogIn className="h-4 w-4 mr-1.5" />
+                Impersonate Workspace
+              </Button>
+            ) : <div />}
+            <Button variant="secondary" onClick={() => setDetailOrgId(null)}>
+              Close
+            </Button>
+          </div>
         }
       >
         <div className="space-y-5">
           {/* Segment Selector Tabs */}
           <div className="flex border-b border-line">
-            {(['general', 'billing', 'limits'] as const).map((seg) => (
+            {(['general', 'billing', 'limits', 'usage'] as const).map((seg) => (
               <button
                 key={seg}
                 type="button"
@@ -449,7 +500,7 @@ export function OrganizationsPage() {
                     : 'border-transparent text-ink-3 hover:text-ink'
                 }`}
               >
-                {seg} Metadata
+                {seg === 'usage' ? 'Usage & Telemetry' : `${seg} Metadata`}
               </button>
             ))}
           </div>
@@ -483,6 +534,39 @@ export function OrganizationsPage() {
                 <div className="rounded-lg border border-line bg-surface-2 p-3">
                   <span className="text-xs text-ink-3">Campus Address</span>
                   <p className="text-sm text-ink">{detailQuery.data.address}</p>
+                </div>
+              )}
+            </div>
+          ) : activeSegment === 'usage' ? (
+            <div className="space-y-4">
+              {usageQuery.isLoading ? (
+                <p className="text-xs text-ink-3">Loading tenant telemetry…</p>
+              ) : usageData ? (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="rounded-lg border border-line bg-surface-2 p-3">
+                    <span className="text-xs text-ink-3">Total Campuses / Branches</span>
+                    <p className="text-lg font-semibold text-ink">{usageData.totalBranchesCount ?? 0}</p>
+                  </div>
+                  <div className="rounded-lg border border-line bg-surface-2 p-3">
+                    <span className="text-xs text-ink-3">Active Users</span>
+                    <p className="text-lg font-semibold text-ink">{usageData.activeUsersCount ?? 0}</p>
+                  </div>
+                  <div className="rounded-lg border border-line bg-surface-2 p-3">
+                    <span className="text-xs text-ink-3">Audit Logs Recorded</span>
+                    <p className="text-lg font-semibold text-ink">{usageData.auditLogsGeneratedCount ?? 0}</p>
+                  </div>
+                  <div className="rounded-lg border border-line bg-surface-2 p-3">
+                    <span className="text-xs text-ink-3">Dispatched Messages</span>
+                    <p className="text-lg font-semibold text-ink">{usageData.communicationMessagesSentCount ?? 0}</p>
+                  </div>
+                  <div className="rounded-lg border border-line bg-surface-2 p-3 sm:col-span-2">
+                    <span className="text-xs text-ink-3">Background Queue Tasks</span>
+                    <p className="text-lg font-semibold text-ink">{usageData.backgroundJobsProcessedCount ?? 0}</p>
+                  </div>
+                </div>
+              ) : (
+                <div className="rounded-lg border border-line bg-surface-2 p-4 text-center text-xs text-ink-3">
+                  No telemetry metrics recorded yet for this organization.
                 </div>
               )}
             </div>
@@ -533,14 +617,22 @@ export function OrganizationsPage() {
       <ConfirmDialog
         open={!!impersonateTarget}
         onOpenChange={(open) => !open && setImpersonateTarget(null)}
-        title="Tenant Admin Impersonation"
+        title={`Impersonate ${impersonateTarget?.name ?? 'School Workspace'}`}
         description={
-          <>
-            You are about to generate a temporary delegated session as Super Administrator for{' '}
-            <strong>{impersonateTarget?.name}</strong>. All actions will be logged in platform audit trails.
-          </>
+          <div className="space-y-2 text-sm">
+            <p>
+              You are about to launch a temporary delegated session for{' '}
+              <strong>{impersonateTarget?.name}</strong> (<code>{impersonateTarget?.slug}</code>).
+            </p>
+            <div className="rounded-lg bg-surface-2 p-3 text-xs space-y-1.5 text-ink-2">
+              <p className="font-medium text-ink">Important Security Notices:</p>
+              <p>• An <code>IMPERSONATION_STARTED</code> record will be logged in the immutable audit trail.</p>
+              <p>• The delegated school-tenant JWT is temporary and expires in ~10 minutes.</p>
+              <p>• The tenant workspace will open in a new tab with the target school's administrative context.</p>
+            </div>
+          </div>
         }
-        confirmLabel="Initiate Impersonation"
+        confirmLabel={impersonateMutation.isPending ? 'Delegating Session…' : 'Launch Delegated Session'}
         onConfirm={handleImpersonate}
       />
     </div>

@@ -35,7 +35,7 @@ export function AuditLogsPage() {
   const isFiltered = selectedOrgId !== 'ALL'
 
   // Queries
-  const platformLogsQuery = useGetPlatformLogs({
+  const platformLogsQuery = useGetPlatformLogs(undefined, {
     query: { enabled: !isFiltered },
   })
   const schoolLogsQuery = useGetSchoolTenantLogs(selectedOrgId, {

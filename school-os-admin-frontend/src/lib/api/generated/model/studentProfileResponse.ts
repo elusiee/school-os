@@ -6,6 +6,7 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { Ref } from './ref';
+import type { StudentProfileResponseCustomFields } from './studentProfileResponseCustomFields';
 import type { StudentProfileResponseEnrollmentStatus } from './studentProfileResponseEnrollmentStatus';
 import type { StudentProfileResponseGender } from './studentProfileResponseGender';
 
@@ -22,4 +23,5 @@ export interface StudentProfileResponse {
   branch?: Ref;
   currentClassSection?: Ref;
   organizationId?: string;
+  customFields?: StudentProfileResponseCustomFields;
 }

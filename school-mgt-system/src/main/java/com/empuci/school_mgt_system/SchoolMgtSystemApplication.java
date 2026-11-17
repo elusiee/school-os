@@ -9,6 +9,8 @@ import org.springframework.data.redis.repository.configuration.EnableRedisReposi
 import org.springframework.data.web.config.EnableSpringDataWebSupport;
 import org.springframework.scheduling.annotation.EnableAsync;
 
+import java.util.Arrays;
+
 @SpringBootApplication
 @ConfigurationPropertiesScan
 @EnableAsync
@@ -16,27 +18,35 @@ import org.springframework.scheduling.annotation.EnableAsync;
 @EnableRedisRepositories(basePackages = "com.empuci.school_mgt_system.redis")
 public class SchoolMgtSystemApplication {
 
-	public static void main(String[] args) {
-		SpringApplication application = new SpringApplication(SchoolMgtSystemApplication.class);
-		if (isMigrationProfile()) {
-			application.setWebApplicationType(WebApplicationType.NONE);
-		}
-		ConfigurableApplicationContext context = application.run(args);
-		if (isMigrationProfile()) {
-			int exitCode = SpringApplication.exit(context);
-			System.exit(exitCode);
-		}
-	}
+    private static final String BOOTSTRAP_COMMAND = "--app.command=bootstrap-platform-admin";
 
-	private static boolean isMigrationProfile() {
-		String activeProfile = System.getProperty(
-				"spring.profiles.active",
-				System.getenv("SPRING_PROFILES_ACTIVE")
-		);
-		return activeProfile != null
-				&& java.util.Arrays.stream(activeProfile.split(","))
-				.map(String::trim)
-				.anyMatch("migrate"::equals);
-	}
+    public static void main(String[] args) {
+        SpringApplication application = new SpringApplication(SchoolMgtSystemApplication.class);
+        boolean oneShotCommand = isOneShotCommand(args);
 
+        if (isMigrationProfile() || oneShotCommand) {
+            application.setWebApplicationType(WebApplicationType.NONE);
+        }
+
+        ConfigurableApplicationContext context = application.run(args);
+        if (isMigrationProfile() || oneShotCommand) {
+            int exitCode = SpringApplication.exit(context);
+            System.exit(exitCode);
+        }
+    }
+
+    private static boolean isOneShotCommand(String[] args) {
+        return Arrays.asList(args).contains(BOOTSTRAP_COMMAND);
+    }
+
+    private static boolean isMigrationProfile() {
+        String activeProfile = System.getProperty(
+                "spring.profiles.active",
+                System.getenv("SPRING_PROFILES_ACTIVE")
+        );
+        return activeProfile != null
+                && Arrays.stream(activeProfile.split(","))
+                .map(String::trim)
+                .anyMatch("migrate"::equals);
+    }
 }

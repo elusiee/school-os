@@ -98,6 +98,36 @@ services:
     mem_limit: 4g
     mem_reservation: 3g
 
+  # Explicit one-shot command. This service is only started when requested by name;
+  # it is not part of normal production deployments.
+  admin-bootstrap:
+    image: ${IMAGE_REF:?IMAGE_REF must be set}
+    profiles:
+      - admin-bootstrap
+    env_file:
+      - .env.runtime
+      - .env.database
+      - .env.admin
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      APP_NOTIFICATIONS_WORKER_ENABLED: "false"
+    command:
+      - --app.command=bootstrap-platform-admin
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - school-mgt-network
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    restart: "no"
+    mem_limit: 512m
+    mem_reservation: 256m
+
   backend:
     image: ${IMAGE_REF:?IMAGE_REF must be set}
     container_name: school-mgt-backend

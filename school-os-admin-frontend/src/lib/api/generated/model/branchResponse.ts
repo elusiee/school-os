@@ -10,6 +10,7 @@ import type { Ref } from './ref';
 export interface BranchResponse {
   id?: string;
   name?: string;
+  code?: string;
   isDefault?: boolean;
   address?: string;
   timezone?: string;

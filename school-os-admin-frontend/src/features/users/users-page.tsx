@@ -89,7 +89,7 @@ export function UsersPage() {
     if (!suspendTarget?.id) return
     try {
       await suspendMutation.mutateAsync({ userId: suspendTarget.id })
-      toast(`User account suspended.`, 'warn')
+      toast(`User account suspended.`, 'neutral')
       queryClient.invalidateQueries({ queryKey: getGetAllUsersQueryKey() })
       setSuspendTarget(null)
     } catch (err: any) {

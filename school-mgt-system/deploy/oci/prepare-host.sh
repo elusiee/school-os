@@ -27,7 +27,7 @@ for volume in school-mgt-redis-data school-mgt-clamav-data school-mgt-prometheus
   docker volume inspect "$volume" >/dev/null 2>&1 || docker volume create "$volume" >/dev/null
 done
 
-for file in .env.database .env.migration .env.runtime .env.deploy .env.monitoring; do
+for file in .env.database .env.migration .env.runtime .env.deploy .env.monitoring .env.admin; do
   if [ ! -e "$APP_DIR/$file" ]; then
     : > "$APP_DIR/$file"
     chmod 600 "$APP_DIR/$file"

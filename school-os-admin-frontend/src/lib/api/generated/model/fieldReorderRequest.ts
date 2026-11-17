@@ -6,12 +6,10 @@
  * OpenAPI spec version: 1.0.0
  */
 
-export type List6Priority = typeof List6Priority[keyof typeof List6Priority];
-
-
-export const List6Priority = {
-  LOW: 'LOW',
-  NORMAL: 'NORMAL',
-  HIGH: 'HIGH',
-  URGENT: 'URGENT',
-} as const;
+export interface FieldReorderRequest {
+  /**
+     * @minItems 0
+     * @maxItems 100
+     */
+  fieldIds: string[];
+}

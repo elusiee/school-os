@@ -12,7 +12,11 @@ const PUBLIC_PATHS = [
 
 const MUTATING_METHODS = new Set(['post', 'put', 'patch', 'delete'])
 
-const isPublic = (url?: string) => !!url && PUBLIC_PATHS.some((p) => url.startsWith(p))
+const isPublic = (url?: string) => {
+  if (!url) return false
+  const clean = url.startsWith('/') ? url : `/${url}`
+  return PUBLIC_PATHS.some((p) => clean.startsWith(p))
+}
 
 export const sessionHooks: { onSessionExpired: () => void } = {
   onSessionExpired: () => {},

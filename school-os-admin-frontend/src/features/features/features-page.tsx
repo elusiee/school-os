@@ -100,8 +100,7 @@ export function FeaturesPage() {
     }
   }
 
-  const handleQuickToggle = async (flag: PlatformFeatureFlagResponse, e: React.MouseEvent) => {
-    e.stopPropagation()
+  const handleQuickToggle = async (flag: PlatformFeatureFlagResponse) => {
     if (!flag.featureKey) return
     const nextState = !flag.enabled
     try {
@@ -177,8 +176,7 @@ export function FeaturesPage() {
           <Switch
             label={`Toggle ${row.featureKey}`}
             checked={row.enabled ?? false}
-            onCheckedChange={() => {}}
-            onClick={(e: any) => handleQuickToggle(row, e)}
+            onCheckedChange={() => handleQuickToggle(row)}
           />
         </div>
       ),

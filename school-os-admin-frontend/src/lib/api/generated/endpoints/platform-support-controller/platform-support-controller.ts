@@ -26,7 +26,7 @@ import type {
 
 import type {
   AdminTicketReplyRequest,
-  List6Params,
+  List12Params,
   PagedModelTicketSummaryResponse,
   TicketAssignmentRequest,
   TicketDetailResponse,
@@ -305,8 +305,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       > => {
       return useMutation(getAssignMutationOptions(options), queryClient);
     }
-    export const list6 = (
-    params: List6Params,
+    export const list12 = (
+    params: List12Params,
  options?: SecondParameter<typeof adminApiRequest>,signal?: AbortSignal
 ) => {
 
@@ -321,66 +321,66 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-export const getList6QueryKey = (params?: List6Params,) => {
+export const getList12QueryKey = (params?: List12Params,) => {
     return [
     `/support/tickets`, ...(params ? [params] : [])
     ] as const;
     }
 
 
-export const getList6QueryOptions = <TData = Awaited<ReturnType<typeof list6>>, TError = ErrorType<unknown>>(params: List6Params, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof list6>>, TError, TData>>, request?: SecondParameter<typeof adminApiRequest>}
+export const getList12QueryOptions = <TData = Awaited<ReturnType<typeof list12>>, TError = ErrorType<unknown>>(params: List12Params, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof list12>>, TError, TData>>, request?: SecondParameter<typeof adminApiRequest>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getList6QueryKey(params);
+  const queryKey =  queryOptions?.queryKey ?? getList12QueryKey(params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof list6>>> = ({ signal }) => list6(params, requestOptions, signal);
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof list12>>> = ({ signal }) => list12(params, requestOptions, signal);
 
 
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof list6>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof list12>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
 }
 
-export type List6QueryResult = NonNullable<Awaited<ReturnType<typeof list6>>>
-export type List6QueryError = ErrorType<unknown>
+export type List12QueryResult = NonNullable<Awaited<ReturnType<typeof list12>>>
+export type List12QueryError = ErrorType<unknown>
 
 
-export function useList6<TData = Awaited<ReturnType<typeof list6>>, TError = ErrorType<unknown>>(
- params: List6Params, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof list6>>, TError, TData>> & Pick<
+export function useList12<TData = Awaited<ReturnType<typeof list12>>, TError = ErrorType<unknown>>(
+ params: List12Params, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof list12>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof list6>>,
+          Awaited<ReturnType<typeof list12>>,
           TError,
-          Awaited<ReturnType<typeof list6>>
+          Awaited<ReturnType<typeof list12>>
         > , 'initialData'
       >, request?: SecondParameter<typeof adminApiRequest>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useList6<TData = Awaited<ReturnType<typeof list6>>, TError = ErrorType<unknown>>(
- params: List6Params, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof list6>>, TError, TData>> & Pick<
+export function useList12<TData = Awaited<ReturnType<typeof list12>>, TError = ErrorType<unknown>>(
+ params: List12Params, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof list12>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof list6>>,
+          Awaited<ReturnType<typeof list12>>,
           TError,
-          Awaited<ReturnType<typeof list6>>
+          Awaited<ReturnType<typeof list12>>
         > , 'initialData'
       >, request?: SecondParameter<typeof adminApiRequest>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useList6<TData = Awaited<ReturnType<typeof list6>>, TError = ErrorType<unknown>>(
- params: List6Params, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof list6>>, TError, TData>>, request?: SecondParameter<typeof adminApiRequest>}
+export function useList12<TData = Awaited<ReturnType<typeof list12>>, TError = ErrorType<unknown>>(
+ params: List12Params, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof list12>>, TError, TData>>, request?: SecondParameter<typeof adminApiRequest>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 
-export function useList6<TData = Awaited<ReturnType<typeof list6>>, TError = ErrorType<unknown>>(
- params: List6Params, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof list6>>, TError, TData>>, request?: SecondParameter<typeof adminApiRequest>}
+export function useList12<TData = Awaited<ReturnType<typeof list12>>, TError = ErrorType<unknown>>(
+ params: List12Params, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof list12>>, TError, TData>>, request?: SecondParameter<typeof adminApiRequest>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const queryOptions = getList6QueryOptions(params,options)
+  const queryOptions = getList12QueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -392,7 +392,7 @@ export function useList6<TData = Awaited<ReturnType<typeof list6>>, TError = Err
 
 
 
-export const get5 = (
+export const get10 = (
     ticketId: string,
  options?: SecondParameter<typeof adminApiRequest>,signal?: AbortSignal
 ) => {
@@ -407,66 +407,66 @@ export const get5 = (
 
 
 
-export const getGet5QueryKey = (ticketId: string,) => {
+export const getGet10QueryKey = (ticketId: string,) => {
     return [
     `/support/tickets/${ticketId}`
     ] as const;
     }
 
 
-export const getGet5QueryOptions = <TData = Awaited<ReturnType<typeof get5>>, TError = ErrorType<unknown>>(ticketId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof get5>>, TError, TData>>, request?: SecondParameter<typeof adminApiRequest>}
+export const getGet10QueryOptions = <TData = Awaited<ReturnType<typeof get10>>, TError = ErrorType<unknown>>(ticketId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof get10>>, TError, TData>>, request?: SecondParameter<typeof adminApiRequest>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getGet5QueryKey(ticketId);
+  const queryKey =  queryOptions?.queryKey ?? getGet10QueryKey(ticketId);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof get5>>> = ({ signal }) => get5(ticketId, requestOptions, signal);
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof get10>>> = ({ signal }) => get10(ticketId, requestOptions, signal);
 
 
 
 
 
-   return  { queryKey, queryFn, enabled: ticketId !== null && ticketId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof get5>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, enabled: ticketId !== null && ticketId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof get10>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
 }
 
-export type Get5QueryResult = NonNullable<Awaited<ReturnType<typeof get5>>>
-export type Get5QueryError = ErrorType<unknown>
+export type Get10QueryResult = NonNullable<Awaited<ReturnType<typeof get10>>>
+export type Get10QueryError = ErrorType<unknown>
 
 
-export function useGet5<TData = Awaited<ReturnType<typeof get5>>, TError = ErrorType<unknown>>(
- ticketId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof get5>>, TError, TData>> & Pick<
+export function useGet10<TData = Awaited<ReturnType<typeof get10>>, TError = ErrorType<unknown>>(
+ ticketId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof get10>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof get5>>,
+          Awaited<ReturnType<typeof get10>>,
           TError,
-          Awaited<ReturnType<typeof get5>>
+          Awaited<ReturnType<typeof get10>>
         > , 'initialData'
       >, request?: SecondParameter<typeof adminApiRequest>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGet5<TData = Awaited<ReturnType<typeof get5>>, TError = ErrorType<unknown>>(
- ticketId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof get5>>, TError, TData>> & Pick<
+export function useGet10<TData = Awaited<ReturnType<typeof get10>>, TError = ErrorType<unknown>>(
+ ticketId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof get10>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof get5>>,
+          Awaited<ReturnType<typeof get10>>,
           TError,
-          Awaited<ReturnType<typeof get5>>
+          Awaited<ReturnType<typeof get10>>
         > , 'initialData'
       >, request?: SecondParameter<typeof adminApiRequest>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGet5<TData = Awaited<ReturnType<typeof get5>>, TError = ErrorType<unknown>>(
- ticketId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof get5>>, TError, TData>>, request?: SecondParameter<typeof adminApiRequest>}
+export function useGet10<TData = Awaited<ReturnType<typeof get10>>, TError = ErrorType<unknown>>(
+ ticketId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof get10>>, TError, TData>>, request?: SecondParameter<typeof adminApiRequest>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 
-export function useGet5<TData = Awaited<ReturnType<typeof get5>>, TError = ErrorType<unknown>>(
- ticketId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof get5>>, TError, TData>>, request?: SecondParameter<typeof adminApiRequest>}
+export function useGet10<TData = Awaited<ReturnType<typeof get10>>, TError = ErrorType<unknown>>(
+ ticketId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof get10>>, TError, TData>>, request?: SecondParameter<typeof adminApiRequest>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const queryOptions = getGet5QueryOptions(ticketId,options)
+  const queryOptions = getGet10QueryOptions(ticketId,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

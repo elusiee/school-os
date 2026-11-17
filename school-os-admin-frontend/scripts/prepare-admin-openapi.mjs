@@ -1,4 +1,4 @@
-// Derives openapi/derived-admin.json from ../../school-mgt-system/school-mgt-system-openapi_V12.json (read-only source of truth).
+// Derives openapi/derived-admin.json from ../../school-mgt-system-openapi_V14.json (at project root).
 // Extracts only platform admin endpoints under /api/v1/admin/** and strips the /api/v1/admin prefix
 // because the Admin API client sets baseURL = `${config.apiBaseUrl}/api/v1/admin`.
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs'
@@ -7,8 +7,8 @@ import { fileURLToPath } from 'node:url'
 import { parse } from 'yaml'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
-const jsonSource = resolve(__dirname, '../../school-mgt-system/school-mgt-system-openapi_V12.json')
-const yamlSource = resolve(__dirname, '../../school-mgt-system/school-mgt-system-openapi_V12.yaml')
+const jsonSource = resolve(__dirname, '../../school-mgt-system-openapi_V14.json')
+const yamlSource = resolve(__dirname, '../../school-mgt-system-openapi_V14.yaml')
 const sourcePath = existsSync(jsonSource) ? jsonSource : yamlSource
 const targetPath = resolve(__dirname, '../openapi/derived-admin.json')
 

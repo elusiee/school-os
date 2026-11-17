@@ -190,7 +190,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       > => {
       return useMutation(getUpdateSettingMutationOptions(options), queryClient);
     }
-    export const publish1 = (
+    export const publish4 = (
     versionId: string,
     publishRequest?: BodyType<PublishRequest>,
  options?: SecondParameter<typeof adminApiRequest>,signal?: AbortSignal
@@ -208,13 +208,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-export const getPublish1MutationKey = () => ['publish1'] as const;
+export const getPublish4MutationKey = () => ['publish4'] as const;
 
-export const getPublish1MutationOptions = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof publish1>>, TError,Publish1MutationVariables, TContext>, request?: SecondParameter<typeof adminApiRequest>}
-): UseMutationOptions<Awaited<ReturnType<typeof publish1>>, TError,Publish1MutationVariables, TContext> => {
+export const getPublish4MutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof publish4>>, TError,Publish4MutationVariables, TContext>, request?: SecondParameter<typeof adminApiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof publish4>>, TError,Publish4MutationVariables, TContext> => {
 
-const mutationKey = getPublish1MutationKey();
+const mutationKey = getPublish4MutationKey();
 const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
@@ -224,10 +224,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof publish1>>, Publish1MutationVariables> = (props) => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof publish4>>, Publish4MutationVariables> = (props) => {
           const {versionId,data} = props ?? {};
 
-          return  publish1(versionId,data,requestOptions)
+          return  publish4(versionId,data,requestOptions)
         }
 
 
@@ -237,20 +237,20 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
   return  { mutationFn, ...mutationOptions }}
 
-    export type Publish1MutationResult = NonNullable<Awaited<ReturnType<typeof publish1>>>
-    export type Publish1MutationBody = BodyType<PublishRequest> | undefined
-    export type Publish1MutationError = ErrorType<unknown>
-    export type Publish1MutationVariables = {versionId: string;data?: BodyType<PublishRequest>}
+    export type Publish4MutationResult = NonNullable<Awaited<ReturnType<typeof publish4>>>
+    export type Publish4MutationBody = BodyType<PublishRequest> | undefined
+    export type Publish4MutationError = ErrorType<unknown>
+    export type Publish4MutationVariables = {versionId: string;data?: BodyType<PublishRequest>}
 
-    export const usePublish1 = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof publish1>>, TError,Publish1MutationVariables, TContext>, request?: SecondParameter<typeof adminApiRequest>}
+    export const usePublish4 = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof publish4>>, TError,Publish4MutationVariables, TContext>, request?: SecondParameter<typeof adminApiRequest>}
  , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof publish1>>,
+        Awaited<ReturnType<typeof publish4>>,
         TError,
-        Publish1MutationVariables,
+        Publish4MutationVariables,
         TContext
       > => {
-      return useMutation(getPublish1MutationOptions(options), queryClient);
+      return useMutation(getPublish4MutationOptions(options), queryClient);
     }
     export const documents = (
 
@@ -399,7 +399,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       > => {
       return useMutation(getCreateDocumentMutationOptions(options), queryClient);
     }
-    export const createVersion = (
+    export const createVersion2 = (
     documentId: string,
     createVersionRequest: BodyType<CreateVersionRequest>,
  options?: SecondParameter<typeof adminApiRequest>,signal?: AbortSignal
@@ -417,13 +417,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-export const getCreateVersionMutationKey = () => ['createVersion'] as const;
+export const getCreateVersion2MutationKey = () => ['createVersion2'] as const;
 
-export const getCreateVersionMutationOptions = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createVersion>>, TError,CreateVersionMutationVariables, TContext>, request?: SecondParameter<typeof adminApiRequest>}
-): UseMutationOptions<Awaited<ReturnType<typeof createVersion>>, TError,CreateVersionMutationVariables, TContext> => {
+export const getCreateVersion2MutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createVersion2>>, TError,CreateVersion2MutationVariables, TContext>, request?: SecondParameter<typeof adminApiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof createVersion2>>, TError,CreateVersion2MutationVariables, TContext> => {
 
-const mutationKey = getCreateVersionMutationKey();
+const mutationKey = getCreateVersion2MutationKey();
 const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
@@ -433,10 +433,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createVersion>>, CreateVersionMutationVariables> = (props) => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createVersion2>>, CreateVersion2MutationVariables> = (props) => {
           const {documentId,data} = props ?? {};
 
-          return  createVersion(documentId,data,requestOptions)
+          return  createVersion2(documentId,data,requestOptions)
         }
 
 
@@ -446,20 +446,20 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
   return  { mutationFn, ...mutationOptions }}
 
-    export type CreateVersionMutationResult = NonNullable<Awaited<ReturnType<typeof createVersion>>>
-    export type CreateVersionMutationBody = BodyType<CreateVersionRequest>
-    export type CreateVersionMutationError = ErrorType<unknown>
-    export type CreateVersionMutationVariables = {documentId: string;data: BodyType<CreateVersionRequest>}
+    export type CreateVersion2MutationResult = NonNullable<Awaited<ReturnType<typeof createVersion2>>>
+    export type CreateVersion2MutationBody = BodyType<CreateVersionRequest>
+    export type CreateVersion2MutationError = ErrorType<unknown>
+    export type CreateVersion2MutationVariables = {documentId: string;data: BodyType<CreateVersionRequest>}
 
-    export const useCreateVersion = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createVersion>>, TError,CreateVersionMutationVariables, TContext>, request?: SecondParameter<typeof adminApiRequest>}
+    export const useCreateVersion2 = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createVersion2>>, TError,CreateVersion2MutationVariables, TContext>, request?: SecondParameter<typeof adminApiRequest>}
  , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof createVersion>>,
+        Awaited<ReturnType<typeof createVersion2>>,
         TError,
-        CreateVersionMutationVariables,
+        CreateVersion2MutationVariables,
         TContext
       > => {
-      return useMutation(getCreateVersionMutationOptions(options), queryClient);
+      return useMutation(getCreateVersion2MutationOptions(options), queryClient);
     }
     export const dataRequest1 = (
     requestId: string,

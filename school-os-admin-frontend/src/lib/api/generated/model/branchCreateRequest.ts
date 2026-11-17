@@ -22,4 +22,9 @@ export interface BranchCreateRequest {
      * @maxLength 64
      */
   timezone?: string;
+  /**
+     * @minLength 0
+     * @maxLength 20
+     */
+  code?: string;
 }

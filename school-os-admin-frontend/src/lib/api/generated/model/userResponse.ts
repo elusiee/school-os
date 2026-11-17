@@ -5,6 +5,7 @@
  * Derived OpenAPI contract for platform administration endpoints (/api/v1/admin/**).
  * OpenAPI spec version: 1.0.0
  */
+import type { UserResponseCustomFields } from './userResponseCustomFields';
 
 export interface UserResponse {
   id?: string;
@@ -17,4 +18,5 @@ export interface UserResponse {
   temporaryPassword?: string;
   isActive?: boolean;
   createdAt?: string;
+  customFields?: UserResponseCustomFields;
 }

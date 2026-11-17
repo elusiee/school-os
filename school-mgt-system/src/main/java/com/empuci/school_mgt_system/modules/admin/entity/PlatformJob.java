@@ -7,6 +7,10 @@ import org.hibernate.annotations.UpdateTimestamp;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+import java.util.Map;
+
 @Entity
 @Table(name = "platform_jobs", indexes = {
         @Index(name = "idx_platform_jobs_status", columnList = "status"),
@@ -42,8 +46,9 @@ public class PlatformJob {
     @Column(name = "max_attempts", nullable = false)
     private Integer maxAttempts = 3;
 
+    @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb")
-    private String payload;
+    private Map<String, Object> payload;
 
     @Column(name = "error_message", columnDefinition = "TEXT")
     private String errorMessage;

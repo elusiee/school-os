@@ -32,7 +32,8 @@ jobs:
             deploy/oci/.env.database \
             deploy/oci/.env.migration \
             deploy/oci/.env.runtime \
-            deploy/oci/.env.monitoring
+            deploy/oci/.env.monitoring \
+            deploy/oci/.env.admin
 
       - name: Validate deployment configuration
         run: |

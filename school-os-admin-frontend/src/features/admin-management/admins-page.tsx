@@ -86,7 +86,7 @@ export function AdminsPage() {
     if (!suspendTarget?.id) return
     try {
       await suspendMutation.mutateAsync({ id: suspendTarget.id })
-      toast(`Administrator "${suspendTarget.firstName}" suspended.`, 'warn')
+      toast(`Administrator "${suspendTarget.firstName}" suspended.`, 'neutral')
       queryClient.invalidateQueries({ queryKey: getGetAllAdminsQueryKey() })
       setSuspendTarget(null)
     } catch (err: any) {

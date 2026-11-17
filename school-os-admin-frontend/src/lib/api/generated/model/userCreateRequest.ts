@@ -5,6 +5,7 @@
  * Derived OpenAPI contract for platform administration endpoints (/api/v1/admin/**).
  * OpenAPI spec version: 1.0.0
  */
+import type { UserCreateRequestCustomFields } from './userCreateRequestCustomFields';
 
 export interface UserCreateRequest {
   /**
@@ -39,4 +40,5 @@ export interface UserCreateRequest {
      * @maxLength 50
      */
   targetRole?: string;
+  customFields?: UserCreateRequestCustomFields;
 }

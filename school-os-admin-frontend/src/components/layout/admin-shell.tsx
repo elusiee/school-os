@@ -16,6 +16,11 @@ import { ADMIN_NAV, type AdminNavItem } from '@/app/navigation'
 import { useAdminPermissions } from '@/lib/permissions/use-admin-permissions'
 import { useAdminAuth } from '@/stores/auth'
 import { useTheme, type ThemeChoice } from '@/stores/theme'
+import { useChangePassword } from '@/lib/api/generated/endpoints/admin-auth-controller/admin-auth-controller'
+import { Modal } from '@/components/ui/dialog'
+import { Button } from '@/components/ui/button'
+import { Field, PasswordInput } from '@/components/ui/primitives'
+import { useToasts } from '@/stores/toast'
 import { config } from '@/lib/config'
 import { cn, initials } from '@/lib/utils'
 import {
@@ -105,9 +110,46 @@ function NavList({
 export function AdminShell() {
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [changePasswordOpen, setChangePasswordOpen] = useState(false)
+  const [currentPassword, setCurrentPassword] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [passwordError, setPasswordError] = useState<string | null>(null)
+
   const user = useAdminAuth((s) => s.user)
   const logout = useAdminAuth((s) => s.logout)
   const { theme, setTheme } = useTheme()
+  const { push: toast } = useToasts()
+  const changePasswordMutation = useChangePassword()
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!currentPassword || !newPassword) {
+      setPasswordError('Please fill in both current and new password.')
+      return
+    }
+    if (newPassword.length < 8) {
+      setPasswordError('New password must be at least 8 characters long.')
+      return
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordError('New passwords do not match.')
+      return
+    }
+    setPasswordError(null)
+    try {
+      await changePasswordMutation.mutateAsync({
+        data: { currentPassword, newPassword },
+      })
+      toast('Password changed successfully.', 'ok')
+      setChangePasswordOpen(false)
+      setCurrentPassword('')
+      setNewPassword('')
+      setConfirmPassword('')
+    } catch (err: any) {
+      setPasswordError(err?.message ?? 'Failed to change password.')
+    }
+  }
 
   return (
     <div className="flex h-screen w-screen overflow-hidden bg-bg text-ink">
@@ -234,6 +276,10 @@ export function AdminShell() {
                 <MenuLabel>Account</MenuLabel>
                 <div className="px-2.5 py-1 text-xs text-ink-3">{user?.email}</div>
                 <MenuSeparator />
+                <MenuItem onClick={() => setChangePasswordOpen(true)}>
+                  <KeyRound className="h-4 w-4 text-ink-2" />
+                  <span>Change Password</span>
+                </MenuItem>
                 <MenuItem onClick={() => logout()}>
                   <LogOut className="h-4 w-4 text-danger" />
                   <span className="text-danger">Sign Out</span>
@@ -248,6 +294,81 @@ export function AdminShell() {
           <Outlet />
         </main>
       </div>
+
+      {/* Change Password Modal */}
+      <Modal
+        open={changePasswordOpen}
+        onOpenChange={(open) => {
+          setChangePasswordOpen(open)
+          if (!open) {
+            setCurrentPassword('')
+            setNewPassword('')
+            setConfirmPassword('')
+            setPasswordError(null)
+          }
+        }}
+        title="Change Platform Admin Password"
+        description="Update your central administrative authentication credentials."
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => setChangePasswordOpen(false)}
+              disabled={changePasswordMutation.isPending}
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleChangePassword}
+              loading={changePasswordMutation.isPending}
+            >
+              Update Password
+            </Button>
+          </>
+        }
+      >
+        <form onSubmit={handleChangePassword} className="space-y-4">
+          {passwordError && (
+            <div className="rounded-lg bg-danger-soft p-3 text-xs font-medium text-danger" role="alert">
+              {passwordError}
+            </div>
+          )}
+          <Field id="currentPassword" label="Current Password" required>
+            {(a) => (
+              <PasswordInput
+                {...a}
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                placeholder="••••••••••••"
+                disabled={changePasswordMutation.isPending}
+                autoFocus
+              />
+            )}
+          </Field>
+          <Field id="newPassword" label="New Password" required hint="Minimum 8 characters">
+            {(a) => (
+              <PasswordInput
+                {...a}
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="••••••••••••"
+                disabled={changePasswordMutation.isPending}
+              />
+            )}
+          </Field>
+          <Field id="confirmPassword" label="Confirm New Password" required>
+            {(a) => (
+              <PasswordInput
+                {...a}
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="••••••••••••"
+                disabled={changePasswordMutation.isPending}
+              />
+            )}
+          </Field>
+        </form>
+      </Modal>
 
       <Toaster />
     </div>

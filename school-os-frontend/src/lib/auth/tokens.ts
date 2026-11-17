@@ -21,10 +21,18 @@ export interface StoredSession {
   profile: StoredProfile
 }
 
+export interface ImpersonationSession {
+  token: string
+  slug: string
+  profile: StoredProfile
+  exp?: number
+}
+
 let accessToken: string | null = null
 let accessTokenSlug: string | null = null
 
 const key = (slug: string) => `aula:${slug}:session`
+const impersonationKey = (slug: string) => `aula:${slug}:impersonation`
 
 function storage(): Storage | null {
   try {
@@ -35,15 +43,64 @@ function storage(): Storage | null {
 }
 
 export const tokens = {
-  getAccess: () => accessToken,
+  getAccess: (slug?: string) => {
+    if (accessToken) return accessToken
+    const targetSlug = slug || accessTokenSlug
+    if (targetSlug) {
+      const imp = tokens.getImpersonation(targetSlug)
+      if (imp?.token) {
+        accessToken = imp.token
+        accessTokenSlug = targetSlug
+        return imp.token
+      }
+    }
+    return null
+  },
   setAccess(token: string, slug: string) {
     accessToken = token
     accessTokenSlug = slug
   },
-  accessBelongsTo: (slug: string) => accessToken !== null && accessTokenSlug === slug,
+  accessBelongsTo: (slug: string) => {
+    if (accessToken !== null && accessTokenSlug === slug) return true
+    const imp = tokens.getImpersonation(slug)
+    if (imp?.token) {
+      accessToken = imp.token
+      accessTokenSlug = slug
+      return true
+    }
+    return false
+  },
   clearAccess() {
     accessToken = null
     accessTokenSlug = null
+  },
+  getImpersonation(slug: string): ImpersonationSession | null {
+    try {
+      const raw = storage()?.getItem(impersonationKey(slug))
+      if (!raw) return null
+      const parsed = JSON.parse(raw) as ImpersonationSession
+      if (parsed?.exp && parsed.exp * 1000 <= Date.now()) {
+        storage()?.removeItem(impersonationKey(slug))
+        return null
+      }
+      return parsed?.token ? parsed : null
+    } catch {
+      return null
+    }
+  },
+  setImpersonation(slug: string, session: ImpersonationSession) {
+    try {
+      storage()?.setItem(impersonationKey(slug), JSON.stringify(session))
+    } catch {
+      /* ignore */
+    }
+  },
+  clearImpersonation(slug: string) {
+    try {
+      storage()?.removeItem(impersonationKey(slug))
+    } catch {
+      /* ignore */
+    }
   },
   readSession(slug: string): StoredSession | null {
     try {
