@@ -11,8 +11,24 @@
  */
 
 export interface BranchCreateRequest {
-  /** @minLength 1 */
+  /**
+     * @minLength 0
+     * @maxLength 200
+     */
   name: string;
+  /**
+     * @minLength 0
+     * @maxLength 500
+     */
   address?: string;
+  /**
+     * @minLength 0
+     * @maxLength 64
+     */
   timezone?: string;
+  /**
+     * @minLength 0
+     * @maxLength 20
+     */
+  code?: string;
 }

@@ -13,7 +13,10 @@
 export interface PlatformAdminCreateRequest {
   /** @minLength 1 */
   email: string;
-  /** @minLength 1 */
+  /**
+     * @minLength 8
+     * @maxLength 72
+     */
   password: string;
   /** @minLength 1 */
   firstName: string;

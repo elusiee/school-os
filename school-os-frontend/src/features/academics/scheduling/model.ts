@@ -6,7 +6,7 @@ export type Day = (typeof DAYS)[number]
 
 export const ASSESSMENT_TYPES = ['QUIZ', 'CONTINUOUS_ASSESSMENT', 'TEST', 'MID_TERM_EXAMINATION', 'FINAL_EXAMINATION', 'OTHER'] as const
 export const VENUE_TYPES = ['CLASSROOM', 'EXAMINATION_HALL', 'LABORATORY', 'OTHER'] as const
-export const INVIGILATOR_ROLES = ['CHIEF', 'INVIGILATOR'] as const
+export const INVIGILATOR_ROLES = ['CHIEF', 'INVIGILATOR', 'ASSISTANT'] as const
 
 export const label = (value?: string | null) => (value ? humanizeKey(value) : '-')
 

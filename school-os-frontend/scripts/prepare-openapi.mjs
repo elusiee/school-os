@@ -232,7 +232,7 @@ const PENDING = [
         activeVersionId: uuid, draftVersionId: uuid, versionCount: int, createdAt: dateTime,
       })
       schemas.TimetableVersionResponse = object({
-        id: uuid, versionNumber: int, status: { type: 'string', enum: ['DRAFT', 'PUBLISHED', 'SUPERSEDED', 'ARCHIVED'] },
+        id: uuid, versionNumber: int, status: { type: 'string', enum: ['DRAFT', 'VALIDATED', 'PUBLISHED', 'SUPERSEDED', 'ARCHIVED'] },
         periodSnapshot: list({ type: 'object', additionalProperties: true }),
         validatedAt: dateTime, publishedAt: dateTime, publishedBy: uuid, publishedByName: str,
         supersededAt: dateTime, createdAt: dateTime, entryCount: int,
@@ -252,7 +252,7 @@ const PENDING = [
         classSections: list(ref('ClassSectionRefResponse')), createdAt: dateTime,
       })
       schemas.AssessmentVersionResponse = object({
-        id: uuid, versionNumber: int, status: { type: 'string', enum: ['DRAFT', 'PUBLISHED', 'SUPERSEDED', 'ARCHIVED'] },
+        id: uuid, versionNumber: int, status: { type: 'string', enum: ['DRAFT', 'VALIDATED', 'PUBLISHED', 'SUPERSEDED', 'ARCHIVED'] },
         validatedAt: dateTime, publishedAt: dateTime, publishedBy: uuid, publishedByName: str,
         supersededAt: dateTime, createdAt: dateTime, sessionCount: int,
       })
@@ -562,6 +562,11 @@ for (const change of PENDING) console.log(`${change.apply(spec.components.schema
   const groups = new Map()
   for (const x of all) groups.set(base(x.o.operationId), [...(groups.get(base(x.o.operationId)) ?? []), x])
   for (const [b, members] of groups) if (members.length > 1) for (const x of members) x.o.operationId = b + pascal(x.o.tags?.[0] ?? 'general')
+  // A name that was handed out before is kept. Otherwise a new endpoint sharing a bare name (a second "publish", say) would
+  // rename the hook of the one that already had it and break every import of it.
+  let previous = {}
+  try { previous = JSON.parse(readFileSync('openapi/operation-ids.json', 'utf8')) } catch { /* first run */ }
+  for (const x of all) { const kept = previous[`${x.method.toUpperCase()} ${x.path}`]; if (kept) x.o.operationId = kept }
   const ids = all.map((x) => x.o.operationId)
   const dup = ids.filter((id, i) => ids.indexOf(id) !== i)
   if (dup.length) throw new Error(`operation names are still not unique: ${[...new Set(dup)].join(', ')}`)

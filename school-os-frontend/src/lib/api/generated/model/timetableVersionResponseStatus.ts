@@ -15,6 +15,7 @@ export type TimetableVersionResponseStatus = typeof TimetableVersionResponseStat
 
 export const TimetableVersionResponseStatus = {
   DRAFT: 'DRAFT',
+  VALIDATED: 'VALIDATED',
   PUBLISHED: 'PUBLISHED',
   SUPERSEDED: 'SUPERSEDED',
   ARCHIVED: 'ARCHIVED',

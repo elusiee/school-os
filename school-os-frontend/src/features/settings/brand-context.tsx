@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'react'
 import { useGetMyOrganization } from '@/lib/api/generated/endpoints/organization-controller/organization-controller'
-import type { Organization } from '@/lib/api/generated/model'
+import type { OrganizationResponse as Organization } from '@/lib/api/generated/model'
 import { useTheme } from '@/stores/theme'
 import { applyBrandTheme, clearBrandTheme, parseBrand, type BrandConfig } from './brand'
 import { formatDate, formatDateTime, formatMoney } from '@/lib/format'

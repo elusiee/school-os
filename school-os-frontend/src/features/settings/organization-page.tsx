@@ -3,7 +3,6 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from '@tanstack/react-router'
 import { AlertTriangle, Info } from 'lucide-react'
 import { useBrand } from './brand-context'
 import { applyBrandTheme, buildBrandPayload, DATE_FORMATS, FONTS, formatAdmissionNumber, parseBrand, readableOn, themeProblems, type BrandConfig } from './brand'
@@ -18,7 +17,7 @@ import { PageHeader, ErrorState } from '@/components/ui/states'
 import { Badge, Card, Field, Input, Skeleton } from '@/components/ui/primitives'
 import { Combobox, Segmented, Select, Switch, Tabs } from '@/components/ui/controls'
 import { Button } from '@/components/ui/button'
-import { ConfirmDialog } from '@/components/ui/dialog'
+import type { OrganizationUpdateRequest } from '@/lib/api/generated/model'
 import { LogoSection } from '@/features/branding/logo-section'
 import { ForbiddenPage } from '@/components/layout/forbidden'
 
@@ -61,7 +60,6 @@ function ColorField({ id, label, value, onChange, hint }: { id: string; label: s
 // ---------------- identity (organizations/me) ----------------
 const identitySchema = z.object({
   name: z.string().trim().min(1, 'Enter the school name'),
-  slug: z.string().trim().min(1, 'Enter a school address').regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Use lowercase letters, numbers and single hyphens'),
   email: z.string().trim().email('Enter a valid email address').or(z.literal('')),
   phone: z.string().trim().optional(),
   address: z.string().trim().optional(),
@@ -71,32 +69,24 @@ type IdentityValues = z.infer<typeof identitySchema>
 function IdentityForm({ canEdit }: { canEdit: boolean }) {
   const { organization } = useBrand()
   const slug = useAuth((s) => s.tenantSlug)!
-  const logout = useAuth((s) => s.logout)
-  const navigate = useNavigate()
   const qc = useQueryClient()
   const toast = useToasts((s) => s.push)
   const update = useUpdateMyOrganization()
-  const [pending, setPending] = useState<IdentityValues | null>(null)
-  const { register, handleSubmit, formState: { errors, isDirty }, watch } = useForm<IdentityValues>({
+  const { register, handleSubmit, formState: { errors, isDirty } } = useForm<IdentityValues>({
     resolver: zodResolver(identitySchema),
-    defaultValues: { name: organization?.name ?? '', slug: organization?.slug ?? slug, email: organization?.email ?? '', phone: organization?.phone ?? '', address: organization?.address ?? '' },
+    defaultValues: { name: organization?.name ?? '', email: organization?.email ?? '', phone: organization?.phone ?? '', address: organization?.address ?? '' },
   })
-  const slugChanged = watch('slug') !== (organization?.slug ?? slug)
 
   const save = async (v: IdentityValues) => {
     try {
-      await update.mutateAsync({ data: { name: v.name, slug: v.slug, email: v.email || undefined, phone: v.phone || undefined, address: v.address || undefined } })
+      await update.mutateAsync({ data: { name: v.name, email: v.email || undefined, phone: v.phone || undefined, address: v.address || undefined } })
       await qc.invalidateQueries({ queryKey: getGetMyOrganizationQueryKey() })
-      if (v.slug !== slug) {
-        toast('School address changed. Sign in again at the new address.', 'ok')
-        await logout()
-        navigate({ to: `/${v.slug}/login` as never })
-      } else toast('School details saved.', 'ok')
+      toast('School details saved.', 'ok')
     } catch (e) { toast(normalizeError(e).message, 'danger') }
   }
 
   return (
-    <form onSubmit={handleSubmit((v) => (v.slug !== slug ? setPending(v) : save(v)))} noValidate>
+    <form onSubmit={handleSubmit(save)} noValidate>
       <fieldset disabled={!canEdit} className="space-y-0">
         <Section title="School identity" description="The basics people see on invoices, messages and documents.">
           <Field id="name" label="School name" required error={errors.name?.message}>{(a) => <Input {...a} {...register('name')} />}</Field>
@@ -106,24 +96,13 @@ function IdentityForm({ canEdit }: { canEdit: boolean }) {
           </div>
           <Field id="address" label="Address" error={errors.address?.message}>{(a) => <Input {...a} {...register('address')} />}</Field>
         </Section>
-        <Section title="School address (URL)" description="The short name in your web address, used by everyone to sign in.">
-          <Field id="slug" label="School address" required error={errors.slug?.message}>
-            {(a) => <div className="flex items-center gap-2"><span className="text-sm text-ink-3">/</span><Input {...a} className="font-mono" {...register('slug')} /></div>}
+        <Section title="School address (URL)" description="The short name your school signs in with. It is set when the school is created and cannot be changed here.">
+          <Field id="slug" label="School address">
+            {(a) => <div className="flex items-center gap-2"><span className="text-sm text-ink-3">/</span><Input {...a} className="font-mono" value={organization?.slug ?? slug} readOnly disabled /></div>}
           </Field>
-          {slugChanged && (
-            <div role="alert" className="flex gap-2 rounded-lg border border-warn/30 bg-warn-soft p-3 text-sm text-warn">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-              <p>Changing this changes the address everyone uses to sign in. Old bookmarks and shared links will stop working, and you will be signed out.</p>
-            </div>
-          )}
         </Section>
       </fieldset>
       {canEdit && <div className="flex justify-end"><Button type="submit" loading={update.isPending} disabled={!isDirty}>Save school details</Button></div>}
-      <ConfirmDialog
-        open={!!pending} onOpenChange={(o) => !o && setPending(null)} danger confirmLabel="Change address and sign out" title="Change the school address?"
-        description={<>Your school will move to <span className="font-mono font-medium text-ink">/{pending?.slug}</span>. Everyone must use the new address from now on, and you will be signed out.</>}
-        onConfirm={async () => { if (pending) await save(pending) }}
-      />
     </form>
   )
 }
@@ -153,7 +132,7 @@ function Preview({ draft }: { draft: BrandConfig }) {
 }
 
 function BrandingEditor({ tab, canEdit }: { tab: Exclude<Tab, 'details'>; canEdit: boolean }) {
-  const { brand, rawBranding } = useBrand()
+  const { brand, rawBranding, organization } = useBrand()
   const [draft, setDraft] = useState<BrandConfig>(() => structuredClone(brand))
   const [errors, setErrors] = useState<BrandErrors>({})
   const qc = useQueryClient()
@@ -182,7 +161,8 @@ function BrandingEditor({ tab, canEdit }: { tab: Exclude<Tab, 'details'>; canEdi
     setErrors(found)
     if (Object.keys(found).length || problems.length) { toast(problems[0] ?? 'Fix the highlighted fields first.', 'danger'); return }
     try {
-      await save.mutateAsync({ data: { brandingConfig: buildBrandPayload(rawBranding, draft) } })
+      // The backend asks for the school name on every update of the school record, so it always goes along.
+      await save.mutateAsync({ data: { name: organization?.name ?? '', brandingConfig: buildBrandPayload(rawBranding, draft) as OrganizationUpdateRequest['brandingConfig'] } })
       await qc.invalidateQueries({ queryKey: getGetMyOrganizationQueryKey() })
       toast('Settings saved.', 'ok')
     } catch (e) { toast(normalizeError(e).message, 'danger') }

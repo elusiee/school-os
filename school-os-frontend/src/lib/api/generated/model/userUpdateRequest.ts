@@ -9,12 +9,31 @@
  *
  * OpenAPI spec version: 1.0.0
  */
+import type { UserUpdateRequestCustomFields } from './userUpdateRequestCustomFields';
 
 export interface UserUpdateRequest {
+  /**
+     * @minLength 0
+     * @maxLength 100
+     */
   firstName?: string;
+  /**
+     * @minLength 0
+     * @maxLength 100
+     */
   lastName?: string;
+  /**
+     * @minLength 0
+     * @maxLength 100
+     */
   otherNames?: string;
+  /** @pattern ^[+]?[0-9 ()\-]{7,25}$ */
   phone?: string;
+  /**
+     * @minLength 0
+     * @maxLength 254
+     */
   email?: string;
   isActive?: boolean;
+  customFields?: UserUpdateRequestCustomFields;
 }

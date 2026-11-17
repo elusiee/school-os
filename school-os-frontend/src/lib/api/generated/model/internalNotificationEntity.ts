@@ -17,4 +17,5 @@ export interface InternalNotificationEntity {
   isRead?: boolean;
   targetRole?: string;
   createdAt?: string;
+  targetPermission?: string;
 }

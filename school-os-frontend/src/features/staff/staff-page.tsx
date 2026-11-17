@@ -13,6 +13,7 @@ import { usePermissions } from '@/lib/permissions/use-permissions'
 import { useAuth } from '@/stores/auth'
 import { fullName } from '@/lib/format'
 import { getListStaffQueryKey, useAssignRoleStaff, useCreateStaff, useDeactivate, useListStaff, useUpdateStaff } from '@/lib/api/generated/endpoints/staff-controller/staff-controller'
+import { getGetUserProfileQueryKey, useGetUserProfile } from '@/lib/api/generated/endpoints/user-controller/user-controller'
 import { useListRole } from '@/lib/api/generated/endpoints/role-controller/role-controller'
 import type { StaffResponse } from '@/lib/api/generated/model'
 import { DataTable, Pagination, type Column } from '@/components/ui/data-table'
@@ -20,6 +21,7 @@ import { Button } from '@/components/ui/button'
 import { ConfirmDialog, Modal } from '@/components/ui/dialog'
 import { Badge, Field, Input, PasswordInput } from '@/components/ui/primitives'
 import { EmptyState, ErrorState, PageHeader } from '@/components/ui/states'
+import { CustomFieldsSection, useCustomFields } from '@/features/forms/custom-fields-section'
 
 const PAGE_SIZE = 20
 // Mirrors StaffCreateRequest / StaffUpdateRequest: first name, last name and email are required; password is optional.
@@ -34,14 +36,21 @@ function StaffForm({ person, open, onOpenChange, onCreated }: { person: StaffRes
   const create = useCreateStaff(), update = useUpdateStaff()
   const run = useRun(), refresh = useRefresh()
   const editing = !!person
+  // Staff records do not carry custom values. They live on the user record, so an edit reads them from there.
+  const record = useGetUserProfile(person?.id ?? '', { query: { enabled: open && !!person?.id } })
+  const cf = useCustomFields({ kind: 'user', open, mode: editing ? 'edit' : 'create', saved: record.data?.customFields, savedStatus: record.isError ? 'error' : record.isPending ? 'pending' : 'ready' })
   const { register, handleSubmit, reset, setValue, setError, formState: { errors, isSubmitting } } = useForm<Values>({ resolver: zodResolver(schema), defaultValues: { firstName: '', lastName: '', email: '', phone: '', password: '' } })
   useEffect(() => { if (open) reset({ firstName: person?.firstName ?? '', lastName: person?.lastName ?? '', email: person?.email ?? '', phone: person?.phone ?? '', password: '' }) }, [open, person, reset])
   const submit = handleSubmit(async (v) => {
     if (v.password && v.password.length < 8) return setError('password', { message: 'Use at least 8 characters, or leave it empty' })
+    if (!cf.validate()) return
+    const customFields = cf.payload()
     const ok = await run(async () => {
-      if (person?.id) await update.mutateAsync({ id: person.id, data: { firstName: v.firstName, lastName: v.lastName, phone: v.phone || undefined } })
-      else await create.mutateAsync({ data: { firstName: v.firstName, lastName: v.lastName, email: v.email, phone: v.phone || undefined, password: v.password || undefined } })
-      await refresh(getListStaffQueryKey())
+      try {
+        if (person?.id) await update.mutateAsync({ id: person.id, data: { firstName: v.firstName, lastName: v.lastName, phone: v.phone || undefined, customFields } })
+        else await create.mutateAsync({ data: { firstName: v.firstName, lastName: v.lastName, email: v.email, phone: v.phone || undefined, password: v.password || undefined, customFields } })
+      } catch (e) { throw cf.intercept(e) }
+      await refresh(getListStaffQueryKey(), getGetUserProfileQueryKey(person?.id ?? ''))
     }, editing ? 'Staff member updated.' : `${v.firstName} ${v.lastName} was added.`)
     if (ok) { onOpenChange(false); if (!editing && v.password) onCreated(`${v.firstName} ${v.lastName}`, v.password) }
   })
@@ -60,6 +69,7 @@ function StaffForm({ person, open, onOpenChange, onCreated }: { person: StaffRes
             {(a) => <div className="flex gap-2"><div className="flex-1"><PasswordInput {...a} autoComplete="new-password" {...register('password')} /></div><Button type="button" variant="secondary" onClick={() => setValue('password', generatePassword())}><Wand2 className="h-4 w-4" aria-hidden />Generate</Button></div>}
           </Field>
         )}
+        <CustomFieldsSection cf={cf} idPrefix="s-cf" />
       </form>
     </Modal>
   )

@@ -29,7 +29,6 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
-  CalendarEvent,
   CalendarEventCreateRequest,
   CalendarEventResponse,
   CalendarEventUpdateRequest
@@ -150,7 +149,7 @@ export const createEvent = (
 ) => {
 
 
-      return apiRequest<CalendarEvent>(
+      return apiRequest<CalendarEventResponse>(
       {url: `/calendar-events`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: calendarEventCreateRequest, signal
@@ -271,7 +270,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 ) => {
 
 
-      return apiRequest<CalendarEvent>(
+      return apiRequest<CalendarEventResponse>(
       {url: `/calendar-events/${eventId}`, method: 'PATCH',
       headers: {'Content-Type': 'application/json', },
       data: calendarEventUpdateRequest, signal

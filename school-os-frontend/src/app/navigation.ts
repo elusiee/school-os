@@ -1,7 +1,7 @@
 import {
-  BookOpen, Building2, CalendarDays, ClipboardCheck, FileBarChart, FileText, GraduationCap, History, KeyRound,
-  LayoutDashboard, Library, Megaphone, Newspaper, MessageSquare, Bell, Receipt, Settings, ShieldCheck, Users, UserCog, Wallet,
-  Landmark, School, Layers, LifeBuoy, FolderOpen, type LucideIcon,
+  BookOpen, Building2, CalendarDays, CalendarClock, ClipboardCheck, ClipboardList, DoorOpen, FileBarChart, FileText, Globe2, GraduationCap, History, KeyRound,
+  LayoutDashboard, Library, Megaphone, Newspaper, MessageSquare, Bell, Receipt, Settings, ShieldCheck, Table2, Users, UserCog, Wallet,
+  Landmark, School, Layers, LifeBuoy, FolderOpen, Baby, ListPlus, type LucideIcon,
 } from 'lucide-react'
 import type { Rule } from '@/lib/permissions/use-permissions'
 import type { PermissionCode } from '@/lib/permissions/codes'
@@ -34,6 +34,7 @@ export const NAV: NavGroup[] = [
       { label: 'Students', path: '/students', icon: GraduationCap, rule: any('STUDENT_VIEW') },
       { label: 'Parents & guardians', path: '/parents', icon: Users, rule: all('USER_VIEW', 'PARENT_VIEW') },
       { label: 'Staff', path: '/staff', icon: UserCog, rule: any('STAFF_VIEW') },
+      { label: 'My children', path: '/children', icon: Baby, rule: allAndAny(['PARENT_VIEW'], ['TIMETABLE_VIEW', 'ASSESSMENT_SCHEDULE_VIEW']) },
     ],
   },
   {
@@ -42,12 +43,19 @@ export const NAV: NavGroup[] = [
       { label: 'Sessions & terms', path: '/academics/sessions', icon: CalendarDays, rule: any('ACADEMIC_SESSION_VIEW') },
       { label: 'Classes & sections', path: '/academics/classes', icon: School, rule: any('CLASS_VIEW') },
       { label: 'Subjects', path: '/academics/subjects', icon: BookOpen, rule: all('CLASS_VIEW', 'SUBJECT_VIEW') },
+      { label: 'Timetables', path: '/academics/timetables', icon: Table2, rule: any('TIMETABLE_VIEW_ALL', 'TIMETABLE_CREATE', 'TIMETABLE_UPDATE', 'TIMETABLE_PUBLISH') },
+      { label: 'Timetable periods', path: '/academics/timetable-periods', icon: ClipboardList, rule: any('TIMETABLE_MANAGE_PERIODS') },
+      { label: 'Rooms & venues', path: '/academics/venues', icon: DoorOpen, rule: any('TIMETABLE_MANAGE_ROOMS', 'ASSESSMENT_MANAGE_VENUES') },
+      { label: 'Assessments', path: '/academics/assessments', icon: ClipboardCheck, rule: any('ASSESSMENT_VIEW', 'ASSESSMENT_VIEW_ALL', 'ASSESSMENT_CREATE', 'ASSESSMENT_UPDATE', 'ASSESSMENT_PUBLISH') },
+      { label: 'Assessment calendar', path: '/academics/assessment-calendar', icon: CalendarClock, rule: any('ASSESSMENT_VIEW', 'ASSESSMENT_VIEW_ALL', 'ASSESSMENT_CREATE', 'ASSESSMENT_UPDATE', 'ASSESSMENT_PUBLISH') },
+      { label: 'Public schedule access', path: '/academics/schedule-public-settings', icon: Globe2, rule: any('TIMETABLE_MANAGE_PUBLIC_ACCESS', 'ASSESSMENT_MANAGE_PUBLIC_ACCESS') },
       { label: 'Calendar', path: '/calendar', icon: CalendarDays, rule: any('CALENDAR_VIEW') },
     ],
   },
   {
     label: 'Teaching',
     items: [
+      { label: 'My schedule', path: '/my-schedule', icon: CalendarClock, rule: any('TIMETABLE_VIEW', 'ASSESSMENT_SCHEDULE_VIEW') },
       { label: 'Attendance', path: '/attendance', icon: ClipboardCheck, rule: any('ATTENDANCE_VIEW'), purpose: 'Record daily and subject attendance, review reports.' },
       { label: 'Scores & grading', path: '/grading', icon: Layers, rule: any('ASSESSMENT_VIEW', 'SCORE_VIEW', 'GRADE_SCALE_VIEW'), purpose: 'Assessment weights, score entry and uploads.' },
       { label: 'Report cards', path: '/report-cards', icon: FileText, rule: any('RESULT_VIEW', 'RESULT_GENERATE') },
@@ -68,6 +76,7 @@ export const NAV: NavGroup[] = [
       { label: 'News', path: '/communication/news', icon: Newspaper, rule: any('ANNOUNCEMENT_VIEW'), purpose: 'Write, publish and archive news posts (shown as News in the mobile app).' },
       { label: 'Announcements', path: '/communication/broadcasts', icon: Megaphone, rule: allAndAny(['NOTIFICATION_VIEW'], ['ANNOUNCEMENT_VIEW', 'ANNOUNCEMENT_PUBLISH']), purpose: 'Send a message by email, SMS, WhatsApp or in the app to a chosen audience. Save drafts, schedule, track delivery and retry.' },
       { label: 'Messages', path: '/communication/messages', icon: MessageSquare, rule: any('MESSAGE_VIEW'), purpose: 'Send and read internal messages.' },
+      { label: 'Forms', path: '/forms', icon: ClipboardList, rule: any('FORM_VIEW', 'FORM_SUBMIT'), purpose: 'Build forms and surveys, and fill in the ones your school sends you.' },
       { label: 'Notifications', path: '/notifications', icon: Bell, rule: any('NOTIFICATION_VIEW', 'NOTIFICATION_SEND', 'NOTIFICATION_MANAGE'), purpose: 'Your alerts, and alerts you send to a group.' },
     ],
   },
@@ -86,6 +95,7 @@ export const NAV: NavGroup[] = [
       { label: 'Roles & permissions', path: '/admin/roles', icon: KeyRound, rule: any('ROLE_VIEW') },
       { label: 'Branches', path: '/admin/branches', icon: Building2, rule: any('BRANCH_VIEW') },
       { label: 'Organization settings', path: '/admin/organization', icon: Settings, rule: any('SCHOOL_VIEW', 'SCHOOL_SETTINGS_VIEW') },
+      { label: 'Custom fields', path: '/admin/custom-fields', icon: ListPlus, rule: any('FORM_UPDATE'), purpose: 'Extra information collected when adding people and enrolling students.' },
       { label: 'Files', path: '/files', icon: FolderOpen, rule: any('ASSET_VIEW') },
       { label: 'Legal agreements', path: '/legal', icon: ShieldCheck, rule: any('LEGAL_VIEW', 'LEGAL_ACCEPT') },
     ],

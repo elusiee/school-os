@@ -15,6 +15,7 @@ export type AssessmentVersionResponseStatus = typeof AssessmentVersionResponseSt
 
 export const AssessmentVersionResponseStatus = {
   DRAFT: 'DRAFT',
+  VALIDATED: 'VALIDATED',
   PUBLISHED: 'PUBLISHED',
   SUPERSEDED: 'SUPERSEDED',
   ARCHIVED: 'ARCHIVED',

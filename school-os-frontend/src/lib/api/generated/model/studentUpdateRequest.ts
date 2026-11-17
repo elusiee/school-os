@@ -9,14 +9,32 @@
  *
  * OpenAPI spec version: 1.0.0
  */
+import type { StudentUpdateRequestCustomFields } from './studentUpdateRequestCustomFields';
 import type { StudentUpdateRequestEnrollmentStatus } from './studentUpdateRequestEnrollmentStatus';
 import type { StudentUpdateRequestGender } from './studentUpdateRequestGender';
 
 export interface StudentUpdateRequest {
+  /**
+     * @minLength 0
+     * @maxLength 100
+     */
   firstName?: string;
+  /**
+     * @minLength 0
+     * @maxLength 100
+     */
   lastName?: string;
+  /**
+     * @minLength 0
+     * @maxLength 100
+     */
   otherNames?: string;
   gender?: StudentUpdateRequestGender;
   enrollmentStatus?: StudentUpdateRequestEnrollmentStatus;
+  /**
+     * @minimum 0
+     * @maximum 365
+     */
   suspendedDays?: number;
+  customFields?: StudentUpdateRequestCustomFields;
 }

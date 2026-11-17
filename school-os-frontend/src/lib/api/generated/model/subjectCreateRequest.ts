@@ -11,8 +11,14 @@
  */
 
 export interface SubjectCreateRequest {
-  /** @minLength 1 */
+  /**
+     * @minLength 0
+     * @maxLength 100
+     */
   name: string;
-  /** @minLength 1 */
+  /**
+     * @minLength 0
+     * @maxLength 20
+     */
   code: string;
 }

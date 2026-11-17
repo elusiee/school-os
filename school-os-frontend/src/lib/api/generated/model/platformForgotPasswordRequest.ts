@@ -11,5 +11,9 @@
  */
 
 export interface PlatformForgotPasswordRequest {
+  /**
+     * @minLength 0
+     * @maxLength 254
+     */
   email: string;
 }

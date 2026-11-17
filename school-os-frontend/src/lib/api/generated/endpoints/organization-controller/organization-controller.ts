@@ -29,7 +29,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
-  Organization,
+  OrganizationResponse,
   OrganizationUpdateRequest
 } from '../../model';
 
@@ -62,7 +62,7 @@ export const getSettingsOrganization = (
 ) => {
 
 
-      return apiRequest<Organization>(
+      return apiRequest<OrganizationResponse>(
       {url: `/organizations/settings`, method: 'GET', signal
     },
       options);
@@ -148,7 +148,7 @@ export const updateSettings = (
 ) => {
 
 
-      return apiRequest<Organization>(
+      return apiRequest<OrganizationResponse>(
       {url: `/organizations/settings`, method: 'PATCH',
       headers: {'Content-Type': 'application/json', },
       data: organizationUpdateRequest, signal
@@ -209,7 +209,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 ) => {
 
 
-      return apiRequest<Organization>(
+      return apiRequest<OrganizationResponse>(
       {url: `/organizations/me`, method: 'GET', signal
     },
       options);
@@ -295,7 +295,7 @@ export const updateMyOrganization = (
 ) => {
 
 
-      return apiRequest<Organization>(
+      return apiRequest<OrganizationResponse>(
       {url: `/organizations/me`, method: 'PATCH',
       headers: {'Content-Type': 'application/json', },
       data: organizationUpdateRequest, signal

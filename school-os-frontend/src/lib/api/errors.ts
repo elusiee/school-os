@@ -7,6 +7,7 @@ export type ApiErrorKind =
   | 'not_found'
   | 'conflict'
   | 'server'
+  | 'rate_limited'
   | 'network'
   | 'cancelled'
   | 'unknown'
@@ -16,13 +17,16 @@ export class ApiError extends Error {
   readonly status: number | null
   readonly kind: ApiErrorKind
   readonly fieldErrors: Record<string, string>
+  /** Seconds the server asked us to wait, when it sent a Retry-After header. */
+  readonly retryAfter: number | null
 
-  constructor(init: { message: string; status?: number | null; kind: ApiErrorKind; fieldErrors?: Record<string, string> }) {
+  constructor(init: { message: string; status?: number | null; kind: ApiErrorKind; fieldErrors?: Record<string, string>; retryAfter?: number | null }) {
     super(init.message)
     this.name = 'ApiError'
     this.status = init.status ?? null
     this.kind = init.kind
     this.fieldErrors = init.fieldErrors ?? {}
+    this.retryAfter = init.retryAfter ?? null
   }
 }
 
@@ -33,6 +37,7 @@ const FRIENDLY: Record<ApiErrorKind, string> = {
   not_found: "We couldn't find what you were looking for.",
   conflict: 'This conflicts with existing data. Refresh and try again.',
   server: 'Something went wrong on our side. Please try again in a moment.',
+  rate_limited: 'Too many requests. Please wait a moment and try again.',
   network: "We couldn't reach the server. Check your connection and try again.",
   cancelled: 'The request was cancelled.',
   unknown: 'Something unexpected happened.',
@@ -45,8 +50,21 @@ function kindFromStatus(status: number | null): ApiErrorKind {
   if (status === 403) return 'forbidden'
   if (status === 404) return 'not_found'
   if (status === 409) return 'conflict'
+  if (status === 429) return 'rate_limited'
   if (status >= 500) return 'server'
   return 'unknown'
+}
+
+/** Retry-After is either a number of seconds or an HTTP date. */
+function readRetryAfter(headers: unknown): number | null {
+  if (!headers || typeof headers !== 'object') return null
+  const raw = (headers as Record<string, unknown>)['retry-after'] ?? (headers as Record<string, unknown>)['Retry-After']
+  if (raw === undefined || raw === null || raw === '') return null
+  const seconds = Number(raw)
+  if (Number.isFinite(seconds) && seconds >= 0) return Math.ceil(seconds)
+  const when = Date.parse(String(raw))
+  if (!Number.isNaN(when)) return Math.max(0, Math.ceil((when - Date.now()) / 1000))
+  return null
 }
 
 // The contract declares no error body, so read the common shapes defensively.
@@ -82,6 +100,13 @@ export function normalizeError(err: unknown): ApiError {
     const status = err.response?.status ?? null
     const kind = kindFromStatus(status)
     const { message, fieldErrors } = readBody(err.response?.data)
+    const retryAfter = kind === 'rate_limited' ? readRetryAfter(err.response?.headers) : null
+    if (kind === 'rate_limited') {
+      const text = retryAfter === null
+        ? FRIENDLY.rate_limited
+        : `Too many requests. Please wait ${retryAfter} second${retryAfter === 1 ? '' : 's'} and try again.`
+      return new ApiError({ message: text, status, kind, fieldErrors, retryAfter })
+    }
     // Server text is shown for 4xx (it is meant for people); 5xx and network use friendly copy.
     const useServerText = message && status !== null && status < 500 && kind !== 'unauthorized' && kind !== 'forbidden'
     return new ApiError({ message: useServerText ? message : FRIENDLY[kind], status, kind, fieldErrors })

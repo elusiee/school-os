@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { loadDirectory } from '@/lib/api/generated/endpoints/student-lifecycle-controller/student-lifecycle-controller'
-import type { StudentProfile } from '@/lib/api/generated/model'
+import type { StudentProfileResponse as StudentProfile } from '@/lib/api/generated/model'
 import { useDebounced } from '@/hooks/use-debounced'
 
 const norm = (n: string) => n.trim().toLowerCase()

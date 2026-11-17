@@ -106,7 +106,7 @@ function LessonDialog({ open, onOpenChange, timetableId, sectionId, periods, ent
   const submit = handleSubmit(async (values) => {
     if (entry?.id) {
       const ok = await run(async () => {
-        await update.mutateAsync({ timetableId, entryId: entry.id!, data: { ...values, dayOfWeek: values.dayOfWeek as never } })
+        await update.mutateAsync({ timetableId, entryId: entry.id!, data: { ...values, classSectionId: sectionId, dayOfWeek: values.dayOfWeek as never } })
         await onSaved()
       }, 'Lesson saved.')
       if (ok) onOpenChange(false)
@@ -291,8 +291,13 @@ export function TimetableDetailPage() {
           </div>
           <div className="ml-auto flex gap-2">
             {has('TIMETABLE_UPDATE') && !timetable?.draftVersionId && <Button variant="secondary" size="sm" loading={createVersion.isPending} onClick={async () => {
-              const created = await run(async () => { const r = await createVersion.mutateAsync({ timetableId }); await reload(); return r }, 'New draft version created.')
-              if (created?.version?.id) setVersionId(created.version.id)
+              let createdVersionId = ''
+              const ok = await run(async () => {
+                const created = await createVersion.mutateAsync({ timetableId })
+                createdVersionId = created.version?.id ?? ''
+                await reload()
+              }, 'New draft version created.')
+              if (ok && createdVersionId) setVersionId(createdVersionId)
             }}><Plus className="h-4 w-4" aria-hidden />New draft</Button>}
             <Link to={`/${slug}/academics/timetable-periods` as never} className="inline-flex h-9 items-center rounded-lg border border-line px-3 text-sm font-medium text-ink hover:bg-surface-2">Periods</Link>
           </div>

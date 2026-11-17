@@ -13,7 +13,7 @@ import { usePermissions } from '@/lib/permissions/use-permissions'
 import { useAuth } from '@/stores/auth'
 import { useDebounced } from '@/hooks/use-debounced'
 import { fullName } from '@/lib/format'
-import { getListUsersQueryKey, getListUsersInCurrentBranchQueryKey, getGetUserProfileQueryKey, useListUsers, useListUsersInCurrentBranch } from '@/lib/api/generated/endpoints/user-controller/user-controller'
+import { getListUsersQueryKey, getListUsersInCurrentBranchQueryKey, getGetUserProfileQueryKey, useGetUserProfile, useListUsers, useListUsersInCurrentBranch } from '@/lib/api/generated/endpoints/user-controller/user-controller'
 import { useCreateUser, useDisable, useEnable, useResetPasswordUser, useUpdateUserProfile } from '@/lib/api/generated/endpoints/user-controller/user-controller'
 import type { UserResponse } from '@/lib/api/generated/model'
 import { DataTable, Pagination, type Column } from '@/components/ui/data-table'
@@ -22,6 +22,7 @@ import { ConfirmDialog, Modal } from '@/components/ui/dialog'
 import { Badge, Field, Input, PasswordInput } from '@/components/ui/primitives'
 import { Segmented } from '@/components/ui/controls'
 import { EmptyState, ErrorState, PageHeader } from '@/components/ui/states'
+import { CustomFieldsSection, useCustomFields } from '@/features/forms/custom-fields-section'
 
 const PAGE_SIZE = 20
 // Mirrors UserCreateRequest / UserUpdateRequest in the contract.
@@ -39,14 +40,21 @@ export function UserFormDialog({ user, open, onOpenChange, onCreated }: { user: 
   const run = useRun()
   const refresh = useRefresh()
   const editing = !!user
+  // List rows never carry customFields, so an edit loads the person's own record first.
+  const record = useGetUserProfile(user?.id ?? '', { query: { enabled: open && !!user?.id } })
+  const cf = useCustomFields({ kind: 'user', open, mode: editing ? 'edit' : 'create', saved: record.data?.customFields, savedStatus: record.isError ? 'error' : record.isPending ? 'pending' : 'ready' })
   const { register, handleSubmit, reset, setValue, formState: { errors, isSubmitting } } = useForm<CreateValues>({ resolver: zodResolver(editing ? (editSchema as unknown as typeof createSchema) : createSchema), defaultValues: { firstName: '', lastName: '', email: '', phone: '', password: '' } })
   useEffect(() => { if (open) reset({ firstName: user?.firstName ?? '', lastName: user?.lastName ?? '', email: user?.email ?? '', phone: user?.phone ?? '', password: '' }) }, [open, user, reset])
 
   const submit = handleSubmit(async (v) => {
+    if (!cf.validate()) return
+    const customFields = cf.payload()
     let created: UserResponse | undefined
     const ok = await run(async () => {
-      if (user?.id) await update.mutateAsync({ userId: user.id, data: { firstName: v.firstName, lastName: v.lastName, email: v.email, phone: v.phone || undefined } })
-      else created = await create.mutateAsync({ data: { firstName: v.firstName, lastName: v.lastName, email: v.email, phone: v.phone || undefined, password: v.password } })
+      try {
+        if (user?.id) await update.mutateAsync({ userId: user.id, data: { firstName: v.firstName, lastName: v.lastName, email: v.email, phone: v.phone || undefined, customFields } })
+        else created = await create.mutateAsync({ data: { firstName: v.firstName, lastName: v.lastName, email: v.email, phone: v.phone || undefined, password: v.password, customFields } })
+      } catch (e) { throw cf.intercept(e) }
       await refresh(getListUsersQueryKey(), getListUsersInCurrentBranchQueryKey(), getGetUserProfileQueryKey(user?.id ?? ''))
     }, editing ? 'User updated.' : undefined)
     if (ok) { onOpenChange(false); if (created) onCreated?.(created, v.password) }
@@ -71,6 +79,7 @@ export function UserFormDialog({ user, open, onOpenChange, onCreated }: { user: 
             )}
           </Field>
         )}
+        <CustomFieldsSection cf={cf} idPrefix="u-cf" />
       </form>
     </Modal>
   )

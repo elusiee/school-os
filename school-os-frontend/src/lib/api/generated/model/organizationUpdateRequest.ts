@@ -9,13 +9,26 @@
  *
  * OpenAPI spec version: 1.0.0
  */
-import type { OrganizationUpdateRequestBrandingConfig } from './organizationUpdateRequestBrandingConfig';
+import type { BrandingConfig } from './brandingConfig';
 
 export interface OrganizationUpdateRequest {
-  name?: string;
-  slug?: string;
+  /**
+     * @minLength 1
+     * @maxLength 200
+     * @pattern ^[\p{L}\p{N}\s'&.\-]+$
+     */
+  name: string;
+  /**
+     * @minLength 0
+     * @maxLength 500
+     */
   address?: string;
+  /** @pattern ^\+?[0-9]{7,20}$ */
   phone?: string;
+  /**
+     * @minLength 0
+     * @maxLength 254
+     */
   email?: string;
-  brandingConfig?: OrganizationUpdateRequestBrandingConfig;
+  brandingConfig?: BrandingConfig;
 }

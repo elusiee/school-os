@@ -11,6 +11,14 @@
  */
 
 export interface PlatformChangePasswordRequest {
+  /**
+     * @minLength 0
+     * @maxLength 128
+     */
   currentPassword: string;
+  /**
+     * @minLength 8
+     * @maxLength 72
+     */
   newPassword: string;
 }

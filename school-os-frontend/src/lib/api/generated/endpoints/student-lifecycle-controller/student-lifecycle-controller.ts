@@ -30,10 +30,10 @@ import type {
 
 import type {
   LoadDirectoryParams,
-  PagedModelStudentProfile,
+  PagedModelStudentProfileResponse,
   StudentCreateRequest,
-  StudentEnrollmentHistory,
-  StudentProfile,
+  StudentEnrollmentHistoryResponse,
+  StudentProfileResponse,
   StudentTransferRequest,
   StudentUpdateRequest,
   UploadBulkStudentsBody,
@@ -69,7 +69,7 @@ export const getProfile = (
 ) => {
 
 
-      return apiRequest<StudentProfile>(
+      return apiRequest<StudentProfileResponse>(
       {url: `/students/${studentId}`, method: 'GET', signal
     },
       options);
@@ -156,7 +156,7 @@ export const updateProfile = (
 ) => {
 
 
-      return apiRequest<StudentProfile>(
+      return apiRequest<StudentProfileResponse>(
       {url: `/students/${studentId}`, method: 'PUT',
       headers: {'Content-Type': 'application/json', },
       data: studentUpdateRequest, signal
@@ -217,7 +217,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 ) => {
 
 
-      return apiRequest<PagedModelStudentProfile>(
+      return apiRequest<PagedModelStudentProfileResponse>(
       {url: `/students`, method: 'GET',
         params, signal
     },
@@ -304,7 +304,7 @@ export const enrollStudent = (
 ) => {
 
 
-      return apiRequest<StudentProfile>(
+      return apiRequest<StudentProfileResponse>(
       {url: `/students`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: studentCreateRequest, signal
@@ -366,7 +366,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 ) => {
 
 
-      return apiRequest<StudentProfile>(
+      return apiRequest<StudentProfileResponse>(
       {url: `/students/${studentId}/transfer`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: studentTransferRequest, signal
@@ -494,7 +494,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 ) => {
 
 
-      return apiRequest<StudentEnrollmentHistory[]>(
+      return apiRequest<StudentEnrollmentHistoryResponse[]>(
       {url: `/students/${studentId}/enrollment-history`, method: 'GET', signal
     },
       options);

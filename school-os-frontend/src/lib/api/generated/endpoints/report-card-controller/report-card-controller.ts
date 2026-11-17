@@ -34,7 +34,7 @@ import type {
   ResultGenerateRequest,
   ResultOverrideRequest,
   ResultStatusUpdateRequest,
-  TermResult
+  TermResultResponse
 } from '../../model';
 
 import { apiRequest } from '../../../mutator';
@@ -189,7 +189,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 ) => {
 
 
-      return apiRequest<TermResult>(
+      return apiRequest<TermResultResponse>(
       {url: `/report-card/results/${resultId}/status`, method: 'PATCH',
       headers: {'Content-Type': 'application/json', },
       data: resultStatusUpdateRequest, signal
@@ -251,7 +251,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 ) => {
 
 
-      return apiRequest<TermResult>(
+      return apiRequest<TermResultResponse>(
       {url: `/report-card/results/${resultId}/override`, method: 'PATCH',
       headers: {'Content-Type': 'application/json', },
       data: resultOverrideRequest, signal

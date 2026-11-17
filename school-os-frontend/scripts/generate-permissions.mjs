@@ -1,13 +1,15 @@
 // Generates src/lib/permissions/codes.ts from the backend migration that defines the permission catalogue.
 // Run: npm run generate:permissions   (reads reference/V22__dynamic_rbac.sql)
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 
 // V22 defines the catalogue. Later migrations (V34 and on) add codes with the same INSERT shape, so every V*.sql in reference/ is read in version order.
 const files = readdirSync('reference').filter((f) => /^V\d+__.*\.sql$/.test(f)).sort((a, b) => parseInt(a.slice(1)) - parseInt(b.slice(1)))
 const sql = files.map((f) => readFileSync(`reference/${f}`, 'utf8')).join('\n')
 const seen = new Set()
 // Codes used by backend controllers whose migration is not in reference/ yet. Remove an entry once its V*.sql is copied in.
-const extra = JSON.parse(readFileSync('reference/extra-permissions.json', 'utf8'))
+// The file is optional: when every migration is present there is nothing extra to declare.
+const extraPath = 'reference/extra-permissions.json'
+const extra = existsSync(extraPath) ? JSON.parse(readFileSync(extraPath, 'utf8')) : []
 // Only rows inside INSERT INTO permissions statements count. Other tables have look-alike tuples (CHECK (priority IN ('LOW', 'NORMAL', ...))) that must not become permissions.
 const insertBlocks = [...sql.matchAll(/INSERT\s+INTO\s+(?:public\.)?permissions\b[^;]*?\bVALUES\b([^;]*);/gi)].map((m) => m[1]).join('\n')
 const rows = [...insertBlocks.matchAll(/\('([A-Z_]+)',\s*'([^']*)',\s*'(?:[^']|'')*',\s*'([A-Z_]+)'\)/g)].map((m) => ({ code: m[1], name: m[2], module: m[3] })).concat(extra).filter((r) => !seen.has(r.code) && seen.add(r.code))

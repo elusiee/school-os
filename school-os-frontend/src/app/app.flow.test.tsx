@@ -282,6 +282,7 @@ describe('organization settings', () => {
     await user.type(hex, '#7c3aed')
     await user.click(await screen.findByRole('button', { name: 'Save changes' }))
     await waitFor(() => expect(seen.some((r) => r.url === '/organizations/settings')).toBe(true))
+    expect((seen.find((r) => r.url === '/organizations/settings')!.body as { name: string }).name).toBe('Greenfield Academy')
     const sent = (seen.find((r) => r.url === '/organizations/settings')!.body as { brandingConfig: Record<string, any> }).brandingConfig
     expect(sent.theme.primaryColor).toBe('#7c3aed')
     expect(sent.theme.sidebarColor).toBe('#0f172a')

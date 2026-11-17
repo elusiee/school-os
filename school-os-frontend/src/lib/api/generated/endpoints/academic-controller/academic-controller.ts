@@ -29,12 +29,12 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
-  AcademicSession,
   AcademicSessionCreateRequest,
+  AcademicSessionResponse,
   ListSessionsParams,
   ListTermsParams,
-  Term,
   TermCreateRequest,
+  TermResponse,
   TermStatusUpdateRequest
 } from '../../model';
 
@@ -67,7 +67,7 @@ export const listSessions = (
 ) => {
 
 
-      return apiRequest<AcademicSession[]>(
+      return apiRequest<AcademicSessionResponse[]>(
       {url: `/academic-sessions`, method: 'GET',
         params, signal
     },
@@ -154,7 +154,7 @@ export const createSession = (
 ) => {
 
 
-      return apiRequest<AcademicSession>(
+      return apiRequest<AcademicSessionResponse>(
       {url: `/academic-sessions`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: academicSessionCreateRequest, signal
@@ -216,7 +216,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 ) => {
 
 
-      return apiRequest<Term[]>(
+      return apiRequest<TermResponse[]>(
       {url: `/academic-sessions/${sessionId}/terms`, method: 'GET',
         params, signal
     },
@@ -310,7 +310,7 @@ export const createTerm = (
 ) => {
 
 
-      return apiRequest<Term>(
+      return apiRequest<TermResponse>(
       {url: `/academic-sessions/${sessionId}/terms`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: termCreateRequest, signal
@@ -371,7 +371,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 ) => {
 
 
-      return apiRequest<AcademicSession>(
+      return apiRequest<AcademicSessionResponse>(
       {url: `/academic-sessions/${sessionId}/reactivate`, method: 'POST', signal
     },
       options);
@@ -430,7 +430,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 ) => {
 
 
-      return apiRequest<AcademicSession>(
+      return apiRequest<AcademicSessionResponse>(
       {url: `/academic-sessions/${sessionId}/activate`, method: 'POST', signal
     },
       options);
@@ -490,7 +490,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 ) => {
 
 
-      return apiRequest<Term>(
+      return apiRequest<TermResponse>(
       {url: `/academic-sessions/terms/${termId}/status`, method: 'PATCH',
       headers: {'Content-Type': 'application/json', },
       data: termStatusUpdateRequest, signal
@@ -551,7 +551,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 ) => {
 
 
-      return apiRequest<AcademicSession>(
+      return apiRequest<AcademicSessionResponse>(
       {url: `/academic-sessions/${sessionId}`, method: 'GET', signal
     },
       options);

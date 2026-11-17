@@ -66,6 +66,7 @@ export function BulkUploadDialog({ open, onOpenChange }: { open: boolean; onOpen
           ) : (
             <p className="rounded-xl bg-surface-2 p-3 text-sm text-ink-2">Your access doesn't include downloading the template. Ask an administrator for it, so the columns match.</p>
           )}
+          <p className="text-xs text-ink-3">If your school collects extra information, the template has extra columns with a name in square brackets, such as <span className="font-mono">[blood_group]</span>. Please don't change the text in the square brackets in the header row. The "Custom Fields Guide" sheet explains each column.</p>
           <Field id="bulk-section" label="Class section" required hint="Every student in the file is placed here.">{(a) => <Combobox id={a.id} value={sectionId} onChange={setSectionId} options={sections.options} loading={sections.loading} placeholder="Search class sections…" />}</Field>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field id="bulk-session" label="Session" required>{(a) => <Select {...a} value={st.sessionId} onChange={(e) => st.setSessionId(e.target.value)}>{st.sessionOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</Select>}</Field>

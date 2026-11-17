@@ -26,7 +26,7 @@ export interface OrganizationRegistrationRequest {
   ownerEmail: string;
   /**
      * @minLength 8
-     * @maxLength 2147483647
+     * @maxLength 72
      */
   ownerPassword: string;
   /** @minLength 1 */

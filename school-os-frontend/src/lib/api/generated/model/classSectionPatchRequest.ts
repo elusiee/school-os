@@ -11,8 +11,16 @@
  */
 
 export interface ClassSectionPatchRequest {
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
   name?: string;
   classTeacherId?: string;
+  /**
+     * @minimum 1
+     * @maximum 1000
+     */
   capacity?: number;
   isActive?: boolean;
 }

@@ -31,7 +31,7 @@ import type {
 import type {
   AttendanceDailyBatchRequest,
   AttendanceLine,
-  AttendanceRecord,
+  AttendanceRecordResponse,
   AttendanceReportResponse,
   AttendanceSubjectBatchRequest,
   AttendanceSummaryResponse,
@@ -72,7 +72,7 @@ export const recordSubjectBatch = (
 ) => {
 
 
-      return apiRequest<AttendanceRecord[]>(
+      return apiRequest<AttendanceRecordResponse[]>(
       {url: `/attendance/subject`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: attendanceSubjectBatchRequest, signal
@@ -133,7 +133,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 ) => {
 
 
-      return apiRequest<AttendanceRecord[]>(
+      return apiRequest<AttendanceRecordResponse[]>(
       {url: `/attendance/daily`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: attendanceDailyBatchRequest, signal

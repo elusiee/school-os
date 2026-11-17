@@ -29,8 +29,8 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
-  Branch,
   BranchCreateRequest,
+  BranchResponse,
   BranchUpdateRequest
 } from '../../model';
 
@@ -63,7 +63,7 @@ export const getCampusDetails = (
 ) => {
 
 
-      return apiRequest<Branch>(
+      return apiRequest<BranchResponse>(
       {url: `/branches/${branchId}`, method: 'GET', signal
     },
       options);
@@ -150,7 +150,7 @@ export const updateCampusDetails = (
 ) => {
 
 
-      return apiRequest<Branch>(
+      return apiRequest<BranchResponse>(
       {url: `/branches/${branchId}`, method: 'PUT',
       headers: {'Content-Type': 'application/json', },
       data: branchUpdateRequest, signal
@@ -211,7 +211,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 ) => {
 
 
-      return apiRequest<Branch[]>(
+      return apiRequest<BranchResponse[]>(
       {url: `/branches`, method: 'GET', signal
     },
       options);
@@ -297,7 +297,7 @@ export const provisionCampus = (
 ) => {
 
 
-      return apiRequest<Branch>(
+      return apiRequest<BranchResponse>(
       {url: `/branches`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: branchCreateRequest, signal

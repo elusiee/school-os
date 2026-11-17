@@ -8,13 +8,13 @@ import { useSectionOptions, useSessionTerm } from '@/features/academics/options'
 import { useBrand } from '@/features/settings/brand-context'
 import { formatAdmissionNumber } from '@/features/settings/brand'
 import { useToasts } from '@/stores/toast'
-import { normalizeError } from '@/lib/api/errors'
 import { fullName } from '@/lib/format'
 import { getLoadDirectoryQueryKey, useEnrollStudent } from '@/lib/api/generated/endpoints/student-lifecycle-controller/student-lifecycle-controller'
 import { Modal } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Field, Input } from '@/components/ui/primitives'
 import { Combobox, Segmented, Select } from '@/components/ui/controls'
+import { CustomFieldsSection, useCustomFields } from '@/features/forms/custom-fields-section'
 
 const todayIso = () => new Date().toISOString().slice(0, 10)
 
@@ -25,6 +25,7 @@ export function EnrollDialog({ open, onOpenChange, onEnrolled }: { open: boolean
   const toast = useToasts((s) => s.push)
   const qc = useQueryClient()
   const enroll = useEnrollStudent()
+  const cf = useCustomFields({ kind: 'student', open, mode: 'create' })
   // The school decides: automatic numbering, or the person enrolling types each number.
   const auto = brand.admissionConfig.enabled
   const nextExample = formatAdmissionNumber(brand.admissionConfig, brand.admissionConfig.currentSequenceCounter)
@@ -40,19 +41,21 @@ export function EnrollDialog({ open, onOpenChange, onEnrolled }: { open: boolean
   const check = useAdmissionCheck(typed, !auto && open)
 
   const submit = handleSubmit(async (v) => {
+    if (!cf.validate()) return
+    const customFields = cf.payload()
     try {
       if (!auto) {
         // Check again right now, in case someone else used the number while this form was open.
         const clash = await findStudentByAdmissionNumber(v.admissionNumber ?? '')
         if (clash) return setError('admissionNumber', { message: `Already used by ${fullName(clash)}. Choose a different number.` })
       }
-      const created = await enroll.mutateAsync({ data: { ...v, admissionNumber: auto ? undefined : v.admissionNumber?.trim(), otherNames: v.otherNames || undefined, classSectionId: v.classSectionId || undefined } })
+      const created = await enroll.mutateAsync({ data: { ...v, admissionNumber: auto ? undefined : v.admissionNumber?.trim(), otherNames: v.otherNames || undefined, classSectionId: v.classSectionId || undefined, customFields } })
       await qc.invalidateQueries({ queryKey: getLoadDirectoryQueryKey().slice(0, 1) })
       toast(`${v.firstName} ${v.lastName} was enrolled${created.admissionNumber ? ` with admission number ${created.admissionNumber}` : ''}.`, 'ok')
       onOpenChange(false)
       onEnrolled?.(created.id)
     } catch (e) {
-      const err = normalizeError(e)
+      const err = cf.intercept(e)
       if (err.kind === 'conflict' || /admission/i.test(err.message)) setError('admissionNumber', { message: err.message })
       else toast(err.message, 'danger')
     }
@@ -105,6 +108,7 @@ export function EnrollDialog({ open, onOpenChange, onEnrolled }: { open: boolean
             {(a) => <Select {...a} value={st.termId} onChange={(e) => st.setTermId(e.target.value)} placeholder={st.termOptions.length ? 'Choose a term' : 'No terms in this session'}>{st.termOptions.map((o) => <option key={o.value} value={o.value}>{o.label}{o.hint ? ` (${o.hint})` : ''}</option>)}</Select>}
           </Field>
         </div>
+        <CustomFieldsSection cf={cf} idPrefix="enroll-cf" />
       </form>
     </Modal>
   )

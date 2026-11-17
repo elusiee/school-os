@@ -36,6 +36,17 @@ import { SessionsPage } from '@/features/academics/sessions-page'
 import { ClassesPage } from '@/features/academics/classes-page'
 import { SubjectsPage } from '@/features/academics/subjects-page'
 import { CalendarPage } from '@/features/academics/calendar-page'
+import { TimetablesPage } from '@/features/academics/scheduling/timetables-page'
+import { TimetableDetailPage } from '@/features/academics/scheduling/timetable-detail-page'
+import { TimetablePeriodsPage } from '@/features/academics/scheduling/timetable-periods-page'
+import { VenuesPage } from '@/features/academics/scheduling/venues-page'
+import { AssessmentsPage } from '@/features/academics/scheduling/assessments-page'
+import { AssessmentDetailPage } from '@/features/academics/scheduling/assessment-detail-page'
+import { AssessmentCalendarPage } from '@/features/academics/scheduling/assessment-calendar-page'
+import { SchedulePublicSettingsPage } from '@/features/academics/scheduling/schedule-public-settings-page'
+import { MySchedulePage } from '@/features/academics/scheduling/my-schedule-page'
+import { ChildrenSchedulePage } from '@/features/academics/scheduling/children-schedule-page'
+import { PublicAssessmentsPage, PublicTimetablePage } from '@/features/academics/scheduling/public-schedule-pages'
 import { LegalPage } from '@/features/legal/legal-page'
 import { SupportPage } from '@/features/support/support-page'
 import { LibraryPage } from '@/features/library/library-page'
@@ -45,6 +56,13 @@ import { FilesPage } from '@/features/files/files-page'
 import { TicketDetailPage } from '@/features/support/ticket-detail-page'
 import { LegalGate } from '@/features/legal/legal-gate'
 import { PoliciesPage, PolicyPage, PrivacyRequestPage } from '@/features/legal/public-pages'
+import { FormsPage } from '@/features/forms/forms-page'
+import { FormBuilderPage } from '@/features/forms/form-builder-page'
+import { FormFillPage } from '@/features/forms/form-fill-page'
+import { SubmissionsPage } from '@/features/forms/submissions-page'
+import { CustomFieldsSettingsPage } from '@/features/forms/custom-fields-settings-page'
+import type { Rule } from '@/lib/permissions/use-permissions'
+import type { PermissionCode } from '@/lib/permissions/codes'
 import { scope } from '@/lib/tenant/scope'
 import { useAuth } from '@/stores/auth'
 import { Toaster } from '@/components/ui/toaster'
@@ -88,6 +106,9 @@ const registerRoute = createRoute({ getParentRoute: () => root, path: 'register'
 const policiesRoute = createRoute({ getParentRoute: () => schoolRoute, path: 'policies', component: function P() { return <PoliciesPage slug={schoolRoute.useParams().schoolSlug} /> } })
 const policyRoute = createRoute({ getParentRoute: () => schoolRoute, path: 'policies/$docKey', component: function P() { return <PolicyPage slug={schoolRoute.useParams().schoolSlug} docKey={policyRoute.useParams().docKey} /> } })
 const privacyRoute = createRoute({ getParentRoute: () => schoolRoute, path: 'privacy-request', component: function P() { return <PrivacyRequestPage slug={schoolRoute.useParams().schoolSlug} /> } })
+// Published schedules are readable without signing in; the backend enforces the branch's public flags.
+const publicTimetableRoute = createRoute({ getParentRoute: () => schoolRoute, path: 'public/timetable', component: function P() { return <PublicTimetablePage slug={schoolRoute.useParams().schoolSlug} /> } })
+const publicAssessmentsRoute = createRoute({ getParentRoute: () => schoolRoute, path: 'public/assessments', component: function P() { return <PublicAssessmentsPage slug={schoolRoute.useParams().schoolSlug} /> } })
 // The same pages without a school, for the registration screen.
 const rootPoliciesRoute = createRoute({ getParentRoute: () => root, path: 'policies', component: () => <PoliciesPage /> })
 const rootPolicyRoute = createRoute({ getParentRoute: () => root, path: 'policies/$docKey', component: function P() { return <PolicyPage docKey={rootPolicyRoute.useParams().docKey} /> } })
@@ -113,9 +134,13 @@ const dashboardRoute = createRoute({ getParentRoute: () => appRoute, path: '/', 
 const BUILT: Record<string, ComponentType> = {
   '/students': StudentsPage, '/parents': ParentsPage, '/staff': StaffPage,
   '/academics/sessions': SessionsPage, '/academics/classes': ClassesPage, '/academics/subjects': SubjectsPage, '/calendar': CalendarPage,
+  '/academics/timetables': TimetablesPage, '/academics/timetable-periods': TimetablePeriodsPage, '/academics/venues': VenuesPage,
+  '/academics/assessments': AssessmentsPage, '/academics/assessment-calendar': AssessmentCalendarPage,
+  '/academics/schedule-public-settings': SchedulePublicSettingsPage,
+  '/my-schedule': MySchedulePage, '/children': ChildrenSchedulePage,
   '/report-cards': ReportCardsPage, '/attendance': AttendancePage, '/grading': GradingPage,
   '/finance/fees': FeesPage, '/finance/bills': BillsPage, '/finance/payments': PaymentsPage, '/finance/reports': FinancialReportsPage,
-  '/communication/news': NewsPage, '/communication/broadcasts': BroadcastsPage, '/communication/messages': MessagesPage, '/notifications': NotificationsPage,
+  '/communication/news': NewsPage, '/communication/broadcasts': BroadcastsPage, '/communication/messages': MessagesPage, '/forms': FormsPage, '/admin/custom-fields': CustomFieldsSettingsPage, '/notifications': NotificationsPage,
 
   '/admin/users': UsersPage, '/admin/roles': RolesPage, '/admin/branches': BranchesPage, '/admin/organization': OrganizationPage, '/legal': LegalPage, '/support': SupportPage, '/library': LibraryPage, '/reports': ReportsPage, '/audit': AuditPage, '/files': FilesPage,
 }
@@ -136,6 +161,20 @@ const studentDetailRoute = createRoute({
   component: () => <RouteGuard item={studentsItem}><StudentDetailPage /></RouteGuard>,
 })
 
+const timetablesItem = ALL_ITEMS.find((i) => i.path === '/academics/timetables')!
+const timetableDetailRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: 'academics/timetables/$timetableId',
+  component: () => <RouteGuard item={timetablesItem}><TimetableDetailPage /></RouteGuard>,
+})
+
+const assessmentsItem = ALL_ITEMS.find((i) => i.path === '/academics/assessments')!
+const assessmentDetailRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: 'academics/assessments/$assessmentId',
+  component: () => <RouteGuard item={assessmentsItem}><AssessmentDetailPage /></RouteGuard>,
+})
+
 const usersItem = ALL_ITEMS.find((i) => i.path === '/admin/users')!
 const userDetailRoute = createRoute({
   getParentRoute: () => appRoute,
@@ -150,10 +189,18 @@ const ticketDetailRoute = createRoute({
   component: () => <RouteGuard item={supportItem}><TicketDetailPage /></RouteGuard>,
 })
 
+// Form screens are reached from the Forms page. Each needs its own permission, not just the one that shows the menu entry.
+const formsItem = ALL_ITEMS.find((i) => i.path === '/forms')!
+const onlyWith = (code: PermissionCode): typeof formsItem => ({ ...formsItem, rule: { any: [code] } satisfies Rule })
+const formBuilderItem = onlyWith('FORM_VIEW'), formFillItem = onlyWith('FORM_SUBMIT'), formResponsesItem = onlyWith('FORM_SUBMISSION_VIEW')
+const formBuilderRoute = createRoute({ getParentRoute: () => appRoute, path: 'forms/$formId', component: () => <RouteGuard item={formBuilderItem}><FormBuilderPage /></RouteGuard> })
+const formFillRoute = createRoute({ getParentRoute: () => appRoute, path: 'forms/$formId/fill', component: () => <RouteGuard item={formFillItem}><FormFillPage /></RouteGuard> })
+const formResponsesRoute = createRoute({ getParentRoute: () => appRoute, path: 'forms/$formId/submissions', component: () => <RouteGuard item={formResponsesItem}><SubmissionsPage /></RouteGuard> })
+
 const routeTree = root.addChildren([
   indexRoute,
   registerRoute, rootPoliciesRoute, rootPolicyRoute, rootPrivacyRoute,
-  schoolRoute.addChildren([loginRoute, forgotRoute, resetRoute, policiesRoute, policyRoute, privacyRoute, appRoute.addChildren([dashboardRoute, studentDetailRoute, userDetailRoute, ticketDetailRoute, ...itemRoutes])]),
+  schoolRoute.addChildren([loginRoute, forgotRoute, resetRoute, policiesRoute, policyRoute, privacyRoute, publicTimetableRoute, publicAssessmentsRoute, appRoute.addChildren([dashboardRoute, studentDetailRoute, userDetailRoute, ticketDetailRoute, timetableDetailRoute, assessmentDetailRoute, formBuilderRoute, formFillRoute, formResponsesRoute, ...itemRoutes])]),
 ])
 
 export const router = createRouter({ routeTree, defaultPreload: 'intent', scrollRestoration: true })

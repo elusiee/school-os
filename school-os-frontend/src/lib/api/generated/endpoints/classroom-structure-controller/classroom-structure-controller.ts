@@ -34,15 +34,15 @@ import type {
   ClassSectionResponse,
   ClassSectionSubjectMapRequest,
   ClassSectionSubjectResponse,
-  Classes,
   ClassesCreateRequest,
   ClassesPatchRequest,
+  ClassesResponse,
   ListClassesParams,
   ListSectionsParams,
   ListSubjectsParams,
-  Subject,
   SubjectCreateRequest,
-  SubjectPatchRequest
+  SubjectPatchRequest,
+  SubjectResponse
 } from '../../model';
 
 import { apiRequest } from '../../../mutator';
@@ -74,7 +74,7 @@ export const listSubjects = (
 ) => {
 
 
-      return apiRequest<Subject[]>(
+      return apiRequest<SubjectResponse[]>(
       {url: `/academics/subjects`, method: 'GET',
         params, signal
     },
@@ -161,7 +161,7 @@ export const createSubject = (
 ) => {
 
 
-      return apiRequest<Subject>(
+      return apiRequest<SubjectResponse>(
       {url: `/academics/subjects`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: subjectCreateRequest, signal
@@ -222,7 +222,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 ) => {
 
 
-      return apiRequest<Subject>(
+      return apiRequest<SubjectResponse>(
       {url: `/academics/subjects/${subjectId}/reactivate`, method: 'POST', signal
     },
       options);
@@ -281,7 +281,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 ) => {
 
 
-      return apiRequest<Classes[]>(
+      return apiRequest<ClassesResponse[]>(
       {url: `/academics/classes`, method: 'GET',
         params, signal
     },
@@ -368,7 +368,7 @@ export const createClass = (
 ) => {
 
 
-      return apiRequest<Classes>(
+      return apiRequest<ClassesResponse>(
       {url: `/academics/classes`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: classesCreateRequest, signal
@@ -429,7 +429,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 ) => {
 
 
-      return apiRequest<Classes>(
+      return apiRequest<ClassesResponse>(
       {url: `/academics/classes/${classId}/reactivate`, method: 'POST', signal
     },
       options);
@@ -903,7 +903,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 ) => {
 
 
-      return apiRequest<Subject>(
+      return apiRequest<SubjectResponse>(
       {url: `/academics/subjects/${subjectId}`, method: 'PATCH',
       headers: {'Content-Type': 'application/json', },
       data: subjectPatchRequest, signal
@@ -1024,7 +1024,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 ) => {
 
 
-      return apiRequest<Classes>(
+      return apiRequest<ClassesResponse>(
       {url: `/academics/classes/${classId}`, method: 'PATCH',
       headers: {'Content-Type': 'application/json', },
       data: classesPatchRequest, signal

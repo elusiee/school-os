@@ -11,6 +11,9 @@
  */
 
 export interface RefreshTokenRequest {
-  /** @minLength 1 */
+  /**
+     * @minLength 0
+     * @maxLength 2048
+     */
   refreshToken: string;
 }

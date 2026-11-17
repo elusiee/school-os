@@ -29,7 +29,6 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
-  FeeStructure,
   FeeStructureRequest,
   FeeStructureResponse,
   FeeStructureUpdateRequest,
@@ -152,7 +151,7 @@ export const createCatalogItem = (
 ) => {
 
 
-      return apiRequest<FeeStructure>(
+      return apiRequest<FeeStructureResponse>(
       {url: `/fee-structures`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: feeStructureRequest, signal

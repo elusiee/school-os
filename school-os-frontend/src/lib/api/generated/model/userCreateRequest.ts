@@ -9,20 +9,40 @@
  *
  * OpenAPI spec version: 1.0.0
  */
+import type { UserCreateRequestCustomFields } from './userCreateRequestCustomFields';
 
 export interface UserCreateRequest {
-  /** @minLength 1 */
+  /**
+     * @minLength 0
+     * @maxLength 254
+     */
   email: string;
   /**
      * @minLength 8
-     * @maxLength 2147483647
+     * @maxLength 72
      */
   password: string;
-  /** @minLength 1 */
+  /**
+     * @minLength 0
+     * @maxLength 100
+     */
   firstName: string;
-  /** @minLength 1 */
+  /**
+     * @minLength 0
+     * @maxLength 100
+     */
   lastName: string;
+  /**
+     * @minLength 0
+     * @maxLength 100
+     */
   otherNames?: string;
+  /** @pattern ^[+]?[0-9 ()\-]{7,25}$ */
   phone?: string;
+  /**
+     * @minLength 0
+     * @maxLength 50
+     */
   targetRole?: string;
+  customFields?: UserCreateRequestCustomFields;
 }

@@ -9,6 +9,7 @@
  *
  * OpenAPI spec version: 1.0.0
  */
+import type { StaffCreateRequestCustomFields } from './staffCreateRequestCustomFields';
 
 export interface StaffCreateRequest {
   /** @minLength 1 */
@@ -19,5 +20,10 @@ export interface StaffCreateRequest {
   lastName: string;
   otherNames?: string;
   phone?: string;
+  /**
+     * @minLength 8
+     * @maxLength 72
+     */
   password?: string;
+  customFields?: StaffCreateRequestCustomFields;
 }

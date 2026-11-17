@@ -29,15 +29,15 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
-  AssessmentConfig,
   AssessmentConfigCreateRequest,
+  AssessmentConfigResponse,
   DownloadSubjectTemplateParams,
   DownloadTemplateParams,
   ExecuteScoreOverrideParams,
   GetAssessmentsParams,
   PagedModelAssessmentConfigResponse,
   ScoreOverrideRequest,
-  StudentScore,
+  StudentScoreResponse,
   UploadExcelScoresBody,
   UploadExcelScoresParams,
   UploadSubjectExcelScoresBody,
@@ -74,7 +74,7 @@ export const executeScoreOverride = (
 ) => {
 
 
-      return apiRequest<StudentScore>(
+      return apiRequest<StudentScoreResponse>(
       {url: `/grading/scores/override`, method: 'PUT',
       headers: {'Content-Type': 'application/json', },
       data: scoreOverrideRequest,
@@ -357,7 +357,7 @@ export const configureWeights = (
 ) => {
 
 
-      return apiRequest<AssessmentConfig[]>(
+      return apiRequest<AssessmentConfigResponse[]>(
       {url: `/grading/assessments`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: assessmentConfigCreateRequest, signal

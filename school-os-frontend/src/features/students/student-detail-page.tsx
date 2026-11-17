@@ -19,8 +19,9 @@ import { Button } from '@/components/ui/button'
 import { Card, Field, Input, Skeleton } from '@/components/ui/primitives'
 import { Combobox, Segmented, Select, Tabs } from '@/components/ui/controls'
 import { DataTable, type Column } from '@/components/ui/data-table'
+import { CustomFieldsSection, useCustomFields } from '@/features/forms/custom-fields-section'
 import { EmptyState, ErrorState } from '@/components/ui/states'
-import type { StudentEnrollmentHistory, StudentProfile } from '@/lib/api/generated/model'
+import type { StudentEnrollmentHistoryResponse as StudentEnrollmentHistory, StudentProfileResponse as StudentProfile } from '@/lib/api/generated/model'
 
 type Tab = 'profile' | 'history'
 
@@ -104,23 +105,25 @@ function EditDialog({ open, onOpenChange, studentId, initial }: { open: boolean;
   const qc = useQueryClient()
   const toast = useToasts((s) => s.push)
   const update = useUpdateProfile()
+  const cf = useCustomFields({ kind: 'student', open, mode: 'edit', saved: initial.customFields })
   const { register, control, handleSubmit, watch, formState: { errors, isSubmitting, isDirty } } = useForm<EditValues>({
     resolver: zodResolver(editSchema),
     values: { firstName: initial.firstName ?? '', lastName: initial.lastName ?? '', otherNames: initial.otherNames ?? '', gender: (initial.gender ?? 'OTHER') as EditValues['gender'], enrollmentStatus: (initial.enrollmentStatus ?? 'ACTIVE') as EditValues['enrollmentStatus'], suspendedDays: undefined },
   })
   const status = watch('enrollmentStatus')
   const submit = handleSubmit(async (v) => {
+    if (!cf.validate()) return
     try {
-      await update.mutateAsync({ studentId, data: { ...v, otherNames: v.otherNames || undefined, suspendedDays: v.enrollmentStatus === 'SUSPENDED' ? v.suspendedDays : undefined } })
+      await update.mutateAsync({ studentId, data: { ...v, otherNames: v.otherNames || undefined, suspendedDays: v.enrollmentStatus === 'SUSPENDED' ? v.suspendedDays : undefined, customFields: cf.payload() } })
       await qc.invalidateQueries({ queryKey: getGetProfileQueryKey(studentId) })
       qc.invalidateQueries({ queryKey: ['/students'] })
       toast('Student updated.', 'ok')
       onOpenChange(false)
-    } catch (e) { toast(normalizeError(e).message, 'danger') }
+    } catch (e) { toast(cf.intercept(e).message, 'danger') }
   })
   return (
     <Modal open={open} onOpenChange={onOpenChange} title="Edit student" description="Admission number and date of birth can't be changed here."
-      footer={<><Button variant="secondary" onClick={() => onOpenChange(false)}>Cancel</Button><Button form="edit-student" type="submit" loading={isSubmitting} disabled={!isDirty}>Save changes</Button></>}>
+      footer={<><Button variant="secondary" onClick={() => onOpenChange(false)}>Cancel</Button><Button form="edit-student" type="submit" loading={isSubmitting} disabled={!isDirty && cf.payload() === undefined}>Save changes</Button></>}>
       <form id="edit-student" onSubmit={submit} noValidate className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field id="e-first" label="First name" required error={errors.firstName?.message}>{(a) => <Input {...a} {...register('firstName')} />}</Field>
@@ -132,6 +135,7 @@ function EditDialog({ open, onOpenChange, studentId, initial }: { open: boolean;
           {(a) => <Select {...a} {...register('enrollmentStatus')}>{ENROLLMENT_STATUSES.map((x) => <option key={x} value={x}>{statusLabel(x)}</option>)}</Select>}
         </Field>
         {status === 'SUSPENDED' && <Field id="e-days" label="Days suspended" required error={errors.suspendedDays?.message}>{(a) => <Input {...a} type="number" min={1} max={365} step={1} inputMode="numeric" {...register('suspendedDays', { setValueAs: (v) => (v === '' || v === undefined ? undefined : Number(v)) })} />}</Field>}
+        <CustomFieldsSection cf={cf} idPrefix="e-cf" />
       </form>
     </Modal>
   )

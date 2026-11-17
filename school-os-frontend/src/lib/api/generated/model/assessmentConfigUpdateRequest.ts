@@ -11,9 +11,25 @@
  */
 
 export interface AssessmentConfigUpdateRequest {
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
   name?: string;
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
   weightPercentage?: number;
+  /**
+     * @minimum 0.01
+     * @maximum 1000
+     */
   maxScore?: number;
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
   sequence?: number;
   termId?: string;
   subjectId?: string;

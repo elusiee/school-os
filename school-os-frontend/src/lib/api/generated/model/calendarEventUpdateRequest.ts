@@ -11,6 +11,10 @@
  */
 
 export interface CalendarEventUpdateRequest {
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
   name?: string;
   startDate?: string;
   endDate?: string;

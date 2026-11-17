@@ -12,7 +12,15 @@
 import type { ClassesPatchRequestSectionCategory } from './classesPatchRequestSectionCategory';
 
 export interface ClassesPatchRequest {
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
   name?: string;
+  /**
+     * @minimum 0
+     * @maximum 1000
+     */
   sequence?: number;
   isActive?: boolean;
   sectionCategory?: ClassesPatchRequestSectionCategory;

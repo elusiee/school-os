@@ -13,9 +13,17 @@ import type { ResourceScopeRequest } from './resourceScopeRequest';
 import type { RoleAssignRequestScopeType } from './roleAssignRequestScopeType';
 
 export interface RoleAssignRequest {
-  roleId?: string;
-  scopeType?: RoleAssignRequestScopeType;
+  roleId: string;
+  scopeType: RoleAssignRequestScopeType;
   branchId?: string;
+  /**
+     * @minLength 8
+     * @maxLength 72
+     */
   temporaryPassword?: string;
+  /**
+     * @minItems 0
+     * @maxItems 200
+     */
   resourceScopes?: ResourceScopeRequest[];
 }

@@ -11,6 +11,14 @@
  */
 
 export interface PlatformResetPasswordRequest {
+  /**
+     * @minLength 0
+     * @maxLength 512
+     */
   token: string;
+  /**
+     * @minLength 8
+     * @maxLength 72
+     */
   newPassword: string;
 }

@@ -9,6 +9,7 @@
  *
  * OpenAPI spec version: 1.0.0
  */
+import type { StudentCreateRequestCustomFields } from './studentCreateRequestCustomFields';
 import type { StudentCreateRequestGender } from './studentCreateRequestGender';
 
 export interface StudentCreateRequest {
@@ -23,4 +24,5 @@ export interface StudentCreateRequest {
   classSectionId?: string;
   admissionDate: string;
   termId: string;
+  customFields?: StudentCreateRequestCustomFields;
 }

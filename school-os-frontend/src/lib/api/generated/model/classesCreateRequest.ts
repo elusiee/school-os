@@ -13,7 +13,14 @@ import type { ClassesCreateRequestSectionCategory } from './classesCreateRequest
 
 export interface ClassesCreateRequest {
   sectionCategory: ClassesCreateRequestSectionCategory;
-  /** @minLength 1 */
+  /**
+     * @minLength 0
+     * @maxLength 100
+     */
   name: string;
+  /**
+     * @minimum 0
+     * @maximum 1000
+     */
   sequence: number;
 }

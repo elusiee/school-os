@@ -9,6 +9,7 @@
  *
  * OpenAPI spec version: 1.0.0
  */
+import type { StaffUpdateRequestCustomFields } from './staffUpdateRequestCustomFields';
 
 export interface StaffUpdateRequest {
   /** @minLength 1 */
@@ -17,4 +18,5 @@ export interface StaffUpdateRequest {
   lastName: string;
   otherNames?: string;
   phone?: string;
+  customFields?: StaffUpdateRequestCustomFields;
 }

@@ -11,7 +11,10 @@
  */
 
 export interface CalendarEventCreateRequest {
-  /** @minLength 1 */
+  /**
+     * @minLength 0
+     * @maxLength 200
+     */
   name: string;
   startDate: string;
   endDate: string;

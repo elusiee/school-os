@@ -12,6 +12,14 @@
 import type { BillPaymentAllocationRequest } from './billPaymentAllocationRequest';
 
 export interface PaystackCheckoutRequest {
-  selectedPayments?: BillPaymentAllocationRequest[];
+  /**
+     * @minItems 0
+     * @maxItems 100
+     */
+  selectedPayments: BillPaymentAllocationRequest[];
+  /**
+     * @minLength 0
+     * @maxLength 254
+     */
   parentEmail?: string;
 }

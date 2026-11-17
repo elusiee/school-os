@@ -11,7 +11,19 @@
  */
 
 export interface RecaptchaUpdateRequest {
+  /**
+     * @minLength 0
+     * @maxLength 512
+     */
   siteKey?: string;
+  /**
+     * @minLength 0
+     * @maxLength 512
+     */
   secretKey?: string;
+  /**
+     * @minimum 0
+     * @maximum 1
+     */
   minScore?: number;
 }

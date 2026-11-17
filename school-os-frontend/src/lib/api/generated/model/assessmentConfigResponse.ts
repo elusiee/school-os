@@ -23,5 +23,7 @@ export interface AssessmentConfigResponse {
   subjectName?: string;
   classId?: string;
   className?: string;
+  branchId?: string;
+  organizationId?: string;
   academicSessionId?: string;
 }

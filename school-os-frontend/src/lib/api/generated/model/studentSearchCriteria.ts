@@ -11,14 +11,21 @@
  */
 
 export interface StudentSearchCriteria {
+  /**
+     * @minLength 0
+     * @maxLength 100
+     */
   nameOrId?: string;
   branchId?: string;
   classId?: string;
   classSectionId?: string;
+  /** @pattern ^[A-Za-z_]{1,30}$ */
   enrollmentStatus?: string;
   admissionDateFrom?: string;
   admissionDateTo?: string;
   hasLinkedParent?: boolean;
+  /** @pattern ^[A-Za-z_]{1,30}$ */
   attendanceStatus?: string;
+  /** @pattern ^[A-Za-z_]{1,30}$ */
   financialStatus?: string;
 }

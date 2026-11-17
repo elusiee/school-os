@@ -13,8 +13,15 @@
 export interface ClassSectionCreateRequest {
   classId: string;
   academicSessionId: string;
-  /** @minLength 1 */
+  /**
+     * @minLength 0
+     * @maxLength 100
+     */
   name: string;
   classTeacherId?: string;
+  /**
+     * @minimum 1
+     * @maximum 1000
+     */
   capacity?: number;
 }

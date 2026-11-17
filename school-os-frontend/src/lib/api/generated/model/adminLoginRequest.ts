@@ -11,6 +11,14 @@
  */
 
 export interface AdminLoginRequest {
-  email?: string;
-  password?: string;
+  /**
+     * @minLength 0
+     * @maxLength 254
+     */
+  email: string;
+  /**
+     * @minLength 0
+     * @maxLength 128
+     */
+  password: string;
 }

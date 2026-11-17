@@ -11,7 +11,15 @@
  */
 
 export interface SubjectPatchRequest {
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
   name?: string;
+  /**
+     * @minLength 1
+     * @maxLength 20
+     */
   code?: string;
   isActive?: boolean;
 }

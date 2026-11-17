@@ -11,7 +11,14 @@
  */
 
 export interface ForgotPasswordRequest {
+  /**
+     * @minLength 0
+     * @maxLength 254
+     */
   email: string;
-  /** @minLength 1 */
+  /**
+     * @minLength 0
+     * @maxLength 4096
+     */
   recaptchaToken: string;
 }

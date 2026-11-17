@@ -11,9 +11,24 @@
  */
 
 export interface AssessmentItem {
-  /** @minLength 1 */
+  /**
+     * @minLength 0
+     * @maxLength 100
+     */
   name: string;
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
   weightPercentage: number;
+  /**
+     * @minimum 0.01
+     * @maximum 1000
+     */
   maxScore: number;
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
   sequence: number;
 }

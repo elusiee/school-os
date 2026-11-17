@@ -11,7 +11,8 @@
  */
 
 export interface BillPaymentAllocationRequest {
-  studentProfileId?: string;
-  studentBillId?: string;
-  amountToPay?: number;
+  studentProfileId: string;
+  studentBillId: string;
+  /** @minimum 0.01 */
+  amountToPay: number;
 }
