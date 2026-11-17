@@ -1,3 +1,4 @@
+
 name: Build, stage and verify ARM64 image
 
 on:
@@ -63,37 +64,45 @@ jobs:
         run: |
           echo "Disk space before cleanup:"
           df -h /
-          # Remove all stopped containers, unused networks, dangling images, and unused build cache
+
+          # Remove all stopped containers, unused networks, dangling images, and unused build cache.
           docker system prune -af
           docker buildx prune -af || true
-          # Clean out runner temp directories
+
+          # Clean out runner temp directories.
           rm -rf ~/actions-runner/_work/*/_temp/* || true
+
           echo "Disk space after cleanup:"
           df -h /
 
       - name: Validate Gradle wrapper
         uses: gradle/actions/wrapper-validation@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
+
       - name: Set up JDK 25 (Temurin)
         uses: actions/setup-java@f2beeb24e141e01a676f977032f5a29d81c9e27e # v5.1.0
         with:
           distribution: temurin
           java-version: '25'
           cache: gradle
+
       - name: Normalize image reference
         id: image
         run: echo "name=ghcr.io/$(echo "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
+
       - name: Log in to GHCR
         uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Generate image metadata
         id: meta
         uses: docker/metadata-action@030e881283bb7a6894de51c315a6bfe6a94e05cf # v6.0.0
         with:
           images: ${{ steps.image.outputs.name }}
           tags: type=sha,format=long
+
       - name: Build and publish immutable ARM64 image
         id: build_image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -104,23 +113,28 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+
       - name: Verify published image architecture and digest
         env:
           IMAGE_REF: ${{ steps.image.outputs.name }}@${{ steps.build_image.outputs.digest }}
         run: |
           test -n "$IMAGE_REF"
+
           inspect_ok=false
+
           for attempt in $(seq 1 10); do
             echo "::group::Attempt $attempt: inspecting $IMAGE_REF"
 
             if ! inspect_output=$(docker buildx imagetools inspect "$IMAGE_REF" 2>&1); then
               printf '%s\n' "$inspect_output"
               echo "::endgroup::"
+
               if [ "$attempt" -lt 10 ]; then
                 echo "Inspect failed; retrying in 3s..."
                 sleep 3
                 continue
               fi
+
               echo "::error::Could not inspect $IMAGE_REF after 10 attempts"
               exit 1
             fi
@@ -129,17 +143,21 @@ jobs:
 
             if printf '%s\n' "$inspect_output" | grep -q 'linux/arm64'; then
               echo "::endgroup::"
-              echo "✓ Image manifest is a multi-arch index containing linux/arm64"
+              echo "Image manifest contains linux/arm64"
               inspect_ok=true
               break
             fi
 
-            image_config_arch="$(docker buildx imagetools inspect "$IMAGE_REF" --format '{{json .Image}}' 2>/dev/null \
-              | jq -r '.architecture // empty' 2>/dev/null || true)"
+            image_config_arch="$(
+              docker buildx imagetools inspect "$IMAGE_REF" --format '{{json .Image}}' 2>/dev/null \
+                | jq -r '.architecture // empty' 2>/dev/null || true
+            )"
+
             if [ -n "$image_config_arch" ]; then
               echo "::endgroup::"
+
               if [ "$image_config_arch" = "arm64" ]; then
-                echo "✓ Image config architecture is '$image_config_arch' (single-arch manifest)"
+                echo "Image config architecture is '$image_config_arch' (single-arch manifest)"
                 inspect_ok=true
                 break
               else
@@ -149,6 +167,7 @@ jobs:
             fi
 
             echo "::endgroup::"
+
             if [ "$attempt" -lt 10 ]; then
               echo "::warning::Could not determine image architecture on attempt $attempt; retrying in 3s..."
               sleep 3
@@ -159,7 +178,9 @@ jobs:
             echo "::error::Could not verify image architecture for $IMAGE_REF after 10 attempts"
             exit 1
           fi
+
           printf '%s\n' "$IMAGE_REF" > image-ref.txt
+
       - name: Scan exact published image
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
@@ -170,12 +191,14 @@ jobs:
           ignore-unfixed: true
           exit-code: '1'
           trivyignores: school-mgt-system/.trivyignore
+
       - name: Publish immutable image metadata
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: immutable-image-metadata
           path: image-ref.txt
           if-no-files-found: error
+
       - name: Publish deployment bundle
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
@@ -191,6 +214,7 @@ jobs:
             school-mgt-system/docker/grafana/provisioning/**
             school-mgt-system/docker/grafana/dashboards/**
           if-no-files-found: error
+
       - name: Set immutable image output
         id: image_ref
         env:
@@ -218,6 +242,7 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
+
       - name: Resolve and validate image reference
         env:
           FROM_BUILD: ${{ needs.build.outputs.image_ref }}
@@ -230,19 +255,23 @@ jobs:
             IMAGE_REF="$FROM_BUILD"
             SOURCE="build job output"
           else
-            echo "::error::No image reference available. Either run the full workflow (build job) or provide image_ref via workflow_dispatch."
+            echo "::error::No image reference available. Run the full workflow or provide image_ref via workflow_dispatch."
             exit 1
           fi
+
           if [[ ! "$IMAGE_REF" =~ ^ghcr\.io/.+@sha256:[0-9a-f]{64}$ ]]; then
-            echo "::error::IMAGE_REF '$IMAGE_REF' does not match ghcr.io/<repo>@sha256:<64-hex>."
+            echo "::error::IMAGE_REF does not match ghcr.io/<repo>@sha256:<64-hex>."
             exit 1
           fi
+
           echo "IMAGE_REF=$IMAGE_REF" >> "$GITHUB_ENV"
           echo "Deploying image from $SOURCE: $IMAGE_REF"
+
       - name: Install sshpass
         run: |
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends sshpass
+
       - name: Configure staging SSH host key
         env:
           STAGING_KNOWN_HOSTS: ${{ secrets.STAGING_KNOWN_HOSTS }}
@@ -252,35 +281,52 @@ jobs:
           chmod 700 "$HOME/.ssh"
           printf '%s\n' "$STAGING_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
           chmod 600 "$HOME/.ssh/known_hosts"
+
       - name: Upload deployment bundle to staging
         env:
           STAGING_SSH_PASSWORD: ${{ secrets.STAGING_SSH_PASSWORD }}
           STAGING_KNOWN_HOSTS: ${{ secrets.STAGING_KNOWN_HOSTS }}
         run: |
           set -Eeuo pipefail
+
           test -n "$STAGING_SSH_PASSWORD"
+
           ssh_opts=(-o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/known_hosts")
-          ssh_cmd() { SSHPASS="$STAGING_SSH_PASSWORD" sshpass -e ssh "${ssh_opts[@]}" deploy@empuci-staging.duckdns.org "$@"; }
-          scp_cmd() { SSHPASS="$STAGING_SSH_PASSWORD" sshpass -e scp "${ssh_opts[@]}" "$@"; }
+
+          ssh_cmd() {
+            SSHPASS="$STAGING_SSH_PASSWORD" sshpass -e ssh "${ssh_opts[@]}" deploy@empuci-staging.duckdns.org "$@"
+          }
+
+          scp_cmd() {
+            SSHPASS="$STAGING_SSH_PASSWORD" sshpass -e scp "${ssh_opts[@]}" "$@"
+          }
 
           ssh_cmd "sudo mkdir -p '$APP_DIR/postgres-init' '$APP_DIR/monitoring/grafana/provisioning' '$APP_DIR/monitoring/grafana/dashboards'"
           ssh_cmd "sudo chown -R deploy:deploy '$APP_DIR'"
 
           scp_cmd deploy/oci/docker-compose.yml deploy/oci/deploy.sh deploy/oci/rollback.sh \
             deploy/oci/prepare-host.sh deploy/oci/backup-postgres.sh deploy@empuci-staging.duckdns.org:"$APP_DIR/"
+
           scp_cmd deploy/oci/postgres-init/* deploy@empuci-staging.duckdns.org:"$APP_DIR/postgres-init/"
           scp_cmd docker/prometheus/prometheus.yml deploy@empuci-staging.duckdns.org:"$APP_DIR/monitoring/prometheus.yml"
           scp_cmd -r docker/grafana/provisioning/* deploy@empuci-staging.duckdns.org:"$APP_DIR/monitoring/grafana/provisioning/"
           scp_cmd -r docker/grafana/dashboards/* deploy@empuci-staging.duckdns.org:"$APP_DIR/monitoring/grafana/dashboards/"
+
           ssh_cmd "chmod 700 '$APP_DIR/deploy.sh' '$APP_DIR/rollback.sh' '$APP_DIR/prepare-host.sh' '$APP_DIR/backup-postgres.sh'"
+
       - name: Fix bind-mount permissions on staging host
         env:
           STAGING_SSH_PASSWORD: ${{ secrets.STAGING_SSH_PASSWORD }}
         run: |
           set -Eeuo pipefail
+
           test -n "$STAGING_SSH_PASSWORD"
+
           ssh_opts=(-o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/known_hosts")
-          ssh_cmd() { SSHPASS="$STAGING_SSH_PASSWORD" sshpass -e ssh "${ssh_opts[@]}" deploy@empuci-staging.duckdns.org "$@"; }
+
+          ssh_cmd() {
+            SSHPASS="$STAGING_SSH_PASSWORD" sshpass -e ssh "${ssh_opts[@]}" deploy@empuci-staging.duckdns.org "$@"
+          }
 
           ssh_cmd "APP_DIR='$APP_DIR' bash -s" <<'REMOTE'
           set -Eeuo pipefail
@@ -297,32 +343,48 @@ jobs:
 
           sudo sysctl -w vm.overcommit_memory=1 >/dev/null || true
           REMOTE
+
       - name: Log in to GHCR on staging
         env:
           STAGING_SSH_PASSWORD: ${{ secrets.STAGING_SSH_PASSWORD }}
           GHCR_DEPLOY_TOKEN: ${{ secrets.GHCR_DEPLOY_TOKEN }}
         run: |
           set -Eeuo pipefail
-          test -n "$STAGING_SSH_PASSWORD" && test -n "$GHCR_DEPLOY_TOKEN"
+
+          test -n "$STAGING_SSH_PASSWORD"
+          test -n "$GHCR_DEPLOY_TOKEN"
+
           ssh_opts=(-o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/known_hosts")
-          ssh_cmd() { SSHPASS="$STAGING_SSH_PASSWORD" sshpass -e ssh "${ssh_opts[@]}" deploy@empuci-staging.duckdns.org "$@"; }
-          printf '%s' "$GHCR_DEPLOY_TOKEN" | ssh_cmd "docker login ghcr.io --username '$GITHUB_REPOSITORY_OWNER' --password-stdin"
+
+          ssh_cmd() {
+            SSHPASS="$STAGING_SSH_PASSWORD" sshpass -e ssh "${ssh_opts[@]}" deploy@empuci-staging.duckdns.org "$@"
+          }
+
+          printf '%s' "$GHCR_DEPLOY_TOKEN" |
+            ssh_cmd "docker login ghcr.io --username '$GITHUB_REPOSITORY_OWNER' --password-stdin"
+
       - name: Deploy exact immutable image to staging
         env:
           STAGING_SSH_PASSWORD: ${{ secrets.STAGING_SSH_PASSWORD }}
         run: |
           set -Eeuo pipefail
+
           test -n "$IMAGE_REF"
+
           ssh_opts=(-o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/known_hosts")
-          ssh_cmd() { SSHPASS="$STAGING_SSH_PASSWORD" sshpass -e ssh "${ssh_opts[@]}" deploy@empuci-staging.duckdns.org "$@"; }
+
+          ssh_cmd() {
+            SSHPASS="$STAGING_SSH_PASSWORD" sshpass -e ssh "${ssh_opts[@]}" deploy@empuci-staging.duckdns.org "$@"
+          }
 
           dump_logs() {
             echo "::group::docker compose ps"
             ssh_cmd "cd '$APP_DIR' && IMAGE_REF='$IMAGE_REF' docker compose --env-file .env.deploy --env-file .env.database --env-file .env.runtime --env-file .env.monitoring -f docker-compose.yml ps" || true
             echo "::endgroup::"
+
             for service in school-mgt-database school-mgt-redis school-mgt-clamav \
-                          school-mgt-prometheus school-mgt-grafana school-mgt-node-exporter \
-                          school-mgt-migrate school-mgt-backend; do
+                           school-mgt-prometheus school-mgt-grafana school-mgt-node-exporter \
+                           school-mgt-migrate school-mgt-backend; do
               echo "::group::docker logs $service (last 100)"
               ssh_cmd "docker logs --tail=100 '$service' 2>&1" || true
               echo "::endgroup::"
@@ -340,17 +402,23 @@ jobs:
           STAGING_SSH_PASSWORD: ${{ secrets.STAGING_SSH_PASSWORD }}
         run: |
           set -Eeuo pipefail
+
           test -n "$IMAGE_REF"
+
           ssh_opts=(-o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/known_hosts")
-          ssh_cmd() { SSHPASS="$STAGING_SSH_PASSWORD" sshpass -e ssh "${ssh_opts[@]}" deploy@empuci-staging.duckdns.org "$@"; }
+
+          ssh_cmd() {
+            SSHPASS="$STAGING_SSH_PASSWORD" sshpass -e ssh "${ssh_opts[@]}" deploy@empuci-staging.duckdns.org "$@"
+          }
 
           dump_logs() {
             echo "::group::docker compose ps"
             ssh_cmd "cd '$APP_DIR' && IMAGE_REF='$IMAGE_REF' docker compose --env-file .env.deploy --env-file .env.database --env-file .env.runtime --env-file .env.monitoring -f docker-compose.yml ps" || true
             echo "::endgroup::"
+
             for service in school-mgt-database school-mgt-redis school-mgt-clamav \
-                          school-mgt-prometheus school-mgt-grafana school-mgt-node-exporter \
-                          school-mgt-migrate school-mgt-backend; do
+                           school-mgt-prometheus school-mgt-grafana school-mgt-node-exporter \
+                           school-mgt-migrate school-mgt-backend; do
               echo "::group::docker logs $service (last 100)"
               ssh_cmd "docker logs --tail=100 '$service' 2>&1" || true
               echo "::endgroup::"
@@ -370,12 +438,14 @@ jobs:
             || fail_with_logs "staging host is not aarch64"
 
           deployed_image=$(ssh_cmd "docker inspect --format '{{.Config.Image}}' school-mgt-backend 2>/dev/null || echo missing")
+
           [ "$deployed_image" = "$IMAGE_REF" ] \
             || fail_with_logs "backend is running '$deployed_image', expected '$IMAGE_REF'"
 
           for service in school-mgt-database school-mgt-redis school-mgt-clamav \
                         school-mgt-prometheus school-mgt-grafana school-mgt-node-exporter; do
             status=$(ssh_cmd "docker inspect --format '{{.State.Health.Status}}' '$service' 2>/dev/null || echo missing")
+
             [ "$status" = "healthy" ] \
               || fail_with_logs "$service is not healthy (status=$status)"
           done
@@ -401,30 +471,52 @@ jobs:
           STAGING_SCHOOL_SLUG: ${{ secrets.STAGING_SCHOOL_SLUG }}
         run: |
           set -Eeuo pipefail
+
           # Normalize whitespace/quotes that routinely creep in from copy-paste.
           # The exact-value check below remains the security boundary.
-          trim() { printf '%s' "$1" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' \
-                                     -e 's/^"//' -e 's/"$//' -e "s/^'//" -e "s/'$//"; }
+          trim() {
+            printf '%s' "$1" |
+              sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' \
+                  -e 's/^"//' -e 's/"$//' -e "s/^'//" -e "s/'$//"
+          }
+
           STAGING_URL="$(trim "$STAGING_URL")"
           STAGING_USERNAME="$(trim "$STAGING_USERNAME")"
           STAGING_PASSWORD="$(trim "$STAGING_PASSWORD")"
           STAGING_SCHOOL_SLUG="$(trim "$STAGING_SCHOOL_SLUG")"
-          test -n "$STAGING_URL" && test -n "$STAGING_USERNAME" && test -n "$STAGING_PASSWORD" && test -n "$STAGING_SCHOOL_SLUG"
+
+          test -n "$STAGING_URL"
+          test -n "$STAGING_USERNAME"
+          test -n "$STAGING_PASSWORD"
+          test -n "$STAGING_SCHOOL_SLUG"
+
           if [[ "$STAGING_URL" != "https://empuci-staging.duckdns.org" && "$STAGING_URL" != "https://empuci-staging.duckdns.org/" ]]; then
             echo "::error::STAGING_URL must be exactly https://empuci-staging.duckdns.org (optional trailing slash only)."
             exit 1
           fi
+
           if [[ ! "$STAGING_SCHOOL_SLUG" =~ ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$ ]]; then
             echo "::error::STAGING_SCHOOL_SLUG has an invalid format."
             exit 1
           fi
+
           login_url="${STAGING_URL%/}/${STAGING_SCHOOL_SLUG}/api/v1/auth/login"
           response_file="$(mktemp)"
+
           trap 'rm -f "$response_file"' EXIT
-          http_code="$(curl --proto '=https' --tlsv1.2 --connect-timeout 10 --max-time 30 --silent --show-error --output "$response_file" --write-out '%{http_code}' \
-            --header 'Content-Type: application/json' \
-            --data "$(jq -cn --arg email "$STAGING_USERNAME" --arg password "$STAGING_PASSWORD" '{email:$email,password:$password,recaptchaToken:null}')" \
-            "$login_url")"
+
+          http_code="$(
+            curl --proto '=https' --tlsv1.2 \
+              --connect-timeout 10 \
+              --max-time 30 \
+              --silent \
+              --show-error \
+              --output "$response_file" \
+              --write-out '%{http_code}' \
+              --header 'Content-Type: application/json' \
+              --data "$(jq -cn --arg email "$STAGING_USERNAME" --arg password "$STAGING_PASSWORD" '{email:$email,password:$password,recaptchaToken:null}')" \
+              "$login_url"
+          )"
 
           if [ "$http_code" != "200" ]; then
             echo "::group::authentication response body (accessToken redacted)"
@@ -437,6 +529,7 @@ jobs:
             # tenant resolver. That is expected when no business data has been
             # imported yet. Skip DAST with a notice instead of failing.
             body="$(cat "$response_file" 2>/dev/null || true)"
+
             if [ "$http_code" = "404" ] && printf '%s' "$body" | grep -q 'School workspace not found'; then
               echo "::notice::Clean DB detected (no tenant seeded for '$STAGING_SCHOOL_SLUG'). DAST will skip until business data is imported."
               echo "skip=true" >> "$GITHUB_OUTPUT"
@@ -448,12 +541,15 @@ jobs:
           fi
 
           access_token="$(jq -er '.accessToken | strings | select(length > 0)' "$response_file")"
+
           stop_marker="$(openssl rand -hex 16)"
           echo "::stop-commands::$stop_marker"
           printf '\x3a\x3aadd-mask\x3a\x3a%s\n' "$access_token"
           echo "::$stop_marker::"
+
           printf 'access_token=%s\n' "$access_token" >> "$GITHUB_OUTPUT"
           printf 'skip=false\n' >> "$GITHUB_OUTPUT"
+
       - name: Run authenticated ZAP scans against staging
         if: steps.staging_auth.outputs.skip != 'true'
         env:
@@ -462,18 +558,38 @@ jobs:
           STAGING_ACCESS_TOKEN: ${{ steps.staging_auth.outputs.access_token }}
         run: |
           set -Eeuo pipefail
+
           # Same normalization as above — the URL and slug checks below stay intact.
-          trim() { printf '%s' "$1" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' \
-                                     -e 's/^"//' -e 's/"$//' -e "s/^'//" -e "s/'$//"; }
+          trim() {
+            printf '%s' "$1" |
+              sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' \
+                  -e 's/^"//' -e 's/"$//' -e "s/^'//" -e "s/'$//"
+          }
+
           STAGING_URL="$(trim "$STAGING_URL")"
           STAGING_SCHOOL_SLUG="$(trim "$STAGING_SCHOOL_SLUG")"
+
           if [[ "$STAGING_URL" != "https://empuci-staging.duckdns.org" && "$STAGING_URL" != "https://empuci-staging.duckdns.org/" ]]; then
             echo "::error::Unexpected STAGING_URL origin."
             exit 1
           fi
-          test "$(curl --proto '=https' --tlsv1.2 --connect-timeout 10 --max-time 30 --silent --show-error --output /dev/null --write-out '%{http_code}' \
-            --header "Authorization: Bearer $STAGING_ACCESS_TOKEN" \
-            "${STAGING_URL%/}/${STAGING_SCHOOL_SLUG}/api/v1/auth/me")" = "200"
+
+          if [[ ! "$STAGING_SCHOOL_SLUG" =~ ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$ ]]; then
+            echo "::error::STAGING_SCHOOL_SLUG has an invalid format."
+            exit 1
+          fi
+
+          test "$(
+            curl --proto '=https' --tlsv1.2 \
+              --connect-timeout 10 \
+              --max-time 30 \
+              --silent \
+              --show-error \
+              --output /dev/null \
+              --write-out '%{http_code}' \
+              --header "Authorization: Bearer $STAGING_ACCESS_TOKEN" \
+              "${STAGING_URL%/}/${STAGING_SCHOOL_SLUG}/api/v1/auth/me"
+          )" = "200"
 
           # Portable ZAP workspace: outside the repo, world-writable, cleaned on exit.
           # ZAP runs as its default container user (root inside the container), so
@@ -481,6 +597,7 @@ jobs:
           # the runner user's uid. This works on any server.
           ZAP_WORK="$(mktemp -d "${RUNNER_TEMP:-/tmp}/zap-work.XXXXXX")"
           chmod 777 "$ZAP_WORK"
+
           trap 'rm -rf "$ZAP_WORK" || true' EXIT
 
           zap_image=ghcr.io/zaproxy/zaproxy:2.16.0
@@ -525,9 +642,18 @@ jobs:
           # Reports are root-owned 644 — readable by runner, uploadable.
           cp -f "$ZAP_WORK"/zap-baseline.* "$PWD/" 2>/dev/null || true
 
-          test "$(curl --proto '=https' --tlsv1.2 --connect-timeout 10 --max-time 30 --silent --show-error --output /dev/null --write-out '%{http_code}' \
-            --header "Authorization: Bearer $STAGING_ACCESS_TOKEN" \
-            "${STAGING_URL%/}/${STAGING_SCHOOL_SLUG}/api/v1/auth/me")" = "200"
+          test "$(
+            curl --proto '=https' --tlsv1.2 \
+              --connect-timeout 10 \
+              --max-time 30 \
+              --silent \
+              --show-error \
+              --output /dev/null \
+              --write-out '%{http_code}' \
+              --header "Authorization: Bearer $STAGING_ACCESS_TOKEN" \
+              "${STAGING_URL%/}/${STAGING_SCHOOL_SLUG}/api/v1/auth/me"
+          )" = "200"
+
       - name: Upload staging DAST evidence
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
