@@ -1,0 +1,8 @@
+[[allowlists]]
+description = "Allow the public RFC 6238 TOTP test vector in its original commit"
+commits = [
+    "6e7e0d885304c04ad859a572fa6efacc447944c3"
+]
+paths = [
+    '''school-mgt-system/src/test/java/com/empuci/school_mgt_system/common/twofactor/TotpServiceTest\.java$'''
+]
