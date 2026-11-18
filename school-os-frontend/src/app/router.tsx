@@ -28,6 +28,7 @@ import { StudentDetailPage } from '@/features/students/student-detail-page'
 import { ReportCardsPage } from '@/features/report-cards/report-cards-page'
 import { OrganizationPage } from '@/features/settings/organization-page'
 import { BranchesPage } from '@/features/settings/branches-page'
+import { SecurityPage } from '@/features/settings/security-page'
 import { UsersPage } from '@/features/access/users-page'
 import { UserDetailPage } from '@/features/access/user-detail-page'
 import { RolesPage } from '@/features/access/roles-page'
@@ -145,6 +146,7 @@ const BUILT: Record<string, ComponentType> = {
   '/communication/news': NewsPage, '/communication/broadcasts': BroadcastsPage, '/communication/messages': MessagesPage, '/forms': FormsPage, '/admin/custom-fields': CustomFieldsSettingsPage, '/notifications': NotificationsPage,
 
   '/admin/users': UsersPage, '/admin/roles': RolesPage, '/admin/branches': BranchesPage, '/admin/organization': OrganizationPage, '/legal': LegalPage, '/support': SupportPage, '/library': LibraryPage, '/reports': ReportsPage, '/audit': AuditPage, '/files': FilesPage,
+  '/account/security': SecurityPage,
 }
 
 

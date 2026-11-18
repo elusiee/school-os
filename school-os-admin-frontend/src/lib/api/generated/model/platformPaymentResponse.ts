@@ -5,6 +5,7 @@
  * Derived OpenAPI contract for platform administration endpoints (/api/v1/admin/**).
  * OpenAPI spec version: 1.0.0
  */
+import type { PlatformPaymentResponseMetadata } from './platformPaymentResponseMetadata';
 
 export interface PlatformPaymentResponse {
   id?: string;
@@ -17,6 +18,6 @@ export interface PlatformPaymentResponse {
   providerReference?: string;
   paymentMethod?: string;
   paidAt?: string;
-  metadata?: string;
+  metadata?: PlatformPaymentResponseMetadata;
   createdAt?: string;
 }

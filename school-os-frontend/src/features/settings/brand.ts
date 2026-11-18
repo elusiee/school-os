@@ -13,7 +13,7 @@ export interface BrandConfig {
   documents: { reportCard: { showLogo: boolean; showWatermark: boolean; showSchoolMotto: boolean } }
   typography: { fontFamily: string }
   localization: { locale: string; currency: string; timezone: string; dateFormat: DateFormat; timeFormat: TimeFormat; currencySymbol: string }
-  admissionConfig: { format: string; prefix: string; enabled: boolean; separator: string; paddingLength: number; sequenceReset: 'YEARLY' | 'NEVER'; currentSequenceCounter: number }
+  admissionConfig: { format: string; prefix: string; enabled: boolean; separator: string; paddingLength: number; sequenceReset: 'YEARLY' | 'NEVER'; currentSequenceCounter: number; counterScope: 'GLOBAL' | 'BRANCH' }
 }
 
 export type DateFormat = 'DD/MM/YYYY' | 'MM/DD/YYYY' | 'YYYY-MM-DD'
@@ -41,7 +41,7 @@ export const DEFAULT_BRAND: BrandConfig = {
   documents: { reportCard: { showLogo: true, showWatermark: true, showSchoolMotto: true } },
   typography: { fontFamily: 'Inter' },
   localization: { locale: 'en-NG', currency: 'NGN', timezone: 'Africa/Lagos', dateFormat: 'DD/MM/YYYY', timeFormat: '24-hour', currencySymbol: '₦' },
-  admissionConfig: { format: '{PREFIX}{SEPARATOR}{YEAR}{SEPARATOR}{SEQ}', prefix: '', enabled: true, separator: '/', paddingLength: 4, sequenceReset: 'YEARLY', currentSequenceCounter: 1 },
+  admissionConfig: { format: '{PREFIX}{SEPARATOR}{YEAR}{SEPARATOR}{SEQ}', prefix: '', enabled: true, separator: '/', paddingLength: 4, sequenceReset: 'YEARLY', currentSequenceCounter: 1, counterScope: 'GLOBAL' },
 }
 
 type Json = Record<string, unknown>
@@ -92,6 +92,7 @@ export function parseBrand(raw: unknown): BrandConfig {
       format: str(adm.format, d.admissionConfig.format), prefix: str(adm.prefix, ''), enabled: bool(adm.enabled, true), separator: str(adm.separator, '/'),
       paddingLength: Math.min(10, Math.max(1, Math.round(num(adm.paddingLength, 4)))), sequenceReset: pick(adm.sequenceReset, ['YEARLY', 'NEVER'], 'YEARLY'),
       currentSequenceCounter: Math.max(0, Math.round(num(adm.currentSequenceCounter, 1))),
+      counterScope: pick(adm.counterScope, ['GLOBAL', 'BRANCH'], 'GLOBAL'),
     },
   }
 }
@@ -101,7 +102,7 @@ export function parseBrand(raw: unknown): BrandConfig {
  * the original object (keeps keys we do not know), with our edits on top.
  * The admission counter belongs to the backend and is never taken from the form.
  */
-export function buildBrandPayload(original: unknown, edited: BrandConfig): Record<string, unknown> {
+export function buildBrandPayload(original: unknown, edited: BrandConfig, fallbackName?: string): Record<string, unknown> {
   let base: unknown = original
   if (typeof base === 'string') { try { base = JSON.parse(base) } catch { base = {} } }
   const merged = deepMerge((isObj(base) ? base : {}) as Json, edited) as Json
@@ -110,6 +111,18 @@ export function buildBrandPayload(original: unknown, edited: BrandConfig): Recor
   if (originalCounter === undefined) delete adm.currentSequenceCounter
   else adm.currentSequenceCounter = originalCounter
   merged.admissionConfig = adm
+
+  // Backend SchoolConfig requires @Size(min = 1, max = 200) for school.name.
+  // Never send an empty string for school.name, fallback to school/org name.
+  if (isObj(merged.school)) {
+    const school = { ...(merged.school as Json) }
+    const rawName = typeof school.name === 'string' ? school.name.trim() : ''
+    const fallback = typeof fallbackName === 'string' && fallbackName.trim() ? fallbackName.trim() : ''
+    const baseSchoolName = isObj(base) && isObj((base as Json).school) && typeof ((base as Json).school as Json).name === 'string' ? (((base as Json).school as Json).name as string).trim() : ''
+    school.name = rawName || fallback || baseSchoolName || 'School'
+    merged.school = school
+  }
+
   return merged
 }
 
@@ -134,10 +147,18 @@ export function themeProblems(t: BrandConfig['theme']): string[] {
 }
 
 // ---------- admission numbers ----------
-export function formatAdmissionNumber(c: BrandConfig['admissionConfig'], sequence: number, year = new Date().getFullYear()): string {
+export function formatAdmissionNumber(
+  c: BrandConfig['admissionConfig'],
+  sequence: number,
+  year = new Date().getFullYear(),
+  branchCode?: string,
+): string {
   return c.format
-    .replaceAll('{PREFIX}', c.prefix).replaceAll('{SEPARATOR}', c.separator)
-    .replaceAll('{YEAR}', String(year)).replaceAll('{SEQ}', String(sequence).padStart(c.paddingLength, '0'))
+    .replaceAll('{PREFIX}', c.prefix)
+    .replaceAll('{SEPARATOR}', c.separator)
+    .replaceAll('{YEAR}', String(year))
+    .replaceAll('{BRANCH}', branchCode ?? '')
+    .replaceAll('{SEQ}', String(sequence).padStart(c.paddingLength, '0'))
 }
 
 // ---------- applying the theme ----------

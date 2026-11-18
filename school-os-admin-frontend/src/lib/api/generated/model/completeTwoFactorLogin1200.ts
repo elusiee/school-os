@@ -5,10 +5,5 @@
  * Derived OpenAPI contract for platform administration endpoints (/api/v1/admin/**).
  * OpenAPI spec version: 1.0.0
  */
-import type { AuthenticatedUser } from './authenticatedUser';
 
-export interface AdminLoginResponse {
-  accessToken?: string;
-  refreshToken?: string;
-  user?: AuthenticatedUser;
-}
+export type CompleteTwoFactorLogin1200 = { [key: string]: unknown };

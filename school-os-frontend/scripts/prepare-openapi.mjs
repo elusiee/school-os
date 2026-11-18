@@ -549,6 +549,92 @@ const PENDING = [
       return true
     },
   },
+  {
+    name: 'Two-factor authentication: login challenge, second step and self-service endpoints',
+    apply(schemas, paths) {
+      // Login returns either the token pair or a challenge. Both sets of fields are optional in the contract;
+      // the client narrows on `requiresTwoFactor`, which the backend sets to true only for the challenge.
+      const loginResponse = schemas.LoginResponse
+      if (loginResponse?.properties && !loginResponse.properties.requiresTwoFactor) {
+        Object.assign(loginResponse.properties, {
+          requiresTwoFactor: { type: 'boolean' },
+          challengeToken: { type: 'string' },
+          expiresIn: { type: 'integer', format: 'int64' },
+        })
+      }
+      // Already exported by a later backend build.
+      if (paths['/auth/2fa/status']?.get) return false
+
+      const str = { type: 'string' }
+      const int = { type: 'integer', format: 'int32' }
+      const long = { type: 'integer', format: 'int64' }
+      const bool = { type: 'boolean' }
+      const list = (items) => ({ type: 'array', items })
+      const object = (properties, required) => ({ type: 'object', properties, ...(required ? { required } : {}) })
+      const ok = (schema) => ({ description: 'OK', content: { 'application/json': { schema } } })
+      const jsonBody = (schema) => ({ required: true, content: { 'application/json': { schema } } })
+
+      schemas.TwoFactorLoginRequest = object({ challengeToken: str, code: str }, ['challengeToken', 'code'])
+      schemas.TwoFactorCodeRequest = object({ code: str }, ['code'])
+      schemas.TwoFactorDisableRequest = object({ password: str, code: str }, ['password', 'code'])
+      schemas.TwoFactorStatusResponse = object({
+        enabled: bool,
+        pendingEnrollment: bool,
+        enabledAt: { type: 'string', format: 'date-time' },
+        recoveryCodesRemaining: int,
+        enrollmentRequired: bool,
+      })
+      schemas.TwoFactorSetupResponse = object({ secret: str, otpauthUri: str, issuer: str, account: str, expiresIn: long })
+      schemas.TwoFactorRecoveryCodesResponse = object({ recoveryCodes: list(str) })
+
+      const T = 'two-factor-auth-controller'
+      paths['/auth/2fa/login'] = {
+        post: {
+          tags: [T], operationId: 'completeTwoFactorLogin',
+          requestBody: jsonBody(ref('TwoFactorLoginRequest')),
+          responses: {
+            200: ok(ref('LoginResponse')),
+            401: { description: 'Wrong or expired code, dead challenge, or too many attempts' },
+            429: { description: 'Too many attempts' },
+          },
+        },
+      }
+      paths['/auth/2fa/status'] = {
+        get: { tags: [T], operationId: 'getTwoFactorStatus', responses: { 200: ok(ref('TwoFactorStatusResponse')) } },
+      }
+      paths['/auth/2fa/setup'] = {
+        post: {
+          tags: [T], operationId: 'setupTwoFactor',
+          responses: { 200: ok(ref('TwoFactorSetupResponse')), 409: { description: 'Two-factor authentication is already enabled' } },
+        },
+      }
+      paths['/auth/2fa/confirm'] = {
+        post: {
+          tags: [T], operationId: 'confirmTwoFactor',
+          requestBody: jsonBody(ref('TwoFactorCodeRequest')),
+          responses: {
+            200: ok(ref('TwoFactorRecoveryCodesResponse')),
+            409: { description: 'Two-factor authentication is already enabled' },
+          },
+        },
+      }
+      paths['/auth/2fa/recovery-codes'] = {
+        post: {
+          tags: [T], operationId: 'regenerateTwoFactorRecoveryCodes',
+          requestBody: jsonBody(ref('TwoFactorCodeRequest')),
+          responses: { 200: ok(ref('TwoFactorRecoveryCodesResponse')) },
+        },
+      }
+      paths['/auth/2fa/disable'] = {
+        post: {
+          tags: [T], operationId: 'disableTwoFactor',
+          requestBody: jsonBody(ref('TwoFactorDisableRequest')),
+          responses: { 204: { description: 'Two-factor authentication disabled' } },
+        },
+      }
+      return true
+    },
+  },
 ]
 for (const change of PENDING) console.log(`${change.apply(spec.components.schemas, spec.paths) ? 'applied pending contract change' : 'already in contract, skipped'}: ${change.name}`)
 // Springdoc de-duplicates operation names by numbering them (update, update_1, update_2 ...) in code order, so adding one

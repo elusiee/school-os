@@ -1,11 +1,14 @@
 package com.empuci.school_mgt_system.modules.admin.controller;
 
+import com.empuci.school_mgt_system.common.twofactor.TwoFactorWebUtils;
+import com.empuci.school_mgt_system.common.twofactor.dto.TwoFactorLoginRequest;
 import com.empuci.school_mgt_system.modules.admin.dto.request.*;
 import com.empuci.school_mgt_system.modules.admin.dto.response.AdminLoginResponse;
 import com.empuci.school_mgt_system.modules.admin.dto.response.PlatformRefreshTokenResponse;
 import com.empuci.school_mgt_system.modules.admin.security.AdminAuthenticatedUser;
 import com.empuci.school_mgt_system.modules.admin.service.AdminAuthService;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -22,11 +25,23 @@ public class AdminAuthController {
     private final AdminAuthService adminAuthService;
 
     @PostMapping("/login")
-    public ResponseEntity<AdminLoginResponse> login(
+    public ResponseEntity<?> login(
             @Valid @RequestBody AdminLoginRequest request,
             @RequestHeader(value = "User-Agent", required = false) String userAgent
     ) {
         return ResponseEntity.ok(adminAuthService.authenticate(request, userAgent));
+    }
+
+    @PostMapping("/2fa/login")
+    public ResponseEntity<?> completeTwoFactorLogin(
+            @Valid @RequestBody TwoFactorLoginRequest request,
+            HttpServletRequest httpServletRequest,
+            @RequestHeader(value = "User-Agent", required = false) String userAgent
+    ) {
+        return ResponseEntity.ok(adminAuthService.completeTwoFactorLogin(
+                request,
+                userAgent,
+                TwoFactorWebUtils.clientIp(httpServletRequest)));
     }
 
     @PostMapping("/refresh-token")

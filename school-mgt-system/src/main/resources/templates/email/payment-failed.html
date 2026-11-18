@@ -162,7 +162,7 @@
 
             <!-- 🎯 CORE CALL TO ACTION GATEWAY PORTAL LINKS -->
             <div class="cta-container">
-                <a th:href="${portalCheckoutUrl != null ? portalCheckoutUrl : 'https://schoolsaas.com'}" class="btn-action">
+                <a th:href="${portalCheckoutUrl != null ? portalCheckoutUrl : (portalDashboardUrl != null ? portalDashboardUrl : '#')}" class="btn-action">
                     Retry Outstanding Payment
                 </a>
             </div>

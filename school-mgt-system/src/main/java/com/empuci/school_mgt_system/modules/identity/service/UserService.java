@@ -5,6 +5,7 @@ import com.empuci.school_mgt_system.common.notification.InternalNotificationRepo
 import com.empuci.school_mgt_system.common.notification.NotificationService;
 import com.empuci.school_mgt_system.common.notification.dto.EmailContext;
 import com.empuci.school_mgt_system.common.notification.model.NotificationModel;
+import com.empuci.school_mgt_system.common.portal.PortalUrlBuilder;
 import com.empuci.school_mgt_system.common.service.AuthorizationService;
 import com.empuci.school_mgt_system.modules.identity.dto.request.RoleAssignRequest;
 import com.empuci.school_mgt_system.modules.identity.dto.request.ResourceScopeRequest;
@@ -88,10 +89,7 @@ public class UserService {
     private final NotificationService notificationService;
     private final InternalNotificationRepository internalNotificationRepository;
     private final AuthorizationService authorizationService;
-
-    @Value("${app.portal.base-url}")
-    private String portalBaseUrl;
-
+    private final PortalUrlBuilder portalUrlBuilder;
 
     // ============================================================
     // CURRENT ORGANIZATION

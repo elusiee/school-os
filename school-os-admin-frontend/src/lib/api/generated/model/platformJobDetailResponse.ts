@@ -5,6 +5,7 @@
  * Derived OpenAPI contract for platform administration endpoints (/api/v1/admin/**).
  * OpenAPI spec version: 1.0.0
  */
+import type { PlatformJobDetailResponsePayload } from './platformJobDetailResponsePayload';
 
 export interface PlatformJobDetailResponse {
   id?: string;
@@ -13,7 +14,7 @@ export interface PlatformJobDetailResponse {
   organizationId?: string;
   attempts?: number;
   maxAttempts?: number;
-  payload?: string;
+  payload?: PlatformJobDetailResponsePayload;
   errorMessage?: string;
   startedAt?: string;
   completedAt?: string;

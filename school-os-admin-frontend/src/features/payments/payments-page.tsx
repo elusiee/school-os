@@ -32,11 +32,10 @@ import { Modal, ConfirmDialog } from '@/components/ui/dialog'
 import { PageHeader, EmptyState, ErrorState } from '@/components/ui/states'
 import { useToasts } from '@/stores/toast'
 import { queryClient } from '@/lib/api/query-client'
-
-const currFmt = (amount?: number, currency = 'USD') =>
-  new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(amount ?? 0)
+import { useCurrency } from '@/stores/currency'
 
 export function PaymentsPage() {
+  const formatCurrency = useCurrency((s) => s.format)
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<string>('ALL')
   const [selectedOrgId, setSelectedOrgId] = useState<string>('ALL')
@@ -143,7 +142,7 @@ export function PaymentsPage() {
       header: 'Amount',
       cell: (row) => (
         <span className="font-semibold tabular-nums text-ink">
-          {currFmt(row.amount, row.currency)}
+          {formatCurrency(row.amount, row.currency)}
         </span>
       ),
     },
@@ -237,11 +236,11 @@ export function PaymentsPage() {
         <Card className="p-4">
           <p className="text-xs font-medium uppercase tracking-wider text-ink-3">Total Lifetime Revenue</p>
           <p className="mt-1 text-2xl font-semibold tabular-nums text-ink">
-            {currFmt(stats?.totalRevenueLifetime)}
+            {formatCurrency(stats?.totalRevenueLifetime)}
           </p>
           <p className="mt-1 text-xs text-ok flex items-center gap-1">
             <TrendingUp className="h-3.5 w-3.5" />
-            {currFmt(stats?.revenueThisMonth)} this month
+            {formatCurrency(stats?.revenueThisMonth)} this month
           </p>
         </Card>
 
@@ -392,7 +391,7 @@ export function PaymentsPage() {
             <div className="rounded-lg border border-line bg-surface-2 p-3">
               <span className="text-xs text-ink-3">Amount & Currency</span>
               <p className="font-semibold text-ink text-lg">
-                {currFmt(detailQuery.data?.amount, detailQuery.data?.currency)}
+                {formatCurrency(detailQuery.data?.amount, detailQuery.data?.currency)}
               </p>
             </div>
             <div className="rounded-lg border border-line bg-surface-2 p-3">
@@ -418,7 +417,7 @@ export function PaymentsPage() {
         title="Refund Payment"
         description={
           <>
-            Initiate a full refund of <strong>{currFmt(refundTarget?.amount, refundTarget?.currency)}</strong>?
+            Initiate a full refund of <strong>{formatCurrency(refundTarget?.amount, refundTarget?.currency)}</strong>?
             This will reverse the payment entry in the financial ledger.
           </>
         }

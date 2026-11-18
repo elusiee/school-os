@@ -167,7 +167,7 @@
 
       <!-- 🎯 CORE CALL TO ACTION GATEWAY PORTAL LINKS -->
       <div class="cta-container">
-        <a th:href="${portalAlumniUrl != null ? portalOnboardingUrl : 'https://schoolsaas.com'}" class="btn-action">
+        <a th:href="${portalAlumniUrl != null ? portalAlumniUrl : (portalDashboardUrl != null ? portalDashboardUrl : '#')}" class="btn-action">
           Access Portal Records Archive
         </a>
       </div>

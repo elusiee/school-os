@@ -5435,7 +5435,7 @@
                         "content": {
                             "*/*": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/LoginResponse"
+                                    "type": "object"
                                 }
                             }
                         }
@@ -5462,6 +5462,157 @@
                 "responses": {
                     "200": {
                         "description": "OK"
+                    }
+                }
+            }
+        },
+        "/{schoolSlug}/api/v1/auth/2fa/setup": {
+            "post": {
+                "tags": [
+                    "two-factor-auth-controller"
+                ],
+                "operationId": "setup",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TwoFactorSetupResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/{schoolSlug}/api/v1/auth/2fa/recovery-codes": {
+            "post": {
+                "tags": [
+                    "two-factor-auth-controller"
+                ],
+                "operationId": "regenerateRecoveryCodes",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TwoFactorCodeRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TwoFactorRecoveryCodesResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/{schoolSlug}/api/v1/auth/2fa/login": {
+            "post": {
+                "tags": [
+                    "auth-controller"
+                ],
+                "operationId": "completeTwoFactorLogin",
+                "parameters": [
+                    {
+                        "name": "schoolSlug",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "User-Agent",
+                        "in": "header",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TwoFactorLoginRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/{schoolSlug}/api/v1/auth/2fa/disable": {
+            "post": {
+                "tags": [
+                    "two-factor-auth-controller"
+                ],
+                "operationId": "disable_1",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TwoFactorDisableRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "OK"
+                    }
+                }
+            }
+        },
+        "/{schoolSlug}/api/v1/auth/2fa/confirm": {
+            "post": {
+                "tags": [
+                    "two-factor-auth-controller"
+                ],
+                "operationId": "confirm",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TwoFactorCodeRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TwoFactorRecoveryCodesResponse"
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -7919,7 +8070,7 @@
                         "content": {
                             "*/*": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/AdminLoginResponse"
+                                    "type": "object"
                                 }
                             }
                         }
@@ -7969,6 +8120,149 @@
                 "responses": {
                     "200": {
                         "description": "OK"
+                    }
+                }
+            }
+        },
+        "/api/v1/admin/auth/2fa/setup": {
+            "post": {
+                "tags": [
+                    "admin-two-factor-controller"
+                ],
+                "operationId": "setup_1",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TwoFactorSetupResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/admin/auth/2fa/recovery-codes": {
+            "post": {
+                "tags": [
+                    "admin-two-factor-controller"
+                ],
+                "operationId": "regenerateRecoveryCodes_1",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TwoFactorCodeRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TwoFactorRecoveryCodesResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/admin/auth/2fa/login": {
+            "post": {
+                "tags": [
+                    "admin-auth-controller"
+                ],
+                "operationId": "completeTwoFactorLogin_1",
+                "parameters": [
+                    {
+                        "name": "User-Agent",
+                        "in": "header",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TwoFactorLoginRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/admin/auth/2fa/disable": {
+            "post": {
+                "tags": [
+                    "admin-two-factor-controller"
+                ],
+                "operationId": "disable_2",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TwoFactorDisableRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "OK"
+                    }
+                }
+            }
+        },
+        "/api/v1/admin/auth/2fa/confirm": {
+            "post": {
+                "tags": [
+                    "admin-two-factor-controller"
+                ],
+                "operationId": "confirm_1",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TwoFactorCodeRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TwoFactorRecoveryCodesResponse"
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -11331,6 +11625,26 @@
                 }
             }
         },
+        "/{schoolSlug}/api/v1/auth/2fa/status": {
+            "get": {
+                "tags": [
+                    "two-factor-auth-controller"
+                ],
+                "operationId": "status",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TwoFactorStatusResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/{schoolSlug}/api/v1/audit/logs": {
             "get": {
                 "tags": [
@@ -13081,6 +13395,26 @@
                             "*/*": {
                                 "schema": {
                                     "$ref": "#/components/schemas/AdminAuthenticatedUser"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/admin/auth/2fa/status": {
+            "get": {
+                "tags": [
+                    "admin-two-factor-controller"
+                ],
+                "operationId": "status_1",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TwoFactorStatusResponse"
                                 }
                             }
                         }
@@ -17664,189 +17998,6 @@
                     "password"
                 ]
             },
-            "AuthenticatedUser": {
-                "type": "object",
-                "properties": {
-                    "id": {
-                        "type": "string",
-                        "format": "uuid"
-                    },
-                    "email": {
-                        "type": "string"
-                    },
-                    "firstName": {
-                        "type": "string"
-                    },
-                    "lastName": {
-                        "type": "string"
-                    },
-                    "otherNames": {
-                        "type": "string"
-                    },
-                    "organizationId": {
-                        "type": "string",
-                        "format": "uuid"
-                    },
-                    "assignments": {
-                        "type": "array",
-                        "items": {
-                            "$ref": "#/components/schemas/AuthorizationAssignment"
-                        }
-                    }
-                }
-            },
-            "AuthorizationAssignment": {
-                "type": "object",
-                "properties": {
-                    "assignmentId": {
-                        "type": "string",
-                        "format": "uuid"
-                    },
-                    "role": {
-                        "$ref": "#/components/schemas/RoleInfo"
-                    },
-                    "scope": {
-                        "$ref": "#/components/schemas/ScopeInfo"
-                    },
-                    "permissions": {
-                        "type": "array",
-                        "items": {
-                            "type": "string"
-                        }
-                    }
-                }
-            },
-            "BranchInfo": {
-                "type": "object",
-                "properties": {
-                    "id": {
-                        "type": "string",
-                        "format": "uuid"
-                    },
-                    "name": {
-                        "type": "string"
-                    }
-                }
-            },
-            "ClassInfo": {
-                "type": "object",
-                "properties": {
-                    "id": {
-                        "type": "string",
-                        "format": "uuid"
-                    },
-                    "name": {
-                        "type": "string"
-                    }
-                }
-            },
-            "ClassSectionInfo": {
-                "type": "object",
-                "properties": {
-                    "id": {
-                        "type": "string",
-                        "format": "uuid"
-                    },
-                    "name": {
-                        "type": "string"
-                    }
-                }
-            },
-            "LoginResponse": {
-                "type": "object",
-                "properties": {
-                    "accessToken": {
-                        "type": "string"
-                    },
-                    "refreshToken": {
-                        "type": "string"
-                    },
-                    "user": {
-                        "$ref": "#/components/schemas/AuthenticatedUser"
-                    }
-                }
-            },
-            "OrganizationInfo": {
-                "type": "object",
-                "properties": {
-                    "id": {
-                        "type": "string",
-                        "format": "uuid"
-                    },
-                    "name": {
-                        "type": "string"
-                    }
-                }
-            },
-            "ResourceInfo": {
-                "type": "object",
-                "properties": {
-                    "id": {
-                        "type": "string",
-                        "format": "uuid"
-                    },
-                    "type": {
-                        "type": "string",
-                        "enum": [
-                            "CLASS_SECTION",
-                            "CLASS",
-                            "SUBJECT",
-                            "STUDENT",
-                            "RESULT",
-                            "ASSESSMENT_CONFIG"
-                        ]
-                    },
-                    "resourceId": {
-                        "type": "string",
-                        "format": "uuid"
-                    }
-                }
-            },
-            "ScopeInfo": {
-                "type": "object",
-                "properties": {
-                    "type": {
-                        "type": "string",
-                        "enum": [
-                            "ORGANIZATION",
-                            "BRANCH"
-                        ]
-                    },
-                    "organization": {
-                        "$ref": "#/components/schemas/OrganizationInfo"
-                    },
-                    "branch": {
-                        "$ref": "#/components/schemas/BranchInfo"
-                    },
-                    "classInfo": {
-                        "$ref": "#/components/schemas/ClassInfo"
-                    },
-                    "classSection": {
-                        "$ref": "#/components/schemas/ClassSectionInfo"
-                    },
-                    "subject": {
-                        "$ref": "#/components/schemas/SubjectInfo"
-                    },
-                    "resources": {
-                        "type": "array",
-                        "items": {
-                            "$ref": "#/components/schemas/ResourceInfo"
-                        }
-                    }
-                }
-            },
-            "SubjectInfo": {
-                "type": "object",
-                "properties": {
-                    "id": {
-                        "type": "string",
-                        "format": "uuid"
-                    },
-                    "name": {
-                        "type": "string"
-                    }
-                }
-            },
             "ForgotPasswordRequest": {
                 "type": "object",
                 "properties": {
@@ -17865,6 +18016,89 @@
                 "required": [
                     "email",
                     "recaptchaToken"
+                ]
+            },
+            "TwoFactorSetupResponse": {
+                "type": "object",
+                "properties": {
+                    "secret": {
+                        "type": "string"
+                    },
+                    "otpauthUri": {
+                        "type": "string"
+                    },
+                    "issuer": {
+                        "type": "string"
+                    },
+                    "account": {
+                        "type": "string"
+                    },
+                    "expiresIn": {
+                        "type": "integer",
+                        "format": "int64"
+                    }
+                }
+            },
+            "TwoFactorCodeRequest": {
+                "type": "object",
+                "properties": {
+                    "code": {
+                        "type": "string",
+                        "maxLength": 32,
+                        "minLength": 0
+                    }
+                },
+                "required": [
+                    "code"
+                ]
+            },
+            "TwoFactorRecoveryCodesResponse": {
+                "type": "object",
+                "properties": {
+                    "recoveryCodes": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                }
+            },
+            "TwoFactorLoginRequest": {
+                "type": "object",
+                "properties": {
+                    "challengeToken": {
+                        "type": "string",
+                        "maxLength": 512,
+                        "minLength": 0
+                    },
+                    "code": {
+                        "type": "string",
+                        "maxLength": 32,
+                        "minLength": 0
+                    }
+                },
+                "required": [
+                    "challengeToken",
+                    "code"
+                ]
+            },
+            "TwoFactorDisableRequest": {
+                "type": "object",
+                "properties": {
+                    "password": {
+                        "type": "string",
+                        "maxLength": 200,
+                        "minLength": 0
+                    },
+                    "code": {
+                        "type": "string",
+                        "maxLength": 32,
+                        "minLength": 0
+                    }
+                },
+                "required": [
+                    "code",
+                    "password"
                 ]
             },
             "AttendanceSyncRequest": {
@@ -18966,7 +19200,8 @@
                         "format": "date-time"
                     },
                     "metadata": {
-                        "type": "string"
+                        "type": "object",
+                        "additionalProperties": {}
                     },
                     "createdAt": {
                         "type": "string",
@@ -19183,7 +19418,8 @@
                         "format": "int32"
                     },
                     "payload": {
-                        "type": "string"
+                        "type": "object",
+                        "additionalProperties": {}
                     },
                     "errorMessage": {
                         "type": "string"
@@ -19398,20 +19634,6 @@
                     "email",
                     "password"
                 ]
-            },
-            "AdminLoginResponse": {
-                "type": "object",
-                "properties": {
-                    "accessToken": {
-                        "type": "string"
-                    },
-                    "refreshToken": {
-                        "type": "string"
-                    },
-                    "user": {
-                        "$ref": "#/components/schemas/AuthenticatedUser"
-                    }
-                }
             },
             "PlatformForgotPasswordRequest": {
                 "type": "object",
@@ -19744,17 +19966,18 @@
                         "type": "integer",
                         "format": "int32"
                     },
-                    "currentSequenceCounter": {
-                        "type": "integer",
-                        "format": "int32"
+                    "counterScope": {
+                        "type": "string",
+                        "enum": [
+                            "GLOBAL",
+                            "BRANCH"
+                        ]
                     },
+                    "currentSequenceCounter": {},
                     "sequenceReset": {
                         "type": "string"
                     },
-                    "lastSequenceYear": {
-                        "type": "integer",
-                        "format": "int32"
-                    },
+                    "lastSequenceYear": {},
                     "prefix": {
                         "type": "string"
                     },
@@ -22002,6 +22225,27 @@
                     }
                 }
             },
+            "AuthorizationAssignment": {
+                "type": "object",
+                "properties": {
+                    "assignmentId": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "role": {
+                        "$ref": "#/components/schemas/RoleInfo"
+                    },
+                    "scope": {
+                        "$ref": "#/components/schemas/ScopeInfo"
+                    },
+                    "permissions": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                }
+            },
             "AuthorizationResponse": {
                 "type": "object",
                 "properties": {
@@ -22018,6 +22262,145 @@
                         "items": {
                             "$ref": "#/components/schemas/AuthorizationAssignment"
                         }
+                    }
+                }
+            },
+            "BranchInfo": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "name": {
+                        "type": "string"
+                    }
+                }
+            },
+            "ClassInfo": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "name": {
+                        "type": "string"
+                    }
+                }
+            },
+            "ClassSectionInfo": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "name": {
+                        "type": "string"
+                    }
+                }
+            },
+            "OrganizationInfo": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "name": {
+                        "type": "string"
+                    }
+                }
+            },
+            "ResourceInfo": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "type": {
+                        "type": "string",
+                        "enum": [
+                            "CLASS_SECTION",
+                            "CLASS",
+                            "SUBJECT",
+                            "STUDENT",
+                            "RESULT",
+                            "ASSESSMENT_CONFIG"
+                        ]
+                    },
+                    "resourceId": {
+                        "type": "string",
+                        "format": "uuid"
+                    }
+                }
+            },
+            "ScopeInfo": {
+                "type": "object",
+                "properties": {
+                    "type": {
+                        "type": "string",
+                        "enum": [
+                            "ORGANIZATION",
+                            "BRANCH"
+                        ]
+                    },
+                    "organization": {
+                        "$ref": "#/components/schemas/OrganizationInfo"
+                    },
+                    "branch": {
+                        "$ref": "#/components/schemas/BranchInfo"
+                    },
+                    "classInfo": {
+                        "$ref": "#/components/schemas/ClassInfo"
+                    },
+                    "classSection": {
+                        "$ref": "#/components/schemas/ClassSectionInfo"
+                    },
+                    "subject": {
+                        "$ref": "#/components/schemas/SubjectInfo"
+                    },
+                    "resources": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ResourceInfo"
+                        }
+                    }
+                }
+            },
+            "SubjectInfo": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "name": {
+                        "type": "string"
+                    }
+                }
+            },
+            "TwoFactorStatusResponse": {
+                "type": "object",
+                "properties": {
+                    "enabled": {
+                        "type": "boolean"
+                    },
+                    "pendingEnrollment": {
+                        "type": "boolean"
+                    },
+                    "enabledAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "recoveryCodesRemaining": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "enrollmentRequired": {
+                        "type": "boolean"
                     }
                 }
             },
@@ -22724,7 +23107,8 @@
                         "type": "boolean"
                     },
                     "metadata": {
-                        "type": "string"
+                        "type": "object",
+                        "additionalProperties": {}
                     },
                     "createdAt": {
                         "type": "string",

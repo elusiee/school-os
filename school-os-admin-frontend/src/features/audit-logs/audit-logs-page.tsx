@@ -229,7 +229,9 @@ export function AuditLogsPage() {
                 Event Metadata / Delta Payload
               </span>
               <pre className="mt-1 max-h-48 overflow-auto rounded-lg border border-line bg-surface-2 p-3 text-xs font-mono text-ink">
-                {selectedLog.metadata}
+                {typeof selectedLog.metadata === 'string'
+                  ? selectedLog.metadata
+                  : JSON.stringify(selectedLog.metadata, null, 2)}
               </pre>
             </div>
           )}

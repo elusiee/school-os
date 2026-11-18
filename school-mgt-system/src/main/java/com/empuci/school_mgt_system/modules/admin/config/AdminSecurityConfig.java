@@ -63,6 +63,7 @@ public class AdminSecurityConfig {
         final String adminAll             = adminBase + "/**";
 
         final String adminLogin           = adminBase + "/auth/login";
+        final String adminTwoFactorLogin  = adminBase + "/auth/2fa/login";
         final String adminRefresh         = adminBase + "/auth/refresh-token";
         final String adminForgotPassword  = adminBase + "/auth/forgot-password";
         final String adminResetPassword   = adminBase + "/auth/reset-password";
@@ -86,6 +87,7 @@ public class AdminSecurityConfig {
                         // 2. Public auth surface (login, token refresh, forgot/reset password)
                         .requestMatchers(
                                 adminLogin,
+                                adminTwoFactorLogin,
                                 adminRefresh,
                                 adminForgotPassword,
                                 adminResetPassword,

@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, Info } from 'lucide-react'
 import { useBrand } from './brand-context'
+import { useBranches } from '@/app/workspace'
 import { applyBrandTheme, buildBrandPayload, DATE_FORMATS, FONTS, formatAdmissionNumber, parseBrand, readableOn, themeProblems, type BrandConfig } from './brand'
 import { CURRENCIES, TIMEZONES, validateBrand, type BrandErrors } from './validate'
 import { usePermissions } from '@/lib/permissions/use-permissions'
@@ -133,7 +134,14 @@ function Preview({ draft }: { draft: BrandConfig }) {
 
 function BrandingEditor({ tab, canEdit }: { tab: Exclude<Tab, 'details'>; canEdit: boolean }) {
   const { brand, rawBranding, organization } = useBrand()
-  const [draft, setDraft] = useState<BrandConfig>(() => structuredClone(brand))
+  const { active, branches } = useBranches()
+  const [draft, setDraft] = useState<BrandConfig>(() => {
+    const b = structuredClone(brand)
+    if (!b.school.name.trim() && organization?.name?.trim()) {
+      b.school.name = organization.name.trim()
+    }
+    return b
+  })
   const [errors, setErrors] = useState<BrandErrors>({})
   const qc = useQueryClient()
   const toast = useToasts((s) => s.push)
@@ -161,8 +169,17 @@ function BrandingEditor({ tab, canEdit }: { tab: Exclude<Tab, 'details'>; canEdi
     setErrors(found)
     if (Object.keys(found).length || problems.length) { toast(problems[0] ?? 'Fix the highlighted fields first.', 'danger'); return }
     try {
+      const schoolName = draft.school.name.trim() || organization?.name?.trim() || 'School'
       // The backend asks for the school name on every update of the school record, so it always goes along.
-      await save.mutateAsync({ data: { name: organization?.name ?? '', brandingConfig: buildBrandPayload(rawBranding, draft) as OrganizationUpdateRequest['brandingConfig'] } })
+      await save.mutateAsync({
+        data: {
+          name: organization?.name?.trim() || schoolName,
+          brandingConfig: buildBrandPayload(rawBranding, {
+            ...draft,
+            school: { ...draft.school, name: schoolName },
+          }, schoolName) as OrganizationUpdateRequest['brandingConfig'],
+        },
+      })
       await qc.invalidateQueries({ queryKey: getGetMyOrganizationQueryKey() })
       toast('Settings saved.', 'ok')
     } catch (e) { toast(normalizeError(e).message, 'danger') }
@@ -261,7 +278,7 @@ function BrandingEditor({ tab, canEdit }: { tab: Exclude<Tab, 'details'>; canEdi
                   {(a) => (<>
                     <Input {...a} className="font-mono" value={adm.format} onChange={(e) => patch((d) => { d.admissionConfig.format = e.target.value })} />
                     <div className="mt-2 flex flex-wrap gap-1.5">
-                      {['{PREFIX}', '{SEPARATOR}', '{YEAR}', '{SEQ}'].map((tok) => <button key={tok} type="button" onClick={() => patch((d) => { d.admissionConfig.format += tok })} className="rounded-md border border-line bg-surface-2 px-2 py-1 font-mono text-xs hover:border-brand">{tok}</button>)}
+                      {['{PREFIX}', '{SEPARATOR}', '{YEAR}', '{BRANCH}', '{SEQ}'].map((tok) => <button key={tok} type="button" onClick={() => patch((d) => { d.admissionConfig.format += tok })} className="rounded-md border border-line bg-surface-2 px-2 py-1 font-mono text-xs hover:border-brand">{tok}</button>)}
                     </div>
                   </>)}
                 </Field>
@@ -271,8 +288,44 @@ function BrandingEditor({ tab, canEdit }: { tab: Exclude<Tab, 'details'>; canEdi
                   <Field id="padding" label="Number length" error={errors.paddingLength}>{(a) => <Input {...a} type="number" min={1} max={10} step={1} value={adm.paddingLength} onChange={(e) => patch((d) => { d.admissionConfig.paddingLength = Number(e.target.value) })} />}</Field>
                 </div>
                 <div className="space-y-1.5"><p className="text-sm font-medium text-ink">Start numbering again</p><Segmented label="Sequence reset" value={adm.sequenceReset} onChange={(v) => patch((d) => { d.admissionConfig.sequenceReset = v })} options={[{ value: 'YEARLY', label: 'Every year' }, { value: 'NEVER', label: 'Never' }]} /></div>
-                <Field id="counter" label="Current number" hint="Managed by the system. It keeps counting as students are admitted, and can't be changed here.">{(a) => <Input {...a} readOnly disabled value={adm.currentSequenceCounter} />}</Field>
-                <div className="rounded-lg bg-surface-2 p-3 text-sm" aria-live="polite"><p className="mb-1 text-xs font-semibold uppercase tracking-wide text-ink-3">Next admission number</p><p className="font-mono text-base text-ink">{formatAdmissionNumber(adm, adm.currentSequenceCounter)}</p></div>
+                <div className="space-y-1.5"><p className="text-sm font-medium text-ink">Counter scope</p><Segmented label="Counter scope" value={adm.counterScope} onChange={(v) => patch((d) => { d.admissionConfig.counterScope = v })} options={[{ value: 'GLOBAL', label: 'Global' }, { value: 'BRANCH', label: 'Per Branch' }]} /></div>
+                <div className="space-y-1.5"><p className="text-sm font-medium text-ink">Current number</p>
+                  {adm.counterScope === 'GLOBAL' ? (
+                    <Field id="counter" label="Current number" hint="Managed by the system. It keeps counting as students are admitted, and can't be changed here.">{(a) => <Input {...a} readOnly disabled value={adm.currentSequenceCounter} />}</Field>
+                  ) : (
+                    <Field id="counter" label="Current number" hint="Managed per branch by the system. Each campus has its own independent sequence.">{(a) => <Input {...a} readOnly disabled value="Per branch" />}</Field>
+                  )}
+                </div>
+                <div className="rounded-lg bg-surface-2 p-3 text-sm" aria-live="polite">
+                  <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-ink-3">Next admission number preview</p>
+                  <p className="font-mono text-base text-ink">{formatAdmissionNumber(adm, adm.currentSequenceCounter, undefined, active?.code || 'CAMPUS')}</p>
+                  {adm.format.includes('{BRANCH}') && (
+                    <p className="mt-1 text-xs text-ink-3">
+                      Preview reflects branch code <span className="font-mono font-medium text-ink">{active?.code || 'CAMPUS'}</span> for {active?.name ?? 'active campus'}.
+                    </p>
+                  )}
+                  {adm.counterScope === 'BRANCH' && adm.format.includes('{BRANCH}') && (
+                    <p className="mt-1 text-xs text-ink-3">
+                      Current sequence for <span className="font-mono font-medium text-ink">{active?.code || 'CAMPUS'}</span>: {adm.currentSequenceCounter}
+                    </p>
+                  )}
+                </div>
+                {adm.format.includes('{BRANCH}') && (
+                  <div className="rounded-lg border border-line bg-surface-2 p-3 text-sm text-ink-2 space-y-1">
+                    <p className="font-medium text-ink flex items-center gap-1.5">
+                      <Info className="h-4 w-4 text-brand shrink-0" aria-hidden />
+                      Branch formatting enabled
+                    </p>
+                    <p className="text-xs">
+                      When using <code className="font-mono font-bold text-ink">{'{BRANCH}'}</code>, each campus must have its unique code configured under Campuses.
+                    </p>
+                    {branches.some((b) => !b.code?.trim()) && (
+                      <p className="text-xs text-danger font-medium">
+                        Campuses without a code: {branches.filter((b) => !b.code?.trim()).map((b) => b.name).join(', ')}. Set them in Campuses before admitting students.
+                      </p>
+                    )}
+                  </div>
+                )}
               </Section>
             )}
           </>

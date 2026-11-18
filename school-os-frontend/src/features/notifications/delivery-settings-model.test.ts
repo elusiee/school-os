@@ -12,6 +12,11 @@ describe('delivery settings', () => {
     expect(buildChanges(existing, { host: 'mail.x.com', port: '587' }, [])).toEqual({ configurations: { port: '587' } })
     expect(buildChanges(existing, { password: '********' }, [])).toEqual({ configurations: {} })
   })
+  it('sends new settings configured from scratch', () => {
+    expect(buildChanges({}, { SMTP_HOST: 'smtp.gmail.com', SMTP_PORT: '587' }, [])).toEqual({
+      configurations: { SMTP_HOST: 'smtp.gmail.com', SMTP_PORT: '587' },
+    })
+  })
   it('adds new settings, trimming the name and skipping empty rows', () => {
     const existing = { host: 'mail.x.com' }
     expect(buildChanges(existing, {}, [{ id: 1, key: ' from ', value: 'a@b.c' }, { id: 2, key: '', value: '' }])).toEqual({ configurations: { from: 'a@b.c' } })

@@ -106,6 +106,12 @@ export const NAV: NavGroup[] = [
       { label: 'Support', path: '/support', icon: LifeBuoy, rule: any('SUPPORT_TICKET_CREATE', 'SUPPORT_TICKET_VIEW_OWN', 'SUPPORT_TICKET_VIEW') },
     ],
   },
+  {
+    label: 'Account',
+    items: [
+      { label: 'Security', path: '/account/security', icon: ShieldCheck, purpose: 'Two-factor authentication and recovery codes.' },
+    ],
+  },
 ]
 
 export const ALL_ITEMS = NAV.flatMap((g) => g.items.map((i) => ({ ...i, group: g.label })))

@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { useSearch } from '@tanstack/react-router'
 import {
   Settings,
   Shield,
@@ -14,7 +15,10 @@ import {
   Edit2,
   Save,
   Key,
+  Coins,
 } from 'lucide-react'
+import { TwoFactorSection } from './two-factor-section'
+import { useCurrency, SUPPORTED_CURRENCIES } from '@/stores/currency'
 import {
   useGetAllSettings,
   useSaveOrUpdateSetting,
@@ -42,10 +46,21 @@ import { useToasts } from '@/stores/toast'
 import { queryClient } from '@/lib/api/query-client'
 
 export function SettingsPage() {
-  const [activeTab, setActiveTab] = useState<'settings' | 'recaptcha' | 'diagnostics'>('settings')
+  const searchParams = useSearch({ strict: false }) as { tab?: string }
+  const initialTab =
+    searchParams.tab === 'security' ||
+    searchParams.tab === 'preferences' ||
+    searchParams.tab === 'recaptcha' ||
+    searchParams.tab === 'diagnostics'
+      ? searchParams.tab
+      : 'settings'
+
+  const [activeTab, setActiveTab] = useState<'settings' | 'security' | 'preferences' | 'recaptcha' | 'diagnostics'>(initialTab)
   const [search, setSearch] = useState('')
   const [settingModalOpen, setSettingModalOpen] = useState(false)
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
+
+  const { currency, setCurrency, format: formatCurrency } = useCurrency()
 
   const { push: toast } = useToasts()
 
@@ -212,6 +227,8 @@ export function SettingsPage() {
       <div className="flex border-b border-line">
         {[
           { id: 'settings', label: 'Platform Properties', icon: Settings },
+          { id: 'security', label: 'Security & 2FA', icon: Lock },
+          { id: 'preferences', label: 'Currency & Display', icon: Coins },
           { id: 'recaptcha', label: 'Bot & reCAPTCHA v3', icon: Shield },
           { id: 'diagnostics', label: 'System Diagnostics & Telemetry', icon: Server },
         ].map((tab) => {
@@ -270,7 +287,65 @@ export function SettingsPage() {
         </div>
       )}
 
-      {/* Tab 2: reCAPTCHA */}
+      {/* Tab 2: Security & 2FA */}
+      {activeTab === 'security' && <TwoFactorSection />}
+
+      {/* Tab 3: Currency & Display Preferences */}
+      {activeTab === 'preferences' && (
+        <Card className="max-w-2xl p-6 space-y-6">
+          <div>
+            <div className="flex items-center gap-2">
+              <Coins className="h-5 w-5 text-brand" />
+              <h3 className="text-base font-semibold text-ink">Platform Currency & Localization</h3>
+            </div>
+            <p className="mt-1 text-xs text-ink-2">
+              Select the primary currency symbol and format applied across all platform admin financial metrics, payment ledgers, subscription tiers, and plan pricing.
+            </p>
+          </div>
+
+          <div className="space-y-4 pt-2 border-t border-line">
+            <Field
+              id="pref-currency"
+              label="Default Platform Currency"
+              hint="Changes take effect immediately across all dashboard statistics and modules."
+            >
+              {(a) => (
+                <select
+                  {...a}
+                  value={currency}
+                  onChange={(e) => {
+                    setCurrency(e.target.value)
+                    toast(`Platform display currency switched to ${e.target.value}.`, 'ok')
+                  }}
+                  className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink focus:border-brand focus:outline-none"
+                >
+                  {SUPPORTED_CURRENCIES.map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {c.code} ({c.symbol}) - {c.label}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
+
+            <div className="rounded-xl border border-line bg-surface-2 p-4 text-xs space-y-3">
+              <span className="font-semibold text-ink uppercase tracking-wider text-[11px]">Live Currency Preview:</span>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 text-sm">
+                <div className="rounded-lg bg-surface p-3 border border-line">
+                  <span className="text-[11px] text-ink-3 block font-medium">Month-to-Date Revenue</span>
+                  <span className="font-semibold text-ink text-base">{formatCurrency(2450000)}</span>
+                </div>
+                <div className="rounded-lg bg-surface p-3 border border-line">
+                  <span className="text-[11px] text-ink-3 block font-medium">Standard License Plan</span>
+                  <span className="font-semibold text-ink text-base">{formatCurrency(75000)} / mo</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </Card>
+      )}
+
+      {/* Tab 4: reCAPTCHA */}
       {activeTab === 'recaptcha' && (
         <Card className="max-w-2xl p-6">
           <form onSubmit={handleRecaptchaSubmit} className="space-y-5">

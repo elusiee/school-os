@@ -8,7 +8,7 @@ import { ScopedQueryProvider } from './scoped-query'
 import { Splash } from '@/components/layout/splash'
 import { ErrorState } from '@/components/ui/states'
 
-export interface BranchOption { id: string; name: string; isDefault: boolean }
+export interface BranchOption { id: string; name: string; isDefault: boolean; code?: string }
 interface WorkspaceCtx {
   branches: BranchOption[]
   active: BranchOption | null
@@ -39,7 +39,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     const seen = new Map<string, BranchOption>()
     for (const a of assignments) {
       const b = a.scope?.branch
-      if (a.scope?.type === 'BRANCH' && b?.id && !seen.has(b.id)) seen.set(b.id, { id: b.id, name: b.name ?? 'Branch', isDefault: false })
+      if (a.scope?.type === 'BRANCH' && b?.id && !seen.has(b.id)) seen.set(b.id, { id: b.id, name: b.name ?? 'Branch', isDefault: false, code: (b as { code?: string })?.code })
     }
     return [...seen.values()]
   }, [assignments])
@@ -47,7 +47,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const campuses = useGetCampuses({ query: { retry: false } }, bootstrapClient)
 
   const branches = useMemo<BranchOption[]>(() => {
-    const fromApi = (campuses.data ?? []).filter((b) => b.id).map((b) => ({ id: b.id!, name: b.name ?? 'Branch', isDefault: !!b.isDefault }))
+    const fromApi = (campuses.data ?? []).filter((b) => b.id).map((b) => ({ id: b.id!, name: b.name ?? 'Branch', isDefault: !!b.isDefault, code: b.code ?? undefined }))
     if (orgWide) return fromApi.length ? fromApi : assigned
     const allowed = new Set(assigned.map((b) => b.id))
     const restricted = fromApi.filter((b) => allowed.has(b.id))

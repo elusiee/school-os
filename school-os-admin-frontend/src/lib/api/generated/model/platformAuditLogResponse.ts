@@ -5,6 +5,7 @@
  * Derived OpenAPI contract for platform administration endpoints (/api/v1/admin/**).
  * OpenAPI spec version: 1.0.0
  */
+import type { PlatformAuditLogResponseMetadata } from './platformAuditLogResponseMetadata';
 
 export interface PlatformAuditLogResponse {
   id?: string;
@@ -19,6 +20,6 @@ export interface PlatformAuditLogResponse {
   ipAddress?: string;
   userAgent?: string;
   success?: boolean;
-  metadata?: string;
+  metadata?: PlatformAuditLogResponseMetadata;
   createdAt?: string;
 }

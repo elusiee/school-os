@@ -4,6 +4,7 @@ import com.empuci.school_mgt_system.modules.student.dto.request.AdmissionConfig;
 import org.springframework.stereotype.Component;
 
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Matcher;
@@ -52,9 +53,11 @@ public class AdmissionNumberFormat {
                     "The admission sequence padding length is " + padding
                             + ", but the maximum is " + MAX_LENGTH + ".");
         }
+        // Use the new helper method that handles both GLOBAL and BRANCH scope
+        int counter = config.getCounter(branchCode);
         String paddedSequence = String.format(
                 "%0" + padding + "d",
-                config.getCurrentSequenceCounter());
+                counter);
         String branch = branchCode == null ? "" : branchCode;
         return renderWithValues(effectiveFormat(config), config, String.valueOf(year), paddedSequence, branch);
     }
@@ -71,7 +74,20 @@ public class AdmissionNumberFormat {
                     "The admission sequence padding length is " + padding
                             + ", but the maximum is " + MAX_LENGTH + ".");
         }
-        int counterDigits = String.valueOf(Math.max(1, config.getCurrentSequenceCounter())).length();
+        // For worst case, we need to consider the counter scope
+        int counter;
+        if (config.getCounterScope() == AdmissionConfig.CounterScope.BRANCH
+                && config.getCurrentSequenceCounter() instanceof Map) {
+            @SuppressWarnings("unchecked")
+            Map<String, Integer> map = (Map<String, Integer>) config.getCurrentSequenceCounter();
+            // Find the max counter across all branches for worst case
+            counter = map.values().stream().max(Integer::compareTo).orElse(1);
+        } else {
+            counter = config.getCurrentSequenceCounter() instanceof Integer
+                    ? (Integer) config.getCurrentSequenceCounter()
+                    : 1;
+        }
+        int counterDigits = String.valueOf(Math.max(1, counter)).length();
         String sequence = "9".repeat(Math.max(padding, counterDigits));
         String branch = usesBranch(config) ? "X".repeat(BRANCH_CODE_MAX_LENGTH) : "";
         return renderWithValues(effectiveFormat(config), config, "9999", sequence, branch);
@@ -114,6 +130,7 @@ public class AdmissionNumberFormat {
         if (!format.contains("{SEQ}")) {
             throw new IllegalArgumentException("The admission number format must include {SEQ}.");
         }
+        // Note: No validation tying format to counter scope. {BRANCH} is just formatting.
     }
 
     public void validateMaximumLength(AdmissionConfig config) {

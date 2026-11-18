@@ -5,6 +5,7 @@ import com.empuci.school_mgt_system.common.notification.InternalNotificationRepo
 import com.empuci.school_mgt_system.common.notification.NotificationService;
 import com.empuci.school_mgt_system.common.notification.dto.EmailContext;
 import com.empuci.school_mgt_system.common.notification.model.NotificationModel;
+import com.empuci.school_mgt_system.common.portal.PortalUrlBuilder;
 import com.empuci.school_mgt_system.modules.organization.repository.OrganizationRepository;
 import com.empuci.school_mgt_system.modules.student.repository.StudentProfileRepository;
 import com.empuci.school_mgt_system.modules.student.repository.ParentStudentMappingRepository;
@@ -31,9 +32,7 @@ public class AttendanceSyncAlerts {
     private final OrganizationRepository organizations;
     private final InternalNotificationRepository notifications;
     private final NotificationService email;
-
-    @Value("${app.portal.base-url}")
-    private String portalBaseUrl;
+    private final PortalUrlBuilder portalUrlBuilder;
 
     public void absent(UUID orgId, UUID studentId, LocalDate date) {
         var student = students.findById(studentId).orElseThrow();
@@ -55,7 +54,7 @@ public class AttendanceSyncAlerts {
         params.put("studentName", name);
         params.put("admissionNumber", student.getAdmissionNumber());
         params.put("attendanceDate", date.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")));
-        params.put("portalAttendanceUrl", portalBaseUrl + "/attendance");
+        params.put("portalAttendanceUrl", portalUrlBuilder.getAttendanceUrl(org.getSlug()));
         params.put("schoolName", org.getName());
         params.put("schoolAddress", org.getAddress());
         if (recipient != null && !recipient.isBlank()) {

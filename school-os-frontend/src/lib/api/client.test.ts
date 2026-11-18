@@ -44,6 +44,12 @@ describe('request headers', () => {
     expect(header(calls[0], 'Authorization')).toBeUndefined()
     expect(header(calls[0], 'X-Active-Branch')).toBeUndefined()
   })
+  it('sends no token or branch on the second 2FA login step', async () => {
+    respond(() => ({ status: 200 }))
+    await api.post('/auth/2fa/login', { challengeToken: 'ch', code: '123456' })
+    expect(header(calls[0], 'Authorization')).toBeUndefined()
+    expect(header(calls[0], 'X-Active-Branch')).toBeUndefined()
+  })
   it('adds an idempotency key to writes only', async () => {
     respond(() => ({ status: 200 }))
     await api.post('/students', {})
@@ -119,6 +125,17 @@ describe('401 refresh', () => {
     expect(post).toHaveBeenCalledTimes(1)
     expect(calls).toHaveLength(2)
     expect(sessionHooks.onSessionExpired).toHaveBeenCalled()
+  })
+})
+
+describe('two-factor checks on a signed-in session', () => {
+  it('treats a wrong code as an ordinary error, without refreshing or ending the session', async () => {
+    const post = vi.spyOn(axios, 'post')
+    respond(() => ({ status: 401 }))
+    await expect(api.post('/auth/2fa/disable', { password: 'p', code: '000000' })).rejects.toMatchObject({ kind: 'unauthorized' })
+    expect(post).not.toHaveBeenCalled()
+    expect(calls).toHaveLength(1)
+    expect(sessionHooks.onSessionExpired).not.toHaveBeenCalled()
   })
 })
 

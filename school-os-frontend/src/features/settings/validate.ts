@@ -19,7 +19,23 @@ export function validateBrand(b: BrandConfig): BrandErrors {
   if (!b.localization.currencySymbol.trim() || b.localization.currencySymbol.length > 4) e.currencySymbol = 'Enter a symbol of up to 4 characters.'
   const a = b.admissionConfig
   if (!a.enabled) return e // manual numbering: none of the automatic settings are used
-  if (!a.format.includes('{SEQ}')) e.admissionFormat = 'The format must include {SEQ}, or two students could get the same number.'
+  if (!a.format || !a.format.trim()) {
+    e.admissionFormat = 'The admission number format is required.'
+  } else {
+    const tokens = a.format.match(/\{([^{}]*)\}/g) ?? []
+    const allowed = new Set(['{PREFIX}', '{SEPARATOR}', '{YEAR}', '{BRANCH}', '{SEQ}'])
+    const invalidToken = tokens.find((t) => !allowed.has(t))
+    if (invalidToken) {
+      e.admissionFormat = `Unsupported token ${invalidToken}. Supported tokens are {PREFIX}, {SEPARATOR}, {YEAR}, {BRANCH}, and {SEQ}.`
+    } else {
+      const withoutTokens = a.format.replace(/\{([^{}]*)\}/g, '')
+      if (withoutTokens.includes('{') || withoutTokens.includes('}')) {
+        e.admissionFormat = 'The admission number format contains an unmatched brace.'
+      } else if (!a.format.includes('{SEQ}')) {
+        e.admissionFormat = 'The format must include {SEQ}, or two students could get the same number.'
+      }
+    }
+  }
   if (a.prefix.length > 10) e.prefix = 'Use 10 characters or fewer.'
   if (a.separator.length > 3) e.separator = 'Use up to 3 characters.'
   if (!Number.isInteger(a.paddingLength) || a.paddingLength < 1 || a.paddingLength > 10) e.paddingLength = 'Enter a number from 1 to 10.'

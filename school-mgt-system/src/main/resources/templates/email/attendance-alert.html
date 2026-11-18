@@ -153,7 +153,7 @@
 
             <!-- 🎯 CORE CALL TO ACTION GATEWAY PORTAL LINKS -->
             <div class="cta-container">
-                <a th:href="${portalAttendanceUrl != null ? portalReportCardUrl : 'https://schoolsaas.com'}" class="btn-action">
+                <a th:href="${portalAttendanceUrl != null ? portalAttendanceUrl : (portalDashboardUrl != null ? portalDashboardUrl : '#')}" class="btn-action">
                     View Portal Attendance Logs
                 </a>
             </div>

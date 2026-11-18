@@ -67,7 +67,7 @@ beforeEach(() => {
   automaticNumbering = true
   sessionStorage.clear(); localStorage.clear()
   tokens.clearAccess(); scope.setSlug(null)
-  useAuth.setState({ status: 'idle', tenantSlug: null, user: null, assignments: [], organizationId: null, error: null })
+  useAuth.setState({ status: 'idle', tenantSlug: null, user: null, assignments: [], organizationId: null, error: null, twoFactor: null })
   useWorkspace.setState({ activeBranchId: null })
   bootstrapClient.clear()
   // The router is a singleton shared by every test, so re-apply what entering the school route does.

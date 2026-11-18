@@ -4,7 +4,7 @@ import lombok.Getter;
 
 @Getter
 public enum EmailContext {
-    ACCOUNT_CREATION("account-creation", "Welcome to Your School Portal!"),
+    ACCOUNT_CREATION("account-onboarding", "Welcome to Your School Portal!"),
     FEE_INVOICE_GENERATED("fee-invoice", "New School Fee Invoice Issued"),
     PAYMENT_RECEIPT("payment-receipt", "Official School Fee Payment Receipt"),
     REPORT_CARD_FINALIZED("report-card", "Term Academic Results Published"),

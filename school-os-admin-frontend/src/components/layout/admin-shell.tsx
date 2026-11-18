@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Link, Outlet, useRouterState } from '@tanstack/react-router'
+import { Link, Outlet, useNavigate, useRouterState } from '@tanstack/react-router'
+import { useQuery } from '@tanstack/react-query'
 import {
   LogOut,
   Moon,
@@ -9,13 +10,18 @@ import {
   Monitor,
   KeyRound,
   Shield,
+  ShieldCheck,
+  ShieldAlert,
   Menu as MenuIcon,
   X,
+  Coins,
 } from 'lucide-react'
 import { ADMIN_NAV, type AdminNavItem } from '@/app/navigation'
 import { useAdminPermissions } from '@/lib/permissions/use-admin-permissions'
 import { useAdminAuth } from '@/stores/auth'
 import { useTheme, type ThemeChoice } from '@/stores/theme'
+import { useCurrency, SUPPORTED_CURRENCIES } from '@/stores/currency'
+import { getAdminTwoFactorStatus, twoFactorAdminStatusKey } from '@/lib/api/two-factor'
 import { useChangePassword } from '@/lib/api/generated/endpoints/admin-auth-controller/admin-auth-controller'
 import { Modal } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
@@ -120,7 +126,17 @@ export function AdminShell() {
   const logout = useAdminAuth((s) => s.logout)
   const { theme, setTheme } = useTheme()
   const { push: toast } = useToasts()
+  const navigate = useNavigate()
+  const { currency, setCurrency, symbol } = useCurrency()
   const changePasswordMutation = useChangePassword()
+
+  const twoFactorQuery = useQuery({
+    queryKey: twoFactorAdminStatusKey,
+    queryFn: getAdminTwoFactorStatus,
+    staleTime: 60_000,
+  })
+  const twoFactorStatus = twoFactorQuery.data
+  const showTwoFactorAdvisory = Boolean(twoFactorStatus?.enrollmentRequired && !twoFactorStatus?.enabled)
 
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -240,6 +256,34 @@ export function AdminShell() {
           </div>
 
           <div className="flex items-center gap-2">
+            {/* Currency Selector */}
+            <Menu>
+              <MenuTrigger
+                className="flex h-9 items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 text-xs font-semibold text-ink hover:bg-surface-2 transition-colors"
+                aria-label="Platform display currency selector"
+                title={`Active platform display currency: ${currency}`}
+              >
+                <span className="font-bold text-brand">{symbol}</span>
+                <span>{currency}</span>
+              </MenuTrigger>
+              <MenuContent>
+                <MenuLabel>Display Currency</MenuLabel>
+                <MenuRadioGroup
+                  value={currency}
+                  onValueChange={(v) => {
+                    setCurrency(v)
+                    toast(`Display currency switched to ${v}.`, 'ok')
+                  }}
+                >
+                  {SUPPORTED_CURRENCIES.map((c) => (
+                    <MenuRadioItem key={c.code} value={c.code}>
+                      <span className="font-semibold text-brand mr-1">{c.symbol}</span> {c.code} - {c.label}
+                    </MenuRadioItem>
+                  ))}
+                </MenuRadioGroup>
+              </MenuContent>
+            </Menu>
+
             {/* Theme Selector */}
             <Menu>
               <MenuTrigger
@@ -276,6 +320,10 @@ export function AdminShell() {
                 <MenuLabel>Account</MenuLabel>
                 <div className="px-2.5 py-1 text-xs text-ink-3">{user?.email}</div>
                 <MenuSeparator />
+                <MenuItem onClick={() => navigate({ to: '/settings' as any, search: { tab: 'security' } as any })}>
+                  <ShieldCheck className="h-4 w-4 text-ink-2" />
+                  <span>Security & 2FA</span>
+                </MenuItem>
                 <MenuItem onClick={() => setChangePasswordOpen(true)}>
                   <KeyRound className="h-4 w-4 text-ink-2" />
                   <span>Change Password</span>
@@ -288,6 +336,25 @@ export function AdminShell() {
             </Menu>
           </div>
         </header>
+
+        {/* 2FA Mandatory Policy Advisory Banner */}
+        {showTwoFactorAdvisory && (
+          <div className="flex shrink-0 items-center justify-between gap-3 border-b border-amber-600/30 bg-amber-500/15 px-4 py-2.5 text-xs font-medium text-amber-900 dark:text-amber-200">
+            <div className="flex items-center gap-2">
+              <ShieldAlert className="h-4 w-4 shrink-0 text-amber-700 dark:text-amber-300" />
+              <span>
+                <strong>Action Required:</strong> Two-factor authentication (2FA) is required for platform administrators by policy.
+              </span>
+            </div>
+            <Link
+              to={'/settings' as any}
+              search={{ tab: 'security' } as any}
+              className="shrink-0 rounded bg-amber-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-amber-700 transition-colors"
+            >
+              Set Up 2FA Now
+            </Link>
+          </div>
+        )}
 
         {/* Page View Container */}
         <main className="flex-1 overflow-y-auto p-4 md:p-6 lg:p-8">

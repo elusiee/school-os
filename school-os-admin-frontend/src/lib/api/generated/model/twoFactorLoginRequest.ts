@@ -5,10 +5,16 @@
  * Derived OpenAPI contract for platform administration endpoints (/api/v1/admin/**).
  * OpenAPI spec version: 1.0.0
  */
-import type { AuthenticatedUser } from './authenticatedUser';
 
-export interface LoginResponse {
-  accessToken?: string;
-  refreshToken?: string;
-  user?: AuthenticatedUser;
+export interface TwoFactorLoginRequest {
+  /**
+     * @minLength 0
+     * @maxLength 512
+     */
+  challengeToken: string;
+  /**
+     * @minLength 0
+     * @maxLength 32
+     */
+  code: string;
 }

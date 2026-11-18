@@ -7,6 +7,15 @@ export const loginSchema = z.object({
 })
 export type LoginValues = z.infer<typeof loginSchema>
 
+/**
+ * The second login step. Accepts a 6-digit TOTP code or a recovery code;
+ * the backend normalises spaces and dashes itself.
+ */
+export const twoFactorCodeSchema = z.object({
+  code: z.string().trim().min(1, 'Enter the code from your authenticator app').max(32, 'That code is too long'),
+})
+export type TwoFactorCodeValues = z.infer<typeof twoFactorCodeSchema>
+
 const optionalText = z.string().trim().optional()
 /** Same pattern as the backend (case is folded to lower on the server). */
 export const SLUG_PATTERN = /^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$/

@@ -5,6 +5,7 @@ import com.empuci.school_mgt_system.common.notification.InternalNotificationRepo
 import com.empuci.school_mgt_system.common.notification.NotificationService;
 import com.empuci.school_mgt_system.common.notification.dto.EmailContext;
 import com.empuci.school_mgt_system.common.notification.model.NotificationModel;
+import com.empuci.school_mgt_system.common.portal.PortalUrlBuilder;
 import com.empuci.school_mgt_system.common.service.AuthorizationService;
 import com.empuci.school_mgt_system.modules.academic.entity.Classes;
 import com.empuci.school_mgt_system.modules.academic.entity.SectionCategory;
@@ -88,6 +89,7 @@ public class StudentLifecycleService {
     private final SecurityContextHelper securityHelper;
     private final AuthorizationService authorizationService;
     private final CustomFieldService customFieldService;
+    private final PortalUrlBuilder portalUrlBuilder;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -98,9 +100,6 @@ public class StudentLifecycleService {
             java.util.regex.Pattern.compile("\\[([a-z][a-z0-9_]{0,63})\\]\\s*$");
     /** The fixed template columns come first; custom columns start after them. */
     private static final int TEMPLATE_FIXED_COLUMNS = 6;
-
-    @Value("${app.portal.base-url}")
-    private String portalBaseUrl;
 
     @Transactional(readOnly = true)
     public Page<StudentProfileResponse> getStudentDirectory(
@@ -299,7 +298,7 @@ public class StudentLifecycleService {
             emailVariables.put("admissionNumber", student.getAdmissionNumber());
             emailVariables.put("classSectionName", targetSection != null ? targetSection.getName() : "Not assigned yet");
             emailVariables.put("admissionDate", student.getAdmissionDate() != null ? student.getAdmissionDate().toString() : java.time.LocalDate.now().toString());
-            emailVariables.put("portalOnboardingUrl", portalBaseUrl + "/onboarding/" + student.getAdmissionNumber());
+            emailVariables.put("portalOnboardingUrl", portalUrlBuilder.getChildrenPortalUrl(organization.getSlug()));
             emailVariables.put("schoolName", organization.getName());
             emailVariables.put("schoolAddress", organization.getAddress());
 
@@ -386,7 +385,7 @@ public class StudentLifecycleService {
                 emailVariables.put("exitClassCategory", exitClassCategory != null ? exitClassCategory : "Senior Secondary School Graduate");
                 emailVariables.put("graduationYear", String.valueOf(java.time.Year.now().getValue()));
                 emailVariables.put("graduationDate", java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")));
-                emailVariables.put("portalAlumniUrl", portalBaseUrl + "/alumni/" + savedStudent.getAdmissionNumber());
+                emailVariables.put("portalAlumniUrl", portalUrlBuilder.getChildrenPortalUrl(organization.getSlug()));
                 emailVariables.put("schoolName", organization != null ? organization.getName() : "Our Academy");
                 emailVariables.put("schoolAddress", organization != null ? organization.getAddress() : "");
 
@@ -418,7 +417,7 @@ public class StudentLifecycleService {
                 } else {
                     emailVariables.put("suspensionEndDate", "N/A");
                 }
-                emailVariables.put("portalDisciplinaryUrl", portalBaseUrl + "/disciplinary/" + savedStudent.getAdmissionNumber());
+                emailVariables.put("portalDisciplinaryUrl", portalUrlBuilder.getChildrenPortalUrl(organization.getSlug()));
                 emailVariables.put("schoolName", organization != null ? organization.getName() : "Our Academy");
                 emailVariables.put("schoolAddress", organization != null ? organization.getAddress() : "");
 
@@ -552,7 +551,7 @@ public class StudentLifecycleService {
             emailVariables.put("newClassSection", newSection.getName());
             assert upcomingSession != null;
             emailVariables.put("upcomingSessionName", upcomingSession.getName());
-            emailVariables.put("portalDashboardUrl", "https://schoolsaas.com");
+            emailVariables.put("portalDashboardUrl", portalUrlBuilder.getChildrenPortalUrl(organization.getSlug()));
             assert organization != null;
             emailVariables.put("schoolName", organization.getName());
             emailVariables.put("schoolAddress", organization.getAddress());
@@ -664,7 +663,7 @@ public class StudentLifecycleService {
             emailVariables.put("admissionNumber", student.getAdmissionNumber());
             emailVariables.put("relationshipType", savedMapping.getRelationship().name()); // FATHER, MOTHER, GUARDIAN [2]
             emailVariables.put("isPrimaryContact", savedMapping.getIsPrimaryContact());
-            emailVariables.put("portalDashboardUrl", portalBaseUrl + "/dashboard/children");
+            emailVariables.put("portalDashboardUrl", portalUrlBuilder.getChildrenPortalUrl(student.getOrganization().getSlug()));
 
             notificationService.sendEmailNotification(new NotificationModel(
                     parentEmailAddress,
@@ -912,13 +911,6 @@ public class StudentLifecycleService {
                 : new AdmissionConfig();
 
         int currentYear = Year.now().getValue();
-        // YEARLY: start again at 1 when the year changes. A school that has never recorded a year keeps its counter.
-        if ("YEARLY".equalsIgnoreCase(config.getSequenceReset())
-                && config.getLastSequenceYear() != 0
-                && config.getLastSequenceYear() != currentYear) {
-            config.setCurrentSequenceCounter(1);
-        }
-        config.setLastSequenceYear(currentYear);
 
         // {BRANCH}: resolve and validate the actual admission branch every time.
         // Settings validation is not enough because branches can change afterwards.
@@ -942,12 +934,38 @@ public class StudentLifecycleService {
             branchCode = storedCode;
         }
 
+        // Initialize branch-specific counters if using BRANCH scope
+        if (config.getCounterScope() == AdmissionConfig.CounterScope.BRANCH && branchCode != null) {
+            config.initializeBranchCountersIfNeeded(branchCode);
+        }
+
+        // YEARLY reset: per branch if BRANCH scope, globally if GLOBAL scope
+        if ("YEARLY".equalsIgnoreCase(config.getSequenceReset())) {
+            int lastYear = config.getLastYear(branchCode);
+            if (lastYear != 0 && lastYear != currentYear) {
+                // Reset counter for this branch (or globally if branchCode is null)
+                if (config.getCounterScope() == AdmissionConfig.CounterScope.BRANCH && branchCode != null) {
+                    // Reset only this branch's counter
+                    if (config.getCurrentSequenceCounter() instanceof Map) {
+                        @SuppressWarnings("unchecked")
+                        Map<String, Integer> map = (Map<String, Integer>) config.getCurrentSequenceCounter();
+                        map.put(branchCode, 1);
+                    }
+                } else {
+                    // Global reset
+                    config.setCurrentSequenceCounter(1);
+                }
+            }
+            config.setLastYear(branchCode, currentYear);
+        }
+
         // Skip any number that is already taken in this branch, so a generated number never clashes.
         String admissionNumber;
         do {
             admissionNumber = formatAdmissionNumber(config, currentYear, branchCode);
             admissionNumberFormat.assertGeneratedLength(admissionNumber);
-            config.setCurrentSequenceCounter(config.getCurrentSequenceCounter() + 1);
+            // Increment the appropriate counter
+            config.incrementCounter(branchCode);
         } while (studentRepository.existsByBranchIdAndAdmissionNumber(branchId, admissionNumber));
 
         // Save back, keeping any keys this code does not know about, and dropping the old key names.

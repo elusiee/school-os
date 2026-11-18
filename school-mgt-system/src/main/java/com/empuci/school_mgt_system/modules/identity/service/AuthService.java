@@ -3,6 +3,8 @@ package com.empuci.school_mgt_system.modules.identity.service;
 import com.empuci.school_mgt_system.common.notification.NotificationService;
 import com.empuci.school_mgt_system.common.notification.dto.EmailContext;
 import com.empuci.school_mgt_system.common.notification.model.NotificationModel;
+import com.empuci.school_mgt_system.common.portal.PortalUrlBuilder;
+import com.empuci.school_mgt_system.common.twofactor.dto.TwoFactorLoginRequest;
 import com.empuci.school_mgt_system.modules.identity.dto.request.LoginRequest;
 import com.empuci.school_mgt_system.modules.identity.dto.request.OrganizationRegistrationRequest;
 import com.empuci.school_mgt_system.modules.identity.dto.request.RefreshTokenRequest;
@@ -45,9 +47,8 @@ public class AuthService {
     private final PermissionRepository permissionRepository;
     private final RoleRepository roleRepository;
     private final AssignmentResourceScopeRepository assignmentResourceScopeRepository;
-
-    @Value("${app.portal.base-url}")
-    private String portalBaseUrl;
+    private final TwoFactorAuthService twoFactorAuthService;
+    private final PortalUrlBuilder portalUrlBuilder;
 
     @Value("${app.token.expiration}")
     private int EXPIRATION_MINUTES; // Tokens expire rapidly for safety
@@ -126,7 +127,7 @@ public class AuthService {
     }
 
     @Transactional
-    public LoginResponse login(LoginRequest request, String schoolSlug, String userAgent) {
+    public Object login(LoginRequest request, String schoolSlug, String userAgent) {
         // 1. Resolve Organization by its URL path slug parameter to get the workspace boundary
         Organization organization = organizationRepository.findBySlug(schoolSlug)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "School workspace not found"));
@@ -144,6 +145,42 @@ public class AuthService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Account deactivated by management");
         }
 
+        // 4. Accounts with TOTP enabled get an opaque, single-use challenge instead of tokens.
+        if (twoFactorAuthService.isEnabled(user.getId(), organization.getId())) {
+            return twoFactorAuthService.createLoginChallenge(user.getId(), organization.getId());
+        }
+
+        return issueSession(user, organization, userAgent);
+    }
+
+    /**
+     * Second step of a school-user login. The challenge row carries the tenant
+     * id and must match the slug in the URL; a challenge is never reusable.
+     */
+    @Transactional
+    public LoginResponse completeTwoFactorLogin(String schoolSlug, TwoFactorLoginRequest request,
+                                                String userAgent, String clientIp) {
+        Organization organization = organizationRepository.findBySlug(schoolSlug)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "School workspace not found"));
+
+        UUID userId = twoFactorAuthService.verifyLoginChallenge(
+                request.challengeToken(), request.code(), organization.getId(), clientIp);
+
+        User user = userRepository.findByOrganizationIdAndId(organization.getId(), userId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.UNAUTHORIZED,
+                        "Two-factor authentication failed. Sign in again."));
+
+        if (!Boolean.TRUE.equals(user.getIsActive())) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN, "Account deactivated by management");
+        }
+
+        return issueSession(user, organization, userAgent);
+    }
+
+    private LoginResponse issueSession(User user, Organization organization, String userAgent) {
         // 5. Generate Access Token packed with permission codes and target scopes
         String accessToken = jwtService.generateToken(user, organization);
 
@@ -163,7 +200,7 @@ public class AuthService {
         user.setLastLoginAt(Instant.now());
         userRepository.save(user);
 
-        // 4. Retrieve complete contextual role assignments mapped to this user's profile
+        // 8. Retrieve complete contextual role assignments mapped to this user's profile
         List<AuthorizationAssignment> assignments = getUserAssignments(user.getId(), organization.getId());
 
         LoginResponse.AuthenticatedUser authenticatedUser = new LoginResponse.AuthenticatedUser(
@@ -278,7 +315,7 @@ public class AuthService {
     }
 
     private @NonNull Map<String, Object> getEmailVariables(String secureToken, User user, Organization organization) {
-        String resetPasswordLink = portalBaseUrl + "/auth/reset-password?token=" + secureToken;
+        String resetPasswordLink = portalUrlBuilder.getResetPasswordUrl(organization.getSlug(), secureToken);
 
         // 6. Build Thymeleaf template map context grid properties
         Map<String, Object> emailVariables = new HashMap<>();

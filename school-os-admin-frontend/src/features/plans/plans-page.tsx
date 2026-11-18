@@ -32,11 +32,11 @@ import { Modal, ConfirmDialog } from '@/components/ui/dialog'
 import { PageHeader, EmptyState, ErrorState } from '@/components/ui/states'
 import { useToasts } from '@/stores/toast'
 import { queryClient } from '@/lib/api/query-client'
-
-const currFmt = (price?: number, currency = 'USD') =>
-  new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(price ?? 0)
+import { useCurrency, SUPPORTED_CURRENCIES } from '@/stores/currency'
 
 export function PlansPage() {
+  const currentCurrency = useCurrency((s) => s.currency)
+  const formatCurrency = useCurrency((s) => s.format)
   const [search, setSearch] = useState('')
   const [modalMode, setModalMode] = useState<'create' | 'edit' | null>(null)
   const [activePlanId, setActivePlanId] = useState<string | null>(null)
@@ -64,7 +64,7 @@ export function PlansPage() {
     code: '',
     description: '',
     price: 0,
-    currency: 'USD',
+    currency: currentCurrency || 'NGN',
     billingInterval: 'MONTHLY',
     maxStudents: 500,
     maxUsers: 50,
@@ -175,7 +175,7 @@ export function PlansPage() {
       header: 'Pricing & Interval',
       cell: (row) => (
         <span className="font-medium text-ink">
-          {currFmt(row.price, row.currency)} / {row.billingInterval?.toLowerCase()}
+          {formatCurrency(row.price, row.currency)} / {row.billingInterval?.toLowerCase()}
         </span>
       ),
     },
@@ -369,11 +369,11 @@ export function PlansPage() {
                   value={formData.currency}
                   onChange={(e) => setFormData((p) => ({ ...p, currency: e.target.value }))}
                 >
-                  <option value="USD">USD ($)</option>
-                  <option value="EUR">EUR (€)</option>
-                  <option value="GBP">GBP (£)</option>
-                  <option value="NGN">NGN (₦)</option>
-                  <option value="KES">KES (KSh)</option>
+                  {SUPPORTED_CURRENCIES.map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {c.code} ({c.symbol}) - {c.label}
+                    </option>
+                  ))}
                 </Select>
               )}
             </Field>

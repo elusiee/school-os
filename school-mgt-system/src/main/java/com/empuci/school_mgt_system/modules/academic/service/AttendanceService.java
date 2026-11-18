@@ -9,6 +9,7 @@ import com.empuci.school_mgt_system.common.notification.InternalNotificationRepo
 import com.empuci.school_mgt_system.common.notification.NotificationService;
 import com.empuci.school_mgt_system.common.notification.dto.EmailContext;
 import com.empuci.school_mgt_system.common.notification.model.NotificationModel;
+import com.empuci.school_mgt_system.common.portal.PortalUrlBuilder;
 import com.empuci.school_mgt_system.modules.academic.dto.request.*;
 import com.empuci.school_mgt_system.modules.academic.dto.response.AttendanceSummaryResponse;
 import com.empuci.school_mgt_system.modules.academic.dto.response.AttendanceReportResponse;
@@ -60,9 +61,9 @@ public class AttendanceService {
     private final SubjectRepository subjectRepository;
     private final AuthorizationService authorizationService;
     private final SecurityContextHelper securityHelper;
+    private final PortalUrlBuilder portalUrlBuilder;
 
-    @Value("${app.portal.base-url}")
-    private String portalBaseUrl;
+    
 
 //    @Transactional
 //    public List<AttendanceRecord> saveDailyBatch(AttendanceDailyBatchRequest request, UUID staffUserId) {
@@ -344,7 +345,7 @@ public class AttendanceService {
                     "attendanceDate",
                     today.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
             );
-            emailVariables.put("portalAttendanceUrl", portalBaseUrl + "/attendance");
+            emailVariables.put("portalAttendanceUrl", portalUrlBuilder.getAttendanceUrl(organization.getSlug()));
             emailVariables.put("schoolName", organization.getName());
             emailVariables.put("schoolAddress", organization.getAddress());
 

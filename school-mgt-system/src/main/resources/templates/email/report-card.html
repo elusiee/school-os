@@ -174,7 +174,7 @@
 
             <!-- 🎯 CORE CALL TO ACTION GATEWAY PORTAL LINKS -->
             <div class="cta-container">
-                <a th:href="${portalReportCardUrl != null ? portalReportCardUrl : 'https://schoolsaas.com'}" class="btn-action">
+                <a th:href="${portalReportCardUrl != null ? portalReportCardUrl : (portalDashboardUrl != null ? portalDashboardUrl : '#')}" class="btn-action">
                     View Full Report Card
                 </a>
             </div>

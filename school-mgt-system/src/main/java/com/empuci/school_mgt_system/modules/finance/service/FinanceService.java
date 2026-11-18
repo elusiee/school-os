@@ -10,6 +10,7 @@ import com.empuci.school_mgt_system.common.notification.InternalNotificationRepo
 import com.empuci.school_mgt_system.common.notification.NotificationService;
 import com.empuci.school_mgt_system.common.notification.dto.EmailContext;
 import com.empuci.school_mgt_system.common.notification.model.NotificationModel;
+import com.empuci.school_mgt_system.common.portal.PortalUrlBuilder;
 import com.empuci.school_mgt_system.modules.academic.entity.AcademicSession;
 import com.empuci.school_mgt_system.modules.academic.entity.ClassSection;
 import com.empuci.school_mgt_system.modules.academic.entity.Term;
@@ -86,12 +87,11 @@ public class FinanceService {
     private final TermRepository termRepository;
     private final AuthorizationService authorizationService;
     private final SecurityContextHelper securityContextHelper;
+    private final PortalUrlBuilder portalUrlBuilder;
 
     private static final String PAYSTACK_INITIALIZE_URL = "https://api.paystack.co/transaction/initialize";
 
-    // 💡 The variable is injected here from your properties/environment
-    @Value("${app.portal.base-url}")
-    private String portalBaseUrl;
+    
 
 //    @Transactional
 //    public TransactionInitResponse initializePaystackCheckout(PaystackCheckoutRequest request, UUID parentUserId) {
@@ -827,7 +827,7 @@ public class FinanceService {
                     gatewayResponse : e.getLocalizedMessage();
 
             // URL Embedding: Constructing an absolute path utilizing your endpoint structure
-            String portalCheckoutUrl = portalBaseUrl + "/finance/transactions/initialize";
+            String portalCheckoutUrl = portalUrlBuilder.getBillsUrl(tx.getOrganization().getSlug());
 
             try {
                 // Transaction Safeguard: Delegate to an isolated transactional block so this writes even during a rollback
@@ -933,6 +933,7 @@ public class FinanceService {
             emailVariables.put("studentName", student.getFirstName() + " " + student.getLastName());
             emailVariables.put("admissionNumber", student.getAdmissionNumber());
             emailVariables.put("receiptItems", emailReceiptItems);
+            emailVariables.put("portalReceiptUrl", portalUrlBuilder.getPaymentsUrl(tx.getOrganization().getSlug()));
 
             String schoolAdministrativeEmail = (org.getEmail() != null && !org.getEmail().isBlank()) ?
                     org.getEmail() : "bursar@" + org.getSlug() + ".edu.ng";
@@ -1060,6 +1061,7 @@ public class FinanceService {
                         emailVariables.put("billItems", List.of(
                                 new ReceiptItemResponse(fee.getName(), fee.getAmount())
                         ));
+                        emailVariables.put("portalCheckoutUrl", portalUrlBuilder.getBillsUrl(student.getOrganization().getSlug()));
 
                         // 6. Dynamic parent email delivery setup
                         notificationService.sendEmailNotification(new NotificationModel(
@@ -1119,7 +1121,7 @@ public class FinanceService {
         }
 
         // 5. Generate a secure, deterministic tracking URL string for the school receipt file repository context
-        String computedReceiptUrl = tx.getReceiptUrl() != null ? tx.getReceiptUrl() : portalBaseUrl + "/receipts/" + tx.getPaymentReference().toLowerCase();
+        String computedReceiptUrl = tx.getReceiptUrl() != null ? tx.getReceiptUrl() : portalUrlBuilder.getPaymentsUrl(tx.getOrganization().getSlug());
 
         tx.setReceiptUrl(computedReceiptUrl);
 

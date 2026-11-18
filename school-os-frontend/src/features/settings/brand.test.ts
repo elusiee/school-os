@@ -71,6 +71,10 @@ describe('colour safety', () => {
 describe('admission numbers', () => {
   it('fills the format', () => expect(formatAdmissionNumber(parseBrand(SAMPLE).admissionConfig, 7, 2026)).toBe('GA/2026/0007'))
   it('respects padding and separator', () => expect(formatAdmissionNumber({ ...DEFAULT_BRAND.admissionConfig, prefix: 'X', separator: '-', paddingLength: 2 }, 5, 2025)).toBe('X-2025-05'))
+  it('includes branch code when format contains {BRANCH}', () => {
+    const config = { ...DEFAULT_BRAND.admissionConfig, format: '{PREFIX}{SEPARATOR}{BRANCH}{SEPARATOR}{YEAR}{SEPARATOR}{SEQ}', prefix: 'SCH', separator: '/' }
+    expect(formatAdmissionNumber(config, 42, 2026, 'PRI')).toBe('SCH/PRI/2026/0042')
+  })
 })
 
 describe('applyBrandTheme', () => {

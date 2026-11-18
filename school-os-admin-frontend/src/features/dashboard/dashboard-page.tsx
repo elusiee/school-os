@@ -27,9 +27,9 @@ import { Button } from '@/components/ui/button'
 import { PageHeader, ErrorState } from '@/components/ui/states'
 import { ALL_ADMIN_ITEMS } from '@/app/navigation'
 import { useAdminPermissions } from '@/lib/permissions/use-admin-permissions'
+import { useCurrency } from '@/stores/currency'
 
 const nf = new Intl.NumberFormat('en-US')
-const currFmt = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
 
 function StatCard({
   label,
@@ -76,6 +76,7 @@ function StatCard({
 export function DashboardPage() {
   const admin = useAdminAuth((s) => s.user)
   const { allows } = useAdminPermissions()
+  const formatCurrency = useCurrency((s) => s.format)
 
   const metricsQuery = useGetDashboardMetrics()
   const usageQuery = useGetGlobalUsageStatistics()
@@ -131,7 +132,7 @@ export function DashboardPage() {
           />
           <StatCard
             label="Month-to-Date Revenue"
-            value={metrics?.totalRevenueMtd !== undefined ? currFmt.format(metrics.totalRevenueMtd) : undefined}
+            value={metrics?.totalRevenueMtd !== undefined ? formatCurrency(metrics.totalRevenueMtd) : undefined}
             sublabel={`+${metrics?.newRegistrationsThisMonth ?? 0} new schools this month`}
             icon={TrendingUp}
             tone="ok"

@@ -6,8 +6,14 @@ import { ApiError, normalizeError } from './errors'
 import { serializeParams } from './params'
 
 /** Endpoints that never carry a token or branch (the user is not signed in yet). */
-const PUBLIC_PATHS = ['/auth/login', '/auth/register', '/auth/refresh-token', '/auth/forgot-password', '/auth/reset-password', '/auth/branding/', '/public/']
+const PUBLIC_PATHS = ['/auth/login', '/auth/2fa/login', '/auth/register', '/auth/refresh-token', '/auth/forgot-password', '/auth/reset-password', '/auth/branding/', '/public/']
 const MUTATING = new Set(['post', 'put', 'patch'])
+
+/**
+ * Signed-in 2FA checks answer 401 for a wrong code, not for an expired session.
+ * They must not refresh or sign the user out over a typo.
+ */
+const SECOND_FACTOR_PATHS = ['/auth/2fa/confirm', '/auth/2fa/disable', '/auth/2fa/recovery-codes']
 
 /** Creating a school happens before the school exists, so this call has no school in its path. */
 const TENANTLESS_PATHS = ['/auth/register']
@@ -15,6 +21,7 @@ const TENANTLESS_PATHS = ['/auth/register']
 const isTenantless = (url?: string) => !!url && (TENANTLESS_PATHS.some((p) => url.startsWith(p)) || (url.startsWith('/public/') && !scope.getSlug()))
 
 const isPublic = (url?: string) => !!url && PUBLIC_PATHS.some((p) => url.startsWith(p))
+const isSecondFactorCheck = (url?: string) => !!url && SECOND_FACTOR_PATHS.some((p) => url.startsWith(p))
 
 /** The client tells the app when a session cannot be recovered. The auth store listens. */
 export const sessionHooks: { onSessionExpired: () => void } = { onSessionExpired: () => {} }
@@ -84,7 +91,7 @@ export function createApiClient(): AxiosInstance {
     (res) => res,
     async (error: AxiosError) => {
       const cfg = error.config as Retriable | undefined
-      if (error.response?.status === 401 && cfg && !cfg._retried && !isPublic(cfg.url)) {
+      if (error.response?.status === 401 && cfg && !cfg._retried && !isPublic(cfg.url) && !isSecondFactorCheck(cfg.url)) {
         cfg._retried = true
         const currentSlug = scope.getSlug()
         const isImpersonating = currentSlug ? !!tokens.getImpersonation(currentSlug) : false
@@ -102,7 +109,7 @@ export function createApiClient(): AxiosInstance {
           throw normalized
         }
       }
-      if (error.response?.status === 401 && !isPublic(cfg?.url)) sessionHooks.onSessionExpired()
+      if (error.response?.status === 401 && !isPublic(cfg?.url) && !isSecondFactorCheck(cfg?.url)) sessionHooks.onSessionExpired()
       throw normalizeError(error)
     },
   )

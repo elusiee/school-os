@@ -27,12 +27,14 @@ import type {
 import type {
   AdminAuthenticatedUser,
   AdminLoginRequest,
-  AdminLoginResponse,
+  CompleteTwoFactorLogin1200,
+  Login1200,
   PlatformChangePasswordRequest,
   PlatformForgotPasswordRequest,
   PlatformRefreshTokenRequest,
   PlatformRefreshTokenResponse,
-  PlatformResetPasswordRequest
+  PlatformResetPasswordRequest,
+  TwoFactorLoginRequest
 } from '../../model';
 
 import { adminApiRequest } from '../../../mutator';
@@ -247,7 +249,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 ) => {
 
 
-      return adminApiRequest<AdminLoginResponse>(
+      return adminApiRequest<Login1200>(
       {url: `/auth/login`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: adminLoginRequest, signal
@@ -423,6 +425,67 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getChangePasswordMutationOptions(options), queryClient);
+    }
+    export const completeTwoFactorLogin1 = (
+    twoFactorLoginRequest: BodyType<TwoFactorLoginRequest>,
+ options?: SecondParameter<typeof adminApiRequest>,signal?: AbortSignal
+) => {
+
+
+      return adminApiRequest<CompleteTwoFactorLogin1200>(
+      {url: `/auth/2fa/login`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: twoFactorLoginRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getCompleteTwoFactorLogin1MutationKey = () => ['completeTwoFactorLogin1'] as const;
+
+export const getCompleteTwoFactorLogin1MutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof completeTwoFactorLogin1>>, TError,CompleteTwoFactorLogin1MutationVariables, TContext>, request?: SecondParameter<typeof adminApiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof completeTwoFactorLogin1>>, TError,CompleteTwoFactorLogin1MutationVariables, TContext> => {
+
+const mutationKey = getCompleteTwoFactorLogin1MutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof completeTwoFactorLogin1>>, CompleteTwoFactorLogin1MutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  completeTwoFactorLogin1(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CompleteTwoFactorLogin1MutationResult = NonNullable<Awaited<ReturnType<typeof completeTwoFactorLogin1>>>
+    export type CompleteTwoFactorLogin1MutationBody = BodyType<TwoFactorLoginRequest>
+    export type CompleteTwoFactorLogin1MutationError = ErrorType<unknown>
+    export type CompleteTwoFactorLogin1MutationVariables = {data: BodyType<TwoFactorLoginRequest>}
+
+    export const useCompleteTwoFactorLogin1 = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof completeTwoFactorLogin1>>, TError,CompleteTwoFactorLogin1MutationVariables, TContext>, request?: SecondParameter<typeof adminApiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof completeTwoFactorLogin1>>,
+        TError,
+        CompleteTwoFactorLogin1MutationVariables,
+        TContext
+      > => {
+      return useMutation(getCompleteTwoFactorLogin1MutationOptions(options), queryClient);
     }
     export const getCurrentUser = (
 

@@ -290,5 +290,11 @@
  "DELETE /grading/scores/{id}": "deleteScoreLifecycle",
  "DELETE /assessments/{assessmentId}/sessions/{sessionId}/invigilators/{invigilatorId}": "removeAssessmentInvigilator",
  "DELETE /assessments/{assessmentId}/sessions/{sessionId}/candidates/{candidateId}": "removeAssessmentCandidate",
- "DELETE /academic-sessions/terms/{termId}": "deleteTerm"
+ "DELETE /academic-sessions/terms/{termId}": "deleteTerm",
+ "POST /auth/2fa/login": "completeTwoFactorLogin",
+ "GET /auth/2fa/status": "getTwoFactorStatus",
+ "POST /auth/2fa/setup": "setupTwoFactor",
+ "POST /auth/2fa/confirm": "confirmTwoFactor",
+ "POST /auth/2fa/recovery-codes": "regenerateTwoFactorRecoveryCodes",
+ "POST /auth/2fa/disable": "disableTwoFactor"
 }

@@ -1,7 +1,7 @@
 import { useState, useEffect, type ReactNode } from 'react'
 import { Link, Outlet, useNavigate, useRouterState } from '@tanstack/react-router'
 import * as Dialog from '@radix-ui/react-dialog'
-import { Bell, Building2, Check, ChevronDown, ChevronRight, LogOut, Menu as MenuIcon, Monitor, Moon, PanelLeftClose, PanelLeftOpen, Sun, X } from 'lucide-react'
+import { Bell, Building2, Check, ChevronDown, ChevronRight, LogOut, Menu as MenuIcon, Monitor, Moon, PanelLeftClose, PanelLeftOpen, ShieldCheck, Sun, X } from 'lucide-react'
 import { NAV, ALL_ITEMS, type NavItem } from '@/app/navigation'
 import { useBranches } from '@/app/workspace'
 import { usePermissions } from '@/lib/permissions/use-permissions'
@@ -149,6 +149,9 @@ function UserMenu() {
         </MenuRadioGroup>
         <MenuSeparator />
         <GuideMenuItem />
+        <MenuItem onSelect={() => navigate({ to: to(slug, '/account/security') })}>
+          <ShieldCheck className="h-4 w-4" aria-hidden />Security
+        </MenuItem>
         <MenuItem onSelect={async () => { await logout(); navigate({ to: `/${slug}/login` as never }) }}>
           <LogOut className="h-4 w-4" aria-hidden />Sign out
         </MenuItem>

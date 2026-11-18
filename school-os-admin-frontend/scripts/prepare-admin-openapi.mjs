@@ -7,9 +7,16 @@ import { fileURLToPath } from 'node:url'
 import { parse } from 'yaml'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
-const jsonSource = resolve(__dirname, '../../school-mgt-system-openapi_V14.json')
-const yamlSource = resolve(__dirname, '../../school-mgt-system-openapi_V14.yaml')
-const sourcePath = existsSync(jsonSource) ? jsonSource : yamlSource
+const candidates = [
+  resolve(__dirname, '../../school-mgt-system-openapi_V15.json'),
+  resolve(__dirname, '../../school-mgt-system-openapi_V15.yaml'),
+  resolve(__dirname, '../../school-mgt-system-openapi_V14.json'),
+  resolve(__dirname, '../../school-mgt-system-openapi_V14.yaml'),
+]
+const sourcePath = candidates.find(existsSync)
+if (!sourcePath) {
+  throw new Error('No OpenAPI source file found among candidates: ' + candidates.join(', '))
+}
 const targetPath = resolve(__dirname, '../openapi/derived-admin.json')
 
 console.log(`Reading source OpenAPI spec from: ${sourcePath}`)

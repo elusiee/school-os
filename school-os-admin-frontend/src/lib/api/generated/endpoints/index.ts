@@ -1,4 +1,5 @@
 export * from './admin-auth-controller/admin-auth-controller';
+export * from './admin-two-factor-controller/admin-two-factor-controller';
 export * from './platform-admin-manager-controller/platform-admin-manager-controller';
 export * from './platform-audit-log-controller/platform-audit-log-controller';
 export * from './platform-branch-manager-controller/platform-branch-manager-controller';

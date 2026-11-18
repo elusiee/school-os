@@ -7,6 +7,7 @@ import com.empuci.school_mgt_system.common.notification.InternalNotificationRepo
 import com.empuci.school_mgt_system.common.notification.NotificationService;
 import com.empuci.school_mgt_system.common.notification.dto.EmailContext;
 import com.empuci.school_mgt_system.common.notification.model.NotificationModel;
+import com.empuci.school_mgt_system.common.portal.PortalUrlBuilder;
 import com.empuci.school_mgt_system.common.service.AuthorizationService;
 import com.empuci.school_mgt_system.modules.academic.entity.AcademicSession;
 import com.empuci.school_mgt_system.modules.academic.entity.ClassSection;
@@ -74,10 +75,7 @@ public class ReportCardService {
     private final AuthorizationService authorizationService;
     private final SecurityContextHelper securityHelper;
     private final AuditService audit;
-
-    // 💡 The variable is injected here from your properties/environment
-    @Value("${app.portal.base-url}")
-    private String portalBaseUrl;
+    private final PortalUrlBuilder portalUrlBuilder;
 
     @Transactional
     public void aggregateClassResults(ResultGenerateRequest request) {
@@ -662,8 +660,8 @@ public class ReportCardService {
             User parentUser = parentUserMap.get(parentUserId);
             if (parentUser == null) continue;
 
-            // Define your system domain dynamically
-            String portalReportCardUrl = portalBaseUrl + "/api/v1/results/student/" + student.getId() + "/term/" + currentTerm.getId();
+            // Use centralized portal URL builder with tenant slug
+            String portalReportCardUrl = portalUrlBuilder.getReportCardUrl(student.getOrganization().getSlug());
 
             // A. Generate Personal In-app notification for the parent
             internalNotificationRepository.save(InternalNotificationEntity.builder()

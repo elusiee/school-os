@@ -16,15 +16,26 @@ import { Combobox } from '@/components/ui/controls'
 import { EmptyState, ErrorState, PageHeader } from '@/components/ui/states'
 
 // Mirrors BranchCreateRequest / BranchUpdateRequest: only the name is required.
-const schema = z.object({ name: z.string().trim().min(1, 'Enter a branch name'), address: z.string().trim().optional(), timezone: z.string().optional() })
+const schema = z.object({
+  name: z.string().trim().min(1, 'Enter a branch name'),
+  code: z.string().trim().max(20, 'Branch code must be 20 characters or fewer').regex(/^[A-Za-z0-9-]*$/, 'Only letters, numbers, and hyphens').optional(),
+  address: z.string().trim().optional(),
+  timezone: z.string().optional(),
+})
 type Values = z.infer<typeof schema>
 
 function BranchDialog({ item, open, onOpenChange }: { item: Branch | null; open: boolean; onOpenChange: (o: boolean) => void }) {
   const create = useProvisionCampus(), update = useUpdateCampusDetails(), run = useRun(), refresh = useRefresh()
-  const { register, handleSubmit, reset, setValue, watch, formState: { errors, isSubmitting } } = useForm<Values>({ resolver: zodResolver(schema), defaultValues: { name: '', address: '', timezone: '' } })
-  useEffect(() => { if (open) reset({ name: item?.name ?? '', address: item?.address ?? '', timezone: item?.timezone ?? '' }) }, [open, item, reset])
+  const { register, handleSubmit, reset, setValue, watch, formState: { errors, isSubmitting } } = useForm<Values>({ resolver: zodResolver(schema), defaultValues: { name: '', code: '', address: '', timezone: '' } })
+  useEffect(() => { if (open) reset({ name: item?.name ?? '', code: item?.code ?? '', address: item?.address ?? '', timezone: item?.timezone ?? '' }) }, [open, item, reset])
   const submit = handleSubmit(async (v) => {
-    const data = { name: v.name, address: v.address || undefined, timezone: v.timezone || undefined }
+    const normalizedCode = v.code?.trim() ? v.code.trim().toUpperCase() : undefined
+    const data = {
+      name: v.name,
+      code: item ? (v.code?.trim() ? v.code.trim().toUpperCase() : null as any) : normalizedCode,
+      address: v.address || undefined,
+      timezone: v.timezone || undefined,
+    }
     const ok = await run(async () => { if (item?.id) await update.mutateAsync({ branchId: item.id, data }); else await create.mutateAsync({ data }); await refresh(getGetCampusesQueryKey()) }, item ? 'Branch saved.' : 'Branch added.')
     if (ok) onOpenChange(false)
   })
@@ -33,6 +44,9 @@ function BranchDialog({ item, open, onOpenChange }: { item: Branch | null; open:
       footer={<><Button variant="secondary" onClick={() => onOpenChange(false)}>Cancel</Button><Button form="branch-form" type="submit" loading={isSubmitting}>{item ? 'Save branch' : 'Add branch'}</Button></>}>
       <form id="branch-form" onSubmit={submit} noValidate className="space-y-4">
         <Field id="br-name" label="Name" required error={errors.name?.message}>{(a) => <Input {...a} autoFocus {...register('name')} />}</Field>
+        <Field id="br-code" label="Branch code" hint="e.g. PRI, SEC, MAIN. Letters, numbers and hyphens (up to 20 chars). Used in admission numbers when {BRANCH} format is chosen." error={errors.code?.message}>
+          {(a) => <Input {...a} className="font-mono uppercase" placeholder="e.g. MAIN" {...register('code')} />}
+        </Field>
         <Field id="br-address" label="Address" error={errors.address?.message}>{(a) => <Input {...a} autoComplete="off" {...register('address')} />}</Field>
         <Field id="br-tz" label="Time zone" hint="Used for dates and times in this branch.">{(a) => <Combobox id={a.id} value={watch('timezone') ?? ''} onChange={(v) => setValue('timezone', v, { shouldDirty: true })} options={TIMEZONES.map((z) => ({ value: z, label: z }))} clearable placeholder="Search time zones…" />}</Field>
       </form>
@@ -47,6 +61,7 @@ export function BranchesPage() {
   const rows = list.data ?? []
   const columns: Column<Branch>[] = [
     { header: 'Branch', primary: true, cell: (b) => <span className="flex items-center gap-2 font-medium text-ink">{b.name}{b.isDefault && <Badge tone="brand">Main</Badge>}</span> },
+    { header: 'Code', cell: (b) => b.code ? <span className="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-xs font-medium text-ink">{b.code}</span> : <span className="text-ink-3">-</span> },
     { header: 'Address', cell: (b) => b.address || '-' },
     { header: 'Time zone', cell: (b) => b.timezone || '-' },
     { header: '', className: 'w-10 text-right', cell: (b) => <RowMenu label={b.name ?? 'branch'} actions={[{ label: 'Edit branch', hidden: !has('BRANCH_UPDATE'), onSelect: () => setDialog({ item: b }) }]} /> },

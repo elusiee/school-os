@@ -36,8 +36,10 @@ import { Modal, ConfirmDialog } from '@/components/ui/dialog'
 import { PageHeader, EmptyState, ErrorState } from '@/components/ui/states'
 import { useToasts } from '@/stores/toast'
 import { queryClient } from '@/lib/api/query-client'
+import { useCurrency } from '@/stores/currency'
 
 export function SubscriptionsPage() {
+  const formatCurrency = useCurrency((s) => s.format)
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<string>('ALL')
   const [selectedOrgId, setSelectedOrgId] = useState<string>('ALL')
@@ -373,7 +375,7 @@ export function SubscriptionsPage() {
               >
                 {(plans ?? []).map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.name} - {p.price ? `$${p.price}/${p.billingInterval?.toLowerCase()}` : 'Free Tier'}
+                    {p.name} - {p.price ? `${formatCurrency(p.price, p.currency)}/${p.billingInterval?.toLowerCase()}` : 'Free Tier'}
                   </option>
                 ))}
               </Select>

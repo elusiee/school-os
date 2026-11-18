@@ -17,6 +17,7 @@ import org.springframework.security.config.annotation.web.configurers.HeadersCon
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.web.cors.CorsConfigurationSource;
 
 @Configuration
 @EnableWebSecurity
@@ -28,14 +29,18 @@ public class SecurityConfig {
     private final RestAuthenticationEntryPoint restAuthenticationEntryPoint;
     private final RestAccessDeniedHandler restAccessDeniedHandler;
 
+    private final CorsConfigurationSource corsConfigurationSource;
+
     public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter,
                           SecurityProperties securityProperties,
                           RestAuthenticationEntryPoint restAuthenticationEntryPoint,
-                          RestAccessDeniedHandler restAccessDeniedHandler) {
+                          RestAccessDeniedHandler restAccessDeniedHandler, CorsConfigurationSource corsConfigurationSource
+    ) {
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
         this.securityProperties = securityProperties;
         this.restAuthenticationEntryPoint = restAuthenticationEntryPoint;
         this.restAccessDeniedHandler = restAccessDeniedHandler;
+        this.corsConfigurationSource = corsConfigurationSource;
     }
 
     @Bean
@@ -49,7 +54,7 @@ public class SecurityConfig {
                         )
                 )
                 .csrf(AbstractHttpConfigurer::disable)
-                .cors(Customizer.withDefaults())
+                .cors(cors -> cors.configurationSource(corsConfigurationSource))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         // School logo for the login screen (public, GET only)
@@ -66,6 +71,7 @@ public class SecurityConfig {
                                 "/{schoolSlug}/api/v1/auth/register",
                                 "/{schoolSlug}/api/v1/public/legal/**",
                                 "/{schoolSlug}/api/v1/auth/login",
+                                "/{schoolSlug}/api/v1/auth/2fa/login",
                                 "/{schoolSlug}/api/v1/auth/refresh-token",
                                 "/{schoolSlug}/api/v1/finance/webhooks/paystack",
                                 "/v3/api-docs/**",

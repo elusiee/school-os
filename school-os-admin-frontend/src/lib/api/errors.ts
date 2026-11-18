@@ -8,6 +8,7 @@ export type ApiErrorKind =
   | 'conflict'
   | 'server'
   | 'network'
+  | 'rate_limited'
   | 'cancelled'
   | 'unknown'
 
@@ -39,6 +40,7 @@ const FRIENDLY: Record<ApiErrorKind, string> = {
   conflict: 'This operation conflicts with existing platform data. Refresh and try again.',
   server: 'An internal server error occurred. Please try again in a moment.',
   network: 'Could not connect to the platform server. Check your connection.',
+  rate_limited: 'Too many requests. Please wait a moment and try again.',
   cancelled: 'The request was cancelled.',
   unknown: 'An unexpected error occurred.',
 }
@@ -50,6 +52,7 @@ function kindFromStatus(status: number | null): ApiErrorKind {
   if (status === 403) return 'forbidden'
   if (status === 404) return 'not_found'
   if (status === 409) return 'conflict'
+  if (status === 429) return 'rate_limited'
   if (status >= 500) return 'server'
   return 'unknown'
 }

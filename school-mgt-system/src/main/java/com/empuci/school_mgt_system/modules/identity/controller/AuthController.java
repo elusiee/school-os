@@ -2,6 +2,8 @@ package com.empuci.school_mgt_system.modules.identity.controller;
 
 import com.empuci.school_mgt_system.common.exception.RecaptchaVerificationException;
 import com.empuci.school_mgt_system.common.service.AuthorizationService;
+import com.empuci.school_mgt_system.common.twofactor.TwoFactorWebUtils;
+import com.empuci.school_mgt_system.common.twofactor.dto.TwoFactorLoginRequest;
 import com.empuci.school_mgt_system.modules.admin.service.PlatformSettingManagerService;
 import com.empuci.school_mgt_system.modules.identity.dto.request.ForgotPasswordRequest;
 import com.empuci.school_mgt_system.modules.identity.dto.request.LoginRequest;
@@ -58,7 +60,7 @@ public class AuthController {
     }
 
     @PostMapping("/{schoolSlug}/api/${api.version:v1}/auth/login")
-    public ResponseEntity<LoginResponse> login(
+    public ResponseEntity<?> login(
             @PathVariable("schoolSlug") String schoolSlug,
             @Valid @RequestBody LoginRequest request,
             HttpServletRequest httpServletRequest,
@@ -71,6 +73,20 @@ public class AuthController {
             throw new RecaptchaVerificationException("reCAPTCHA verification failed. Please try again.");
         }
         return ResponseEntity.ok(authService.login(request, schoolSlug, userAgent));
+    }
+
+    @PostMapping("/{schoolSlug}/api/${api.version:v1}/auth/2fa/login")
+    public ResponseEntity<?> completeTwoFactorLogin(
+            @PathVariable("schoolSlug") String schoolSlug,
+            @Valid @RequestBody TwoFactorLoginRequest request,
+            HttpServletRequest httpServletRequest,
+            @RequestHeader(value = "User-Agent", required = false) String userAgent
+    ) {
+        return ResponseEntity.ok(authService.completeTwoFactorLogin(
+                schoolSlug,
+                request,
+                userAgent,
+                TwoFactorWebUtils.clientIp(httpServletRequest)));
     }
 
     @PostMapping("/{schoolSlug}/api/${api.version:v1}/auth/refresh-token")

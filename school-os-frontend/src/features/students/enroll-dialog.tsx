@@ -7,6 +7,7 @@ import { findStudentByAdmissionNumber, useAdmissionCheck } from './admission'
 import { useSectionOptions, useSessionTerm } from '@/features/academics/options'
 import { useBrand } from '@/features/settings/brand-context'
 import { formatAdmissionNumber } from '@/features/settings/brand'
+import { useBranches } from '@/app/workspace'
 import { useToasts } from '@/stores/toast'
 import { fullName } from '@/lib/format'
 import { getLoadDirectoryQueryKey, useEnrollStudent } from '@/lib/api/generated/endpoints/student-lifecycle-controller/student-lifecycle-controller'
@@ -20,6 +21,7 @@ const todayIso = () => new Date().toISOString().slice(0, 10)
 
 export function EnrollDialog({ open, onOpenChange, onEnrolled }: { open: boolean; onOpenChange: (o: boolean) => void; onEnrolled?: (id?: string) => void }) {
   const { brand } = useBrand()
+  const { active } = useBranches()
   const sections = useSectionOptions(open)
   const st = useSessionTerm(open)
   const toast = useToasts((s) => s.push)
@@ -28,7 +30,7 @@ export function EnrollDialog({ open, onOpenChange, onEnrolled }: { open: boolean
   const cf = useCustomFields({ kind: 'student', open, mode: 'create' })
   // The school decides: automatic numbering, or the person enrolling types each number.
   const auto = brand.admissionConfig.enabled
-  const nextExample = formatAdmissionNumber(brand.admissionConfig, brand.admissionConfig.currentSequenceCounter)
+  const nextExample = formatAdmissionNumber(brand.admissionConfig, brand.admissionConfig.currentSequenceCounter, undefined, active?.code ?? undefined)
   const schema = useMemo(() => makeEnrollSchema(!auto), [auto])
   const { register, control, handleSubmit, reset, setValue, setError, watch, formState: { errors, isSubmitting } } = useForm<EnrollValues>({
     resolver: zodResolver(schema),
@@ -89,6 +91,9 @@ export function EnrollDialog({ open, onOpenChange, onEnrolled }: { open: boolean
               <p className="text-sm font-medium text-ink">Admission number</p>
               <p className="flex h-10 items-center rounded-lg border border-dashed border-line bg-surface-2 px-3 text-sm text-ink-2">Assigned automatically</p>
               <p className="text-xs text-ink-3">It will look like <span className="font-mono">{nextExample}</span>. You'll see the real number once the student is enrolled.</p>
+              {brand.admissionConfig.format.includes('{BRANCH}') && !active?.code && (
+                <p className="text-xs font-medium text-danger">Active campus does not have a branch code set. Add one in Campuses to generate admission numbers.</p>
+              )}
             </div>
           ) : (
             <Field id="admissionNumber" label="Admission number" required

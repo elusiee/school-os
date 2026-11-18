@@ -3,7 +3,7 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { Shield, Loader2 } from 'lucide-react'
+import { Shield, ShieldCheck, Loader2 } from 'lucide-react'
 import { useAdminAuth } from '@/stores/auth'
 import { Button } from '@/components/ui/button'
 import { Card, Field, Input, PasswordInput } from '@/components/ui/primitives'
@@ -16,6 +16,16 @@ const loginSchema = z.object({
 
 type LoginValues = z.infer<typeof loginSchema>
 
+const twoFactorSchema = z.object({
+  code: z
+    .string()
+    .trim()
+    .min(1, 'Enter the 6-digit code or recovery code.')
+    .max(32, 'Code is too long.'),
+})
+
+type TwoFactorValues = z.infer<typeof twoFactorSchema>
+
 const safeRedirect = (url?: string) => {
   if (url && url.startsWith('/') && !url.startsWith('//')) {
     return url
@@ -23,10 +33,111 @@ const safeRedirect = (url?: string) => {
   return '/'
 }
 
+function TwoFactorChallengeForm({
+  onError,
+  onCancel,
+  redirectUrl,
+}: {
+  onError: (err: string | null) => void
+  onCancel: () => void
+  redirectUrl?: string
+}) {
+  const challenge = useAdminAuth((s) => s.twoFactor)
+  const completeTwoFactorLogin = useAdminAuth((s) => s.completeTwoFactorLogin)
+  const navigate = useNavigate()
+  const [now, setNow] = useState(() => Date.now())
+
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm<TwoFactorValues>({
+    resolver: zodResolver(twoFactorSchema),
+    defaultValues: { code: '' },
+  })
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [])
+
+  const remainingSec = challenge ? Math.max(0, Math.floor((challenge.expiresAt - now) / 1000)) : 0
+  const expired = remainingSec <= 0
+
+  const onSubmit = handleSubmit(async (values) => {
+    onError(null)
+    try {
+      await completeTwoFactorLogin(values.code)
+      await navigate({ to: safeRedirect(redirectUrl) as any, replace: true })
+    } catch (err: any) {
+      onError(err?.message ?? 'Invalid verification code or session expired.')
+    }
+  })
+
+  return (
+    <form onSubmit={onSubmit} noValidate className="space-y-4">
+      <div className="flex items-start gap-2.5 rounded-lg border border-line bg-surface-2 p-3 text-xs text-ink-2">
+        <ShieldCheck className="h-5 w-5 shrink-0 text-brand mt-0.5" />
+        <div>
+          <p className="font-semibold text-ink">Two-Factor Authentication Required</p>
+          <p className="mt-0.5">
+            Enter the 6-digit code from your Google Authenticator app, or an unused emergency recovery code.
+          </p>
+        </div>
+      </div>
+
+      <Field
+        id="totp-code"
+        label="Authentication Code"
+        required
+        error={errors.code?.message}
+        hint="6-digit TOTP code or XXXXX-XXXXX recovery code"
+      >
+        {(a) => (
+          <Input
+            {...a}
+            autoFocus
+            autoComplete="one-time-code"
+            placeholder="123456"
+            className="font-mono text-center text-lg tracking-widest"
+            {...register('code')}
+          />
+        )}
+      </Field>
+
+      <div className="flex items-center justify-between text-xs text-ink-3">
+        <span>
+          {expired ? (
+            <span className="font-semibold text-danger">Verification session expired</span>
+          ) : (
+            `Expires in ${Math.floor(remainingSec / 60)}:${(remainingSec % 60).toString().padStart(2, '0')}`
+          )}
+        </span>
+        <button
+          type="button"
+          onClick={() => {
+            onError(null)
+            onCancel()
+          }}
+          className="font-medium text-brand hover:underline"
+        >
+          Sign in again
+        </button>
+      </div>
+
+      <Button type="submit" variant="primary" className="w-full" disabled={isSubmitting || expired} loading={isSubmitting}>
+        Verify & Access Console
+      </Button>
+    </form>
+  )
+}
+
 export function LoginPage({ redirectUrl }: { redirectUrl?: string }) {
   const status = useAdminAuth((s) => s.status)
   const login = useAdminAuth((s) => s.login)
   const restore = useAdminAuth((s) => s.restore)
+  const twoFactor = useAdminAuth((s) => s.twoFactor)
+  const cancelTwoFactor = useAdminAuth((s) => s.cancelTwoFactor)
   const navigate = useNavigate()
   const [serverError, setServerError] = useState<string | null>(null)
 
@@ -46,6 +157,9 @@ export function LoginPage({ redirectUrl }: { redirectUrl?: string }) {
     }
   }, [status, restore])
 
+  // Clear challenge on unmount
+  useEffect(() => () => { useAdminAuth.getState().cancelTwoFactor() }, [])
+
   // If already authenticated, redirect immediately
   useEffect(() => {
     if (status === 'authenticated') {
@@ -57,7 +171,9 @@ export function LoginPage({ redirectUrl }: { redirectUrl?: string }) {
     setServerError(null)
     try {
       await login(values.email, values.password)
-      await navigate({ to: safeRedirect(redirectUrl) as any, replace: true })
+      if (useAdminAuth.getState().status === 'authenticated') {
+        await navigate({ to: safeRedirect(redirectUrl) as any, replace: true })
+      }
     } catch (err: any) {
       setServerError(err?.message ?? 'Failed to authenticate platform administrator.')
     }
@@ -79,10 +195,16 @@ export function LoginPage({ redirectUrl }: { redirectUrl?: string }) {
       <Card className="w-full max-w-md p-6 sm:p-8 shadow-sm">
         <div className="mb-6 flex flex-col items-center text-center">
           <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-brand text-brand-ink">
-            <Shield className="h-6 w-6" />
+            {twoFactor ? <ShieldCheck className="h-6 w-6" /> : <Shield className="h-6 w-6" />}
           </div>
-          <h1 className="text-xl font-semibold text-ink">{config.appName}</h1>
-          <p className="mt-1 text-sm text-ink-2">Sign in to manage the multi-tenant school platform.</p>
+          <h1 className="text-xl font-semibold text-ink">
+            {twoFactor ? 'Two-Step Verification' : config.appName}
+          </h1>
+          <p className="mt-1 text-sm text-ink-2">
+            {twoFactor
+              ? 'Enter your authentication code to verify your administrator identity.'
+              : 'Sign in to manage the multi-tenant school platform.'}
+          </p>
         </div>
 
         {serverError && (
@@ -91,48 +213,56 @@ export function LoginPage({ redirectUrl }: { redirectUrl?: string }) {
           </div>
         )}
 
-        <form onSubmit={onSubmit} noValidate className="space-y-4">
-          <Field id="email" label="Admin Email" required error={errors.email?.message}>
-            {(a) => (
-              <Input
-                {...a}
-                type="email"
-                autoComplete="email"
-                placeholder="admin@platform.com"
-                disabled={isSubmitting}
-                autoFocus
-                {...register('email')}
-              />
-            )}
-          </Field>
+        {twoFactor ? (
+          <TwoFactorChallengeForm
+            onError={setServerError}
+            onCancel={cancelTwoFactor}
+            redirectUrl={redirectUrl}
+          />
+        ) : (
+          <form onSubmit={onSubmit} noValidate className="space-y-4">
+            <Field id="email" label="Admin Email" required error={errors.email?.message}>
+              {(a) => (
+                <Input
+                  {...a}
+                  type="email"
+                  autoComplete="email"
+                  placeholder="admin@platform.com"
+                  disabled={isSubmitting}
+                  autoFocus
+                  {...register('email')}
+                />
+              )}
+            </Field>
 
-          <Field id="password" label="Password" required error={errors.password?.message}>
-            {(a) => (
-              <PasswordInput
-                {...a}
-                autoComplete="current-password"
-                placeholder="••••••••••••"
-                disabled={isSubmitting}
-                {...register('password')}
-              />
-            )}
-          </Field>
+            <Field id="password" label="Password" required error={errors.password?.message}>
+              {(a) => (
+                <PasswordInput
+                  {...a}
+                  autoComplete="current-password"
+                  placeholder="••••••••••••"
+                  disabled={isSubmitting}
+                  {...register('password')}
+                />
+              )}
+            </Field>
 
-          <div className="flex items-center justify-end">
-            <Link to="/forgot-password" className="text-xs font-medium text-brand hover:underline">
-              Forgot password?
-            </Link>
-          </div>
+            <div className="flex items-center justify-end">
+              <Link to="/forgot-password" className="text-xs font-medium text-brand hover:underline">
+                Forgot password?
+              </Link>
+            </div>
 
-          <Button
-            type="submit"
-            variant="primary"
-            className="w-full"
-            loading={isSubmitting}
-          >
-            Sign In to Platform Console
-          </Button>
-        </form>
+            <Button
+              type="submit"
+              variant="primary"
+              className="w-full"
+              loading={isSubmitting}
+            >
+              Sign In to Platform Console
+            </Button>
+          </form>
+        )}
       </Card>
     </div>
   )

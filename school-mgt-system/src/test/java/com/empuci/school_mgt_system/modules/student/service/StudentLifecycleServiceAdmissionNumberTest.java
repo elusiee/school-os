@@ -2,6 +2,7 @@ package com.empuci.school_mgt_system.modules.student.service;
 
 import com.empuci.school_mgt_system.common.notification.InternalNotificationRepository;
 import com.empuci.school_mgt_system.common.notification.NotificationService;
+import com.empuci.school_mgt_system.common.portal.PortalUrlBuilder;
 import com.empuci.school_mgt_system.common.service.AuthorizationService;
 import com.empuci.school_mgt_system.modules.academic.repository.AcademicSessionRepository;
 import com.empuci.school_mgt_system.modules.academic.repository.ClassSectionRepository;
@@ -59,6 +60,7 @@ class StudentLifecycleServiceAdmissionNumberTest {
     private final SecurityContextHelper securityHelper = mock(SecurityContextHelper.class);
     private final AuthorizationService authorizationService = mock(AuthorizationService.class);
     private final AdmissionNumberFormat admissionNumberFormat = new AdmissionNumberFormat();
+    private final PortalUrlBuilder portalUrlBuilder = mock(PortalUrlBuilder.class);
 
     private final CustomFieldService customFieldService = mock(CustomFieldService.class);
 
@@ -83,7 +85,8 @@ class StudentLifecycleServiceAdmissionNumberTest {
                 classesRepository,
                 securityHelper,
                 authorizationService,
-                customFieldService
+                customFieldService,
+                portalUrlBuilder
         );
     }
 

@@ -3,6 +3,8 @@ package com.empuci.school_mgt_system.modules.admin.service;
 import com.empuci.school_mgt_system.common.notification.NotificationService;
 import com.empuci.school_mgt_system.common.notification.dto.EmailContext;
 import com.empuci.school_mgt_system.common.notification.model.NotificationModel;
+import com.empuci.school_mgt_system.common.portal.PortalUrlBuilder;
+import com.empuci.school_mgt_system.common.twofactor.dto.TwoFactorLoginRequest;
 import com.empuci.school_mgt_system.modules.admin.dto.request.AdminLoginRequest;
 import com.empuci.school_mgt_system.modules.admin.dto.request.PlatformChangePasswordRequest;
 import com.empuci.school_mgt_system.modules.admin.dto.response.AdminLoginResponse;
@@ -44,15 +46,14 @@ public class AdminAuthService {
     private final PlatformRefreshTokenRepository platformRefreshTokenRepository;
     private final NotificationService notificationService;
     private final PlatformPasswordResetTokenRepository tokenRepository;
-
-    @Value("${app.portal.base-url}")
-    private String portalBaseUrl;
+    private final AdminTwoFactorAuthService adminTwoFactorAuthService;
+    private final PortalUrlBuilder portalUrlBuilder;
 
     @Value("${app.token.expiration}")
     private int EXPIRATION_MINUTES;
 
     @Transactional
-    public AdminLoginResponse authenticate(AdminLoginRequest request, String userAgent) {
+    public Object authenticate(AdminLoginRequest request, String userAgent) {
         PlatformAdmin admin = findAdminByEmail(request.email());
         // 3. Verify credentials
         assert admin != null;
@@ -64,6 +65,38 @@ public class AdminAuthService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Account deactivated by management");
         }
 
+        if (adminTwoFactorAuthService.isEnabled(admin.getId())) {
+            return adminTwoFactorAuthService.createLoginChallenge(admin.getId());
+        }
+
+        return issueSession(admin, userAgent);
+    }
+
+    /**
+     * Second step of a platform-admin login. The challenge is bound to the
+     * admin database and to the {@code ADMIN} domain, so a school challenge
+     * can never complete this flow.
+     */
+    @Transactional
+    public AdminLoginResponse completeTwoFactorLogin(TwoFactorLoginRequest request,
+                                                     String userAgent, String clientIp) {
+        UUID adminId = adminTwoFactorAuthService.verifyLoginChallenge(
+                request.challengeToken(), request.code(), clientIp);
+
+        PlatformAdmin admin = platformAdminRepository.findById(adminId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.UNAUTHORIZED,
+                        "Two-factor authentication failed. Sign in again."));
+
+        if (!admin.getStatus().equalsIgnoreCase("ACTIVE")) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN, "Account deactivated by management");
+        }
+
+        return issueSession(admin, userAgent);
+    }
+
+    private AdminLoginResponse issueSession(PlatformAdmin admin, String userAgent) {
         // 5. Generate Access Token packed with permission codes and target scopes
         String accessToken = adminJwtService.generateToken(admin);
 
@@ -83,7 +116,7 @@ public class AdminAuthService {
         admin.setLastLoginAt(Instant.now());
         platformAdminRepository.save(admin);
 
-        // 4. Retrieve complete contextual role assignments mapped to this user's profile
+        // 8. Retrieve complete contextual role assignments mapped to this user's profile
         List<AuthorizationAssignment> assignments = getAdminAssignments(admin.getId());
 
         AdminLoginResponse.AuthenticatedUser authenticatedUser = new AdminLoginResponse.AuthenticatedUser(
@@ -186,7 +219,8 @@ public class AdminAuthService {
     }
 
     private @NonNull Map<String, Object> getEmailVariables(String secureToken, PlatformAdmin admin) {
-        String resetPasswordLink = portalBaseUrl + "/auth/reset-password?token=" + secureToken;
+        // Platform admin portal uses root-level routes (no tenant slug)
+        String resetPasswordLink = portalUrlBuilder.getAdminResetPasswordUrl(secureToken);
 
         // 6. Build Thymeleaf template map context grid properties
         Map<String, Object> emailVariables = new HashMap<>();

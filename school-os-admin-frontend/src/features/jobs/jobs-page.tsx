@@ -336,7 +336,9 @@ export function JobsPage() {
                 Job Parameters & Input Payload
               </span>
               <pre className="mt-1 max-h-48 overflow-auto rounded-lg border border-line bg-surface-2 p-3 text-xs font-mono text-ink">
-                {detailQuery.data.payload}
+                {typeof detailQuery.data.payload === 'string'
+                  ? detailQuery.data.payload
+                  : JSON.stringify(detailQuery.data.payload, null, 2)}
               </pre>
             </div>
           )}

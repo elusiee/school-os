@@ -32,12 +32,26 @@ export interface AdminLoginResponse {
   }
 }
 
+export interface TwoFactorChallenge {
+  challengeToken: string
+  expiresAt: number
+}
+
+export type AdminLoginResult = Partial<AdminLoginResponse> & {
+  requiresTwoFactor?: boolean
+  challengeToken?: string
+  expiresIn?: number
+}
+
 interface AuthState {
   status: AuthStatus
   user: StoredAdminProfile | null
   assignments: AdminAuthorizationAssignment[]
+  twoFactor: TwoFactorChallenge | null
   error: ApiError | null
   login: (email: string, password: string) => Promise<void>
+  completeTwoFactorLogin: (code: string) => Promise<void>
+  cancelTwoFactor: () => void
   restore: () => Promise<void>
   logout: () => Promise<void>
   expire: () => void
@@ -46,6 +60,7 @@ interface AuthState {
 const blank = {
   user: null,
   assignments: [] as AdminAuthorizationAssignment[],
+  twoFactor: null as TwoFactorChallenge | null,
   error: null,
 }
 
@@ -54,11 +69,31 @@ export const useAdminAuth = create<AuthState>((set, get) => ({
   ...blank,
 
   async login(email, password) {
-    const res = await adminApi.post<AdminLoginResponse>('/auth/login', {
+    if (get().twoFactor) set({ twoFactor: null })
+    const res = await adminApi.post<AdminLoginResult>('/auth/login', {
       email,
       password,
     })
     const data = res.data
+
+    if (data.requiresTwoFactor) {
+      if (!data.challengeToken) {
+        throw new ApiError({
+          message: 'The platform server did not return a 2FA challenge token.',
+          kind: 'server',
+        })
+      }
+      const ttl = typeof data.expiresIn === 'number' && data.expiresIn > 0 ? data.expiresIn : 300
+      set({
+        status: 'anonymous',
+        ...blank,
+        twoFactor: {
+          challengeToken: data.challengeToken,
+          expiresAt: Date.now() + ttl * 1000,
+        },
+      })
+      return
+    }
 
     if (!data.accessToken || !data.refreshToken || !data.user?.id) {
       throw new ApiError({
@@ -83,8 +118,73 @@ export const useAdminAuth = create<AuthState>((set, get) => ({
       status: 'authenticated',
       user: profile,
       assignments,
+      twoFactor: null,
       error: null,
     })
+  },
+
+  async completeTwoFactorLogin(code) {
+    const challenge = get().twoFactor
+    if (!challenge) {
+      throw new ApiError({
+        message: 'Your verification session has ended. Sign in again.',
+        status: 401,
+        kind: 'unauthorized',
+      })
+    }
+    if (challenge.expiresAt <= Date.now()) {
+      set({ twoFactor: null })
+      throw new ApiError({
+        message: 'That verification session expired. Sign in again.',
+        status: 401,
+        kind: 'unauthorized',
+      })
+    }
+
+    try {
+      const res = await adminApi.post<AdminLoginResponse>('/auth/2fa/login', {
+        challengeToken: challenge.challengeToken,
+        code: code.trim(),
+      })
+      const data = res.data
+
+      if (!data.accessToken || !data.refreshToken || !data.user?.id) {
+        throw new ApiError({
+          message: 'The platform server returned an incomplete sign-in response.',
+          kind: 'server',
+        })
+      }
+
+      const profile: StoredAdminProfile = {
+        id: data.user.id,
+        email: data.user.email ?? '',
+        firstName: data.user.firstName ?? '',
+        lastName: data.user.lastName ?? '',
+      }
+
+      const assignments = (data.user.assignments as any[]) ?? []
+
+      tokens.setAccess(data.accessToken)
+      tokens.saveSession({ refreshToken: data.refreshToken, profile, assignments })
+
+      set({
+        status: 'authenticated',
+        user: profile,
+        assignments,
+        twoFactor: null,
+        error: null,
+      })
+    } catch (e) {
+      const err = normalizeError(e)
+      if (err.kind === 'unauthorized' || err.kind === 'rate_limited') {
+        set({ twoFactor: null })
+      }
+      throw err
+    }
+  },
+
+  cancelTwoFactor() {
+    set({ twoFactor: null, error: null })
   },
 
   async restore() {
