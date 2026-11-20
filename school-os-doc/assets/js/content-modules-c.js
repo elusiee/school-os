@@ -1,0 +1,903 @@
+/* Module guides C: finance and communication. */
+(function () {
+  'use strict';
+
+  DOCS.add({
+    slug: 'module-finance',
+    title: 'Finance overview',
+    group: 'modules',
+    order: 16,
+    summary: 'How fees, bills, payments and financial reports fit together, and the order that keeps them consistent.',
+    evidence: 'Verified across fees, bills, payments and reports pages',
+    body: `
+<p class="lead">Finance runs in a chain. A <strong>fee</strong> describes what is charged. A <strong>bill</strong> applies compulsory fees to a student for a session and term. A <strong>payment</strong> settles part or all of a bill. <strong>Reports</strong> read the result. Skipping a link is the usual cause of "the bill is wrong".</p>
+
+<h2 id="navigation">Navigation</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Group</th><th>Label</th><th>Address</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Finance</strong></td><td>Fees</td><td><code>/{schoolSlug}/finance/fees</code></td></tr>
+    <tr><td><strong>Finance</strong></td><td>Bills</td><td><code>/{schoolSlug}/finance/bills</code></td></tr>
+    <tr><td><strong>Finance</strong></td><td>Payments &amp; receipts</td><td><code>/{schoolSlug}/finance/payments</code></td></tr>
+    <tr><td><strong>Finance</strong></td><td>Financial reports</td><td><code>/{schoolSlug}/finance/reports</code></td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="order">The order that works</h2>
+<ol class="steps">
+  <li><strong>Confirm the session and term.</strong><p>Fees belong to a session; bills belong to a session and term. Use the current year unless you are deliberately working ahead.</p></li>
+  <li><strong>Build the fee catalogue.</strong><p>Add each charge once, with the correct class scope and compulsory flag. See <a href="#/module-fees">Fees</a>.</p></li>
+  <li><strong>Generate bills.</strong><p>Bills are generated for a session and term from compulsory fees. See <a href="#/module-bills">Bills</a>.</p></li>
+  <li><strong>Collect and record payments.</strong><p>Record manual payments, verify them, and issue receipts. Families may also pay online. See <a href="#/module-payments">Payments &amp; receipts</a>.</p></li>
+  <li><strong>Review the numbers.</strong><p>Use <a href="#/module-financial-reports">Financial reports</a> to see collection and outstanding balances.</p></li>
+</ol>
+
+<h2 id="rules">Rules that catch people out</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Rule</th><th>Consequence</th></tr></thead>
+  <tbody>
+    <tr><td>Bills are a snapshot</td><td>Adding a fee after bills exist does not add it to those bills. Generate again for the new fee to be included where eligible.</td></tr>
+    <tr><td>No double-billing</td><td>Generating again does not charge the same fee twice for the same student and term.</td></tr>
+    <tr><td>Compulsory only</td><td>Mass billing uses compulsory fees. Optional fees must be added deliberately, not by regenerating.</td></tr>
+    <tr><td>Reversal is not deletion</td><td>Reversing or refunding a payment keeps the trail and requires a reason. It does not erase the transaction.</td></tr>
+    <tr><td>Receipts follow payments</td><td>A receipt is evidence of a recorded payment, not a way to create one.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="access">Access requirements</h2>
+<p>Each screen has its own permission: <code>FEE_STRUCTURE_VIEW</code> for the catalogue, <code>FEE_VIEW</code> for bills, <code>PAYMENT_VIEW</code> for payments and <code>FINANCIAL_REPORT_VIEW</code> for reports. Recording, reversing, refunding and exporting are separate, higher-impact permissions. The <a href="#/role-operations">Operations role guide</a> describes the accountant's defaults.</p>
+
+<h2 id="prerequisites">Prerequisites</h2>
+<ul>
+  <li>Students enrolled in the session and term you are billing.</li>
+  <li>A fee catalogue for the session.</li>
+  <li>Class sections if fees are class-specific.</li>
+</ul>
+
+<div class="shot-slot">
+  <div class="shot-slot-inner">
+    <span class="shot-slot-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M3 10h18M7 15h4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
+    <div><p class="shot-title">Screenshot pending: Finance overview</p><p>Capture the shared page header for each finance screen so the four labels and paths are visibly distinct. Add a diagram of fee to bill to payment to report.</p></div>
+  </div>
+</div>
+
+<h2 id="related">Related</h2>
+<ul>
+  <li><a href="#/workflow-fees">Workflow: billing and collecting fees</a></li>
+  <li><a href="#/module-fees">Fees</a> &middot; <a href="#/module-bills">Bills</a> &middot; <a href="#/module-payments">Payments &amp; receipts</a> &middot; <a href="#/module-financial-reports">Financial reports</a></li>
+</ul>
+`
+  });
+
+  DOCS.add({
+    slug: 'module-fees',
+    title: 'Fees',
+    group: 'modules',
+    order: 17,
+    summary: 'The fee catalogue for a session: what is charged, how much, which classes, and whether every student must pay it.',
+    evidence: 'Verified in fees-page.tsx and the setup guide wording',
+    body: `
+<p class="lead">A fee is a reusable charge, not a bill. You add each charge once per session, say who it applies to, and mark whether it is compulsory. Bills are generated from this catalogue.</p>
+
+<h2 id="navigation">Navigation</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Group</th><th>Label</th><th>Address</th></tr></thead>
+  <tbody><tr><td><strong>Finance</strong></td><td>Fees</td><td><code>/{schoolSlug}/finance/fees</code></td></tr></tbody>
+</table>
+</div>
+
+<h2 id="access">Access requirements</h2>
+<p>The menu requires <code>FEE_STRUCTURE_VIEW</code>. Creating, editing and deleting use <code>FEE_STRUCTURE_MANAGE</code>; individual fee actions may also check <code>FEE_CREATE</code>, <code>FEE_UPDATE</code> and <code>FEE_DELETE</code>.</p>
+
+<h2 id="prerequisites">Prerequisites</h2>
+<ul>
+  <li>An academic session. The catalogue is per session, so last year's fees do not silently apply to this year.</li>
+  <li>Classes if a fee applies to only one class.</li>
+</ul>
+
+<h2 id="understanding">Understanding the page</h2>
+<ul>
+  <li><strong>Session context</strong> decides which catalogue you are viewing.</li>
+  <li><strong>Add fee</strong> creates a charge.</li>
+  <li><strong>Rows</strong> show the fee name, amount, class scope and whether it is compulsory.</li>
+  <li><strong>Empty state</strong> means the session has no fees yet; it is not a permission failure.</li>
+</ul>
+
+<div class="shot-slot">
+  <div class="shot-slot-inner">
+    <span class="shot-slot-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h16v12H4z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 7V5h8v2M8 12h8M8 15h5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
+    <div><p class="shot-title">Screenshot pending: Fees catalogue for a session</p><p>Capture five fees: two compulsory whole-school, one compulsory class-specific, two optional. Show the Add fee button.</p></div>
+  </div>
+</div>
+
+<h2 id="operations">Operations</h2>
+<h3 id="add">Add a fee</h3>
+<ol class="steps">
+  <li><strong>Choose Add fee.</strong></li>
+  <li><strong>Name the charge.</strong><p>Use the wording that will appear on a bill, such as Tuition &mdash; First term.</p></li>
+  <li><strong>Set the amount.</strong><p>Use the school's currency. Do not include symbols in the amount field unless the field asks for them.</p></li>
+  <li><strong>Choose the class scope.</strong><p>Apply to every class, or choose one class when the charge only applies there.</p></li>
+  <li><strong>Mark it compulsory if every eligible student's bill should include it.</strong><p>Optional fees are not added by mass billing.</p></li>
+  <li><strong>Save.</strong><p>The fee is now available when bills are generated.</p></li>
+</ol>
+
+<h3 id="edit">Edit a fee</h3>
+<p>Editing changes the catalogue. Bills already generated keep the amount they were created with; they are a snapshot. If a wrong fee has already been billed, correct the bills or issue an adjustment rather than assuming the edit flows backwards.</p>
+
+<h3 id="delete">Delete a fee</h3>
+<p>Deleting removes the charge from future billing. Bills that already include it are historical records. If the fee was simply not needed this term, consider leaving it and regenerating nothing rather than deleting evidence.</p>
+
+<h2 id="fields">Fields and validation</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Field</th><th>Required</th><th>Notes</th></tr></thead>
+  <tbody>
+    <tr><td>Name</td><td>Yes</td><td>Shown on bills and receipts.</td></tr>
+    <tr><td>Amount</td><td>Yes</td><td>Must be a positive amount in the school's currency.</td></tr>
+    <tr><td>Class scope</td><td>Yes</td><td>Every class or one class.</td></tr>
+    <tr><td>Compulsory</td><td>Yes</td><td>Controls whether mass billing includes the fee.</td></tr>
+    <tr><td>Session</td><td>Yes</td><td>Fees belong to the selected session.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="cautions">Cautions</h2>
+<ul>
+  <li>Adding a fee after bills were generated does not update those bills.</li>
+  <li>Changing an amount does not rewrite issued bills.</li>
+  <li>Compulsory means "include by default", not "impossible to waive". Waivers and adjustments belong to the billing/payment process.</li>
+  <li>Changes are recorded in audit history.</li>
+</ul>
+
+<h2 id="related">Related</h2>
+<ul>
+  <li><a href="#/module-bills">Bills</a> &middot; <a href="#/workflow-fees">Workflow: billing and collecting fees</a> &middot; <a href="#/role-operations">Operations role guide</a></li>
+</ul>
+`
+  });
+
+  DOCS.add({
+    slug: 'module-bills',
+    title: 'Bills',
+    group: 'modules',
+    order: 18,
+    summary: 'Generate and inspect student bills for a session and term, built from the compulsory fee catalogue.',
+    evidence: 'Verified in bills-page.tsx and the billing rules',
+    body: `
+<p class="lead">A bill is what a student owes for a session and term. Bills are generated from compulsory fees in the catalogue and then behave as fixed records: a later fee edit does not silently rewrite them.</p>
+
+<h2 id="navigation">Navigation</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Group</th><th>Label</th><th>Address</th></tr></thead>
+  <tbody><tr><td><strong>Finance</strong></td><td>Bills</td><td><code>/{schoolSlug}/finance/bills</code></td></tr></tbody>
+</table>
+</div>
+
+<h2 id="access">Access requirements</h2>
+<p>The menu requires <code>FEE_VIEW</code>. Generating bills depends on the finance management permissions used by the page, and viewing payment status requires the payment permissions. Ask an accountant if the Generate action is absent.</p>
+
+<h2 id="prerequisites">Prerequisites</h2>
+<ul>
+  <li>Enrolled students in the session and term.</li>
+  <li>At least one compulsory fee in the catalogue for the session.</li>
+  <li>The correct term selected. Bills are per session and term.</li>
+</ul>
+
+<h2 id="understanding">Understanding the page</h2>
+<ul>
+  <li><strong>Filters</strong> narrow bills by student, class or status.</li>
+  <li><strong>Generate bills</strong> applies compulsory fees for the chosen session and term.</li>
+  <li><strong>Rows</strong> show the student, amount, amount paid and balance.</li>
+  <li><strong>Empty state</strong> means no bills exist for the current filters; generate them or widen the filter.</li>
+</ul>
+
+<div class="shot-slot">
+  <div class="shot-slot-inner">
+    <span class="shot-slot-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M9 8h6M9 12h6M9 16h3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
+    <div><p class="shot-title">Screenshot pending: Bills for a term with mixed balances</p><p>Capture one paid bill, one partly paid and one unpaid, plus the Generate bills control and the term selector.</p></div>
+  </div>
+</div>
+
+<h2 id="generate">Generate bills</h2>
+<ol class="steps">
+  <li><strong>Choose the session and term.</strong><p>Bills are term-specific. Generating for the wrong term is the most common finance mistake.</p></li>
+  <li><strong>Choose Generate bills.</strong><p>The application collects compulsory fees that apply to each student's class.</p></li>
+  <li><strong>Read the result.</strong><p>Students who already hold a fee are not charged it twice. A second run is therefore safe but adds only what is missing or newly eligible.</p></li>
+  <li><strong>Check a sample of bills.</strong><p>Open two or three students and confirm the amounts match the catalogue and the class scope.</p></li>
+</ol>
+
+<div class="callout warning">
+  <p class="callout-title">Bills are a snapshot</p>
+  <p>If you add a fee after generating, the existing bills do not change. Generate again to add the new compulsory fee. If you change an amount, existing bills keep the old amount by design.</p>
+</div>
+
+<h2 id="inspect">Inspect a bill</h2>
+<p>Open a row to see the fees that make up the bill, the payments allocated to it and the outstanding balance. This is the right place to answer a parent's question about what they are being charged for. Do not reconstruct a bill from memory or from the fee catalogue alone.</p>
+
+<h2 id="fields">Fields and validation</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Field</th><th>Required</th><th>Notes</th></tr></thead>
+  <tbody>
+    <tr><td>Session</td><td>Yes</td><td>Determines which catalogue is used.</td></tr>
+    <tr><td>Term</td><td>Yes</td><td>Bills belong to a term.</td></tr>
+    <tr><td>Student</td><td>From enrollment</td><td>Only enrolled students should be billed.</td></tr>
+    <tr><td>Amount</td><td>Calculated</td><td>Sum of applicable compulsory fees at generation time.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="states">States and side effects</h2>
+<ul>
+  <li><strong>Unpaid</strong>, <strong>partly paid</strong> and <strong>paid</strong> are derived from payments, not typed in by hand.</li>
+  <li>Payments are recorded on the Payments screen; a bill is never marked paid by editing it.</li>
+  <li>Reversing a payment can reopen a balance. Check the bill after any reversal or refund.</li>
+  <li>Bill generation is recorded in audit history.</li>
+</ul>
+
+<h2 id="related">Related</h2>
+<ul>
+  <li><a href="#/module-payments">Payments &amp; receipts</a> &middot; <a href="#/module-fees">Fees</a> &middot; <a href="#/workflow-fees">Workflow: billing and collecting fees</a></li>
+</ul>
+`
+  });
+
+  DOCS.add({
+    slug: 'module-payments',
+    title: 'Payments & receipts',
+    group: 'modules',
+    order: 19,
+    summary: 'Record, verify, reverse and refund payments, print receipts, and follow online checkout.',
+    evidence: 'Verified in payments-page.tsx, receipt actions and checkout flow',
+    body: `
+<p class="lead">Payments settle bills. Manual payments are recorded by staff; online payments arrive through the checkout flow. Every payment can produce a receipt, and mistakes are corrected by reversal or refund rather than deletion.</p>
+
+<h2 id="navigation">Navigation</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Group</th><th>Label</th><th>Address</th></tr></thead>
+  <tbody><tr><td><strong>Finance</strong></td><td>Payments &amp; receipts</td><td><code>/{schoolSlug}/finance/payments</code></td></tr></tbody>
+</table>
+</div>
+
+<h2 id="access">Access requirements</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Action</th><th>Permission</th></tr></thead>
+  <tbody>
+    <tr><td>View payments</td><td><code>PAYMENT_VIEW</code></td></tr>
+    <tr><td>Record a payment</td><td><code>PAYMENT_RECORD</code></td></tr>
+    <tr><td>Change payment details</td><td><code>PAYMENT_UPDATE</code></td></tr>
+    <tr><td>Reverse a payment</td><td><code>PAYMENT_REVERSE</code></td></tr>
+    <tr><td>Refund a payment</td><td><code>PAYMENT_REFUND</code></td></tr>
+    <tr><td>View, generate or print receipts</td><td><code>RECEIPT_VIEW</code>, <code>RECEIPT_GENERATE</code>, <code>RECEIPT_PRINT</code></td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="prerequisites">Prerequisites</h2>
+<ul>
+  <li>A student with a bill for the relevant session and term.</li>
+  <li>A payment method the school recognises, such as cash, transfer or online checkout.</li>
+  <li>For online payment, checkout must be configured for the school. Configuration is outside this handbook.</li>
+</ul>
+
+<h2 id="understanding">Understanding the page</h2>
+<ul>
+  <li><strong>Search and filters</strong> find transactions by student, reference, method, status or date.</li>
+  <li><strong>Record payment</strong> captures a manual payment against a student's bill.</li>
+  <li><strong>Row menu</strong> offers receipt, verification, reversal or refund actions your permissions allow.</li>
+  <li><strong>Online payments</strong> start from the family-facing bill view and return to the same records once settled.</li>
+</ul>
+
+<div class="shot-slot">
+  <div class="shot-slot-inner">
+    <span class="shot-slot-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M3 10h18M7 15h3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
+    <div><p class="shot-title">Screenshot pending: Payments list with a receipt action</p><p>Capture a verified payment and a reversed payment, with the row menu showing Print receipt and Reverse. Use fictional references.</p></div>
+  </div>
+</div>
+
+<h2 id="record">Record a payment</h2>
+<ol class="steps">
+  <li><strong>Choose Record payment.</strong></li>
+  <li><strong>Find the student.</strong><p>Select the student and the bill being settled.</p></li>
+  <li><strong>Enter the amount and method.</strong><p>The amount cannot exceed the outstanding balance where the screen enforces it. Record the reference the school uses, such as a transfer reference.</p></li>
+  <li><strong>Set the payment date.</strong><p>Use the date the money was received, not the date you are typing it.</p></li>
+  <li><strong>Save.</strong><p>The bill balance changes immediately and the payment appears in the list.</p></li>
+  <li><strong>Print the receipt.</strong><p>With <code>RECEIPT_PRINT</code>, print or save the receipt for the payer.</p></li>
+</ol>
+
+<h2 id="verify">Verify an online payment</h2>
+<p>An online payment may arrive in a pending state. Verification confirms it with the payment provider. Verify before issuing a receipt. If verification fails, do not record a manual payment to paper over it; investigate the reference and the provider status.</p>
+
+<h2 id="reverse">Reverse or refund</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Action</th><th>Use when</th><th>Effect</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Reverse</strong></td><td>The payment should never have been recorded, for example a duplicate entry.</td><td>Undoes the allocation and reopens the balance. A reason is required and recorded.</td></tr>
+    <tr><td><strong>Refund</strong></td><td>Money was genuinely received and must be returned to the payer.</td><td>Records the return separately, preserving the original payment history.</td></tr>
+  </tbody>
+</table>
+</div>
+<p>Neither action deletes the transaction. This is deliberate: a parent, an auditor and the school all need to see what happened.</p>
+
+<h2 id="receipts">Receipts</h2>
+<p>A receipt belongs to a recorded payment. Generating a receipt for a payment that does not exist, or editing a receipt to show a different amount, is not supported. Reprinting an existing receipt is.</p>
+
+<h2 id="fields">Fields and validation</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Field</th><th>Required</th><th>Notes</th></tr></thead>
+  <tbody>
+    <tr><td>Student / bill</td><td>Yes</td><td>The payment must be allocated to a real outstanding balance.</td></tr>
+    <tr><td>Amount</td><td>Yes</td><td>Positive; cannot exceed the balance where enforced.</td></tr>
+    <tr><td>Method</td><td>Yes</td><td>Cash, transfer, card or online, as configured.</td></tr>
+    <tr><td>Reference</td><td>Usually</td><td>Bank or provider reference.</td></tr>
+    <tr><td>Date</td><td>Yes</td><td>Date received.</td></tr>
+    <tr><td>Reason</td><td>For reversal or refund</td><td>Recorded in audit history.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="cautions">Cautions</h2>
+<ul>
+  <li>Do not reverse a payment to "fix" a wrong amount and then re-record without a note; the audit trail should explain both entries.</li>
+  <li>A refunded payment may still appear in collection totals for the period it was received. Read financial reports with that in mind.</li>
+  <li>Receipts contain personal data. Print only what the payer needs.</li>
+</ul>
+
+<h2 id="related">Related</h2>
+<ul>
+  <li><a href="#/module-bills">Bills</a> &middot; <a href="#/module-financial-reports">Financial reports</a> &middot; <a href="#/workflow-fees">Workflow: billing and collecting fees</a></li>
+</ul>
+`
+  });
+
+  DOCS.add({
+    slug: 'module-financial-reports',
+    title: 'Financial reports',
+    group: 'modules',
+    order: 20,
+    summary: 'Collection, income and outstanding-balance summaries for the active branch.',
+    evidence: 'Verified in reports-page.tsx under finance and the report controls',
+    body: `
+<p class="lead">Financial reports summarise money already recorded. They do not change bills or payments, and they are not a substitute for reconciling the bank account.</p>
+
+<h2 id="navigation">Navigation</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Group</th><th>Label</th><th>Address</th></tr></thead>
+  <tbody><tr><td><strong>Finance</strong></td><td>Financial reports</td><td><code>/{schoolSlug}/finance/reports</code></td></tr></tbody>
+</table>
+</div>
+
+<h2 id="access">Access requirements</h2>
+<p>Viewing requires <code>FINANCIAL_REPORT_VIEW</code>. Generating and exporting use <code>FINANCIAL_REPORT_GENERATE</code> and <code>FINANCIAL_REPORT_EXPORT</code>. Branch context applies: switch branch to see another campus.</p>
+
+<h2 id="prerequisites">Prerequisites</h2>
+<ul>
+  <li>Bills and payments in the branch for the period you want to understand.</li>
+  <li>A clear question before opening the page: collected this term, outstanding by class, or income by method.</li>
+</ul>
+
+<h2 id="understanding">Understanding the page</h2>
+<ul>
+  <li><strong>Summary figures</strong> show totals for the active branch.</li>
+  <li><strong>Breakdowns</strong> group amounts by the dimensions the screen offers, such as class or payment method.</li>
+  <li><strong>Export</strong> produces a file for offline analysis where permitted.</li>
+  <li><strong>Empty state</strong> means there is nothing recorded for the branch yet, not that money is missing.</li>
+</ul>
+
+<div class="shot-slot">
+  <div class="shot-slot-inner">
+    <span class="shot-slot-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 19V5M4 19h16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><rect x="7" y="11" width="3" height="5" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="12" y="8" width="3" height="8" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="17" y="5" width="3" height="11" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span>
+    <div><p class="shot-title">Screenshot pending: Financial reports summary</p><p>Capture the top summary cards and one breakdown table. Use the demo branch and note the period the figures cover.</p></div>
+  </div>
+</div>
+
+<h2 id="use">Using the reports</h2>
+<ol class="steps">
+  <li><strong>Confirm the branch.</strong><p>Figures are branch-specific. A whole-school total is not shown by adding branches in your head.</p></li>
+  <li><strong>Read the headline figures.</strong><p>Compare billed, collected and outstanding. They should reconcile with payments you know about.</p></li>
+  <li><strong>Drill into the breakdown.</strong><p>Use the grouping to find a class or method that explains an anomaly.</p></li>
+  <li><strong>Reconcile before acting.</strong><p>If a figure looks wrong, check bills and payments for one student before concluding the report is broken.</p></li>
+  <li><strong>Export only when needed.</strong><p>Exports are personal financial data; store them securely.</p></li>
+</ol>
+
+<h2 id="limits">Limits and cautions</h2>
+<ul>
+  <li>Reports reflect recorded data. An unrecorded cash payment is invisible.</li>
+  <li>Reversals and refunds affect balances but do not erase the original receipt.</li>
+  <li>Branch scoping means a whole-school view requires switching branches or exporting each one.</li>
+  <li>The screen is a summary, not a statutory account. Use the school's accounting process for filings.</li>
+</ul>
+
+<h2 id="related">Related</h2>
+<ul>
+  <li><a href="#/module-payments">Payments &amp; receipts</a> &middot; <a href="#/module-bills">Bills</a> &middot; <a href="#/role-operations">Operations role guide</a></li>
+</ul>
+`
+  });
+
+  DOCS.add({
+    slug: 'module-communication',
+    title: 'Communication overview',
+    group: 'modules',
+    order: 21,
+    summary: 'News, announcements, internal messages, forms and notifications: which channel to use and what each one reaches.',
+    evidence: 'Verified across communication pages and navigation rules',
+    body: `
+<p class="lead">School OS separates communication by intent. News is a published story. An announcement is a broadcast to a chosen audience over email, SMS, WhatsApp or in-app. A message is an internal conversation. A form collects information. A notification is an alert addressed to people or groups.</p>
+
+<h2 id="navigation">Navigation</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Group</th><th>Label</th><th>Address</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Communication</strong></td><td>News</td><td><code>/{schoolSlug}/communication/news</code></td></tr>
+    <tr><td><strong>Communication</strong></td><td>Announcements</td><td><code>/{schoolSlug}/communication/broadcasts</code></td></tr>
+    <tr><td><strong>Communication</strong></td><td>Messages</td><td><code>/{schoolSlug}/communication/messages</code></td></tr>
+    <tr><td><strong>Communication</strong></td><td>Forms</td><td><code>/{schoolSlug}/forms</code></td></tr>
+    <tr><td><strong>Communication</strong></td><td>Notifications</td><td><code>/{schoolSlug}/notifications</code></td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="choose">Choosing the right channel</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>If you need to&hellip;</th><th>Use</th><th>Why</th></tr></thead>
+  <tbody>
+    <tr><td>Publish a story or notice that people can read later</td><td><a href="#/module-news">News</a></td><td>Has a draft/published/archived life and stays visible.</td></tr>
+    <tr><td>Reach families by email, SMS, WhatsApp or in-app</td><td><a href="#/module-announcements">Announcements</a></td><td>Multi-channel broadcast with delivery tracking.</td></tr>
+    <tr><td>Write to a colleague inside the application</td><td><a href="#/module-messages">Messages</a></td><td>Internal, not a public channel.</td></tr>
+    <tr><td>Collect permissions, choices or details</td><td><a href="#/module-forms">Forms</a></td><td>Structured fields and submissions.</td></tr>
+    <tr><td>Alert specific people or groups</td><td><a href="#/module-notifications">Notifications</a></td><td>Targeted in-app alerts.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="rules">Rules that apply across channels</h2>
+<ul>
+  <li><strong>Audience accuracy matters more than wording.</strong> Check the class, branch and role selection before sending.</li>
+  <li><strong>Published is public to the intended audience.</strong> There is no undo for a sent email or SMS; test with a draft and a small audience where the screen allows it.</li>
+  <li><strong>Channels depend on configuration.</strong> SMS, WhatsApp and email require provider setup by the school. If a channel is unavailable, do not promise it to families.</li>
+  <li><strong>Attachments and personal data</strong> should be limited to what the audience needs.</li>
+</ul>
+
+<div class="shot-slot">
+  <div class="shot-slot-inner">
+    <span class="shot-slot-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M8 9h8M8 12h5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
+    <div><p class="shot-title">Screenshot pending: Communication navigation</p><p>Capture the sidebar group expanded so the five labels are visible together. This is an orientation shot, not a data shot.</p></div>
+  </div>
+</div>
+
+<h2 id="access">Access requirements</h2>
+<p>Each screen has separate permissions: <code>ANNOUNCEMENT_VIEW</code> for News, <code>NOTIFICATION_VIEW</code> plus an announcement permission for Announcements, <code>MESSAGE_VIEW</code> for Messages, <code>FORM_VIEW</code> or <code>FORM_SUBMIT</code> for Forms, and <code>NOTIFICATION_VIEW</code> for Notifications. Sending and publishing are separate permissions.</p>
+
+<h2 id="related">Related</h2>
+<ul>
+  <li><a href="#/module-news">News</a> &middot; <a href="#/module-announcements">Announcements</a> &middot; <a href="#/module-messages">Messages</a> &middot; <a href="#/module-forms">Forms</a> &middot; <a href="#/module-notifications">Notifications</a></li>
+</ul>
+`
+  });
+
+  DOCS.add({
+    slug: 'module-news',
+    title: 'News',
+    group: 'modules',
+    order: 22,
+    summary: 'Write, publish and archive school news posts that families can read in the web and mobile apps.',
+    evidence: 'Verified in news-page.tsx and navigation purpose text',
+    body: `
+<p class="lead">News is the school's noticeboard. A post starts as a draft, becomes visible when published, and can be archived when it is no longer current. The mobile app shows the same posts under News.</p>
+
+<h2 id="navigation">Navigation</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Group</th><th>Label</th><th>Address</th></tr></thead>
+  <tbody><tr><td><strong>Communication</strong></td><td>News</td><td><code>/{schoolSlug}/communication/news</code></td></tr></tbody>
+</table>
+</div>
+
+<h2 id="access">Access requirements</h2>
+<p>Viewing requires <code>ANNOUNCEMENT_VIEW</code>. Creating, editing, deleting and publishing use <code>ANNOUNCEMENT_CREATE</code>, <code>ANNOUNCEMENT_UPDATE</code>, <code>ANNOUNCEMENT_DELETE</code> and <code>ANNOUNCEMENT_PUBLISH</code>.</p>
+
+<h2 id="prerequisites">Prerequisites</h2>
+<ul>
+  <li>Nothing beyond the permission and an active branch.</li>
+  <li>Images used in a post should already exist under <a href="#/module-files">Files</a> where the school centralises media.</li>
+</ul>
+
+<h2 id="understanding">Understanding the page</h2>
+<ul>
+  <li><strong>List</strong> shows posts with their status and date.</li>
+  <li><strong>Statuses</strong> are Draft, Published and Archived.</li>
+  <li><strong>Actions</strong> depend on permission and status: edit a draft, publish it, archive a published post.</li>
+  <li><strong>Empty state</strong> distinguishes no posts from no matches.</li>
+</ul>
+
+<div class="shot-slot">
+  <div class="shot-slot-inner">
+    <span class="shot-slot-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h13v14H4z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M17 8h3v11h-3M7 9h7M7 12h7M7 15h4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
+    <div><p class="shot-title">Screenshot pending: News list with draft and published posts</p><p>Capture one draft, one published and one archived post, with the publish action visible.</p></div>
+  </div>
+</div>
+
+<h2 id="operations">Operations</h2>
+<h3 id="write">Write a post</h3>
+<ol class="steps">
+  <li><strong>Choose the new-post action.</strong></li>
+  <li><strong>Add a clear title.</strong><p>The title is what people scan first.</p></li>
+  <li><strong>Write the body.</strong><p>Lead with the action the reader must take, then the detail. Avoid unexplained acronyms.</p></li>
+  <li><strong>Save as a draft.</strong><p>Drafts are not visible to families.</p></li>
+  <li><strong>Review, then publish.</strong><p>Publishing makes the post visible in the web and mobile apps. Check names, dates and amounts before publishing.</p></li>
+</ol>
+
+<h3 id="archive">Archive a post</h3>
+<p>Archiving removes the post from the current noticeboard without deleting the record. Use it for time-bound notices instead of deleting history.</p>
+
+<h2 id="cautions">Cautions</h2>
+<ul>
+  <li>Publishing is visible immediately to the audience. Proofread before publishing, not after.</li>
+  <li>A news post is not a broadcast: it does not send email or SMS. Use <a href="#/module-announcements">Announcements</a> when the message must reach people who do not open the app.</li>
+  <li>Deleting a published post removes it from the record; archiving is usually the better choice.</li>
+</ul>
+
+<h2 id="related">Related</h2>
+<ul>
+  <li><a href="#/module-announcements">Announcements</a> &middot; <a href="#/module-files">Files</a> &middot; <a href="#/role-operations">Operations role guide</a></li>
+</ul>
+`
+  });
+
+  DOCS.add({
+    slug: 'module-announcements',
+    title: 'Announcements',
+    group: 'modules',
+    order: 23,
+    summary: 'Send a message to a chosen audience by email, SMS, WhatsApp or in-app, and track delivery.',
+    evidence: 'Verified in broadcasts-page.tsx and delivery statuses',
+    body: `
+<p class="lead">An announcement is a broadcast. It is composed once, sent to a defined audience, and tracked per channel. Unlike News, it is designed to reach people who are not looking at the app.</p>
+
+<h2 id="navigation">Navigation</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Group</th><th>Label</th><th>Address</th></tr></thead>
+  <tbody><tr><td><strong>Communication</strong></td><td>Announcements</td><td><code>/{schoolSlug}/communication/broadcasts</code></td></tr></tbody>
+</table>
+</div>
+
+<h2 id="access">Access requirements</h2>
+<p>The menu requires <code>NOTIFICATION_VIEW</code> plus one of <code>ANNOUNCEMENT_VIEW</code> or <code>ANNOUNCEMENT_PUBLISH</code>. Creating and publishing use the announcement permissions; delivery management depends on <code>NOTIFICATION_MANAGE</code>.</p>
+
+<h2 id="prerequisites">Prerequisites</h2>
+<ul>
+  <li>Recipients must have valid email addresses or phone numbers in their records.</li>
+  <li>Email, SMS and WhatsApp channels require provider configuration by the school. If a channel is not configured, it cannot deliver.</li>
+  <li>Attachments, where used, must be within the size and count limits.</li>
+</ul>
+
+<h2 id="understanding">Understanding the page</h2>
+<ul>
+  <li><strong>Composer</strong> chooses audience, channels, subject and body.</li>
+  <li><strong>Audience</strong> is the most important field. A broadcast sent to the wrong group cannot be recalled.</li>
+  <li><strong>Channels</strong> are Email, SMS, WhatsApp and In-app, or all available channels together.</li>
+  <li><strong>Status</strong> tracks the broadcast through its life, from draft to completion or failure.</li>
+  <li><strong>Retry</strong> is available for failed deliveries within the retry limit.</li>
+</ul>
+
+<div class="shot-slot">
+  <div class="shot-slot-inner">
+    <span class="shot-slot-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 10v4l10 5V5zM14 8l6-3v14l-6-3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></span>
+    <div><p class="shot-title">Screenshot pending: Announcement composer with audience and channels</p><p>Capture the audience selector, channel choices and a completed draft. Do not show real parent contact details.</p></div>
+  </div>
+</div>
+
+<h2 id="statuses">Statuses</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Status</th><th>Meaning</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Draft</strong></td><td>Saved, not sent.</td></tr>
+    <tr><td><strong>Scheduled</strong></td><td>Will be sent at the chosen time.</td></tr>
+    <tr><td><strong>Pending</strong></td><td>Queued, not yet processing.</td></tr>
+    <tr><td><strong>Processing</strong></td><td>Delivery is under way.</td></tr>
+    <tr><td><strong>Completed</strong></td><td>Delivery finished for the audience.</td></tr>
+    <tr><td><strong>Partially failed</strong></td><td>Some recipients or channels failed. Review and retry what is safe to retry.</td></tr>
+    <tr><td><strong>Failed</strong></td><td>Delivery did not succeed. Check channel configuration and recipient data.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="send">Send an announcement</h2>
+<ol class="steps">
+  <li><strong>Start a new announcement.</strong></li>
+  <li><strong>Choose the audience precisely.</strong><p>Select the classes, branches or groups that should receive it. Read the selection back before continuing.</p></li>
+  <li><strong>Choose channels.</strong><p>Use only channels the school has configured. In-app alone will not reach a parent who never signs in.</p></li>
+  <li><strong>Write the subject and body.</strong><p>Put the action and deadline in the first two lines. SMS is short; do not assume the whole text will arrive in one segment.</p></li>
+  <li><strong>Add attachments if necessary.</strong><p>Up to five attachments, each up to 10 MB. Attach only what the audience needs.</p></li>
+  <li><strong>Save as draft and review.</strong><p>Check the audience, channels, spelling and links.</p></li>
+  <li><strong>Send or schedule.</strong><p>Sending starts delivery. Scheduling holds it until the chosen time.</p></li>
+  <li><strong>Track delivery.</strong><p>Open the announcement and read the status. Retry failed deliveries up to the retry limit.</p></li>
+</ol>
+
+<h2 id="fields">Fields and validation</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Field</th><th>Required</th><th>Notes</th></tr></thead>
+  <tbody>
+    <tr><td>Audience</td><td>Yes</td><td>Cannot be empty. A wrong audience is the costliest mistake on this screen.</td></tr>
+    <tr><td>Channels</td><td>Yes</td><td>At least one configured channel.</td></tr>
+    <tr><td>Subject</td><td>For email</td><td>Short and specific.</td></tr>
+    <tr><td>Body</td><td>Yes</td><td>Plan for the shortest channel you selected.</td></tr>
+    <tr><td>Schedule time</td><td>For scheduled</td><td>Must be in the future.</td></tr>
+    <tr><td>Attachments</td><td>Optional</td><td>Maximum five files, 10 MB each.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="cautions">Cautions</h2>
+<ul>
+  <li>There is no recall for a delivered email or SMS. Review before sending.</li>
+  <li>Retrying a partially failed broadcast can duplicate a message for recipients who already received it. Retry only the failed portion where the screen allows it.</li>
+  <li>If delivery fails for everyone, suspect provider configuration before recipient data.</li>
+  <li>Announcements are recorded in audit history, including who sent them.</li>
+</ul>
+
+<h2 id="related">Related</h2>
+<ul>
+  <li><a href="#/module-news">News</a> &middot; <a href="#/module-notifications">Notifications</a> &middot; <a href="#/module-messages">Messages</a></li>
+</ul>
+`
+  });
+
+  DOCS.add({
+    slug: 'module-messages',
+    title: 'Messages',
+    group: 'modules',
+    order: 24,
+    summary: 'Internal messages between people who already have accounts in the school.',
+    evidence: 'Verified in messages-page.tsx',
+    body: `
+<p class="lead">Messages are for communication inside School OS. They are not email or SMS, and they do not reach a guardian who has no account. Use announcements for families who may never sign in.</p>
+
+<h2 id="navigation">Navigation</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Group</th><th>Label</th><th>Address</th></tr></thead>
+  <tbody><tr><td><strong>Communication</strong></td><td>Messages</td><td><code>/{schoolSlug}/communication/messages</code></td></tr></tbody>
+</table>
+</div>
+
+<h2 id="access">Access requirements</h2>
+<p>Reading requires <code>MESSAGE_VIEW</code>; sending requires <code>MESSAGE_SEND</code>. Recipients must be users in the school.</p>
+
+<h2 id="prerequisites">Prerequisites</h2>
+<ul>
+  <li>The recipient must have an active account. Creating a parent record alone is not enough.</li>
+  <li>The sender must be able to see the recipient in the directory allowed by their scope.</li>
+</ul>
+
+<h2 id="understanding">Understanding the page</h2>
+<ul>
+  <li><strong>Conversation list</strong> shows recent threads.</li>
+  <li><strong>Thread view</strong> shows messages in order.</li>
+  <li><strong>Compose</strong> starts a new thread to one or more people.</li>
+  <li><strong>Empty state</strong> appears when there are no conversations yet.</li>
+</ul>
+
+<div class="shot-slot">
+  <div class="shot-slot-inner">
+    <span class="shot-slot-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v12H9l-5 4z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M8 9h8M8 12h5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
+    <div><p class="shot-title">Screenshot pending: Message thread</p><p>Capture a two-message thread with the composer, using fictional staff accounts.</p></div>
+  </div>
+</div>
+
+<h2 id="operations">Operations</h2>
+<ol class="steps">
+  <li><strong>Choose compose.</strong></li>
+  <li><strong>Select recipients.</strong><p>Only people you can see in the directory are offered. If a colleague is missing, the cause is usually their account or your scope, not the message screen.</p></li>
+  <li><strong>Write and send.</strong><p>The message appears in the thread immediately.</p></li>
+  <li><strong>Reply in the thread.</strong><p>Replies stay attached to the original context.</p></li>
+</ol>
+
+<h2 id="limits">Limits</h2>
+<ul>
+  <li>Messages do not send email or SMS and do not create notifications unless the recipient checks the app.</li>
+  <li>They are not a record of parental consent. Use <a href="#/module-forms">Forms</a> and <a href="#/module-legal-security">Legal agreements</a> for that.</li>
+  <li>Message content is visible to the school's administrators as part of the system record. Do not use messages for secrets.</li>
+</ul>
+
+<h2 id="related">Related</h2>
+<ul>
+  <li><a href="#/module-announcements">Announcements</a> &middot; <a href="#/module-notifications">Notifications</a></li>
+</ul>
+`
+  });
+
+  DOCS.add({
+    slug: 'module-forms',
+    title: 'Forms',
+    group: 'modules',
+    order: 25,
+    summary: 'Build forms and surveys, publish them, collect submissions, and fill in forms the school sends you.',
+    evidence: 'Verified in forms-page.tsx, form-builder-page.tsx, form-fill-page.tsx, submissions-page.tsx and form permissions',
+    body: `
+<p class="lead">Forms collect structured information: consent, trip details, surveys or requests. A form is built from fields, published to make it available, and then answered. Submissions are reviewed separately from the form definition.</p>
+
+<h2 id="navigation">Navigation</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Group</th><th>Label</th><th>Address</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Communication</strong></td><td>Forms</td><td><code>/{schoolSlug}/forms</code></td></tr>
+    <tr><td><strong>Communication</strong></td><td>Form builder</td><td><code>/{schoolSlug}/forms/{formId}</code></td></tr>
+    <tr><td><strong>Communication</strong></td><td>Fill a form</td><td><code>/{schoolSlug}/forms/{formId}/fill</code></td></tr>
+    <tr><td><strong>Communication</strong></td><td>Submissions</td><td><code>/{schoolSlug}/forms/{formId}/submissions</code></td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="access">Access requirements</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Action</th><th>Permission</th></tr></thead>
+  <tbody>
+    <tr><td>See the Forms list</td><td><code>FORM_VIEW</code> or <code>FORM_SUBMIT</code></td></tr>
+    <tr><td>Open the builder</td><td><code>FORM_VIEW</code></td></tr>
+    <tr><td>Create, edit or archive</td><td><code>FORM_CREATE</code>, <code>FORM_UPDATE</code>, <code>FORM_DELETE</code> (the last is labelled Archive Forms)</td></tr>
+    <tr><td>Publish</td><td><code>FORM_PUBLISH</code></td></tr>
+    <tr><td>Submit an answer</td><td><code>FORM_SUBMIT</code></td></tr>
+    <tr><td>View or export submissions</td><td><code>FORM_SUBMISSION_VIEW</code>, <code>FORM_SUBMISSION_EXPORT</code></td></tr>
+    <tr><td>See sensitive fields</td><td><code>FORM_SENSITIVE_VIEW</code></td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="prerequisites">Prerequisites</h2>
+<ul>
+  <li>A form with at least one active field before it can be published.</li>
+  <li>An audience: the people who should fill it in need access to the form and, where relevant, to the fill link.</li>
+</ul>
+
+<h2 id="understanding">Understanding the page</h2>
+<ul>
+  <li><strong>Forms list</strong> shows drafts, published forms and archived forms.</li>
+  <li><strong>Builder</strong> adds, edits, reorders and hides fields, with a live preview.</li>
+  <li><strong>Fill view</strong> is the respondent's form. It validates required fields before submitting.</li>
+  <li><strong>Submissions</strong> lists responses for review and export.</li>
+</ul>
+
+<div class="shot-slot">
+  <div class="shot-slot-inner">
+    <span class="shot-slot-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 8h8M8 12h8M8 16h4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
+    <div><p class="shot-title">Screenshot pending: Form builder with preview</p><p>Capture a draft form with four field types and the live preview beside it, plus the Publish button disabled or enabled state.</p></div>
+  </div>
+</div>
+
+<h2 id="build">Build and publish a form</h2>
+<ol class="steps">
+  <li><strong>Create a form.</strong><p>Give it a title that states the purpose, and a short description with the deadline.</p></li>
+  <li><strong>Add fields.</strong><p>Choose the field type, label and whether it is required. Mark sensitive fields as sensitive where the builder offers it.</p></li>
+  <li><strong>Order the questions.</strong><p>Ask for identity or class first, then the information you need. Keep it as short as the purpose allows.</p></li>
+  <li><strong>Preview.</strong><p>Read it as a parent would. Check required markers and help text.</p></li>
+  <li><strong>Publish.</strong><p>Publishing requires at least one active field. A published form becomes available to respondents.</p></li>
+  <li><strong>Share or announce it.</strong><p>Use <a href="#/module-announcements">Announcements</a> if people need to be told the form exists.</p></li>
+</ol>
+
+<h2 id="fill">Fill a form</h2>
+<ol class="steps">
+  <li><strong>Open Forms.</strong><p>Published forms you can answer are listed.</p></li>
+  <li><strong>Choose the form.</strong><p>Read the description and deadline before starting.</p></li>
+  <li><strong>Complete the required fields.</strong><p>The form will not submit while a required field is empty or invalid.</p></li>
+  <li><strong>Submit.</strong><p>A confirmation appears. If you need to change an answer later, contact the school unless the form allows resubmission.</p></li>
+</ol>
+
+<h2 id="submissions">Review submissions</h2>
+<p>Open submissions for a form to read responses. Export where permitted. Sensitive fields may be masked unless you hold <code>FORM_SENSITIVE_VIEW</code>; this is deliberate, not a bug. Do not copy submission data into chat or email.</p>
+
+<h2 id="states">States and validation</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>State</th><th>Meaning</th><th>Effect</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Draft</strong></td><td>Not published.</td><td>Respondents cannot see it.</td></tr>
+    <tr><td><strong>Published</strong></td><td>Open for responses.</td><td>Accepting submissions.</td></tr>
+    <tr><td><strong>Closed</strong></td><td>No longer accepting responses.</td><td>Existing submissions remain.</td></tr>
+    <tr><td><strong>Archived</strong></td><td>Retired and read-only.</td><td>Kept for history.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="cautions">Cautions</h2>
+<ul>
+  <li>A form cannot be published with no active fields.</li>
+  <li>Editing a published form changes what later respondents see; earlier submissions keep the answers they were given.</li>
+  <li>Archiving is not deletion. Submissions remain part of the record.</li>
+  <li>Forms are not a payment channel; use <a href="#/module-payments">Payments &amp; receipts</a> for money.</li>
+</ul>
+
+<h2 id="related">Related</h2>
+<ul>
+  <li><a href="#/module-custom-fields">Custom fields</a> &middot; <a href="#/module-announcements">Announcements</a> &middot; <a href="#/role-family">Family &amp; learner guide</a></li>
+</ul>
+`
+  });
+
+  DOCS.add({
+    slug: 'module-notifications',
+    title: 'Notifications',
+    group: 'modules',
+    order: 26,
+    summary: 'Your in-app alerts, and the alerts you can send to a group.',
+    evidence: 'Verified in notifications-page.tsx and NOTIFICATION_* permissions',
+    body: `
+<p class="lead">Notifications are short in-app alerts. They are addressed to you personally or to a group you belong to. They are not a broadcast to families; use <a href="#/module-announcements">Announcements</a> for that.</p>
+
+<h2 id="navigation">Navigation</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Group</th><th>Label</th><th>Address</th></tr></thead>
+  <tbody><tr><td><strong>Communication</strong></td><td>Notifications</td><td><code>/{schoolSlug}/notifications</code></td></tr>
+  <tr><td><strong>Top bar</strong></td><td>Bell</td><td>Opens the same alerts</td></tr></tbody>
+</table>
+</div>
+
+<h2 id="access">Access requirements</h2>
+<p>Reading requires <code>NOTIFICATION_VIEW</code>. Sending requires <code>NOTIFICATION_SEND</code>. Managing notifications for others requires <code>NOTIFICATION_MANAGE</code>. An additional database code, <code>NOTIFICATION_ADMIN_MANAGE</code>, exists in the migrations but is not part of the frontend catalogue; see <a href="#/about-docs">About this documentation</a>.</p>
+
+<h2 id="prerequisites">Prerequisites</h2>
+<ul>
+  <li>A signed-in account.</li>
+  <li>To send, at least one recipient group or user must exist.</li>
+</ul>
+
+<h2 id="understanding">Understanding the page</h2>
+<ul>
+  <li><strong>Your alerts</strong> lists notifications addressed to you.</li>
+  <li><strong>Sent alerts</strong> lists alerts you sent, where permitted.</li>
+  <li><strong>Unread state</strong> is shown per alert.</li>
+  <li><strong>Empty state</strong> means there are no alerts yet; it is not a failure.</li>
+</ul>
+
+<div class="shot-slot">
+  <div class="shot-slot-inner">
+    <span class="shot-slot-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 9a6 6 0 0 1 12 0v5l2 3H4l2-3z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M10 20h4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
+    <div><p class="shot-title">Screenshot pending: Notifications list</p><p>Capture two unread and one read alert, with the bell open in the top bar. Use fictional messages.</p></div>
+  </div>
+</div>
+
+<h2 id="operations">Operations</h2>
+<h3 id="read">Read your alerts</h3>
+<p>Open the page or the bell. Selecting an alert marks it read and, where the alert references a record, opens that record if you have permission to see it.</p>
+<h3 id="send">Send an alert</h3>
+<ol class="steps">
+  <li><strong>Choose the send action.</strong></li>
+  <li><strong>Choose recipients or a group.</strong><p>Keep the audience narrow; notifications are easy to ignore when overused.</p></li>
+  <li><strong>Write a short message.</strong><p>State the action and where to go next. Do not put sensitive detail in a notification body.</p></li>
+  <li><strong>Send.</strong><p>Recipients see it in the app; no email or SMS is sent.</p></li>
+</ol>
+
+<h2 id="limits">Limits</h2>
+<ul>
+  <li>Notifications do not reach people who never sign in.</li>
+  <li>They are not a legal notice or consent record.</li>
+  <li>Deleting or editing a sent notification is not a substitute for correcting the underlying record.</li>
+</ul>
+
+<h2 id="related">Related</h2>
+<ul>
+  <li><a href="#/module-announcements">Announcements</a> &middot; <a href="#/module-messages">Messages</a></li>
+</ul>
+`
+  });
+})();

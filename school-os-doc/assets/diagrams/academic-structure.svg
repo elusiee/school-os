@@ -1,0 +1,37 @@
+<svg class="diagram" viewBox="0 0 900 380" role="img" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, system-ui, -apple-system, sans-serif">
+  <rect width="900" height="380" fill="#ffffff"/>
+  <text x="450" y="34" text-anchor="middle" font-size="16" font-weight="700" fill="#141a24">Academic structure</text>
+  <text x="450" y="54" text-anchor="middle" font-size="11" fill="#6f7a8b">Terms, sessions, classes and sections</text>
+
+  <rect x="60" y="90" width="210" height="60" rx="10" fill="#e9edfd" stroke="#3452d4"/>
+  <text x="165" y="116" text-anchor="middle" font-size="11" font-weight="700" fill="#141a24">ACADEMIC_STRUCTURE</text>
+  <text x="165" y="132" text-anchor="middle" font-size="9" fill="#46505f">Session + terms</text>
+
+  <rect x="330" y="90" width="210" height="60" rx="10" fill="#e9edfd" stroke="#3452d4"/>
+  <text x="435" y="116" text-anchor="middle" font-size="11" font-weight="700" fill="#141a24">CLASSES</text>
+  <text x="435" y="132" text-anchor="middle" font-size="9" fill="#46505f">Section per class</text>
+
+  <rect x="600" y="90" width="210" height="60" rx="10" fill="#e9edfd" stroke="#3452d4"/>
+  <text x="705" y="116" text-anchor="middle" font-size="11" font-weight="700" fill="#141a24">ENROLLMENTS</text>
+  <text x="705" y="132" text-anchor="middle" font-size="9" fill="#46505f">Session + term</text>
+
+  <path d="M270 120 H 320" stroke="#3452d4" stroke-width="2"/>
+  <path d="M540 120 H 590" stroke="#3452d4" stroke-width="2"/>
+
+  <rect x="150" y="200" width="220" height="60" rx="10" fill="#e4f5ee" stroke="#0b6b4f"/>
+  <text x="260" y="226" text-anchor="middle" font-size="11" font-weight="700" fill="#141a24">STUDENT_RECORD</text>
+  <text x="260" y="242" text-anchor="middle" font-size="9" fill="#46505f">One-way state</text>
+
+  <rect x="390" y="200" width="220" height="60" rx="10" fill="#e4f5ee" stroke="#0b6b4f"/>
+  <text x="500" y="226" text-anchor="middle" font-size="11" font-weight="700" fill="#141a24">SECTION</text>
+  <text x="500" y="242" text-anchor="middle" font-size="9" fill="#46505f">Locked after creation</text>
+
+  <rect x="630" y="200" width="220" height="60" rx="10" fill="#e4f5ee" stroke="#0b6b4f"/>
+  <text x="740" y="226" text-anchor="middle" font-size="11" font-weight="700" fill="#141a24">ASSESSMENT</text>
+  <text x="740" y="242" text-anchor="middle" font-size="9" fill="#46505f">Locked config</text>
+
+  <path d="M260 260 H 320" stroke="#0b6b4f" stroke-width="2"/>
+  <path d="M500 260 H 560" stroke="#0b6b4f" stroke-width="2"/>
+  <path d="M740 260 H 800" stroke="#0b6b4f" stroke-width="2"/>
+  <text x="450" y="330" text-anchor="middle" font-size="11" fill="#6f7a8b">Sections cannot change class or session after creation.</text>
+</svg>

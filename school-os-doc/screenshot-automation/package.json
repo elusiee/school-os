@@ -1,0 +1,19 @@
+{
+  "name": "school-os-screenshot-automation",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Playwright screenshot capture and documentation integration for the School OS handbook.",
+  "scripts": {
+    "screenshots:auth": "node dist/auth.js",
+    "screenshots:discover": "node dist/discover.js",
+    "screenshots:capture": "node dist/capture.js",
+    "screenshots:workflows": "node dist/workflows.js",
+    "screenshots:validate": "node dist/validate.js",
+    "screenshots:all": "node dist/index.js"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.0",
+    "typescript": "^5.5.0",
+    "ts-node": "^10.9.0"
+  }
+}

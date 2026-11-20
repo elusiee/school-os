@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html xmlns:th="http://thymeleaf.org">
+<head><meta charset="UTF-8"/></head>
+<body style="margin:0; padding:20px; background-color:#f4f6f9; font-family:'Segoe UI',Arial,sans-serif;">
+<div style="max-width:600px; margin:0 auto; background-color:#ffffff; border-radius:12px; overflow:hidden; box-shadow:0 4px 15px rgba(0,0,0,0.05); border-top:8px solid #ef4444;">
+    <div style="padding:30px; text-align:center; background-color:#fafafa;">
+        <h2 style="margin:0; color:#1e1b4b; font-size:24px;">Your school data has been permanently deleted</h2>
+    </div>
+    <div style="padding:40px; color:#334155; line-height:1.6; font-size:16px;">
+        <p>Hello <strong style="color:#0f172a;" th:text="${schoolName}">School Administrator</strong>,</p>
+        <p>All data for <strong style="color:#0f172a;" th:text="${schoolName}"></strong> (<span style="font-family:monospace; font-size:14px; color:#64748b;" th:text="${schoolSlug}"></span>) has been permanently deleted from our systems.</p>
+        <p>This was completed after a verified archive was produced, so your data can still be restored if you act quickly.</p>
+        <div style="background-color:#fef2f2; padding:20px; border-radius:8px; border-left:4px solid #ef4444; margin:25px 0;">
+            <p style="margin:0;"><strong>Deleted on:</strong> <span style="font-family:monospace; font-size:14px; color:#991b1b;" th:text="${purgedAt}"></span></p>
+            <p style="margin:0; margin-top:8px;"><strong>Archive ID:</strong> <span style="font-family:monospace; font-size:14px; color:#991b1b;" th:text="${archiveId}"></span></p>
+            <p style="margin:0; margin-top:8px;"><strong>Archive retained for:</strong> <span style="font-family:monospace; font-size:14px; color:#991b1b;" th:text="${retentionDays}">90</span> days</p>
+        </div>
+        <p style="font-size:14px; color:#64748b;">To restore your school from this archive, please contact your platform administrator. They can restore it using the archive ID above. After the retention period ends, the archive will be securely deleted and restoration will no longer be possible.</p>
+        <p style="font-size:14px; color:#64748b;">If you didn’t request this deletion, please contact your platform administrator immediately.</p>
+    </div>
+    <div style="padding:20px; background-color:#f8fafc; text-align:center; font-size:12px; color:#94a3b8; border-top:1px solid #e2e8f0;">
+        This is an automated operational alert. Please do not reply directly to this mail system.<br/>
+        &copy; 2026 <p th:text="${schoolName != null ? schoolName : 'School Management System'}"></p><br>
+        <p th:text="${schoolAddress != null ? schoolAddress : ''}"></p>
+    </div>
+</div>
+</body>
+</html>

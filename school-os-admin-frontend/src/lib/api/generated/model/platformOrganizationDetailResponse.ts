@@ -15,4 +15,8 @@ export interface PlatformOrganizationDetailResponse {
   phone?: string;
   subscriptionStatus?: string;
   activePlanName?: string;
+  lifecycleStatus?: string;
+  deletionRequestedAt?: string;
+  deletionScheduledFor?: string;
+  deletionReason?: string;
 }

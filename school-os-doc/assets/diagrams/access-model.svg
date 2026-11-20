@@ -1,0 +1,40 @@
+<svg class="diagram" viewBox="0 0 900 400" role="img" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, system-ui, -apple-system, sans-serif">
+  <rect width="900" height="400" fill="#ffffff"/>
+  <text x="450" y="34" text-anchor="middle" font-size="16" font-weight="700" fill="#141a24">Access model: roles, permissions and scopes</text>
+  <text x="450" y="54" text-anchor="middle" font-size="11" fill="#6f7a8b">Backend authorises by permission code, not by role name</text>
+
+  <rect x="60" y="90" width="150" height="60" rx="10" fill="#f1f4f9" stroke="#c9d1df"/>
+  <text x="135" y="116" text-anchor="middle" font-size="11" font-weight="700" fill="#141a24">TEACHER</text>
+  <text x="135" y="132" text-anchor="middle" font-size="9" fill="#6f7a8b">Owns sections</text>
+
+  <rect x="300" y="90" width="150" height="60" rx="10" fill="#f1f4f9" stroke="#c9d1df"/>
+  <text x="375" y="116" text-anchor="middle" font-size="11" font-weight="700" fill="#141a24">PRINCIPAL</text>
+  <text x="375" y="132" text-anchor="middle" font-size="9" fill="#6f7a8b">Owns academics</text>
+
+  <rect x="540" y="90" width="150" height="60" rx="10" fill="#f1f4f9" stroke="#c9d1df"/>
+  <text x="615" y="116" text-anchor="middle" font-size="11" font-weight="700" fill="#141a24">ACCOUNTANT</text>
+  <text x="615" y="132" text-anchor="middle" font-size="9" fill="#6f7a8b">Owns finance</text>
+
+  <rect x="780" y="90" width="150" height="60" rx="10" fill="#f1f4f9" stroke="#c9d1df"/>
+  <text x="855" y="116" text-anchor="middle" font-size="11" font-weight="700" fill="#141a24">SCHOOL_OWNER</text>
+  <text x="855" y="132" text-anchor="middle" font-size="9" fill="#6f7a8b">All</text>
+
+  <path d="M225 120 H 290" stroke="#3452d4" stroke-width="2"/>
+  <path d="M450 120 H 515" stroke="#3452d4" stroke-width="2"/>
+  <path d="M675 120 H 740" stroke="#3452d4" stroke-width="2"/>
+  <path d="M900 120 H 965" stroke="#3452d4" stroke-width="2"/>
+
+  <text x="450" y="190" text-anchor="middle" font-size="13" font-weight="700" fill="#141a24">Permission code grants</text>
+  <rect x="150" y="206" width="180" height="40" rx="8" fill="#f1f4f9" stroke="#c9d1df"/>
+  <text x="240" y="231" text-anchor="middle" font-size="10" fill="#141a24">PAYMENT_REFUND</text>
+  <rect x="450" y="206" width="180" height="40" rx="8" fill="#f1f4f9" stroke="#c9d1df"/>
+  <text x="540" y="231" text-anchor="middle" font-size="10" fill="#141a24">GRADING_WEIGHT_UPDATE</text>
+  <rect x="750" y="206" width="160" height="40" rx="8" fill="#f1f4f9" stroke="#c9d1df"/>
+  <text x="830" y="231" text-anchor="middle" font-size="10" fill="#141a24">NOTIFICATION_SEND</text>
+
+  <path d="M240 246 H 330" stroke="#8a5300" stroke-width="2"/>
+  <path d="M540 246 H 630" stroke="#8a5300" stroke-width="2"/>
+  <path d="M830 246 H 920" stroke="#8a5300" stroke-width="2"/>
+
+  <text x="450" y="310" text-anchor="middle" font-size="11" fill="#6f7a8b">A grant binds a code to a role inside an organisation or branch scope.</text>
+</svg>

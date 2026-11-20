@@ -17,6 +17,9 @@ public class PortalUrlBuilder {
     @Value("${app.portal.base-url:http://localhost:5173}")
     private String portalBaseUrl;
 
+    @Value("${app.admin.portal.base-url:http://localhost:5174}")
+    private String adminPortalBaseUrl;
+
     /**
      * Builds a clean absolute URL for a frontend page resource under a tenant slug.
      * e.g. "http://localhost:5173/greenfield-academy/attendance"
@@ -43,7 +46,7 @@ public class PortalUrlBuilder {
      * Builds a URL for non-tenant administrative routes (such as platform admin login or reset).
      */
     public String buildAdminUrl(String subPath) {
-        String base = cleanBaseUrl(portalBaseUrl);
+        String base = cleanBaseUrl(adminPortalBaseUrl);
         return base + ensureLeadingSlash(subPath);
     }
 
@@ -104,6 +107,12 @@ public class PortalUrlBuilder {
 
     public String getNotificationsUrl(String slug) {
         return buildUrl(slug, PortalPageResource.NOTIFICATIONS);
+    }
+
+    public String getSettingsUrl(String slug) {
+        String base = cleanBaseUrl(portalBaseUrl);
+        String cleanSlug = slug.trim().replaceAll("^/+|/+$", "");
+        return base + "/" + cleanSlug + "/settings/organization";
     }
 
     public String getBaseUrl() {

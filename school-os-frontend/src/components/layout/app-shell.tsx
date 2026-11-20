@@ -1,7 +1,8 @@
 import { useState, useEffect, type ReactNode } from 'react'
 import { Link, Outlet, useNavigate, useRouterState } from '@tanstack/react-router'
 import * as Dialog from '@radix-ui/react-dialog'
-import { Bell, Building2, Check, ChevronDown, ChevronRight, LogOut, Menu as MenuIcon, Monitor, Moon, PanelLeftClose, PanelLeftOpen, ShieldCheck, Sun, X } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
+import { Bell, Building2, Check, ChevronDown, ChevronRight, LogOut, Menu as MenuIcon, Monitor, Moon, PanelLeftClose, PanelLeftOpen, ShieldCheck, Sun, X, AlertTriangle, Download } from 'lucide-react'
 import { NAV, ALL_ITEMS, type NavItem } from '@/app/navigation'
 import { useBranches } from '@/app/workspace'
 import { usePermissions } from '@/lib/permissions/use-permissions'
@@ -15,6 +16,10 @@ import { SchoolLogo } from '@/features/branding/school-logo'
 import { useBranding } from '@/lib/api/generated/endpoints/branding-controller/branding-controller'
 import { GuideBanner, GuideHost, GuideMenuItem } from '@/features/onboarding/guide-host'
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuTrigger } from '@/components/ui/dropdown'
+import { Button } from '@/components/ui/button'
+import { listTenantExports, cancelTenantDeletion, downloadTenantExport, tenantLifecycleExportsKey } from '@/lib/api/tenant-lifecycle'
+import { useToasts } from '@/stores/toast'
+import { normalizeError } from '@/lib/api/errors'
 
 const to = (slug: string, path: string) => `/${slug}${path}` as never
 
@@ -182,6 +187,23 @@ function Breadcrumbs({ orgName }: { orgName: string }) {
 
 const COLLAPSE_KEY = 'aula:sidebar-collapsed'
 
+function PendingDeletionBanner({ organization, onDownload, onCancel }: { organization: { name?: string | null; deletionScheduledFor?: string | null; deletionReason?: string | null }; onDownload: () => void; onCancel: () => void }) {
+  const scheduledFor = organization.deletionScheduledFor ? new Date(organization.deletionScheduledFor).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '—'
+  return (
+    <div className="flex shrink-0 items-center justify-between gap-3 border-b border-amber-300/50 bg-amber-50 px-4 py-2.5 text-xs font-medium text-amber-900">
+      <div className="flex items-center gap-2 truncate">
+        <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" aria-hidden />
+        <span className="font-semibold">Scheduled for deletion on {scheduledFor}</span>
+        <span className="ml-1.5 text-amber-700">{organization.deletionReason ?? 'No reason given.'}</span>
+      </div>
+      <div className="flex items-center gap-1.5">
+        <Button variant="secondary" size="sm" onClick={onDownload}><Download className="h-3.5 w-3.5" aria-hidden />Download data</Button>
+        <Button variant="secondary" size="sm" onClick={onCancel}>Cancel deletion</Button>
+      </div>
+    </div>
+  )
+}
+
 function ImpersonationBanner() {
   const slug = useAuth((s) => s.tenantSlug)
   if (!slug) return null
@@ -256,6 +278,14 @@ export function AppShell({ children }: { children?: ReactNode }) {
   const canCollapse = brand.layout.sidebar.collapsible
   const isCollapsed = canCollapse && collapsed
   const toggle = () => setCollapsed((c) => { try { localStorage.setItem(COLLAPSE_KEY, c ? '0' : '1') } catch { /* ignore */ } return !c })
+  const [bannerLoading, setBannerLoading] = useState(false)
+  const { data: bannerExports, isPending: bannerExportLoading } = useQuery({
+    queryKey: tenantLifecycleExportsKey,
+    queryFn: listTenantExports,
+    enabled: organization?.lifecycleStatus === 'PENDING_DELETION' && has('SCHOOL_EXPORT'),
+  })
+  const readyExport = bannerExports?.find((e) => e.status === 'READY')
+  const toast = useToasts((s) => s.push)
 
   return (
     <div className={cn('flex h-full', right && 'flex-row-reverse')}>
@@ -293,8 +323,15 @@ export function AppShell({ children }: { children?: ReactNode }) {
         </Dialog.Portal>
       </Dialog.Root>
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <ImpersonationBanner />
+        <div className="flex min-w-0 flex-1 flex-col">
+          {organization?.lifecycleStatus === 'PENDING_DELETION' && (
+            <PendingDeletionBanner
+              organization={organization}
+              onDownload={() => { if (readyExport?.id) { setBannerLoading(true); downloadTenantExport(readyExport.id).then(() => { toast('Download started.', 'ok') }).catch((e) => { toast(normalizeError(e).message, 'danger') }).finally(() => setBannerLoading(false)) } else { toast('No ready export yet. Request one in Settings → Danger zone.', 'neutral') } }}
+              onCancel={async () => { setBannerLoading(true); try { await cancelTenantDeletion(); toast('Deletion cancelled.', 'ok') } catch (e) { toast(normalizeError(e).message, 'danger') } finally { setBannerLoading(false) } }}
+            />
+          )}
+          <ImpersonationBanner />
         <header className="flex h-14 shrink-0 items-center gap-3 border-b border-line bg-surface px-4">
           <button className="rounded-lg p-2 text-ink-2 hover:bg-surface-2 lg:hidden" aria-label="Open menu" onClick={() => setOpen(true)}><MenuIcon className="h-5 w-5" /></button>
           <Breadcrumbs orgName={orgName} />

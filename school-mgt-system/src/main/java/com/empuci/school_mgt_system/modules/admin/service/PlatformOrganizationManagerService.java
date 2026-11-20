@@ -28,7 +28,9 @@ public class PlatformOrganizationManagerService {
     @SuppressWarnings("unchecked")
     public List<PlatformOrganizationDetailResponse> getOrganizations() {
         List<Object[]> rawOrgs = schoolEntityManager.createNativeQuery(
-                "SELECT id, name, slug, email, address, phone FROM organizations").getResultList();
+                "SELECT id, name, slug, email, address, phone, lifecycle_status, " +
+                        "deletion_requested_at, deletion_scheduled_for, deletion_reason " +
+                        "FROM organizations ORDER BY name").getResultList();
 
         List<PlatformOrganizationDetailResponse> list = new ArrayList<>();
         for (Object[] row : rawOrgs) {
@@ -45,7 +47,10 @@ public class PlatformOrganizationManagerService {
                     .email((String) row[3])
                     .address((String) row[4])
                     .phone((String) row[5])
-                    // Replaced .get(0) with Java 21+ compliant .getFirst() calls
+                    .lifecycleStatus((String) row[6])
+                    .deletionRequestedAt(toInstant(row[7]))
+                    .deletionScheduledFor(toInstant(row[8]))
+                    .deletionReason((String) row[9])
                     .subscriptionStatus(subs.isEmpty() ? "UNLINKED" : subs.getFirst().getStatus())
                     .activePlanName(subs.isEmpty() ? "NONE" : subs.getFirst().getPlan().getName())
                     .build());
@@ -56,7 +61,9 @@ public class PlatformOrganizationManagerService {
     @Transactional(readOnly = true, transactionManager = "adminTransactionManager")
     public PlatformOrganizationDetailResponse getOrganization(UUID orgId) {
         Object[] row = (Object[]) schoolEntityManager.createNativeQuery(
-                        "SELECT id, name, slug, email, address, phone FROM organizations WHERE id = :orgId")
+                        "SELECT id, name, slug, email, address, phone, lifecycle_status, " +
+                                "deletion_requested_at, deletion_scheduled_for, deletion_reason " +
+                                "FROM organizations WHERE id = :orgId")
                 .setParameter("orgId", orgId).getSingleResult();
 
         List<Subscription> subs = adminEntityManager.createQuery(
@@ -70,10 +77,23 @@ public class PlatformOrganizationManagerService {
                 .email((String) row[3])
                 .address((String) row[4])
                 .phone((String) row[5])
-                // Replaced .get(0) with Java 21+ compliant .getFirst() calls
+                .lifecycleStatus((String) row[6])
+                .deletionRequestedAt(toInstant(row[7]))
+                .deletionScheduledFor(toInstant(row[8]))
+                .deletionReason((String) row[9])
                 .subscriptionStatus(subs.isEmpty() ? "UNLINKED" : subs.getFirst().getStatus())
                 .activePlanName(subs.isEmpty() ? "NONE" : subs.getFirst().getPlan().getName())
                 .build();
+    }
+
+    /** Native queries may hand back {@link java.sql.Timestamp} or an {@link java.time.OffsetDateTime}. */
+    private static java.time.Instant toInstant(Object value) {
+        if (value == null) return null;
+        if (value instanceof java.sql.Timestamp timestamp) return timestamp.toInstant();
+        if (value instanceof java.time.OffsetDateTime offset) return offset.toInstant();
+        if (value instanceof java.time.Instant instant) return instant;
+        if (value instanceof java.time.LocalDateTime local) return local.toInstant(java.time.ZoneOffset.UTC);
+        return null;
     }
 
     @Transactional(transactionManager = "adminTransactionManager")

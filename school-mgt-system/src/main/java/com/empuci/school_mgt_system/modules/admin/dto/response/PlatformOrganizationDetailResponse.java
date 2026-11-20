@@ -1,7 +1,8 @@
 package com.empuci.school_mgt_system.modules.admin.dto.response;
 
-import com.empuci.school_mgt_system.modules.admin.entity.Subscription;
 import lombok.*;
+
+import java.time.Instant;
 import java.util.UUID;
 
 @Getter
@@ -18,4 +19,10 @@ public class PlatformOrganizationDetailResponse {
     private String phone;
     private String subscriptionStatus;
     private String activePlanName;
+
+    /** ACTIVE or PENDING_DELETION. A deleted school is not returned at all. */
+    private String lifecycleStatus;
+    private Instant deletionRequestedAt;
+    private Instant deletionScheduledFor;
+    private String deletionReason;
 }

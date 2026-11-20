@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Empuci Inc. · School OS Handbook</title>
+  <meta name="description" content="The complete operating handbook for School OS: setup, roles, permissions, every module, end-to-end workflows and troubleshooting.">
+  <meta name="author" content="Empuci Inc. · Emmanuel Elusie (Alonsome)">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%233452d4'/%3E%3Cpath d='M32 13 52 49H42L32 29 22 49H12z' fill='white'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="assets/css/docs.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="topbar">
+    <button class="icon-btn nav-toggle" type="button" aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false" data-nav-toggle>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+    </button>
+
+    <a class="brand" href="#/welcome" aria-label="Empuci Inc. School OS handbook home">
+      <span class="brand-mark" aria-hidden="true">
+        <img src="empuci.jpg" alt="Empuci Inc. logo">
+      </span>
+      <span class="brand-text">
+        <span class="brand-name">Empuci Inc.</span>
+        <span class="brand-sub">Emmanuel Elusie (Alonsome) · School OS</span>
+      </span>
+    </a>
+
+    <button class="search-trigger" type="button" data-open-search aria-label="Search the handbook">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <span class="search-trigger-text">Search the handbook</span>
+      <kbd class="search-kbd">Ctrl K</kbd>
+    </button>
+
+    <div class="topbar-actions">
+      <a class="topbar-link" href="#/screenshots">Coverage</a>
+      <button class="icon-btn" type="button" data-theme-toggle aria-label="Switch colour theme" title="Switch colour theme">
+        <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2v2.2M12 19.8V22M2 12h2.2M19.8 12H22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+      </button>
+      <button class="icon-btn print-btn" type="button" data-print aria-label="Print this page" title="Print this page">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V3h10v6M7 18H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M7 14h10v7H7z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+    <div class="reading-progress" id="reading-progress" aria-hidden="true"></div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar" id="sidebar" aria-label="Documentation navigation">
+      <div class="sidebar-scroll">
+        <div class="sidebar-intro">
+          <p class="sidebar-eyebrow">Empuci Inc.</p>
+          <p class="sidebar-title">School OS handbook</p>
+          <p class="sidebar-note">Emmanuel Elusie (Alonsome) · Written from the application source and database migrations.</p>
+        </div>
+        <nav id="sidebar-nav" class="sidebar-nav" aria-label="Sections"></nav>
+        <div class="sidebar-foot">
+          <a href="#/about-docs">About this documentation</a>
+          <span class="sidebar-version">Build 1.0 &middot; 20 Nov 2026</span>
+        </div>
+      </div>
+    </aside>
+    <button class="scrim" type="button" tabindex="-1" aria-label="Close navigation" data-close-nav></button>
+
+    <main class="main" id="main" tabindex="-1">
+      <div class="content" id="content">
+        <noscript>
+          <div class="callout warning">
+            <p class="callout-title">JavaScript is required</p>
+            <p>This handbook renders its pages in the browser. Enable JavaScript, or read the source files in <code>assets/js/content-*.js</code>.</p>
+          </div>
+        </noscript>
+      </div>
+      <footer class="page-footer">
+        <p>Empuci Inc. · Emmanuel Elusie (Alonsome) · School OS operating handbook &middot; Built from repository evidence. Screenshots are not included in this build.</p>
+        <p><a href="#/about-docs">Scope and evidence</a> &middot; <a href="#/screenshots">Screenshot coverage</a> &middot; <a href="#/troubleshooting">Troubleshooting</a></p>
+      </footer>
+    </main>
+
+    <aside class="toc" id="toc" aria-label="On this page">
+      <div class="toc-inner">
+        <p class="toc-title">On this page</p>
+        <nav id="toc-nav" class="toc-nav"></nav>
+        <div class="toc-actions">
+          <button type="button" class="toc-action" data-copy-link>Copy link to this page</button>
+          <button type="button" class="toc-action" data-print>Print / save as PDF</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <div class="search-overlay" id="search-overlay" hidden>
+    <div class="search-backdrop" data-close-search></div>
+    <div class="search-dialog" role="dialog" aria-modal="true" aria-labelledby="search-title">
+      <div class="search-head">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <input id="search-input" type="search" autocomplete="off" spellcheck="false" placeholder="Search modules, permissions, workflows..." aria-label="Search the handbook" aria-describedby="search-help">
+        <button class="icon-btn" type="button" data-close-search aria-label="Close search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+      <div class="search-body" id="search-results" aria-live="polite"></div>
+      <div class="search-foot" id="search-help">
+        <span><kbd>&uarr;</kbd><kbd>&darr;</kbd> to move</span>
+        <span><kbd>Enter</kbd> to open</span>
+        <span><kbd>Esc</kbd> to close</span>
+        <span class="search-hint">Try <button type="button" class="linklike" data-search-example="report card">report card</button> or <button type="button" class="linklike" data-search-example="PAYMENT_REFUND">PAYMENT_REFUND</button></span>
+      </div>
+    </div>
+  </div>
+
+  <script src="assets/js/docs-core.js"></script>
+  <script src="assets/js/content-start.js"></script>
+  <script src="assets/js/content-roles.js"></script>
+  <script src="assets/js/content-modules-a.js"></script>
+  <script src="assets/js/content-modules-b.js"></script>
+  <script src="assets/js/content-modules-c.js"></script>
+  <script src="assets/js/content-modules-d.js"></script>
+  <script src="assets/js/content-workflows.js"></script>
+  <script src="assets/js/content-ops.js"></script>
+  <script src="assets/js/app.js"></script>
+</body>
+</html>

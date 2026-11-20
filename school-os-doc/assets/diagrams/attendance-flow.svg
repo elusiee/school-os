@@ -1,0 +1,32 @@
+<svg class="diagram" viewBox="0 0 900 360" role="img" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, system-ui, -apple-system, sans-serif">
+  <rect width="900" height="360" fill="#ffffff"/>
+  <text x="450" y="34" text-anchor="middle" font-size="16" font-weight="700" fill="#141a24">Attendance flow</text>
+  <text x="450" y="54" text-anchor="middle" font-size="11" fill="#6f7a8b">Register, report, missed and follow-up</text>
+
+  <rect x="60" y="90" width="200" height="70" rx="10" fill="#e9edfd" stroke="#3452d4"/>
+  <text x="160" y="116" text-anchor="middle" font-size="11" font-weight="700" fill="#141a24">MARK REGISTER</text>
+  <text x="160" y="134" text-anchor="middle" font-size="9" fill="#46505f">Class teacher</text>
+
+  <rect x="350" y="90" width="200" height="70" rx="10" fill="#f3f5f9" stroke="#c9d1df"/>
+  <text x="450" y="116" text-anchor="middle" font-size="11" font-weight="700" fill="#141a24">REPORT</text>
+  <text x="450" y="134" text-anchor="middle" font-size="9" fill="#46505f">Absent / late / excused</text>
+
+  <rect x="640" y="90" width="200" height="70" rx="10" fill="#f3f5f9" stroke="#c9d1df"/>
+  <text x="740" y="116" text-anchor="middle" font-size="11" font-weight="700" fill="#141a24">MISSED</text>
+  <text x="740" y="134" text-anchor="middle" font-size="9" fill="#46505f">Follow up</text>
+
+  <path d="M260 125 H 340" stroke="#3452d4" stroke-width="2"/>
+  <path d="M560 125 H 640" stroke="#3452d4" stroke-width="2"/>
+
+  <rect x="60" y="220" width="250" height="70" rx="10" fill="#e9edfd" stroke="#3452d4"/>
+  <text x="185" y="246" text-anchor="middle" font-size="11" font-weight="700" fill="#141a24">BY STUDENT</text>
+  <text x="185" y="264" text-anchor="middle" font-size="9" fill="#46505f">Student detail</text>
+
+  <rect x="360" y="220" width="250" height="70" rx="10" fill="#fff3df" stroke="#8a5300"/>
+  <text x="485" y="246" text-anchor="middle" font-size="11" font-weight="700" fill="#141a24">EXCUSED / LATE</text>
+  <text x="485" y="264" text-anchor="middle" font-size="9" fill="#46505f">Manager approval</text>
+
+  <rect x="640" y="220" width="200" height="70" rx="10" fill="#e4f5ee" stroke="#0b6b4f"/>
+  <text x="740" y="246" text-anchor="middle" font-size="11" font-weight="700" fill="#141a24">ARCHIVE</text>
+  <text x="740" y="264" text-anchor="middle" font-size="9" fill="#46505f">Period roll</text>
+</svg>

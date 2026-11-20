@@ -10,6 +10,7 @@ import com.empuci.school_mgt_system.modules.identity.dto.request.LoginRequest;
 import com.empuci.school_mgt_system.modules.identity.dto.request.OrganizationRegistrationRequest;
 import com.empuci.school_mgt_system.modules.identity.dto.request.RefreshTokenRequest;
 import com.empuci.school_mgt_system.modules.identity.dto.request.ResetPasswordRequest;
+import com.empuci.school_mgt_system.modules.identity.dto.request.ChangePasswordRequest;
 import com.empuci.school_mgt_system.modules.identity.dto.response.*;
 import com.empuci.school_mgt_system.modules.identity.service.AuthService;
 import com.empuci.school_mgt_system.security.RecaptchaService;
@@ -19,6 +20,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
@@ -105,7 +107,7 @@ public class AuthController {
     }
 
     @PostMapping("/{schoolSlug}/api/${api.version:v1}/auth/forgot-password")
-    public ResponseEntity<Void> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request, HttpServletRequest httpServletRequest) {
+    public ResponseEntity<Void> forgotPassword(@PathVariable("schoolSlug") String schoolSlug, @Valid @RequestBody ForgotPasswordRequest request, HttpServletRequest httpServletRequest) {
         // Verify the reCAPTCHA token first
         boolean isHuman = recaptchaService.verify(request.recaptchaToken(), "login", resolveClientIp(httpServletRequest));
 
@@ -115,7 +117,7 @@ public class AuthController {
 
         String email = request.email();
 
-        authService.initiatePasswordReset(email);
+        authService.initiatePasswordReset(schoolSlug, email);
 
         // 💡 Security Best Practice: Return an identical status regardless of whether the email existed or not
         return ResponseEntity.status(HttpStatus.OK).build();
@@ -128,6 +130,18 @@ public class AuthController {
 
         authService.completePasswordReset(token, newPassword);
 
+        return ResponseEntity.status(HttpStatus.OK).build();
+    }
+
+    // Self-service: the currently authenticated user changes their own password.
+    @PostMapping("/{schoolSlug}/api/${api.version:v1}/auth/change-password")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<Void> changePassword(
+            @PathVariable("schoolSlug") String schoolSlug,
+            @Valid @RequestBody ChangePasswordRequest request
+    ) {
+        UUID userId = securityContext.getAuthenticatedUserId();
+        authService.changePassword(userId, request);
         return ResponseEntity.status(HttpStatus.OK).build();
     }
 

@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html xmlns:th="http://thymeleaf.org">
+<head><meta charset="UTF-8"/></head>
+<body style="margin:0; padding:20px; background-color:#f4f6f9; font-family:'Segoe UI',Arial,sans-serif;">
+<div style="max-width:600px; margin:0 auto; background-color:#ffffff; border-radius:12px; overflow:hidden; box-shadow:0 4px 15px rgba(0,0,0,0.05); border-top:8px solid #4f46e5;">
+    <div style="padding:30px; text-align:center; background-color:#fafafa;">
+        <h2 style="margin:0; color:#1e1b4b; font-size:24px;">Your school data export is being prepared</h2>
+    </div>
+    <div style="padding:40px; color:#334155; line-height:1.6; font-size:16px;">
+        <p>Hello <strong style="color:#0f172a;" th:text="${schoolName}">School Administrator</strong>,</p>
+        <p>We’ve started building a complete data archive for <strong style="color:#0f172a;" th:text="${schoolName}"></strong> (<span style="font-family:monospace; font-size:14px; color:#64748b;" th:text="${schoolSlug}"></span>).</p>
+        <p>This archive will include every row and file for your school so you can download it as a backup or restore it later if needed.</p>
+        <div style="background-color:#f8fafc; padding:20px; border-radius:8px; border-left:4px solid #4f46e5; margin:25px 0;">
+            <p style="margin:0;"><strong>Export ID:</strong> <span style="font-family:monospace; font-size:14px; color:#64748b;" th:text="${exportId}"></span></p>
+            <p style="margin:0; margin-top:8px; font-size:14px; color:#64748b;">You’ll receive a second email as soon as the archive is ready for download.</p>
+        </div>
+        <p style="font-size:14px; color:#64748b;">If you didn’t request this export, please contact your platform administrator immediately.</p>
+    </div>
+    <div style="padding:20px; background-color:#f8fafc; text-align:center; font-size:12px; color:#94a3b8; border-top:1px solid #e2e8f0;">
+        This is an automated operational alert. Please do not reply directly to this mail system.<br/>
+        &copy; 2026 <p th:text="${schoolName != null ? schoolName : 'School Management System'}"></p><br>
+        <p th:text="${schoolAddress != null ? schoolAddress : ''}"></p>
+    </div>
+</div>
+</body>
+</html>

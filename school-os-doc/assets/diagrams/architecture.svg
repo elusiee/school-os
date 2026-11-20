@@ -1,0 +1,40 @@
+<svg class="diagram" viewBox="0 0 900 420" role="img" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, system-ui, -apple-system, sans-serif">
+  <rect width="900" height="420" fill="#ffffff"/>
+  <text x="450" y="34" text-anchor="middle" font-size="16" font-weight="700" fill="#141a24">School OS — architecture layers</text>
+  <text x="450" y="54" text-anchor="middle" font-size="11" fill="#6f7a8b">Application services, persistence and security boundary</text>
+
+  <rect x="60" y="90" width="220" height="80" rx="12" fill="#f3f5fe" stroke="#3452d4"/>
+  <text x="170" y="122" text-anchor="middle" font-size="13" font-weight="700" fill="#141a24">Web / Mobile client</text>
+  <text x="170" y="142" text-anchor="middle" font-size="10" fill="#46505f">UI screens, offline capture, consent</text>
+
+  <rect x="340" y="90" width="220" height="80" rx="12" fill="#f3f5fe" stroke="#3452d4"/>
+  <text x="450" y="122" text-anchor="middle" font-size="13" font-weight="700" fill="#141a24">REST API services</text>
+  <text x="450" y="142" text-anchor="middle" font-size="10" fill="#46505f">Modules behind one authorisation layer</text>
+
+  <rect x="620" y="90" width="220" height="80" rx="12" fill="#f3f5fe" stroke="#3452d4"/>
+  <text x="730" y="122" text-anchor="middle" font-size="13" font-weight="700" fill="#141a24">Persistence</text>
+  <text x="730" y="142" text-anchor="middle" font-size="10" fill="#46505f">Schema per school tenant</text>
+
+  <path d="M170 170 H 300" stroke="#3452d4" stroke-width="2"/>
+  <path d="M450 170 H 580" stroke="#3452d4" stroke-width="2"/>
+  <path d="M730 170 H 850" stroke="#3452d4" stroke-width="2"/>
+
+  <rect x="60" y="240" width="220" height="90" rx="12" fill="#f3f5f9" stroke="#c9d1df"/>
+  <text x="170" y="272" text-anchor="middle" font-size="13" font-weight="700" fill="#141a24">Authentication</text>
+  <text x="170" y="292" text-anchor="middle" font-size="10" fill="#46505f">TOTP + recovery codes</text>
+
+  <rect x="340" y="240" width="220" height="90" rx="12" fill="#f3f5f9" stroke="#c9d1df"/>
+  <text x="450" y="272" text-anchor="middle" font-size="13" font-weight="700" fill="#141a24">Role &amp; scope engine</text>
+  <text x="450" y="292" text-anchor="middle" font-size="10" fill="#46505f">Code based grants</text>
+
+  <rect x="620" y="240" width="220" height="90" rx="12" fill="#f3f5f9" stroke="#c9d1df"/>
+  <text x="730" y="272" text-anchor="middle" font-size="13" font-weight="700" fill="#141a24">Audit &amp; compliance</text>
+  <text x="730" y="292" text-anchor="middle" font-size="10" fill="#46505f">Immutable trail</text>
+
+  <path d="M170 330 H 300" stroke="#c9d1df" stroke-width="2"/>
+  <path d="M450 330 H 580" stroke="#c9d1df" stroke-width="2"/>
+  <path d="M730 330 H 850" stroke="#c9d1df" stroke-width="2"/>
+
+  <rect x="60" y="380" width="780" height="2" fill="#dfe4ee"/>
+  <text x="450" y="402" text-anchor="middle" font-size="10" fill="#6f7a8b">Single control plane; per-school data isolation happens in the persistence layer.</text>
+</svg>

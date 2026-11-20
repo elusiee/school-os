@@ -16,6 +16,7 @@ import {
   Flag,
   Settings,
   Scale,
+  Archive,
   type LucideIcon,
 } from 'lucide-react'
 import type { AdminRule } from '@/lib/permissions/use-admin-permissions'
@@ -65,6 +66,13 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         icon: GitBranch,
         rule: any('ORGANIZATION_VIEW'),
         purpose: 'Cross-organization school campuses and branches.',
+      },
+      {
+        label: 'Archives',
+        path: '/archives',
+        icon: Archive,
+        rule: any('ORGANIZATION_RESTORE'),
+        purpose: 'Deleted school tenants eligible for restore or permanent purge.',
       },
       {
         label: 'School Users',

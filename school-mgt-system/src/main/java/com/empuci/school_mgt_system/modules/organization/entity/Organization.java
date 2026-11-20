@@ -56,6 +56,25 @@ public class Organization {
     @Column(name = "branding_config", columnDefinition = "jsonb")
     private Map<String, Object> brandingConfig;
 
+    @Enumerated(EnumType.STRING)
+    @JdbcType(PostgreSQLEnumJdbcType.class)
+    @Column(name = "lifecycle_status", nullable = false, columnDefinition = "organization_lifecycle_status")
+    @Builder.Default
+    private OrganizationLifecycleStatus lifecycleStatus = OrganizationLifecycleStatus.ACTIVE;
+
+    @Column(name = "deletion_requested_at")
+    private Instant deletionRequestedAt;
+
+    @Column(name = "deletion_scheduled_for")
+    private Instant deletionScheduledFor;
+
+    /** The school user or platform admin who asked for the deletion. Never exposed in tenant responses. */
+    @Column(name = "deletion_requested_by")
+    private UUID deletionRequestedBy;
+
+    @Column(name = "deletion_reason", length = 500)
+    private String deletionReason;
+
     @Column(name = "created_at", updatable = false)
     private Instant createdAt;
 
@@ -77,6 +96,7 @@ public class Organization {
         this.createdAt = Instant.now();
         this.updatedAt = Instant.now();
         if (this.subscriptionTier == null) this.subscriptionTier = SubscriptionTier.BASIC;
+        if (this.lifecycleStatus == null) this.lifecycleStatus = OrganizationLifecycleStatus.ACTIVE;
     }
 
     @PreUpdate

@@ -73,6 +73,8 @@ public class SecurityConfig {
                                 "/{schoolSlug}/api/v1/auth/login",
                                 "/{schoolSlug}/api/v1/auth/2fa/login",
                                 "/{schoolSlug}/api/v1/auth/refresh-token",
+                                "/{schoolSlug}/api/v1/auth/forgot-password",
+                                "/{schoolSlug}/api/v1/auth/reset-password",
                                 "/{schoolSlug}/api/v1/finance/webhooks/paystack",
                                 "/v3/api-docs/**",
                                 "/swagger-ui/**",

@@ -15,6 +15,7 @@ import { PlaceholderPage, AdminRouteGuard } from '@/features/placeholder-page'
 // Feature Pages
 import { DashboardPage } from '@/features/dashboard/dashboard-page'
 import { OrganizationsPage } from '@/features/organizations/organizations-page'
+import { ArchivesPage } from '@/features/archives/archives-page'
 import { BranchesPage } from '@/features/branches/branches-page'
 import { UsersPage } from '@/features/users/users-page'
 import { PlansPage } from '@/features/plans/plans-page'
@@ -34,6 +35,7 @@ import { LegalPage } from '@/features/legal/legal-page'
 const PAGE_COMPONENTS: Record<string, React.ComponentType> = {
   '/': DashboardPage,
   '/organizations': OrganizationsPage,
+  '/archives': ArchivesPage,
   '/branches': BranchesPage,
   '/users': UsersPage,
   '/plans': PlansPage,

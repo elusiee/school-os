@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, Info } from 'lucide-react'
 import { useBrand } from './brand-context'
 import { useBranches } from '@/app/workspace'
@@ -14,15 +14,17 @@ import { useToasts } from '@/stores/toast'
 import { normalizeError } from '@/lib/api/errors'
 import { formatDate, formatDateTime, formatMoney } from '@/lib/format'
 import { getGetMyOrganizationQueryKey, useUpdateMyOrganization, useUpdateSettings } from '@/lib/api/generated/endpoints/organization-controller/organization-controller'
+import { listTenantExports, requestTenantExport, requestTenantDeletion, cancelTenantDeletion, downloadTenantExport, tenantLifecycleExportsKey } from '@/lib/api/tenant-lifecycle'
 import { PageHeader, ErrorState } from '@/components/ui/states'
 import { Badge, Card, Field, Input, Skeleton } from '@/components/ui/primitives'
 import { Combobox, Segmented, Select, Switch, Tabs } from '@/components/ui/controls'
 import { Button } from '@/components/ui/button'
+import { Modal } from '@/components/ui/dialog'
 import type { OrganizationUpdateRequest } from '@/lib/api/generated/model'
 import { LogoSection } from '@/features/branding/logo-section'
 import { ForbiddenPage } from '@/components/layout/forbidden'
 
-type Tab = 'details' | 'appearance' | 'documents' | 'regional' | 'admissions'
+type Tab = 'details' | 'appearance' | 'documents' | 'regional' | 'admissions' | 'danger'
 
 function Section({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
   return (
@@ -345,6 +347,9 @@ function BrandingEditor({ tab, canEdit }: { tab: Exclude<Tab, 'details'>; canEdi
 export function OrganizationPage() {
   const { has } = usePermissions()
   const { loading, organization } = useBrand()
+  const slug = useAuth((s) => s.tenantSlug)!
+  const canExport = has('SCHOOL_EXPORT')
+  const canDelete = has('SCHOOL_DELETE')
   const showDetails = has('SCHOOL_VIEW')
   const showBranding = has('SCHOOL_SETTINGS_VIEW')
   const canEditDetails = has('SCHOOL_UPDATE')
@@ -352,7 +357,8 @@ export function OrganizationPage() {
   const tabs = useMemo(() => [
     ...(showDetails ? [{ value: 'details' as Tab, label: 'School details' }] : []),
     ...(showBranding ? [{ value: 'appearance' as Tab, label: 'Appearance' }, { value: 'documents' as Tab, label: 'Names & documents' }, { value: 'regional' as Tab, label: 'Language & region' }, { value: 'admissions' as Tab, label: 'Admissions' }] : []),
-  ], [showDetails, showBranding])
+    ...((canExport || canDelete) ? [{ value: 'danger' as Tab, label: 'Danger zone' }] : []),
+  ], [showDetails, showBranding, canExport, canDelete])
   const [tab, setTab] = useState<Tab>(tabs[0]?.value ?? 'details')
   if (tabs.length === 0) return <ForbiddenPage />
   const readOnly = tab === 'details' ? !canEditDetails : !canEditBranding
@@ -364,8 +370,209 @@ export function OrganizationPage() {
       {loading ? <div className="space-y-4"><Skeleton className="h-40 w-full" /><Skeleton className="h-40 w-full" /></div>
         : !organization && tab === 'details' ? <ErrorState error={null} />
         : tab === 'details' ? <IdentityForm key={organization?.id} canEdit={canEditDetails} />
+        : tab === 'danger' ? <DangerZone slug={slug} organization={organization!} canExport={canExport} canDelete={canDelete} />
         : <BrandingEditor key={JSON.stringify(organization?.brandingConfig ?? null)} tab={tab} canEdit={canEditBranding} />}
       {readOnly && <p className="mt-2 text-sm text-ink-3">You can see these settings but not change them. Ask a school administrator if something needs updating.</p>}
     </>
+  )
+}
+
+const GRACE_DAYS = 30
+
+function formatRelativeDate(iso: string | undefined | null) {
+  if (!iso) return '—'
+  const d = new Date(iso)
+  return d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
+}
+
+// ---------------- danger zone (organizations/me) ----------------
+function usePollExports(enabled: boolean) {
+  const { data: exports, isPending, refetch } = useQuery({ queryKey: tenantLifecycleExportsKey, queryFn: listTenantExports, enabled, refetchInterval: enabled ? 5000 : false })
+  return { exports, isPending, refetch }
+}
+
+function DangerZone({ slug, organization, canExport, canDelete }: { slug: string; organization: { name?: string | null; slug?: string | null; lifecycleStatus?: string | null; deletionScheduledFor?: string | null; deletionReason?: string | null }; canExport: boolean; canDelete: boolean }) {
+  const toast = useToasts((s) => s.push)
+  const qc = useQueryClient()
+  const { exports, isPending: exportLoading, refetch: refetchExports } = usePollExports(canExport)
+  const [exportOpen, setExportOpen] = useState(false)
+  const [exporting, setExporting] = useState(false)
+  const [deleteOpen, setDeleteOpen] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [confirm, setConfirm] = useState<{ confirmSlug: string; reason: string; password: string; code: string }>({ confirmSlug: '', reason: '', password: '', code: '' })
+  const [stepError, setStepError] = useState<string | null>(null)
+
+  const requestExport = async () => {
+    setStepError(null)
+    setExporting(true)
+    try {
+      await requestTenantExport()
+      toast('Export started. It will be ready shortly.', 'ok')
+      await qc.invalidateQueries({ queryKey: tenantLifecycleExportsKey })
+    } catch (e) { setStepError(normalizeError(e).message) } finally { setExporting(false) }
+  }
+
+  const handleDownload = (id: string) => {
+    setExporting(true)
+    downloadTenantExport(id).then((blob) => {
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `${slug}-data-${new Date().toISOString().slice(0, 10)}.zip`
+      document.body.appendChild(a)
+      a.click()
+      document.body.removeChild(a)
+      URL.revokeObjectURL(url)
+      toast('Download started.', 'ok')
+    }).catch((e) => toast(normalizeError(e).message, 'danger')).finally(() => setExporting(false))
+  }
+
+  const requestDeletion = async () => {
+    setStepError(null)
+    setDeleting(true)
+    try {
+      await requestTenantDeletion({ confirmSlug: confirm.confirmSlug, reason: confirm.reason, password: confirm.password, code: confirm.code || undefined })
+      toast('Deletion scheduled. You have 30 days to cancel.', 'ok')
+      setDeleteOpen(false)
+      setConfirm({ confirmSlug: '', reason: '', password: '', code: '' })
+      await qc.invalidateQueries({ queryKey: getGetMyOrganizationQueryKey() })
+    } catch (e) { setStepError(normalizeError(e).message) } finally { setDeleting(false) }
+  }
+
+  const cancelDeletion = async () => {
+    setStepError(null)
+    setDeleting(true)
+    try {
+      await cancelTenantDeletion()
+      toast('Deletion cancelled. Your school is active again.', 'ok')
+      await qc.invalidateQueries({ queryKey: getGetMyOrganizationQueryKey() })
+    } catch (e) { setStepError(normalizeError(e).message) } finally { setDeleting(false) }
+  }
+
+  const pending = organization.lifecycleStatus === 'PENDING_DELETION'
+  const scheduledFor = formatRelativeDate(organization.deletionScheduledFor)
+
+  return (
+    <Section title="Danger zone" description="Permanent actions. Nothing here can be undone without a backup.">
+      {canExport && (
+        <>
+          <Section title="Download your data" description="Request a complete archive of your school's data. It includes every row and file we can restore from.">
+            <div className="space-y-3">
+              <p className="text-sm text-ink-2">Limited to one archive per hour. Previous archives stay available for download.</p>
+              <div className="flex items-center gap-2">
+                <Button onClick={requestExport} disabled={exporting} loading={exporting}>
+                  Request data export
+                </Button>
+                {exportLoading && <span className="text-xs text-ink-3">Preparing…</span>}
+              </div>
+              <div className="border border-line rounded-lg p-3 bg-surface-2">
+                <div className="flex items-center justify-between mb-2 text-sm font-medium text-ink">
+                  <span>Exports</span>
+                  <Button variant="ghost" size="sm" onClick={() => { refetchExports(); toast('Refreshed.', 'neutral') }}>Refresh</Button>
+                </div>
+                {(exports?.length ?? 0) === 0 ? (
+                  <p className="text-xs text-ink-3">No exports yet.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {(exports ?? []).map((e) => (
+                      <div key={e.id} className="flex items-center justify-between gap-3 p-2 border border-line rounded-md text-xs">
+                        <div>
+                          <div className="font-medium text-ink">{e.status === 'READY' ? 'Ready' : e.status === 'FAILED' ? 'Failed' : 'Preparing'}</div>
+                          <div className="text-[10px] text-ink-3">{e.createdAt ? new Date(e.createdAt).toLocaleString() : '—'}</div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          {e.status === 'READY' && (
+                            <Button variant="secondary" size="sm" onClick={() => handleDownload(e.id!)} disabled={exporting} loading={exporting}>Download</Button>
+                          )}
+                          {e.status === 'FAILED' && <span className="text-[10px] text-danger">{e.failureReason ?? 'Export failed'}</span>}
+                          {e.status !== 'READY' && e.status !== 'FAILED' && <span className="text-[10px] text-ink-3">Not ready</span>}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </Section>
+        </>
+      )}
+      {canDelete && (
+        <>
+          {pending ? (
+            <Section title="Deletion scheduled" description="Your school is set for deletion. It keeps working until the date below. Cancel to stop it.">
+              <div className="space-y-3">
+                <div className="p-3 border border-amber-300/40 bg-amber-50 rounded-lg text-sm">
+                  <div className="flex items-center gap-2"><AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" /><span className="font-medium text-amber-900">Scheduled for deletion on {scheduledFor}</span></div>
+                  <p className="mt-1 text-xs text-amber-800">{organization.deletionReason ?? 'No reason given.'}</p>
+                </div>
+                <Button variant="secondary" onClick={() => { setDeleteOpen(true) }}>Cancel deletion</Button>
+              </div>
+            </Section>
+          ) : (
+            <Section title="Delete this school" description="Erases all data for {slug}. Requires typed confirmation, your password, and a 2FA code if you have one.">
+              <div className="space-y-3">
+                <p className="text-sm text-ink-2">This removes all students, staff, grades, finance, attendance and files. Permissions, legal records and payment history are kept by the platform.</p>
+                <Button variant="danger" onClick={() => { setDeleteOpen(true) }}>Delete school</Button>
+              </div>
+            </Section>
+          )}
+        </>
+      )}
+      {!canExport && !canDelete && (
+        <p className="text-xs text-ink-3">You do not have permission to export or delete this school.</p>
+      )}
+
+      <Modal
+        open={exportOpen || deleteOpen}
+        onOpenChange={(o) => { if (!o) { setExportOpen(false); setDeleteOpen(false); setStepError(null) } }}
+        title={exportOpen ? 'Request data export' : pending ? 'Cancel deletion' : 'Delete school'}
+        description={exportOpen
+          ? 'We will build a ZIP archive of every row and file for your school. You will be able to download it when it is ready.'
+          : pending
+            ? 'Cancelling keeps your school active. The scheduled deletion will be removed.'
+            : `Type "${slug}" to confirm you want to delete this school and all of its data.`}
+        size="sm"
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => { setExportOpen(false); setDeleteOpen(false); setStepError(null) }}>Cancel</Button>
+            {exportOpen && (
+              <Button onClick={requestExport} disabled={exporting} loading={exporting}>Request export</Button>
+            )}
+            {deleteOpen && (
+              <form onSubmit={(e) => { e.preventDefault(); requestDeletion() }} className="mt-4 space-y-3 w-full">
+                {!pending && (
+                  <>
+                    <Field id="confirm-slug" label="Type the school address" required error={confirm.confirmSlug !== slug ? 'Type the exact school address to confirm.' : undefined}>
+                      {(a) => <Input {...a} {...{ value: confirm.confirmSlug, onChange: (e) => setConfirm({ ...confirm, confirmSlug: e.target.value }) }} placeholder={slug} />}
+                    </Field>
+                  </>
+                )}
+                <Field id="deletion-reason" label="Reason (optional)">
+                  {(a) => <Input {...a} {...{ value: confirm.reason, onChange: (e) => setConfirm({ ...confirm, reason: e.target.value }) }} placeholder="Why are you closing the school?" />}
+                </Field>
+                <Field id="deletion-password" label="Current password" required error={!confirm.password ? 'Enter your current password.' : undefined}>
+                  {(a) => <Input {...a} {...{ value: confirm.password, onChange: (e) => setConfirm({ ...confirm, password: e.target.value }) }} type="password" />}
+                </Field>
+                <Field id="deletion-code" label="2FA code (if enabled)" hint="Only if you have two-factor authentication on this account.">
+                  {(a) => <Input {...a} {...{ value: confirm.code, onChange: (e) => setConfirm({ ...confirm, code: e.target.value }) }} />}
+                </Field>
+                {stepError && <p role="alert" className="text-sm text-danger">{stepError}</p>}
+                <div className="flex justify-end gap-2">
+                  <Button variant="secondary" type="button" onClick={() => setDeleteOpen(false)}>Cancel</Button>
+                  <Button type="submit" disabled={deleting} loading={deleting}>{pending ? 'Cancel deletion' : 'Delete school'}</Button>
+                </div>
+              </form>
+            )}
+          </div>
+        }
+      >
+        {deleteOpen && pending && (
+          <div className="p-3 border border-amber-300/40 bg-amber-50 rounded-lg text-sm text-amber-900">
+            <div className="flex items-center gap-2"><AlertTriangle className="h-4 w-4 shrink-0" /><span className="font-semibold">Scheduled for deletion on {scheduledFor}</span></div>
+            <p className="mt-1 text-xs text-amber-800">{organization.deletionReason ?? 'No reason given.'}</p>
+          </div>
+        )}
+      </Modal>
+    </Section>
   )
 }

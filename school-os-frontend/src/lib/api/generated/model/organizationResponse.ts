@@ -23,6 +23,10 @@ export interface OrganizationResponse {
   defaultBranchId?: string;
   subscriptionTier?: OrganizationResponseSubscriptionTier;
   brandingConfig?: OrganizationResponseBrandingConfig;
+  lifecycleStatus?: 'ACTIVE' | 'PENDING_DELETION';
+  deletionRequestedAt?: string;
+  deletionScheduledFor?: string;
+  deletionReason?: string;
   createdAt?: string;
   updatedAt?: string;
 }

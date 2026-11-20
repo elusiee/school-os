@@ -8,6 +8,7 @@ import com.empuci.school_mgt_system.common.twofactor.dto.TwoFactorLoginRequest;
 import com.empuci.school_mgt_system.modules.identity.dto.request.LoginRequest;
 import com.empuci.school_mgt_system.modules.identity.dto.request.OrganizationRegistrationRequest;
 import com.empuci.school_mgt_system.modules.identity.dto.request.RefreshTokenRequest;
+import com.empuci.school_mgt_system.modules.identity.dto.request.ChangePasswordRequest;
 import com.empuci.school_mgt_system.modules.identity.dto.response.*;
 import com.empuci.school_mgt_system.modules.identity.entity.*;
 import com.empuci.school_mgt_system.modules.identity.repository.*;
@@ -260,13 +261,12 @@ public class AuthService {
      * PHASE 1: GENERATE RESET TOKEN & DISPATCH EMAIL
      */
     @Transactional
-    public void initiatePasswordReset(String email) {
-        UUID orgId = TenantContext.getOrganizationId();
-
-        Organization organization = organizationRepository.findById(orgId).orElseThrow(() -> new IllegalStateException("Organization context missing for tenant"));
+    public void initiatePasswordReset(String schoolSlug, String email) {
+        Organization organization = organizationRepository.findBySlug(schoolSlug)
+                .orElseThrow(() -> new IllegalStateException("Organization context missing for tenant"));
 
         // 1. Silently drop requests for non-existent users to prevent user-enumeration attacks
-        User user = userRepository.findByOrganizationIdAndEmail(orgId, email.trim()).orElse(null);
+        User user = userRepository.findByOrganizationIdAndEmail(organization.getId(), email.trim()).orElse(null);
         if (user == null) {
             log.debug("Password reset request did not match an account in the active organization");
             return; // Exit silently. The controller should still tell the UI "Email sent if registered"
@@ -352,6 +352,25 @@ public class AuthService {
         // 4. Invalidate token explicitly so it cannot be maliciously reused a second time
         tokenRepository.delete(resetToken);
         log.info("Account credential updates successfully committed for user tracking ID: {}", user.getId());
+    }
+
+    /**
+     * Self-service password change for the currently authenticated user.
+     * Verifies the current password, replaces it, and revokes all refresh tokens
+     * so every other session must sign in again with the new password.
+     */
+    @Transactional
+    public void changePassword(UUID userId, ChangePasswordRequest request) {
+        UUID organizationId = TenantContext.getOrganizationId();
+        User user = userRepository.findByOrganizationIdAndId(organizationId, userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+        if (!passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
+            throw new BadCredentialsException("Current password is incorrect");
+        }
+        user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
+        userRepository.save(user);
+        revokeAllRefreshTokensForUser(userId);
+        log.info("Password changed successfully for user {}", userId);
     }
 
     // revoke all refresh tokens for a user (e.g., on password reset)

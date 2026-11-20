@@ -1,0 +1,24 @@
+<svg class="diagram" viewBox="0 0 900 340" role="img" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, system-ui, -apple-system, sans-serif">
+  <rect width="900" height="340" fill="#ffffff"/>
+  <text x="450" y="34" text-anchor="middle" font-size="16" font-weight="700" fill="#141a24">Organisation and branch scope</text>
+  <text x="450" y="54" text-anchor="middle" font-size="11" fill="#6f7a8b">Two scope levels</text>
+
+  <rect x="80" y="90" width="260" height="70" rx="10" fill="#f3f5fe" stroke="#3452d4"/>
+  <text x="210" y="116" text-anchor="middle" font-size="12" font-weight="700" fill="#141a24">ORGANIZATION</text>
+  <text x="210" y="134" text-anchor="middle" font-size="9" fill="#46505f">scope_type = ORGANIZATION</text>
+
+  <rect x="560" y="90" width="260" height="70" rx="10" fill="#f3f5f9" stroke="#c9d1df"/>
+  <text x="690" y="116" text-anchor="middle" font-size="12" font-weight="700" fill="#141a24">BRANCH</text>
+  <text x="690" y="134" text-anchor="middle" font-size="9" fill="#46505f">scope_type = BRANCH</text>
+
+  <path d="M340 125 H 520" stroke="#3452d4" stroke-width="2"/>
+  <text x="430" y="114" text-anchor="middle" font-size="10" fill="#6f7a8b">branch of</text>
+
+  <text x="450" y="210" text-anchor="middle" font-size="12" font-weight="700" fill="#141a24">Branch-scoped grants inherit</text>
+  <rect x="90" y="236" width="240" height="44" rx="8" fill="#e9edfd" stroke="#3452d4"/>
+  <text x="210" y="263" text-anchor="middle" font-size="10" fill="#141a24">TEACHER · school + branch</text>
+  <rect x="330" y="236" width="240" height="44" rx="8" fill="#e9edfd" stroke="#3452d4"/>
+  <text x="450" y="263" text-anchor="middle" font-size="10" fill="#141a24">ACCOUNTANT · whole school</text>
+  <rect x="570" y="236" width="240" height="44" rx="8" fill="#e9edfd" stroke="#3452d4"/>
+  <text x="690" y="263" text-anchor="middle" font-size="10" fill="#141a24">PARENT · whole school</text>
+</svg>

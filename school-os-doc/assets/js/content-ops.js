@@ -1,0 +1,542 @@
+/* Help: troubleshooting, FAQ, reference and screenshot coverage. */
+(function () {
+  'use strict';
+
+  DOCS.add({
+    slug: 'troubleshooting',
+    title: 'Troubleshooting handbook',
+    group: 'help',
+    order: 2,
+    summary: 'Symptom, likely cause, how to confirm it, and the shortest safe fix for the problems schools actually report.',
+    evidence: 'Compiled from verified validation rules and access behaviour',
+    body: `
+<p class="lead">Most problems fall into four families: wrong branch, missing prerequisite, missing permission, or a locked state. Check those before assuming a defect. Where a fix needs a permission you do not hold, stop and ask rather than working around it.</p>
+
+<div class="callout note">
+  <p class="callout-title">How to use this page</p>
+  <p>Find the symptom in the table, then read the matching section. Confirm the cause before changing anything. If the confirmation step fails, open a <a href="#/module-support">support ticket</a> with the exact screen, time and error text.</p>
+</div>
+
+<h2 id="quick">Quick triage</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Symptom</th><th>First check</th></tr></thead>
+  <tbody>
+    <tr><td>Menu is empty or short</td><td>Active branch and role assignment</td></tr>
+    <tr><td>Button missing</td><td>Permission code for that action</td></tr>
+    <tr><td>Button visible but action is refused</td><td>Assignment scope and server check</td></tr>
+    <tr><td>List is empty</td><td>Filters, branch and prerequisite records</td></tr>
+    <tr><td>Cannot create something</td><td>Its parent record and term state</td></tr>
+    <tr><td>Cannot change something</td><td>Locked, finalised or archived state</td></tr>
+    <tr><td>Family cannot see something</td><td>Published state and the parent-child link</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="access">Access and sign-in</h2>
+<details class="faq" open><summary>The menu is almost empty after signing in</summary><div class="faq-body">
+<p><strong>Likely cause:</strong> no role assignment that applies in the active branch, or a role with no permissions.</p>
+<p><strong>Confirm:</strong> open the dashboard and read <em>Your access here</em>. If it says nothing is assigned, this is the cause. If a role is listed, open <a href="#/module-access">Roles &amp; permissions</a> and check what that role contains.</p>
+<p><strong>Fix:</strong> a school administrator assigns a role with the correct branch scope. Refresh or sign in again after the change.</p>
+</div></details>
+
+<details class="faq"><summary>I am told I do not have permission on a screen I can see</summary><div class="faq-body">
+<p><strong>Likely cause:</strong> the menu rule and the action use different permission codes, or your assignment is limited to a resource outside this record.</p>
+<p><strong>Confirm:</strong> ask an administrator to run <strong>See full access</strong> on your account, or check your roles against the <a href="#/permissions">permission dictionary</a>.</p>
+<p><strong>Fix:</strong> add the action permission to the role, or widen/replace the assignment. Do not share another person's account.</p>
+</div></details>
+
+<details class="faq"><summary>I can see another campus's data</summary><div class="faq-body">
+<p><strong>Likely cause:</strong> a Whole school assignment where a One branch assignment was intended.</p>
+<p><strong>Confirm:</strong> open your access summary and read the scope of each assignment.</p>
+<p><strong>Fix:</strong> ask an administrator to replace the assignment. Switch to the correct branch in the top bar in the meantime; do not edit records outside your responsibility.</p>
+</div></details>
+
+<details class="faq"><summary>My temporary password does not work</summary><div class="faq-body">
+<p><strong>Likely cause:</strong> it was copied with hidden spaces, or it has already been replaced.</p>
+<p><strong>Confirm:</strong> try pasting into a plain text field first. Passwords are case-sensitive.</p>
+<p><strong>Fix:</strong> a user administrator with <code>USER_RESET_PASSWORD</code> issues a new temporary password. It is shown once.</p>
+</div></details>
+
+<details class="faq"><summary>My authenticator code is rejected</summary><div class="faq-body">
+<p><strong>Likely cause:</strong> device clock drift, or a code from the wrong account.</p>
+<p><strong>Confirm:</strong> set the device clock to automatic and try the next code. Then try one unused recovery code.</p>
+<p><strong>Fix:</strong> if both fail, an administrator must help you regain access. Recovery codes work once and cannot be reused.</p>
+</div></details>
+
+<details class="faq"><summary>Two-factor setup will not complete</summary><div class="faq-body">
+<p><strong>Likely cause:</strong> setup was started but no valid six-digit code was confirmed, or the server does not have two-factor available.</p>
+<p><strong>Confirm:</strong> a 503-style message means the feature is unavailable on this server, not that your code is wrong.</p>
+<p><strong>Fix:</strong> retry setup later, or report the message through <a href="#/module-support">Support</a>. Do not disable security controls to work around it.</p>
+</div></details>
+
+<h2 id="setup-problems">Setup and prerequisites</h2>
+<details class="faq"><summary>Enrollment cannot find a class section</summary><div class="faq-body">
+<p><strong>Likely cause:</strong> no section exists for the selected session.</p>
+<p><strong>Confirm:</strong> open <a href="#/module-classes">Classes &amp; sections</a>, Sections tab, and filter by that session.</p>
+<p><strong>Fix:</strong> create the section, then return to enrollment. Leaving the section empty is allowed but postpones attendance and scores.</p>
+</div></details>
+
+<details class="faq"><summary>Students are missing from a register</summary><div class="faq-body">
+<p><strong>Likely cause:</strong> not enrolled in that session, or enrolled in a different section.</p>
+<p><strong>Confirm:</strong> open the student record and read the enrollment history for the current session.</p>
+<p><strong>Fix:</strong> enroll or transfer the student. A transfer changes placement but does not erase earlier attendance.</p>
+</div></details>
+
+<details class="faq"><summary>A new session exists, but records still land in the old year</summary><div class="faq-body">
+<p><strong>Likely cause:</strong> the new session was created but never made current.</p>
+<p><strong>Confirm:</strong> check which session is marked current in <a href="#/module-sessions">Sessions &amp; terms</a>.</p>
+<p><strong>Fix:</strong> choose <strong>Make current</strong>, then re-check anything created in the meantime.</p>
+</div></details>
+
+<details class="faq"><summary>I cannot edit a section's class or session</summary><div class="faq-body">
+<p><strong>Likely cause:</strong> this is a deliberate constraint. A section's class and session are fixed after creation.</p>
+<p><strong>Confirm:</strong> the fields are not editable rather than merely refusing to save.</p>
+<p><strong>Fix:</strong> create a new section for the correct class/session and move the students. Do not attempt to recreate history.</p>
+</div></details>
+
+<h2 id="teaching">Attendance, scores and results</h2>
+<details class="faq"><summary>Score entry is unavailable</summary><div class="faq-body">
+<p><strong>Likely cause:</strong> the assessment configuration for that term, class and subject is not locked.</p>
+<p><strong>Confirm:</strong> open <a href="#/module-grading">Scores &amp; grading</a>, Assessment setup, and read the configuration state.</p>
+<p><strong>Fix:</strong> check the weights total 100%, then lock the configuration or <strong>Lock this class</strong>.</p>
+</div></details>
+
+<details class="faq"><summary>The assessment setup will not save</summary><div class="faq-body">
+<p><strong>Likely cause:</strong> weights do not total exactly 100%, or a component has no maximum score.</p>
+<p><strong>Confirm:</strong> add the weights manually before saving.</p>
+<p><strong>Fix:</strong> adjust the components. Locking an incorrect setup only hides the problem until results are generated.</p>
+</div></details>
+
+<details class="faq"><summary>A student has a total but no grade</summary><div class="faq-body">
+<p><strong>Likely cause:</strong> the grade scale has a gap or does not reach 0&ndash;100.</p>
+<p><strong>Confirm:</strong> open the Grade scale tab and compare the bands with the student's total.</p>
+<p><strong>Fix:</strong> complete the scale, then regenerate the class results. Correct the result with a reason only if regeneration is not possible.</p>
+</div></details>
+
+<details class="faq"><summary>Report cards show the wrong numbers</summary><div class="faq-body">
+<p><strong>Likely cause:</strong> results were generated before all scores were entered, a weight is wrong, or a score was changed afterwards.</p>
+<p><strong>Confirm:</strong> compare the result with the score sheet for one student and one component.</p>
+<p><strong>Fix:</strong> unpublish if families can see it, correct scores or setup with the right authority, regenerate and review. If an individual exception is genuine, use Correct this result with reason.</p>
+</div></details>
+
+<details class="faq"><summary>I cannot unlock an assessment configuration</summary><div class="faq-body">
+<p><strong>Likely cause:</strong> <code>ASSESSMENT_CONFIG_UNLOCK</code> is intentionally restricted, normally to the owner.</p>
+<p><strong>Confirm:</strong> check the permission dictionary and your access summary.</p>
+<p><strong>Fix:</strong> escalate. Unlocking after results exist can invalidate published reports; it is not a routine correction.</p>
+</div></details>
+
+<details class="faq"><summary>A register cannot be corrected</summary><div class="faq-body">
+<p><strong>Likely cause:</strong> missing <code>ATTENDANCE_UPDATE</code>, or the term is locked or archived.</p>
+<p><strong>Confirm:</strong> try a different date in the same term; if that also fails, the state is the cause.</p>
+<p><strong>Fix:</strong> ask an administrator. Do not create a second register to mask the first.</p>
+</div></details>
+
+<h2 id="money">Fees, bills and payments</h2>
+<details class="faq"><summary>Bills are empty after generating</summary><div class="faq-body">
+<p><strong>Likely cause:</strong> no compulsory fees for the session, no enrolled students, or the wrong term selected.</p>
+<p><strong>Confirm:</strong> check the fee catalogue and the term selector.</p>
+<p><strong>Fix:</strong> add compulsory fees and generate again for the correct term.</p>
+</div></details>
+
+<details class="faq"><summary>A fee added today is not on existing bills</summary><div class="faq-body">
+<p><strong>Likely cause:</strong> bills are a snapshot taken at generation.</p>
+<p><strong>Confirm:</strong> compare the bill date with the fee creation date.</p>
+<p><strong>Fix:</strong> generate again for that term; existing fees are not duplicated.</p>
+</div></details>
+
+<details class="faq"><summary>The same student was charged twice</summary><div class="faq-body">
+<p><strong>Likely cause:</strong> usually a duplicate manual payment, not a duplicate bill.</p>
+<p><strong>Confirm:</strong> open the bill and inspect the payment allocations and timestamps.</p>
+<p><strong>Fix:</strong> reverse the duplicate with a reason. Do not delete it; the trail is the evidence.</p>
+</div></details>
+
+<details class="faq"><summary>An online payment is stuck</summary><div class="faq-body">
+<p><strong>Likely cause:</strong> the provider has not confirmed, or verification failed.</p>
+<p><strong>Confirm:</strong> open the payment and read its status and reference.</p>
+<p><strong>Fix:</strong> verify again. If it still fails, raise a support ticket with the reference. Do not record a manual payment as a shortcut.</p>
+</div></details>
+
+<details class="faq"><summary>A refund is not reflected in the bill balance</summary><div class="faq-body">
+<p><strong>Likely cause:</strong> a refund records the return of money separately; it may not reopen the original allocation the way a reversal does.</p>
+<p><strong>Confirm:</strong> open the bill and read the allocations and balance.</p>
+<p><strong>Fix:</strong> if the balance is genuinely wrong, escalate with the payment reference rather than recording another payment.</p>
+</div></details>
+
+<h2 id="communication">Communication</h2>
+<details class="faq"><summary>An announcement failed for everyone</summary><div class="faq-body">
+<p><strong>Likely cause:</strong> the channel is not configured, or the provider rejected the send.</p>
+<p><strong>Confirm:</strong> check whether another channel (in-app) succeeded, and read the failure details.</p>
+<p><strong>Fix:</strong> report it through <a href="#/module-support">Support</a>. Do not resend repeatedly; retries are limited and can duplicate successful deliveries.</p>
+</div></details>
+
+<details class="faq"><summary>A parent says they received nothing</summary><div class="faq-body">
+<p><strong>Likely cause:</strong> wrong contact detail, wrong audience, channel not configured, or delivery failure for that recipient.</p>
+<p><strong>Confirm:</strong> compare the parent record's email/phone with the audience, then read the broadcast status.</p>
+<p><strong>Fix:</strong> correct the contact detail and resend only to the affected group where the screen allows it.</p>
+</div></details>
+
+<details class="faq"><summary>A form will not publish</summary><div class="faq-body">
+<p><strong>Likely cause:</strong> it has no active fields.</p>
+<p><strong>Confirm:</strong> open the builder and check that at least one field is enabled.</p>
+<p><strong>Fix:</strong> add or enable a field, preview, then publish.</p>
+</div></details>
+
+<h2 id="family">Family view</h2>
+<details class="faq"><summary>A guardian sees no children</summary><div class="faq-body">
+<p><strong>Likely cause:</strong> no student is linked to the guardian, or the guardian has no active account.</p>
+<p><strong>Confirm:</strong> open the guardian record and read the linked students.</p>
+<p><strong>Fix:</strong> link the student and enable the account. Ask the guardian to sign in again.</p>
+</div></details>
+
+<details class="faq"><summary>Schedules are missing for a child</summary><div class="faq-body">
+<p><strong>Likely cause:</strong> the timetable or assessment schedule is not published for the term.</p>
+<p><strong>Confirm:</strong> check the timetable version state in <a href="#/module-timetables">Timetables</a>.</p>
+<p><strong>Fix:</strong> publish the version after review. Drafts are never shown to families.</p>
+</div></details>
+
+<details class="faq"><summary>Results are missing for a child</summary><div class="faq-body">
+<p><strong>Likely cause:</strong> results are generated but not published, or not generated for that class.</p>
+<p><strong>Confirm:</strong> check the result state in <a href="#/module-report-cards">Report cards</a>.</p>
+<p><strong>Fix:</strong> finalise and publish after review. Unpublished results are deliberately invisible to families.</p>
+</div></details>
+
+<h2 id="data">Data and files</h2>
+<details class="faq"><summary>A file will not delete</summary><div class="faq-body">
+<p><strong>Likely cause:</strong> it is still in use, or it is a protected branding file, or you lack <code>ASSET_DELETE</code>.</p>
+<p><strong>Confirm:</strong> check the row menu and the file's usage.</p>
+<p><strong>Fix:</strong> replace the reference first. Replace a logo from Organization settings rather than deleting the underlying asset.</p>
+</div></details>
+
+<details class="faq"><summary>Storage is full</summary><div class="faq-body">
+<p><strong>Likely cause:</strong> accumulated files, often duplicates or old exports.</p>
+<p><strong>Confirm:</strong> read the storage card on <a href="#/module-files">Files</a>.</p>
+<p><strong>Fix:</strong> remove files that are genuinely unused, largest first. Do not delete evidence needed for finance or legal records.</p>
+</div></details>
+
+<h2 id="escalate">When to escalate</h2>
+<ul>
+  <li>The cause is confirmed but you lack the permission to fix it.</li>
+  <li>Data is wrong in a way that cannot be corrected through the documented screens.</li>
+  <li>A published result, receipt or legal acceptance is affected.</li>
+  <li>You suspect unauthorized access. Disable the account if you can, preserve the audit history, and escalate immediately.</li>
+</ul>
+<p>Open a <a href="#/module-support">support ticket</a> with the screen path, the time, the exact error text and what you already checked. Never include passwords or student records.</p>
+
+<h2 id="related">Related</h2>
+<ul>
+  <li><a href="#/faq">FAQ</a> &middot; <a href="#/reference">Reference</a> &middot; <a href="#/access-scopes">Branches, roles and scopes</a></li>
+</ul>
+`
+  });
+
+  DOCS.add({
+    slug: 'faq',
+    title: 'Frequently asked questions',
+    group: 'help',
+    order: 3,
+    summary: 'Short answers to the questions new administrators, teachers, finance staff and families ask most often.',
+    evidence: 'Answers constrained to verified product behaviour',
+    body: `
+<p class="lead">These answers summarise the handbook. Follow the links when the detail matters.</p>
+
+<h2 id="general">General</h2>
+<details class="faq"><summary>Is School OS the same as Aula?</summary><div class="faq-body"><p>Yes. The current frontend configuration brands the product as <strong>Aula</strong>; the repository and this handbook call it <strong>School OS</strong>.</p></div></details>
+<details class="faq"><summary>Does this handbook require a School OS login?</summary><div class="faq-body"><p>No. It is a static site that runs from a file or any static host. It contains no live school data.</p></div></details>
+<details class="faq"><summary>Why are there no screenshots?</summary><div class="faq-body"><p>The build environment could not run a browser, so no genuine screenshots could be captured. The <a href="#/screenshots">coverage page</a> lists what should be captured and the standard to use. Nothing was fabricated.</p></div></details>
+<details class="faq"><summary>Can I use this on a phone?</summary><div class="faq-body"><p>Yes. The layout collapses the navigation into a menu and keeps the content readable. The product itself is documented as a web application; mobile-only differences are not claimed.</p></div></details>
+
+<h2 id="admin">Administrators</h2>
+<details class="faq"><summary>Why does a role name not grant anything?</summary><div class="faq-body"><p>Authorization uses permission codes. A role is only a container. A role called Principal with no permissions can do nothing, and a differently named role with powerful codes can do a lot. See <a href="#/access-scopes">Branches, roles and scopes</a>.</p></div></details>
+<details class="faq"><summary>What is the difference between One branch and Whole school?</summary><div class="faq-body"><p><strong>One branch</strong> applies only in the chosen campus. <strong>Whole school</strong> applies across every branch of the organisation. Use the narrowest scope that does the job.</p></div></details>
+<details class="faq"><summary>Can I limit a teacher to specific classes?</summary><div class="faq-body"><p>Yes. The assignment dialog offers <strong>Limit to a class, subject or student</strong>. Resource limits restrict what the role can touch inside its scope.</p></div></details>
+<details class="faq"><summary>Why do two people with the same role see different menus?</summary><div class="faq-body"><p>Their assignments differ in branch or resource scope, or one role has been edited. Menus are filtered by permission codes against the active branch.</p></div></details>
+<details class="faq"><summary>How do I remove access for someone who left?</summary><div class="faq-body"><p>Revoke their role assignments and disable the account. Reassign their classes and subjects first so registers and scores have an owner. See <a href="#/workflow-access-review">Reviewing access</a>.</p></div></details>
+<details class="faq"><summary>Can we edit the built-in roles?</summary><div class="faq-body"><p>Yes. Built-in roles are starting points owned by the school. Two schools may use Teacher differently. Document your local choices.</p></div></details>
+
+<h2 id="academics">Academics and teaching</h2>
+<details class="faq"><summary>Why can I not create a term?</summary><div class="faq-body"><p>Terms belong to a session. Create the session first, then add terms inside it.</p></div></details>
+<details class="faq"><summary>Why can I not change a section's class?</summary><div class="faq-body"><p>Class and session are fixed after creation. Create a new section and move the students instead.</p></div></details>
+<details class="faq"><summary>Why can I not enter scores?</summary><div class="faq-body"><p>The assessment configuration for that term, class and subject must be locked. Check that weights total 100%, then lock it. See <a href="#/module-grading">Scores &amp; grading</a>.</p></div></details>
+<details class="faq"><summary>Do weights have to total exactly 100%?</summary><div class="faq-body"><p>Yes. The setup enforces it. A total of 99% or 101% will not lock.</p></div></details>
+<details class="faq"><summary>Why is a student's report missing a grade?</summary><div class="faq-body"><p>The grade scale probably has a gap or does not cover 0&ndash;100. Complete the scale and regenerate.</p></div></details>
+<details class="faq"><summary>Can I change a published result?</summary><div class="faq-body"><p>Unpublish it, correct it with the proper authority, and publish again. Individual exceptions use <strong>Correct this result with reason</strong>. The reason is recorded.</p></div></details>
+<details class="faq"><summary>Why is a draft timetable invisible to parents?</summary><div class="faq-body"><p>Only published versions are shown to families. Publish after reviewing the grid.</p></div></details>
+
+<h2 id="finance">Finance</h2>
+<details class="faq"><summary>Why are bills empty?</summary><div class="faq-body"><p>There may be no compulsory fees for the session, no enrolled students, or the wrong term selected. Check all three before generating again.</p></div></details>
+<details class="faq"><summary>Will generating bills twice double-charge students?</summary><div class="faq-body"><p>No. The same fee is not charged twice for the same student and term. A second run adds newly eligible compulsory fees.</p></div></details>
+<details class="faq"><summary>Why did a new fee not appear on existing bills?</summary><div class="faq-body"><p>Bills are a snapshot. Generate again for the term so the new compulsory fee is applied.</p></div></details>
+<details class="faq"><summary>Should I delete a wrong payment?</summary><div class="faq-body"><p>No. Reverse a duplicate with a reason, or refund money genuinely returned. The trail is intentional.</p></div></details>
+<details class="faq"><summary>Are online payments recorded automatically?</summary><div class="faq-body"><p>They enter through the checkout flow and may need verification before a receipt is issued. Configuration of the payment provider is outside this handbook.</p></div></details>
+
+<h2 id="family">Families</h2>
+<details class="faq"><summary>How do I see my child's timetable?</summary><div class="faq-body"><p>Sign in and open <strong>My children</strong>. If nothing is linked, ask the school office to link your account to your child.</p></div></details>
+<details class="faq"><summary>Why can I not see results yet?</summary><div class="faq-body"><p>The school may not have finalised and published them. Published results appear under Report cards.</p></div></details>
+<details class="faq"><summary>How do I pay a bill?</summary><div class="faq-body"><p>Open Bills and use the payment action offered for your school. If online payment is unavailable, pay the school office and ask for a receipt.</p></div></details>
+<details class="faq"><summary>How do I change my contact details?</summary><div class="faq-body"><p>Contact the school office. Guardian contact details feed announcements and account recovery, so the school controls them.</p></div></details>
+<details class="faq"><summary>What is the data request button for?</summary><div class="faq-body"><p>It lets you ask to see, correct, move or delete the personal data held about you. It is available from Legal agreements without leaving the page.</p></div></details>
+
+<h2 id="support">Getting help</h2>
+<details class="faq"><summary>Where do I report a bug?</summary><div class="faq-body"><p>Open <a href="#/module-support">Support</a> and create a ticket with the screen, time and exact error text. Do not include passwords or student data.</p></div></details>
+<details class="faq"><summary>What should I try before opening a ticket?</summary><div class="faq-body"><p>Check the branch, the prerequisite record and the locked state. The <a href="#/troubleshooting">troubleshooting handbook</a> walks through the common cases.</p></div></details>
+`
+  });
+
+  DOCS.add({
+    slug: 'reference',
+    title: 'Reference',
+    group: 'help',
+    order: 4,
+    summary: 'Statuses, routes and terminology in one place, for people who need the exact name rather than the narrative.',
+    evidence: 'Compiled from routes, models and UI states',
+    body: `
+<p class="lead">This page is for lookup. It repeats facts from the guides in a compact form so you can check a status, path or term without rereading a whole module.</p>
+
+<h2 id="routes">Route reference</h2>
+<p>Every signed-in path is prefixed with the school address, <code>/{schoolSlug}</code>. Detail routes are shown with their parameter in braces.</p>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Area</th><th>Label</th><th>Path</th></tr></thead>
+  <tbody>
+    <tr><td>Overview</td><td>Dashboard</td><td><code>/</code></td></tr>
+    <tr><td>People</td><td>Students</td><td><code>/students</code></td></tr>
+    <tr><td>People</td><td>Student record</td><td><code>/students/{studentId}</code></td></tr>
+    <tr><td>People</td><td>Parents &amp; guardians</td><td><code>/parents</code></td></tr>
+    <tr><td>People</td><td>Staff</td><td><code>/staff</code></td></tr>
+    <tr><td>People</td><td>My children</td><td><code>/children</code></td></tr>
+    <tr><td>Academics</td><td>Sessions &amp; terms</td><td><code>/academics/sessions</code></td></tr>
+    <tr><td>Academics</td><td>Classes &amp; sections</td><td><code>/academics/classes</code></td></tr>
+    <tr><td>Academics</td><td>Subjects</td><td><code>/academics/subjects</code></td></tr>
+    <tr><td>Academics</td><td>Timetables</td><td><code>/academics/timetables</code> &middot; <code>/academics/timetables/{timetableId}</code></td></tr>
+    <tr><td>Academics</td><td>Timetable periods</td><td><code>/academics/timetable-periods</code></td></tr>
+    <tr><td>Academics</td><td>Rooms &amp; venues</td><td><code>/academics/venues</code></td></tr>
+    <tr><td>Academics</td><td>Assessments</td><td><code>/academics/assessments</code> &middot; <code>/academics/assessments/{assessmentId}</code></td></tr>
+    <tr><td>Academics</td><td>Assessment calendar</td><td><code>/academics/assessment-calendar</code></td></tr>
+    <tr><td>Academics</td><td>Public schedule access</td><td><code>/academics/schedule-public-settings</code></td></tr>
+    <tr><td>Academics</td><td>Calendar</td><td><code>/calendar</code></td></tr>
+    <tr><td>Teaching</td><td>My schedule</td><td><code>/my-schedule</code></td></tr>
+    <tr><td>Teaching</td><td>Attendance</td><td><code>/attendance</code></td></tr>
+    <tr><td>Teaching</td><td>Scores &amp; grading</td><td><code>/grading</code></td></tr>
+    <tr><td>Teaching</td><td>Report cards</td><td><code>/report-cards</code></td></tr>
+    <tr><td>Finance</td><td>Fees</td><td><code>/finance/fees</code></td></tr>
+    <tr><td>Finance</td><td>Bills</td><td><code>/finance/bills</code></td></tr>
+    <tr><td>Finance</td><td>Payments &amp; receipts</td><td><code>/finance/payments</code></td></tr>
+    <tr><td>Finance</td><td>Financial reports</td><td><code>/finance/reports</code></td></tr>
+    <tr><td>Communication</td><td>News</td><td><code>/communication/news</code></td></tr>
+    <tr><td>Communication</td><td>Announcements</td><td><code>/communication/broadcasts</code></td></tr>
+    <tr><td>Communication</td><td>Messages</td><td><code>/communication/messages</code></td></tr>
+    <tr><td>Communication</td><td>Forms</td><td><code>/forms</code> &middot; <code>/forms/{formId}</code> &middot; <code>/forms/{formId}/fill</code> &middot; <code>/forms/{formId}/submissions</code></td></tr>
+    <tr><td>Communication</td><td>Notifications</td><td><code>/notifications</code></td></tr>
+    <tr><td>Library &amp; insights</td><td>Library</td><td><code>/library</code></td></tr>
+    <tr><td>Library &amp; insights</td><td>Reports</td><td><code>/reports</code></td></tr>
+    <tr><td>Library &amp; insights</td><td>Audit history</td><td><code>/audit</code></td></tr>
+    <tr><td>Administration</td><td>Users</td><td><code>/admin/users</code> &middot; <code>/admin/users/{userId}</code></td></tr>
+    <tr><td>Administration</td><td>Roles &amp; permissions</td><td><code>/admin/roles</code></td></tr>
+    <tr><td>Administration</td><td>Branches</td><td><code>/admin/branches</code></td></tr>
+    <tr><td>Administration</td><td>Organization settings</td><td><code>/admin/organization</code></td></tr>
+    <tr><td>Administration</td><td>Custom fields</td><td><code>/admin/custom-fields</code></td></tr>
+    <tr><td>Administration</td><td>Files</td><td><code>/files</code></td></tr>
+    <tr><td>Administration</td><td>Legal agreements</td><td><code>/legal</code></td></tr>
+    <tr><td>Help</td><td>Support</td><td><code>/support</code> &middot; <code>/support/{ticketId}</code></td></tr>
+    <tr><td>Account</td><td>Security</td><td><code>/account/security</code></td></tr>
+  </tbody>
+</table>
+</div>
+
+<h3 id="public">Public routes</h3>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Page</th><th>Path</th><th>Notes</th></tr></thead>
+  <tbody>
+    <tr><td>School picker</td><td><code>/</code></td><td>Without a school slug.</td></tr>
+    <tr><td>Registration</td><td><code>/register</code></td><td>Before a school exists.</td></tr>
+    <tr><td>Sign in</td><td><code>/{schoolSlug}/login</code></td><td>Supports a redirect parameter.</td></tr>
+    <tr><td>Forgot / reset password</td><td><code>/{schoolSlug}/forgot-password</code>, <code>/{schoolSlug}/reset-password</code></td><td>Reset uses a token parameter.</td></tr>
+    <tr><td>Policies</td><td><code>/{schoolSlug}/policies</code>, <code>/{schoolSlug}/policies/{docKey}</code></td><td>Readable without signing in.</td></tr>
+    <tr><td>Privacy request</td><td><code>/{schoolSlug}/privacy-request</code></td><td>Readable without signing in.</td></tr>
+    <tr><td>Public timetable</td><td><code>/{schoolSlug}/public/timetable</code></td><td>Only when enabled and published.</td></tr>
+    <tr><td>Public assessments</td><td><code>/{schoolSlug}/public/assessments</code></td><td>Only when enabled and published; no candidate names.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="statuses">Status reference</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Thing</th><th>Statuses</th></tr></thead>
+  <tbody>
+    <tr><td>Academic term</td><td>Active &rarr; Soft-locked &rarr; Archived (one way)</td></tr>
+    <tr><td>Attendance</td><td>Present, Absent, Late, Excused</td></tr>
+    <tr><td>Form</td><td>Draft, Published, Closed, Archived</td></tr>
+    <tr><td>News</td><td>Draft, Published, Archived</td></tr>
+    <tr><td>Announcement (broadcast)</td><td>Draft, Scheduled, Pending, Processing, Completed, Partially failed, Failed</td></tr>
+    <tr><td>Support ticket</td><td>Open, In progress, Waiting for customer, Waiting for support, Resolved, Closed</td></tr>
+    <tr><td>Timetable version</td><td>Draft, Published (published versions are fixed)</td></tr>
+    <tr><td>Assessment version</td><td>Draft, Published (published versions are fixed)</td></tr>
+    <tr><td>Library book</td><td>Available, All copies out, Archived</td></tr>
+    <tr><td>Library loan</td><td>Out, Overdue, Returned</td></tr>
+    <tr><td>Report job</td><td>Queued, Processing, Completed, Failed</td></tr>
+    <tr><td>Result</td><td>Not generated, Draft, Finalised, Published</td></tr>
+    <tr><td>Legal acceptance</td><td>Accepted, Waiting for you, Not required, Needs an owner or administrator</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="terms">Terminology</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Term</th><th>Plain meaning in School OS</th></tr></thead>
+  <tbody>
+    <tr><td>Organisation</td><td>The whole school as a legal entity, including all branches.</td></tr>
+    <tr><td>Branch</td><td>A campus. Most operational records belong to one.</td></tr>
+    <tr><td>Session</td><td>The academic year.</td></tr>
+    <tr><td>Term</td><td>A period inside a session, with a one-way state.</td></tr>
+    <tr><td>Class</td><td>A year group, such as JSS 1.</td></tr>
+    <tr><td>Section</td><td>A teaching group in a class for one session.</td></tr>
+    <tr><td>Curriculum</td><td>The subjects, and their teachers, attached to a section.</td></tr>
+    <tr><td>Assessment configuration</td><td>The weighted components that produce a subject total for a term.</td></tr>
+    <tr><td>Grade scale</td><td>The score bands that turn a total into a grade and remark.</td></tr>
+    <tr><td>Result</td><td>The calculated, finalisable record behind a report card.</td></tr>
+    <tr><td>Fee</td><td>A charge in the catalogue for a session.</td></tr>
+    <tr><td>Bill</td><td>What one student owes for a session and term.</td></tr>
+    <tr><td>Payment</td><td>Money recorded against a bill.</td></tr>
+    <tr><td>Receipt</td><td>Evidence of a recorded payment.</td></tr>
+    <tr><td>Broadcast</td><td>The backend name for an announcement sent over channels.</td></tr>
+    <tr><td>Role</td><td>A named bundle of permission codes.</td></tr>
+    <tr><td>Assignment</td><td>A role given to a person, with a scope.</td></tr>
+    <tr><td>Scope</td><td>Whole school or one branch, optionally limited to resources.</td></tr>
+    <tr><td>Permission code</td><td>The server's unit of authorization, such as <code>STUDENT_UPDATE</code>.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="actions">Permission action words</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Word</th><th>Generally means</th></tr></thead>
+  <tbody>
+    <tr><td><code>VIEW</code></td><td>Read records within scope.</td></tr>
+    <tr><td><code>CREATE</code></td><td>Add a record.</td></tr>
+    <tr><td><code>UPDATE</code></td><td>Change an existing record.</td></tr>
+    <tr><td><code>DELETE</code></td><td>Remove or archive, depending on the module.</td></tr>
+    <tr><td><code>MANAGE</code></td><td>Configure a subsystem, not necessarily delete it.</td></tr>
+    <tr><td><code>PUBLISH</code></td><td>Make content visible to an audience.</td></tr>
+    <tr><td><code>GENERATE</code></td><td>Produce a derived result or file.</td></tr>
+    <tr><td><code>EXPORT</code></td><td>Take data out of the application.</td></tr>
+    <tr><td><code>OVERRIDE</code></td><td>Change an official record outside the normal flow.</td></tr>
+    <tr><td><code>UNLOCK</code></td><td>Reopen a deliberately fixed setup.</td></tr>
+    <tr><td><code>REVERSE</code> / <code>REFUND</code></td><td>Undo a payment or return money, with a reason.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="related">Related</h2>
+<ul>
+  <li><a href="#/permissions">Permission dictionary</a> &middot; <a href="#/troubleshooting">Troubleshooting handbook</a> &middot; <a href="#/screenshots">Screenshot coverage</a></li>
+</ul>
+`
+  });
+
+  DOCS.add({
+    slug: 'screenshots',
+    title: 'Screenshot coverage',
+    group: 'help',
+    order: 5,
+    summary: 'Every screen that needs a genuine screenshot, the state to capture, and the standard for adding one without fabricating evidence.',
+    evidence: 'Coverage inventory; no screenshots were captured in this build',
+    body: `
+<p class="lead">This build contains no screenshots. The environment used to produce the handbook could not start a shell or a browser, so the application could not be launched. Rather than fabricate images or reuse unrelated mock-ups, each module marks its visual state as pending and this page records exactly what to capture.</p>
+
+<div class="callout warning">
+  <p class="callout-title">Evidence boundary</p>
+  <p>A screenshot is evidence only if it was captured from the running application. Do not illustrate a screen with a design mock-up, a competitor, or a recreated HTML approximation and label it as a screenshot. If a screen cannot be reached, leave the slot pending.</p>
+</div>
+
+<h2 id="standard">Capture standard</h2>
+<ol class="steps">
+  <li><strong>Use a documentation-only school.</strong><p>Create fictional students and staff, or use a demo tenant. Never capture real personal data.</p></li>
+  <li><strong>State the context in the caption.</strong><p>School, branch, role and the state shown. A screenshot without context invites the wrong conclusion.</p></li>
+  <li><strong>Capture the whole page at a readable width.</strong><p>1440&ndash;1600 px desktop width, browser zoom at 100%, no developer tools visible.</p></li>
+  <li><strong>Show the state, not perfection.</strong><p>If the point is an empty state, capture the empty state. Do not populate fake data that hides the behaviour being documented.</p></li>
+  <li><strong>Redact consistently.</strong><p>Blur or replace names, emails, phone numbers and payment references. Redaction must be irreversible.</p></li>
+  <li><strong>Name the file predictably.</strong><p><code>screenshots/&lt;module&gt;-&lt;state&gt;.png</code>, for example <code>students-list.png</code>.</p></li>
+  <li><strong>Keep alt text meaningful.</strong><p>Describe what the screen shows and the state, not "screenshot".</p></li>
+</ol>
+
+<h2 id="inventory">Pending inventory</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Screen</th><th>State to capture</th><th>Suggested file</th></tr></thead>
+  <tbody>
+    <tr><td>Dashboard</td><td>Branch administrator with counts, Where to next and Your access here</td><td><code>dashboard-admin.png</code></td></tr>
+    <tr><td>Students</td><td>List with filters and three different enrollments</td><td><code>students-list.png</code></td></tr>
+    <tr><td>Enroll student</td><td>Form with session, term and an optional section</td><td><code>students-enroll.png</code></td></tr>
+    <tr><td>Parents &amp; guardians</td><td>Guardian linked to two students, row menu open</td><td><code>parents-list.png</code></td></tr>
+    <tr><td>My children</td><td>Published timetable tab for two children</td><td><code>children-timetable.png</code></td></tr>
+    <tr><td>Staff</td><td>Roles column with no-role and scoped examples</td><td><code>staff-list.png</code></td></tr>
+    <tr><td>Assign a role</td><td>Role, One branch / Whole school and resource limit</td><td><code>staff-assign-role.png</code></td></tr>
+    <tr><td>Sessions &amp; terms</td><td>Two sessions, one current, three terms</td><td><code>sessions-terms.png</code></td></tr>
+    <tr><td>Classes &amp; sections</td><td>Sections tab with capacity and class teacher</td><td><code>classes-sections.png</code></td></tr>
+    <tr><td>Subjects</td><td>Six subjects with short codes</td><td><code>subjects-list.png</code></td></tr>
+    <tr><td>Timetables</td><td>Published grid with subject, teacher and room</td><td><code>timetables-published.png</code></td></tr>
+    <tr><td>Timetable periods</td><td>Teaching and break periods</td><td><code>timetables-periods.png</code></td></tr>
+    <tr><td>Assessments</td><td>Published version with sessions and invigilators</td><td><code>assessments-detail.png</code></td></tr>
+    <tr><td>Assessment calendar</td><td>Month view with several sessions</td><td><code>assessments-calendar.png</code></td></tr>
+    <tr><td>Calendar</td><td>Closure and branch-scoped event</td><td><code>calendar-events.png</code></td></tr>
+    <tr><td>My schedule</td><td>Teacher week and tab bar</td><td><code>my-schedule.png</code></td></tr>
+    <tr><td>Attendance</td><td>Mark register with all four statuses</td><td><code>attendance-mark.png</code></td></tr>
+    <tr><td>Scores &amp; grading</td><td>Assessment setup with weights totalling 100%</td><td><code>grading-setup.png</code></td></tr>
+    <tr><td>Report cards</td><td>Generated class results, draft and finalised</td><td><code>report-cards.png</code></td></tr>
+    <tr><td>Fees</td><td>Compulsory and optional charges</td><td><code>finance-fees.png</code></td></tr>
+    <tr><td>Bills</td><td>Paid, partly paid and unpaid</td><td><code>finance-bills.png</code></td></tr>
+    <tr><td>Payments</td><td>Verified and reversed payments with receipt action</td><td><code>finance-payments.png</code></td></tr>
+    <tr><td>Financial reports</td><td>Summary cards and one breakdown</td><td><code>finance-reports.png</code></td></tr>
+    <tr><td>News</td><td>Draft, published and archived posts</td><td><code>news-list.png</code></td></tr>
+    <tr><td>Announcements</td><td>Composer with audience and channels</td><td><code>announcements-compose.png</code></td></tr>
+    <tr><td>Messages</td><td>Two-message thread</td><td><code>messages-thread.png</code></td></tr>
+    <tr><td>Forms</td><td>Builder with preview and publish control</td><td><code>forms-builder.png</code></td></tr>
+    <tr><td>Notifications</td><td>Unread and read alerts</td><td><code>notifications-list.png</code></td></tr>
+    <tr><td>Library</td><td>Available, all copies out and archived books</td><td><code>library-books.png</code></td></tr>
+    <tr><td>Reports</td><td>Queued and completed report jobs</td><td><code>reports-list.png</code></td></tr>
+    <tr><td>Audit history</td><td>Filters applied and detail dialog</td><td><code>audit-detail.png</code></td></tr>
+    <tr><td>Users</td><td>User detail with two scoped assignments</td><td><code>access-user-detail.png</code></td></tr>
+    <tr><td>Roles &amp; permissions</td><td>Role editor with area selection</td><td><code>access-role-editor.png</code></td></tr>
+    <tr><td>Branches</td><td>Branch list with more than one campus</td><td><code>access-branches.png</code></td></tr>
+    <tr><td>Organization settings</td><td>Six tabs and School details</td><td><code>settings-school-details.png</code></td></tr>
+    <tr><td>Custom fields</td><td>Student fields with preview</td><td><code>settings-custom-fields.png</code></td></tr>
+    <tr><td>Files</td><td>Storage card and categories</td><td><code>files-list.png</code></td></tr>
+    <tr><td>Legal agreements</td><td>Accepted, waiting and not required</td><td><code>legal-agreements.png</code></td></tr>
+    <tr><td>Security</td><td>Two-factor status and setup entry</td><td><code>security-2fa.png</code></td></tr>
+    <tr><td>Support</td><td>Tickets in three statuses</td><td><code>support-list.png</code></td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="adding">Adding a screenshot</h2>
+<ol class="steps">
+  <li><strong>Capture the image</strong> to the standard above and save it under <code>screenshots/</code>.</li>
+  <li><strong>Replace the placeholder</strong> in the module article, which currently uses a <code>shot-slot</code> block, with a figure:</li>
+</ol>
+<pre><code>&lt;figure&gt;
+  &lt;img class="diagram" src="screenshots/students-list.png"
+       alt="Students list showing search, filters and three enrolled students"&gt;
+  &lt;figcaption&gt;&lt;strong&gt;Students.&lt;/strong&gt; A branch administrator view with
+  two sections represented. Fictional data.&lt;/figcaption&gt;
+&lt;/figure&gt;</code></pre>
+<ol class="steps" style="counter-reset: step 1">
+  <li><strong>Check the caption.</strong><p>It must state the role and state, and that the data is fictional.</p></li>
+  <li><strong>Update this inventory.</strong><p>Change the row's status to captured and record the date. Then update <code>DOCUMENTATION_AUDIT.md</code> so the evidence record stays true.</p></li>
+  <li><strong>Verify in print.</strong><p>Confirm the image is legible in the print stylesheet and does not split across pages.</p></li>
+</ol>
+
+<h2 id="why">Why this build has none</h2>
+<p>The build environment could not spawn a shell process or a browser session. That blocked starting the application, signing in with a documentation account, and capturing genuine images. The same limitation prevented automated link checking and visual regression testing; those checks were performed by reading the source and by static inspection instead, and the limitation is recorded in the repository audit.</p>
+
+<h2 id="related">Related</h2>
+<ul>
+  <li><a href="#/about-docs">About this documentation</a> &middot; <a href="#/troubleshooting">Troubleshooting handbook</a></li>
+</ul>
+`
+  });
+})();

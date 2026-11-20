@@ -2053,6 +2053,61 @@ paths:
             '*/*':
               schema:
                 $ref: '#/components/schemas/ParentStudentLinkResponse'
+  /{schoolSlug}/api/v1/organizations/me/exports:
+    get:
+      tags:
+        - tenant-lifecycle-controller
+      operationId: listExports
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TenantExportResponse'
+    post:
+      tags:
+        - tenant-lifecycle-controller
+      operationId: requestExport
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/TenantExportResponse'
+  /{schoolSlug}/api/v1/organizations/me/deletion-request:
+    post:
+      tags:
+        - tenant-lifecycle-controller
+      operationId: requestDeletion
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TenantDeletionRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/OrganizationResponse'
+  /{schoolSlug}/api/v1/organizations/me/deletion-cancel:
+    post:
+      tags:
+        - tenant-lifecycle-controller
+      operationId: cancelDeletion
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/OrganizationResponse'
   /{schoolSlug}/api/v1/notifications/test/email:
     post:
       tags:
@@ -3369,11 +3424,37 @@ paths:
       tags:
         - auth-controller
       operationId: forgotPassword
+      parameters:
+        - name: schoolSlug
+          in: path
+          required: true
+          schema:
+            type: string
       requestBody:
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/ForgotPasswordRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+  /{schoolSlug}/api/v1/auth/change-password:
+    post:
+      tags:
+        - auth-controller
+      operationId: changePassword
+      parameters:
+        - name: schoolSlug
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
         required: true
       responses:
         '200':
@@ -4678,6 +4759,114 @@ paths:
             '*/*':
               schema:
                 $ref: '#/components/schemas/PlatformOrganizationDetailResponse'
+  /api/v1/admin/organizations/{organizationId}/purge:
+    post:
+      tags:
+        - platform-tenant-lifecycle-controller
+      operationId: forcePurge
+      parameters:
+        - name: organizationId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TenantDeletionRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/TenantPurgeResponse'
+  /api/v1/admin/organizations/{organizationId}/exports:
+    get:
+      tags:
+        - platform-tenant-lifecycle-controller
+      operationId: listExports_1
+      parameters:
+        - name: organizationId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TenantExportResponse'
+    post:
+      tags:
+        - platform-tenant-lifecycle-controller
+      operationId: requestExport_1
+      parameters:
+        - name: organizationId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/TenantExportResponse'
+  /api/v1/admin/organizations/{organizationId}/deletion-request:
+    post:
+      tags:
+        - platform-tenant-lifecycle-controller
+      operationId: requestDeletion_1
+      parameters:
+        - name: organizationId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TenantDeletionRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/OrganizationResponse'
+  /api/v1/admin/organizations/{organizationId}/deletion-cancel:
+    post:
+      tags:
+        - platform-tenant-lifecycle-controller
+      operationId: cancelDeletion_1
+      parameters:
+        - name: organizationId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/OrganizationResponse'
   /api/v1/admin/organizations/{id}/suspend:
     post:
       tags:
@@ -4729,6 +4918,70 @@ paths:
       responses:
         '200':
           description: OK
+  /api/v1/admin/organizations/archives/{exportId}/restore:
+    post:
+      tags:
+        - platform-tenant-lifecycle-controller
+      operationId: restore
+      parameters:
+        - name: exportId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TenantRestoreRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/TenantRestoreResponse'
+  /api/v1/admin/organizations/archives/import:
+    post:
+      tags:
+        - platform-tenant-lifecycle-controller
+      operationId: importArchive
+      parameters:
+        - name: confirmSlug
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: password
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: code
+          in: query
+          required: false
+          schema:
+            type: string
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+              required:
+                - file
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/TenantRestoreResponse'
   /api/v1/admin/legal/versions/{versionId}/publish:
     post:
       tags:
@@ -5005,7 +5258,7 @@ paths:
     post:
       tags:
         - admin-auth-controller
-      operationId: changePassword
+      operationId: changePassword_1
       requestBody:
         content:
           application/json:
@@ -6445,6 +6698,26 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/ChildSummaryResponse'
+  /{schoolSlug}/api/v1/organizations/me/exports/{exportId}/download:
+    get:
+      tags:
+        - tenant-lifecycle-controller
+      operationId: download_1
+      parameters:
+        - name: exportId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: binary
   /{schoolSlug}/api/v1/notifications:
     get:
       tags:
@@ -7787,7 +8060,7 @@ paths:
     get:
       tags:
         - platform-support-controller
-      operationId: download_1
+      operationId: download_2
       parameters:
         - name: ticketId
           in: path
@@ -7962,6 +8235,32 @@ paths:
             '*/*':
               schema:
                 $ref: '#/components/schemas/PlatformOrganizationDetailResponse'
+  /api/v1/admin/organizations/{organizationId}/exports/{exportId}/download:
+    get:
+      tags:
+        - platform-tenant-lifecycle-controller
+      operationId: download_3
+      parameters:
+        - name: organizationId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: exportId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: binary
   /api/v1/admin/organizations/{id}/{segment}:
     get:
       tags:
@@ -7987,6 +8286,20 @@ paths:
               schema:
                 type: array
                 items: {}
+  /api/v1/admin/organizations/archives:
+    get:
+      tags:
+        - platform-tenant-lifecycle-controller
+      operationId: listArchives
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TenantArchiveResponse'
   /api/v1/admin/legal/versions/{versionId}/preview:
     get:
       tags:
@@ -8540,6 +8853,21 @@ paths:
       operationId: deleteTerm
       parameters:
         - name: termId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+  /api/v1/admin/organizations/archives/{exportId}:
+    delete:
+      tags:
+        - platform-tenant-lifecycle-controller
+      operationId: deleteArchive
+      parameters:
+        - name: exportId
           in: path
           required: true
           schema:
@@ -10600,6 +10928,127 @@ components:
           type: string
         isPrimaryContact:
           type: boolean
+    TenantExportResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        organizationId:
+          type: string
+          format: uuid
+        organizationName:
+          type: string
+        organizationSlug:
+          type: string
+        kind:
+          type: string
+        status:
+          type: string
+        requestedByKind:
+          type: string
+        requestedByEmail:
+          type: string
+        fileName:
+          type: string
+        sizeBytes:
+          type: integer
+          format: int64
+        sha256:
+          type: string
+        tableCounts:
+          type: object
+          additionalProperties: {}
+        failureReason:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        startedAt:
+          type: string
+          format: date-time
+        readyAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        downloadedAt:
+          type: string
+          format: date-time
+        downloadCount:
+          type: integer
+          format: int32
+        downloadable:
+          type: boolean
+    TenantDeletionRequest:
+      type: object
+      properties:
+        confirmSlug:
+          type: string
+          maxLength: 120
+          minLength: 0
+        reason:
+          type: string
+          maxLength: 500
+          minLength: 0
+        password:
+          type: string
+          minLength: 1
+        code:
+          type: string
+      required:
+        - confirmSlug
+        - password
+    OrganizationResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        address:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+        slug:
+          type: string
+        hasBranches:
+          type: boolean
+        defaultBranchId:
+          type: string
+          format: uuid
+        subscriptionTier:
+          type: string
+          enum:
+            - BASIC
+            - PRO
+            - ENTERPRISE
+        brandingConfig:
+          type: object
+          additionalProperties: {}
+        lifecycleStatus:
+          type: string
+          enum:
+            - ACTIVE
+            - PENDING_DELETION
+        deletionRequestedAt:
+          type: string
+          format: date-time
+        deletionScheduledFor:
+          type: string
+          format: date-time
+        deletionReason:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
     OrganizationNotificationSettingRequest:
       type: object
       properties:
@@ -11574,6 +12023,20 @@ components:
       required:
         - email
         - recaptchaToken
+    ChangePasswordRequest:
+      type: object
+      properties:
+        currentPassword:
+          type: string
+          maxLength: 128
+          minLength: 0
+        newPassword:
+          type: string
+          maxLength: 72
+          minLength: 8
+      required:
+        - currentPassword
+        - newPassword
     TwoFactorSetupResponse:
       type: object
       properties:
@@ -12478,6 +12941,81 @@ components:
           type: string
         activePlanName:
           type: string
+        lifecycleStatus:
+          type: string
+        deletionRequestedAt:
+          type: string
+          format: date-time
+        deletionScheduledFor:
+          type: string
+          format: date-time
+        deletionReason:
+          type: string
+    TenantPurgeResponse:
+      type: object
+      properties:
+        organizationId:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        name:
+          type: string
+        archiveExportId:
+          type: string
+          format: uuid
+        tablesDeleted:
+          type: integer
+          format: int32
+        filesDeleted:
+          type: integer
+          format: int64
+        purgedAt:
+          type: string
+          format: date-time
+        alreadyPurged:
+          type: boolean
+    TenantRestoreRequest:
+      type: object
+      properties:
+        confirmSlug:
+          type: string
+          maxLength: 120
+          minLength: 0
+        password:
+          type: string
+          minLength: 1
+        code:
+          type: string
+      required:
+        - confirmSlug
+        - password
+    TenantRestoreResponse:
+      type: object
+      properties:
+        organizationId:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        name:
+          type: string
+        tablesRestored:
+          type: integer
+          format: int32
+        rowsRestored:
+          type: integer
+          format: int64
+        filesRestored:
+          type: integer
+          format: int64
+        restoredAt:
+          type: string
+          format: date-time
+        warnings:
+          type: array
+          items:
+            type: string
     PublishRequest:
       type: object
       properties:
@@ -13141,42 +13679,6 @@ components:
           maxLength: 100
           minLength: 1
           pattern: ^[A-Za-z0-9 ,'\-]+$
-    OrganizationResponse:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        name:
-          type: string
-        address:
-          type: string
-        phone:
-          type: string
-        email:
-          type: string
-        slug:
-          type: string
-        hasBranches:
-          type: boolean
-        defaultBranchId:
-          type: string
-          format: uuid
-        subscriptionTier:
-          type: string
-          enum:
-            - BASIC
-            - PRO
-            - ENTERPRISE
-        brandingConfig:
-          type: object
-          additionalProperties: {}
-        createdAt:
-          type: string
-          format: date-time
-        updatedAt:
-          type: string
-          format: date-time
     FeeStructureUpdateRequest:
       type: object
       properties:
@@ -14987,6 +15489,39 @@ components:
           type: object
           additionalProperties:
             type: number
+    TenantArchiveResponse:
+      type: object
+      properties:
+        tombstoneId:
+          type: string
+          format: uuid
+        organizationId:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        name:
+          type: string
+        requestedByKind:
+          type: string
+        requestedByEmail:
+          type: string
+        reason:
+          type: string
+        requestedAt:
+          type: string
+          format: date-time
+        purgedAt:
+          type: string
+          format: date-time
+        slugReservedUntil:
+          type: string
+          format: date-time
+        restoredAt:
+          type: string
+          format: date-time
+        archive:
+          $ref: '#/components/schemas/TenantExportResponse'
     PreviewResponse:
       type: object
       properties:

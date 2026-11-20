@@ -22,7 +22,11 @@ public enum EmailContext {
     SCHOOL_EVENT_ANNOUNCEMENT("school-event-announcement", "Upcoming School Event Notification"),
     SCHOOL_CLOSURE_ALERT("school-closure-alert", "School Closure Notification"),
     EMERGENCY_ALERT("emergency-alert", "Urgent School Emergency Alert"),
-    CUSTOM_NOTIFICATION("custom-notification", "Custom Notification");
+    CUSTOM_NOTIFICATION("custom-notification", "Custom Notification"),
+    TENANT_EXPORT_REQUESTED("tenant-export-requested", "Your school data export is being prepared"),
+    TENANT_EXPORT_READY("tenant-export-ready", "Your school data export is ready to download"),
+    SCHOOL_DELETION_SCHEDULED("school-deletion-scheduled", "Your school has been scheduled for deletion"),
+    SCHOOL_DATA_DELETED("school-data-deleted", "Your school data has been permanently deleted");
 
     private final String templateName;
     private final String defaultSubject;

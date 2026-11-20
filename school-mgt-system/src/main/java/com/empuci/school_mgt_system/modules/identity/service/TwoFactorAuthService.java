@@ -45,6 +45,7 @@ public class TwoFactorAuthService {
     private static final String ACTION_RECOVERY = "2fa-recovery";
     private static final String ACTION_LOGIN = "2fa-login";
     private static final String ACTION_LOGIN_ACCOUNT = "2fa-login-account";
+    private static final String ACTION_STEP_UP = "2fa-step-up";
 
     private final UserTwoFactorAuthRepository authRepository;
     private final UserTwoFactorRecoveryCodeRepository recoveryCodeRepository;
@@ -184,6 +185,52 @@ public class TwoFactorAuthService {
         attempts.clear(attemptKey);
         log.info("Two-factor authentication enabled for school user {}", userId);
         return new TwoFactorRecoveryCodesResponse(codes);
+    }
+
+    /**
+     * Re-authenticates the signed-in school user for a sensitive action.
+     *
+     * <p>The password is always required. A second factor is required only when the user has
+     * enrolled; the same generic answer is returned for a wrong password and a wrong code so the
+     * two cannot be probed apart. Attempts are throttled per user, IP and action so one endpoint
+     * cannot be used to brute-force another action's limit.</p>
+     *
+     * @param action short, stable label (for example {@code "school-deletion"})
+     */
+    @Transactional
+    public void verifyStepUp(UUID userId, UUID organizationId, String password, String code,
+                             String action, String clientIp) {
+        if (userId == null || organizationId == null) {
+            throw invalidCode();
+        }
+
+        String attemptKey = attemptKey(
+                ACTION_STEP_UP + ":" + (action == null || action.isBlank() ? "generic" : action),
+                userId, clientIp);
+        attempts.checkAllowed(attemptKey);
+
+        User user = userRepository.findByOrganizationIdAndId(organizationId, userId)
+                .orElseThrow(this::invalidCode);
+
+        boolean passwordMatches = password != null && !password.isBlank()
+                && passwordEncoder.matches(password, user.getPasswordHash());
+        if (!passwordMatches) {
+            attempts.recordFailure(attemptKey);
+            throw stepUpFailed();
+        }
+
+        // When the school-wide feature flag is off, enrolled users must never be locked out of an
+        // action that only needs their password.
+        UserTwoFactorAuth config = properties.isEnabled()
+                ? authRepository.findForUpdate(userId, organizationId).orElse(null)
+                : null;
+        if (active(config)
+                && (code == null || code.isBlank() || !consumeSecondFactor(userId, config, code))) {
+            attempts.recordFailure(attemptKey);
+            throw stepUpFailed();
+        }
+
+        attempts.clear(attemptKey);
     }
 
     @Transactional
@@ -456,5 +503,11 @@ public class TwoFactorAuthService {
         return new ResponseStatusException(
                 HttpStatus.CONFLICT,
                 "Two-factor authentication is not enabled.");
+    }
+
+    private ResponseStatusException stepUpFailed() {
+        return new ResponseStatusException(
+                HttpStatus.UNAUTHORIZED,
+                "Invalid password or verification code.");
     }
 }

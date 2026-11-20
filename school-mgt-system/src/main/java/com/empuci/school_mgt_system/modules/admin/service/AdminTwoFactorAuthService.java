@@ -182,6 +182,48 @@ public class AdminTwoFactorAuthService {
         return new TwoFactorRecoveryCodesResponse(codes);
     }
 
+    /**
+     * Re-authenticates a platform administrator before a dangerous tenant operation.
+     *
+     * <p>The password is always required; the second factor only when the administrator has
+     * enrolled. A wrong password and a wrong code return the same generic 401. Attempts are kept
+     * per admin, IP and action so one guarded endpoint cannot exhaust another's budget.</p>
+     */
+    @Transactional(transactionManager = "adminTransactionManager")
+    public void verifyStepUp(UUID adminId, String password, String code, String action,
+                             String clientIp) {
+        if (adminId == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,
+                    "Invalid password or verification code.");
+        }
+
+        String attemptKey = attemptKey(
+                "admin-step-up:" + (action == null || action.isBlank() ? "generic" : action),
+                adminId, clientIp);
+        attempts.checkAllowed(attemptKey);
+
+        PlatformAdmin admin = adminRepository.findById(adminId)
+                .orElseThrow(this::invalidChallenge);
+
+        boolean passwordMatches = password != null && !password.isBlank()
+                && passwordEncoder.matches(password, admin.getPasswordHash());
+        if (!passwordMatches) {
+            attempts.recordFailure(attemptKey);
+            throw stepUpFailed();
+        }
+
+        PlatformAdminTwoFactorAuth config = properties.isEnabled()
+                ? authRepository.findForUpdate(adminId).orElse(null)
+                : null;
+        if (active(config)
+                && (code == null || code.isBlank() || !consumeSecondFactor(adminId, config, code))) {
+            attempts.recordFailure(attemptKey);
+            throw stepUpFailed();
+        }
+
+        attempts.clear(attemptKey);
+    }
+
     @Transactional(transactionManager = "adminTransactionManager")
     public void disable(UUID adminId, String password, String code, String clientIp) {
         ensureAvailable();
@@ -441,5 +483,11 @@ public class AdminTwoFactorAuthService {
         return new ResponseStatusException(
                 HttpStatus.CONFLICT,
                 "Two-factor authentication is not enabled.");
+    }
+
+    private ResponseStatusException stepUpFailed() {
+        return new ResponseStatusException(
+                HttpStatus.UNAUTHORIZED,
+                "Invalid password or verification code.");
     }
 }

@@ -12,6 +12,7 @@ import {
   type TwoFactorSetup,
 } from '@/lib/api/two-factor'
 import { ApiError, normalizeError } from '@/lib/api/errors'
+import { api } from '@/lib/api/client'
 import { saveBlob } from '@/lib/download'
 import { useToasts } from '@/stores/toast'
 import { Button } from '@/components/ui/button'
@@ -279,6 +280,84 @@ function DisableDialog({ open, onOpenChange, onFinished }: { open: boolean; onOp
   )
 }
 
+const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, 'Enter your current password'),
+  newPassword: z.string().min(8, 'Use at least 8 characters'),
+  confirmPassword: z.string().min(1, 'Confirm your new password'),
+})
+type ChangePasswordValues = z.infer<typeof changePasswordSchema>
+
+function ChangePasswordDialog({
+  open,
+  onOpenChange,
+  onFinished,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onFinished: () => void
+}) {
+  const [error, setError] = useState<string | null>(null)
+  const [loading, setLoading] = useState(false)
+  const { register, handleSubmit, reset, formState: { errors, isSubmitting } } =
+    useForm<ChangePasswordValues>({ resolver: zodResolver(changePasswordSchema), defaultValues: { currentPassword: '', newPassword: '', confirmPassword: '' } })
+
+  useEffect(() => {
+    if (!open) {
+      reset({ currentPassword: '', newPassword: '', confirmPassword: '' })
+      setError(null)
+    }
+  }, [open, reset])
+
+  const submit = handleSubmit(async (values) => {
+    setError(null)
+    setLoading(true)
+    try {
+      if (values.newPassword !== values.confirmPassword) {
+        setError('The two passwords are not the same.')
+        return
+      }
+      await api.post('/auth/change-password', {
+        currentPassword: values.currentPassword,
+        newPassword: values.newPassword,
+      })
+      onOpenChange(false)
+      onFinished()
+    } catch (e) {
+      const err = normalizeError(e)
+      setError(err.kind === 'unauthorized' ? 'Your current password is incorrect.' : err instanceof ApiError ? err.message : 'Something went wrong. Try again.')
+    } finally {
+      setLoading(false)
+    }
+  })
+
+  return (
+    <Modal
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Change password"
+      description="Enter your current password and choose a new one. All other sessions will be signed out."
+      size="sm"
+      footer={<>
+        <Button variant="secondary" onClick={() => onOpenChange(false)}>Cancel</Button>
+        <Button variant="primary" form="change-password" type="submit" loading={isSubmitting}>Change password</Button>
+      </>}
+    >
+      <form id="change-password" onSubmit={submit} noValidate className="space-y-4">
+        {error && <div role="alert" className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2.5 text-sm text-danger">{error}</div>}
+        <Field id="change-current-password" label="Current password" required error={errors.currentPassword?.message}>
+          {(a) => <PasswordInput {...a} autoComplete="current-password" {...register('currentPassword')} />}
+        </Field>
+        <Field id="change-new-password" label="New password" required error={errors.newPassword?.message}>
+          {(a) => <PasswordInput {...a} autoComplete="new-password" {...register('newPassword')} />}
+        </Field>
+        <Field id="change-confirm-password" label="Confirm new password" required error={errors.confirmPassword?.message}>
+          {(a) => <PasswordInput {...a} autoComplete="new-password" {...register('confirmPassword')} />}
+        </Field>
+      </form>
+    </Modal>
+  )
+}
+
 export function SecurityPage() {
   const query = useQuery({ queryKey: twoFactorStatusKey, queryFn: getTwoFactorStatus, retry: false })
   const queryClient = useQueryClient()
@@ -288,6 +367,7 @@ export function SecurityPage() {
   const [actionError, setActionError] = useState<string | null>(null)
   const [regenerateOpen, setRegenerateOpen] = useState(false)
   const [disableOpen, setDisableOpen] = useState(false)
+  const [changePasswordOpen, setChangePasswordOpen] = useState(false)
 
   const status = query.data
   const refresh = () => queryClient.invalidateQueries({ queryKey: twoFactorStatusKey })
@@ -413,6 +493,19 @@ export function SecurityPage() {
               </div>
             </div>
           </Card>
+
+          <Card className="mt-4 p-5 sm:p-6">
+            <div className="flex items-start gap-3">
+              <div className="rounded-full bg-brand-soft p-2 text-brand"><KeyRound className="h-5 w-5" aria-hidden /></div>
+              <div className="min-w-0">
+                <h2 className="font-semibold text-ink">Change password</h2>
+                <p className="mt-1 text-sm text-ink-2">
+                  Replace your current password with a new one. Every other signed-in session will be signed out.
+                </p>
+                <Button className="mt-3" onClick={() => setChangePasswordOpen(true)}><KeyRound className="h-4 w-4" aria-hidden />Change password</Button>
+              </div>
+            </div>
+          </Card>
         </>
       ) : null}
 
@@ -434,6 +527,11 @@ export function SecurityPage() {
         open={disableOpen}
         onOpenChange={setDisableOpen}
         onFinished={() => { toast('Two-factor authentication is off.', 'ok'); void refresh() }}
+      />
+      <ChangePasswordDialog
+        open={changePasswordOpen}
+        onOpenChange={setChangePasswordOpen}
+        onFinished={() => { toast('Password changed. Other sessions are signed out.', 'ok'); void refresh() }}
       />
     </>
   )

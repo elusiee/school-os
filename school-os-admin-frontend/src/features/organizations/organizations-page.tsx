@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import {
   Building2,
   Plus,
@@ -14,6 +15,7 @@ import {
   MapPin,
   Mail,
   Phone,
+  AlertTriangle,
 } from 'lucide-react'
 import {
   useGetAll,
@@ -41,6 +43,7 @@ import { PageHeader, EmptyState, ErrorState } from '@/components/ui/states'
 import { Menu, MenuTrigger, MenuContent, MenuItem } from '@/components/ui/dropdown'
 import { useToasts } from '@/stores/toast'
 import { queryClient } from '@/lib/api/query-client'
+import { listAdminTenantExports, requestAdminTenantExport, downloadAdminTenantExport, requestAdminTenantDeletion, cancelAdminTenantDeletion, forcePurgeAdminTenant } from '@/lib/api/tenant-lifecycle'
 import { getGetAllQueryKey } from '@/lib/api/generated/endpoints/platform-organization-manager-controller/platform-organization-manager-controller'
 
 export function OrganizationsPage() {
@@ -48,16 +51,26 @@ export function OrganizationsPage() {
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'SUSPENDED'>('ALL')
   const [createOpen, setCreateOpen] = useState(false)
   const [detailOrgId, setDetailOrgId] = useState<string | null>(null)
-  const [activeSegment, setActiveSegment] = useState<'general' | 'billing' | 'limits' | 'usage'>('general')
+  const [activeSegment, setActiveSegment] = useState<'general' | 'billing' | 'limits' | 'usage' | 'danger'>('general')
 
   // Action states
   const [suspendTarget, setSuspendTarget] = useState<PlatformOrganizationDetailResponse | null>(null)
   const [activateTarget, setActivateTarget] = useState<PlatformOrganizationDetailResponse | null>(null)
   const [impersonateTarget, setImpersonateTarget] = useState<PlatformOrganizationDetailResponse | null>(null)
+  const [dangerExporting, setDangerExporting] = useState(false)
+  const [dangerDeleting, setDangerDeleting] = useState(false)
+  const [dangerPurging, setDangerPurging] = useState(false)
+  const [dangerConfirmTarget, setDangerConfirmTarget] = useState<PlatformOrganizationDetailResponse | null>(null)
+  const [dangerConfirm, setDangerConfirm] = useState<{ confirmSlug: string; reason: string; password: string; code: string }>({ confirmSlug: '', reason: '', password: '', code: '' })
+  const [dangerError, setDangerError] = useState<string | null>(null)
 
   const { push: toast } = useToasts()
   const { allows } = useAdminPermissions()
   const canImpersonate = allows({ permission: 'IMPERSONATION_USE' })
+  const canExportOrg = allows({ permission: 'ORGANIZATION_EXPORT' })
+  const canDeleteOrg = allows({ permission: 'ORGANIZATION_DELETE' })
+  const canRestoreOrg = allows({ permission: 'ORGANIZATION_RESTORE' })
+  const canPurgeOrg = allows({ permission: 'ORGANIZATION_PURGE' })
 
   // Queries
   const { data: orgs, isLoading, error, refetch } = useGetAll()
@@ -84,6 +97,13 @@ export function OrganizationsPage() {
     query: { enabled: !!detailOrgId && activeSegment === 'usage' },
   })
   const usageData = usageQuery.data
+
+  // Danger zone: exports for this organization
+  const { data: dangerExports, refetch: refetchDangerExports } = useQuery({
+    queryKey: ['admin-tenant-lifecycle', 'exports', detailOrgId],
+    queryFn: () => detailOrgId ? listAdminTenantExports(detailOrgId) : [],
+    enabled: !!detailOrgId && activeSegment === 'danger' && canExportOrg,
+  })
 
   // Form state
   const [formData, setFormData] = useState<PlatformOrganizationCreateRequest>({
@@ -193,6 +213,75 @@ export function OrganizationsPage() {
       if (newTab) newTab.close()
       toast(err?.message ?? 'Failed to impersonate tenant admin.', 'danger')
     }
+  }
+
+  // ---------------- danger zone ----------------
+  const orgLifecycle = detailQuery.data?.lifecycleStatus
+  const orgScheduledFor = detailQuery.data?.deletionScheduledFor
+
+  const handleRequestExport = async () => {
+    if (!detailOrgId) return
+    setDangerError(null)
+    setDangerExporting(true)
+    try {
+      await requestAdminTenantExport(detailOrgId)
+      toast('Export started. It will be ready shortly.', 'ok')
+      refetchDangerExports()
+    } catch (err: any) { setDangerError(err?.message ?? 'Failed to start export.') } finally { setDangerExporting(false) }
+  }
+
+  const handleDownloadExport = (exportId: string) => {
+    if (!detailOrgId) return
+    setDangerExporting(true)
+    downloadAdminTenantExport(detailOrgId, exportId).then((blob) => {
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `${detailQuery.data?.slug ?? 'school'}-data-${new Date().toISOString().slice(0, 10)}.zip`
+      document.body.appendChild(a)
+      a.click()
+      document.body.removeChild(a)
+      URL.revokeObjectURL(url)
+      toast('Download started.', 'ok')
+    }).catch((err: any) => toast(err?.message ?? 'Download failed.', 'danger')).finally(() => setDangerExporting(false))
+  }
+
+  const handleRequestDeletion = async () => {
+    if (!dangerConfirmTarget?.id) return
+    setDangerError(null)
+    setDangerDeleting(true)
+    try {
+      await requestAdminTenantDeletion(dangerConfirmTarget.id, { confirmSlug: dangerConfirm.confirmSlug, reason: dangerConfirm.reason, password: dangerConfirm.password, code: dangerConfirm.code || undefined })
+      toast('Deletion scheduled. The school has a 30-day grace period.', 'ok')
+      setDangerConfirmTarget(null)
+      setDangerConfirm({ confirmSlug: '', reason: '', password: '', code: '' })
+      detailQuery.refetch()
+    } catch (err: any) { setDangerError(err?.message ?? 'Failed to schedule deletion.') } finally { setDangerDeleting(false) }
+  }
+
+  const handleCancelDeletion = async () => {
+    if (!detailOrgId) return
+    setDangerError(null)
+    setDangerDeleting(true)
+    try {
+      await cancelAdminTenantDeletion(detailOrgId)
+      toast('Deletion cancelled. School is active again.', 'ok')
+      detailQuery.refetch()
+    } catch (err: any) { setDangerError(err?.message ?? 'Failed to cancel deletion.') } finally { setDangerDeleting(false) }
+  }
+
+  const handleForcePurge = async () => {
+    if (!dangerConfirmTarget?.id) return
+    setDangerError(null)
+    setDangerPurging(true)
+    try {
+      await forcePurgeAdminTenant(dangerConfirmTarget.id, { confirmSlug: dangerConfirm.confirmSlug, reason: dangerConfirm.reason, password: dangerConfirm.password, code: dangerConfirm.code || undefined })
+      toast('Organization purged.', 'ok')
+      setDangerConfirmTarget(null)
+      setDangerConfirm({ confirmSlug: '', reason: '', password: '', code: '' })
+      detailQuery.refetch()
+      refetch()
+    } catch (err: any) { setDangerError(err?.message ?? 'Failed to purge organization.') } finally { setDangerPurging(false) }
   }
 
   const filteredOrgs = (orgs ?? []).filter((org) => {
@@ -489,7 +578,7 @@ export function OrganizationsPage() {
         <div className="space-y-5">
           {/* Segment Selector Tabs */}
           <div className="flex border-b border-line">
-            {(['general', 'billing', 'limits', 'usage'] as const).map((seg) => (
+            {(['general', 'billing', 'limits', 'usage', 'danger'] as const).map((seg) => (
               <button
                 key={seg}
                 type="button"
@@ -500,7 +589,7 @@ export function OrganizationsPage() {
                     : 'border-transparent text-ink-3 hover:text-ink'
                 }`}
               >
-                {seg === 'usage' ? 'Usage & Telemetry' : `${seg} Metadata`}
+                {seg === 'usage' ? 'Usage & Telemetry' : seg === 'danger' ? 'Danger zone' : `${seg} Metadata`}
               </button>
             ))}
           </div>
@@ -580,6 +669,82 @@ export function OrganizationsPage() {
               </pre>
             </div>
           )}
+          {activeSegment === 'danger' && (
+            <div className="space-y-4">
+              <h2 className="text-sm font-semibold text-ink">Danger zone</h2>
+              <p className="text-xs text-ink-3">
+                These actions permanently affect the school and all of its data. Always export a backup before deleting.
+              </p>
+
+              {/* Lifecycle status banner */}
+              {detailQuery.data?.lifecycleStatus === 'PENDING_DELETION' && (
+                <div className="rounded-lg border border-amber-300/40 bg-amber-50 p-3 text-sm">
+                  <div className="flex items-center gap-2"><AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" /><span className="font-semibold text-amber-900">Scheduled for deletion</span></div>
+                  <p className="mt-1 text-xs text-amber-800">
+                    Scheduled for{' '}
+                    {detailQuery.data?.deletionScheduledFor ? new Date(detailQuery.data.deletionScheduledFor).toLocaleDateString() : '—'}
+                    {detailQuery.data?.deletionReason ? ` · ${detailQuery.data.deletionReason}` : ''}
+                  </p>
+                  <Button variant="secondary" size="sm" onClick={handleCancelDeletion} disabled={dangerDeleting} loading={dangerDeleting}>
+                    Cancel deletion
+                  </Button>
+                </div>
+              )}
+
+              {/* Export section */}
+              {canExportOrg && (
+                <div className="rounded-lg border border-line bg-surface-2 p-3">
+                  <h3 className="text-xs font-semibold text-ink-2 mb-3">Export data</h3>
+                  <div className="space-y-2">
+                    <Button onClick={handleRequestExport} disabled={dangerExporting} loading={dangerExporting} className="w-full">
+                      Request data export
+                    </Button>
+                    {(dangerExports ?? []).length === 0 ? (
+                      <p className="text-xs text-ink-3">No exports yet.</p>
+                    ) : (
+                      <div className="space-y-1.5">
+                        {(dangerExports ?? []).map((e) => (
+                          <div key={e.id} className="flex items-center justify-between gap-2 p-2 border border-line rounded-md text-xs">
+                            <span className="font-medium text-ink">{e.status === 'READY' ? 'Ready' : e.status === 'FAILED' ? 'Failed' : 'Preparing'}</span>
+                            <Button variant="secondary" size="sm" onClick={() => handleDownloadExport(e.id!)} disabled={e.status !== 'READY' || dangerExporting} loading={dangerExporting}>
+                              Download
+                            </Button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Deletion section */}
+              {canDeleteOrg && detailQuery.data?.lifecycleStatus !== 'PENDING_DELETION' && (
+                <div className="rounded-lg border border-line bg-surface-2 p-3">
+                  <h3 className="text-xs font-semibold text-ink-2 mb-3">Delete this school</h3>
+                  <p className="text-xs text-ink-2 mb-3">
+                    Erases all tenant data. Requires typed confirmation, your admin password, and a 2FA code if enrolled.
+                  </p>
+                  <Button variant="danger" onClick={() => setDangerConfirmTarget(detailQuery.data!)} disabled={dangerDeleting} loading={dangerDeleting} className="w-full">
+                    Schedule deletion
+                  </Button>
+                </div>
+              )}
+              {dangerError && <p role="alert" className="text-sm text-danger">{dangerError}</p>}
+
+              {/* Force purge section */}
+              {canPurgeOrg && detailQuery.data?.lifecycleStatus === 'PENDING_DELETION' && (
+                <div className="rounded-lg border border-danger-100 bg-danger-soft p-3">
+                  <h3 className="text-xs font-semibold text-danger mb-3">Force purge now</h3>
+                  <p className="text-xs text-danger-2 mb-3">
+                    Immediately wipe this school and all of its data. There is no grace period and no undo. Requires ORGANIZATION_PURGE permission.
+                  </p>
+                  <Button variant="danger" onClick={() => { setDangerPurging(true); setDangerConfirmTarget(detailQuery.data!) }} disabled={dangerPurging} loading={dangerPurging} className="w-full">
+                    Force purge
+                  </Button>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </Modal>
 
@@ -634,6 +799,60 @@ export function OrganizationsPage() {
         }
         confirmLabel={impersonateMutation.isPending ? 'Delegating Session…' : 'Launch Delegated Session'}
         onConfirm={handleImpersonate}
+      />
+
+      {/* Danger zone confirmation dialog */}
+      <ConfirmDialog
+        open={!!dangerConfirmTarget}
+        onOpenChange={(open) => !open && setDangerConfirmTarget(null)}
+        title={dangerConfirmTarget ? `Confirm action for ${dangerConfirmTarget.name}` : 'Confirm'}
+        description={
+          <div className="space-y-2 text-sm">
+            <p>
+              You are about to{' '}
+              <strong>{dangerConfirmTarget?.lifecycleStatus === 'PENDING_DELETION' ? 'cancel deletion for' : 'permanently delete'}</strong>{' '}
+              <strong>{dangerConfirmTarget?.name}</strong> ({dangerConfirmTarget?.slug}).
+            </p>
+            <p className="text-xs text-danger">
+              This action cannot be undone. All student, staff, academic, financial and file data will be erased. Only platform-level legal and payment records are retained.
+            </p>
+            <div className="rounded-lg bg-surface-2 p-3 text-xs space-y-1.5 text-ink-2">
+              <p className="font-medium text-ink">Required confirmation:</p>
+              <p>• Type the school address exactly as shown.</p>
+              <p>• Enter your platform administrator password.</p>
+              <p>• If you have two-factor authentication, enter your 2FA code.</p>
+            </div>
+          </div>
+        }
+        confirmLabel={
+          dangerConfirmTarget?.lifecycleStatus === 'PENDING_DELETION'
+            ? 'Cancel deletion'
+            : dangerDeleting || dangerPurging ? 'Confirm action…' : 'Confirm action'
+        }
+        danger
+        onConfirm={
+          dangerConfirmTarget?.lifecycleStatus === 'PENDING_DELETION' ? handleCancelDeletion : handleRequestDeletion
+        }
+      />
+
+      {/* Force purge confirmation dialog */}
+      <ConfirmDialog
+        open={!!dangerConfirmTarget && dangerPurging}
+        onOpenChange={(open) => { if (!open) setDangerPurging(false) }}
+        title={`Force purge ${dangerConfirmTarget?.name}`}
+        description={
+          <div className="space-y-2 text-sm">
+            <p>
+              This will immediately wipe <strong>{dangerConfirmTarget?.name}</strong> ({dangerConfirmTarget?.slug}) and all of its data. There is no grace period and no undo.
+            </p>
+            <div className="rounded-lg bg-danger-soft p-3 text-xs text-danger">
+              <p className="font-medium">Irreversible. Requires ORGANIZATION_PURGE permission.</p>
+            </div>
+          </div>
+        }
+        confirmLabel={dangerPurging ? 'Purging…' : 'Force purge'}
+        danger
+        onConfirm={handleForcePurge}
       />
     </div>
   )

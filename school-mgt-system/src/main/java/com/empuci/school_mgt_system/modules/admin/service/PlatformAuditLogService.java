@@ -55,6 +55,31 @@ public class PlatformAuditLogService {
     }
 
     /**
+     * Generic platform audit entry. {@code adminId} may be null for an action initiated from the
+     * school side; the organization id and action still survive the tenant wipe.
+     */
+    @Transactional(transactionManager = "adminTransactionManager")
+    public void record(UUID adminId, UUID organizationId, UUID targetUserId, String action,
+                       String resourceType, UUID resourceId, String description,
+                       String ipAddress, String userAgent, Map<String, Object> metadata) {
+        PlatformAuditLog.PlatformAuditLogBuilder builder = PlatformAuditLog.builder()
+                .organizationId(organizationId)
+                .targetUserId(targetUserId)
+                .action(action)
+                .resourceType(resourceType)
+                .resourceId(resourceId)
+                .description(description)
+                .ipAddress(ipAddress)
+                .userAgent(userAgent)
+                .success(true)
+                .metadata(metadata);
+        if (adminId != null) {
+            builder.admin(adminEntityManager.getReference(PlatformAdmin.class, adminId));
+        }
+        adminEntityManager.persist(builder.build());
+    }
+
+    /**
      * Fetches central control plane logging events directly from platform_db.
      */
     @Transactional(readOnly = true, transactionManager = "adminTransactionManager")
