@@ -18,6 +18,7 @@ import com.empuci.school_mgt_system.modules.media.repository.AssetRepository;
 import com.empuci.school_mgt_system.modules.media.repository.OrganizationBrandingRepository;
 import com.empuci.school_mgt_system.modules.media.storage.AssetStorage;
 import com.empuci.school_mgt_system.modules.organization.repository.BranchRepository;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.service.PlanEntitlementService;
 import com.empuci.school_mgt_system.security.AuthenticatedUser;
 import com.empuci.school_mgt_system.security.BranchContext;
 import com.empuci.school_mgt_system.security.SecurityContextHelper;
@@ -68,6 +69,7 @@ public class AssetService {
     private final AssetStorage storage;
     private final AssetValidator validator;
     private final VirusScanner virusScanner;
+    private final PlanEntitlementService planEntitlementService;
 
     @Value("${app.assets.max-file-bytes:10485760}")
     private long maxFileBytes;
@@ -86,6 +88,8 @@ public class AssetService {
     public AssetResponse upload(MultipartFile file, AssetCategory category, String name, UUID requestedBranchId) {
         AuthenticatedUser user = securityHelper.getAuthenticatedUser();
         UUID organizationId = user.organizationId();                 // from the session, never the request
+        planEntitlementService.assertFeatureAllowed(
+                organizationId, PlanEntitlementService.ASSET_UPLOAD, "file uploads");
 
         if (file == null || file.isEmpty()) {
             throw new IllegalArgumentException("Please choose a file to upload");
@@ -143,7 +147,13 @@ public class AssetService {
                           AssetCategory category, String name, UUID branchId) {
         UUID organizationId = user.organizationId();
 
-        if (assetRepository.totalBytesForOrganization(organizationId) + data.length > maxTotalBytes) {
+        long effectiveLimit = maxTotalBytes;
+        java.util.Optional<Long> planLimitMb =
+                planEntitlementService.limit(organizationId, PlanEntitlementService.STORAGE_LIMIT_MB);
+        if (planLimitMb.isPresent()) {
+            effectiveLimit = Math.min(effectiveLimit, planLimitMb.get() * 1024L * 1024L);
+        }
+        if (assetRepository.totalBytesForOrganization(organizationId) + data.length > effectiveLimit) {
             throw new ConflictException("Your school's storage limit has been reached. Delete unused files first.");
         }
 

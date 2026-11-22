@@ -70,6 +70,7 @@ public class WebConfig implements WebMvcConfigurer {
                         .and(controllerType -> !AuthController.class.isAssignableFrom(controllerType))
                         .and(controllerType -> !isAdminController(controllerType))
                         .and(controllerType -> !isPublicLegalController(controllerType))
+                        .and(controllerType -> !isSubscriptionWebhookController(controllerType))
                         .and(controllerType -> !isSpringDocController(controllerType))
         );
 
@@ -112,6 +113,8 @@ public class WebConfig implements WebMvcConfigurer {
                         "/api/" + apiVersion + "/public/legal/**",
                         "/**/api/" + apiVersion + "/public/timetable",
                         "/**/api/" + apiVersion + "/public/assessments",
+                        "/api/" + apiVersion + "/public/billing/webhooks/**",
+                        "/**/api/" + apiVersion + "/public/billing/webhooks/**",
                         adminPath,
                         adminDeep
                 );
@@ -130,10 +133,13 @@ public class WebConfig implements WebMvcConfigurer {
                         "/**/api/" + apiVersion + "/organizations/me",
                         "/**/api/" + apiVersion + "/branches",
                         "/**/api/" + apiVersion + "/parents/me/children",
+                        "/**/api/" + apiVersion + "/parents/me/children/**",
                         "/api/" + apiVersion + "/public/legal/**",
                         "/**/api/" + apiVersion + "/public/timetable",
                         "/**/api/" + apiVersion + "/public/assessments",
                         "/**/api/" + apiVersion + "/children/**",
+                        "/api/" + apiVersion + "/public/billing/webhooks/**",
+                        "/**/api/" + apiVersion + "/public/billing/webhooks/**",
                         adminPath,
                         adminDeep
                 );
@@ -159,6 +165,11 @@ public class WebConfig implements WebMvcConfigurer {
     private static boolean isPublicLegalController(Class<?> type) {
         return type.getPackageName()
                 .startsWith("com.empuci.school_mgt_system.modules.legal.publicapi");
+    }
+
+    /** Subscription webhooks are server-to-server and must keep their absolute public path. */
+    private static boolean isSubscriptionWebhookController(Class<?> type) {
+        return "SubscriptionWebhookController".equals(type.getSimpleName());
     }
 
     /** Excludes springdoc's own @RestController beans from the tenant-prefix mechanism. */

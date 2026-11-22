@@ -6,6 +6,7 @@ import { AppShell } from '@/components/layout/app-shell'
 import { NotFoundPage } from '@/components/layout/forbidden'
 import { AuthGate } from '@/features/auth/auth-gate'
 import { BrandProvider } from '@/features/settings/brand-context'
+import { PlatformThemeProvider } from '@/features/settings/platform-theme-provider'
 import { LoginPage } from '@/features/auth/login-page'
 import { SchoolPicker } from '@/features/auth/school-picker'
 import { RegisterPage } from '@/features/auth/register-page'
@@ -47,10 +48,12 @@ import { AssessmentDetailPage } from '@/features/academics/scheduling/assessment
 import { AssessmentCalendarPage } from '@/features/academics/scheduling/assessment-calendar-page'
 import { SchedulePublicSettingsPage } from '@/features/academics/scheduling/schedule-public-settings-page'
 import { MySchedulePage } from '@/features/academics/scheduling/my-schedule-page'
-import { ChildrenSchedulePage } from '@/features/academics/scheduling/children-schedule-page'
+import { ChildSchedulePage } from '@/features/academics/scheduling/children-schedule-page'
+import { MyChildrenPage } from '@/features/parents/my-children-page'
 import { PublicAssessmentsPage, PublicTimetablePage } from '@/features/academics/scheduling/public-schedule-pages'
 import { LegalPage } from '@/features/legal/legal-page'
 import { SupportPage } from '@/features/support/support-page'
+import { SubscriptionPage } from '@/features/subscription/subscription-page'
 import { LibraryPage } from '@/features/library/library-page'
 import { ReportsPage } from '@/features/reports/reports-page'
 import { AuditPage } from '@/features/audit/audit-page'
@@ -69,7 +72,7 @@ import { scope } from '@/lib/tenant/scope'
 import { useAuth } from '@/stores/auth'
 import { Toaster } from '@/components/ui/toaster'
 
-const root = createRootRoute({ component: () => (<><Outlet /><Toaster /></>), notFoundComponent: NotFoundPage })
+const root = createRootRoute({ component: () => (<><PlatformThemeProvider><Outlet /></PlatformThemeProvider><Toaster /></>), notFoundComponent: NotFoundPage })
 
 const indexRoute = createRoute({
   getParentRoute: () => root,
@@ -88,10 +91,18 @@ const schoolRoute = createRoute({
   component: Outlet,
 })
 
+// TanStack Router JSON-parses search values, so `?verified=1` arrives as the number 1.
+// Normalise these flags back to text; otherwise the confirmation banner is silently dropped.
+const searchText = (value: unknown) => value == null ? undefined : String(value)
+
 const loginRoute = createRoute({
   getParentRoute: () => schoolRoute,
   path: 'login',
-  validateSearch: (s: Record<string, unknown>) => ({ redirect: typeof s.redirect === 'string' ? s.redirect : undefined }),
+  validateSearch: (s: Record<string, unknown>) => ({
+    redirect: searchText(s.redirect),
+    verified: searchText(s.verified),
+    verify: searchText(s.verify),
+  }),
   component: function Login() { return <LoginPage slug={schoolRoute.useParams().schoolSlug} /> },
 })
 const forgotRoute = createRoute({ getParentRoute: () => schoolRoute, path: 'forgot-password', component: function Forgot() { return <ForgotPasswordPage slug={schoolRoute.useParams().schoolSlug} /> } })
@@ -140,13 +151,14 @@ const BUILT: Record<string, ComponentType> = {
   '/academics/timetables': TimetablesPage, '/academics/timetable-periods': TimetablePeriodsPage, '/academics/venues': VenuesPage,
   '/academics/assessments': AssessmentsPage, '/academics/assessment-calendar': AssessmentCalendarPage,
   '/academics/schedule-public-settings': SchedulePublicSettingsPage,
-  '/my-schedule': MySchedulePage, '/children': ChildrenSchedulePage,
+  '/my-schedule': MySchedulePage, '/children': MyChildrenPage, '/child-schedule': ChildSchedulePage,
   '/report-cards': ReportCardsPage, '/attendance': AttendancePage, '/grading': GradingPage,
   '/finance/fees': FeesPage, '/finance/bills': BillsPage, '/finance/payments': PaymentsPage, '/finance/reports': FinancialReportsPage,
   '/communication/news': NewsPage, '/communication/broadcasts': BroadcastsPage, '/communication/messages': MessagesPage, '/forms': FormsPage, '/admin/custom-fields': CustomFieldsSettingsPage, '/notifications': NotificationsPage,
 
   '/admin/users': UsersPage, '/admin/roles': RolesPage, '/admin/branches': BranchesPage, '/admin/organization': OrganizationPage, '/legal': LegalPage, '/support': SupportPage, '/library': LibraryPage, '/reports': ReportsPage, '/audit': AuditPage, '/files': FilesPage,
   '/account/security': SecurityPage,
+  '/subscription': SubscriptionPage,
 }
 
 

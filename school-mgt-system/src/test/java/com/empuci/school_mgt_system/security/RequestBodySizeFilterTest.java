@@ -57,7 +57,9 @@ class RequestBodySizeFilterTest {
                 {"POST", "/greenfield/api/v1/forms/123/submissions"}, {"PUT", "/greenfield/api/v1/custom-fields/x"},
                 {"POST", "/greenfield/api/v1/users"}, {"PUT", "/greenfield/api/v1/users/123"},
                 {"POST", "/greenfield/api/v1/staff"}, {"PUT", "/greenfield/api/v1/staff/123"},
-                {"POST", "/greenfield/api/v1/students"}, {"PUT", "/greenfield/api/v1/students/123"}};
+                {"POST", "/greenfield/api/v1/students"}, {"PUT", "/greenfield/api/v1/students/123"},
+                {"POST", "/greenfield/api/v1/notifications/broadcast"},
+                {"PUT", "/greenfield/api/v1/notifications/broadcasts/26fd4f1c-6e5c-4c82-9d5d-5d3a5b8f1a2b"}};
         for (String[] g : guarded) {
             assertFalse(filter.shouldNotFilter(request(g[0], g[1], "application/json", 10, null)), g[0] + " " + g[1]);
         }
@@ -110,5 +112,30 @@ class RequestBodySizeFilterTest {
         byte[] tooBig = new byte[(int) RequestBodySizeFilter.MAX_BODY_BYTES + 10];
         assertThrows(IOException.class, () -> filter.doFilterInternal(
                 request("POST", "/greenfield/api/v1/forms", "application/json", -1, tooBig), null, chain));
+    }
+
+    @Test
+    void broadcastBodiesUseTheBase64AwareLimit() throws Exception {
+        AtomicBoolean chainCalled = new AtomicBoolean();
+        FilterChain chain = (req, res) -> chainCalled.set(true);
+
+        filter.doFilterInternal(request("POST", "/greenfield/api/v1/notifications/broadcast", "application/json",
+                RequestBodySizeFilter.MAX_BODY_BYTES + 1, null), null, chain);
+        assertTrue(chainCalled.get(), "a base64 attachment body above 256 KB must not be rejected");
+
+        StringWriter out = new StringWriter();
+        AtomicInteger status = new AtomicInteger();
+        HttpServletResponse response = (HttpServletResponse) Proxy.newProxyInstance(
+                HttpServletResponse.class.getClassLoader(), new Class<?>[]{HttpServletResponse.class}, (p, m, a) -> {
+                    if (m.getName().equals("setStatus")) status.set((Integer) a[0]);
+                    if (m.getName().equals("getWriter")) return new PrintWriter(out);
+                    return null;
+                });
+        chainCalled.set(false);
+        filter.doFilterInternal(request("POST", "/greenfield/api/v1/notifications/broadcast", "application/json",
+                RequestBodySizeFilter.MAX_BROADCAST_BODY_BYTES + 1, null), response, chain);
+
+        assertEquals(413, status.get());
+        assertFalse(chainCalled.get());
     }
 }

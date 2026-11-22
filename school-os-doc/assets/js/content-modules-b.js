@@ -57,12 +57,10 @@
   <li><strong>Rooms &amp; venues</strong> defines classrooms, laboratories and halls shared by timetables and assessment sessions. Inactive rooms cannot be scheduled.</li>
 </ul>
 
-<div class="shot-slot">
-  <div class="shot-slot-inner">
-    <span class="shot-slot-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M3 9h18M9 9v11M15 9v11" fill="none" stroke="currentColor" stroke-width="1.7"/></svg></span>
-    <div><p class="shot-title">Screenshot pending: Timetable detail with a published version</p><p>Capture a weekly grid with subject codes, teacher names and rooms, and the version selector showing Draft and Published. Use fictional staff names.</p></div>
-  </div>
-</div>
+<figure>
+  <img class="diagram" src="assets/screenshots/timetables-published.png" alt="Timetable detail showing the published version, weekly grid, version history and draft/published states">
+  <figcaption><strong>Published timetable.</strong> Timetable detail with the published version, weekly grid, version history and draft/published states.</figcaption>
+</figure>
 
 <h2 id="operations">Operations</h2>
 <h3 id="setup-periods">Set up periods and rooms</h3>
@@ -175,12 +173,10 @@
   <li><strong>Assessment calendar</strong> shows every scheduled session on its date across the branch, in month or list view.</li>
 </ul>
 
-<div class="shot-slot">
-  <div class="shot-slot-inner">
-    <span class="shot-slot-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M9 8h6M9 12h6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
-    <div><p class="shot-title">Screenshot pending: Assessment detail with sessions and candidates</p><p>Capture a published examination version showing three sessions, the candidate count and two invigilators. Use fictional data.</p></div>
-  </div>
-</div>
+<figure>
+  <img class="diagram" src="assets/screenshots/assessments-detail.png" alt="Published assessment detail with its session, candidate count, invigilator and version history">
+  <figcaption><strong>Assessment detail.</strong> Published assessment detail with its session, candidate count, invigilator and version history.</figcaption>
+</figure>
 
 <h2 id="operations">Operations</h2>
 <h3 id="create">Create an assessment</h3>
@@ -356,12 +352,10 @@
   <li><strong>Empty states</strong> name what is missing, such as no lessons published for this term.</li>
 </ul>
 
-<div class="shot-slot">
-  <div class="shot-slot-inner">
-    <span class="shot-slot-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 9h8M8 13h8M8 17h5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
-    <div><p class="shot-title">Screenshot pending: My schedule, My timetable tab</p><p>Capture a teacher's week with at least four lessons and the tab bar showing My timetable, My assessments and Invigilation.</p></div>
-  </div>
-</div>
+<figure>
+  <img class="diagram" src="assets/screenshots/my-schedule.png" alt="My schedule with one published lesson and the My timetable, My assessments and Invigilation tabs visible">
+  <figcaption><strong>My schedule.</strong> My schedule with one published lesson and the My timetable, My assessments and Invigilation tabs visible.</figcaption>
+</figure>
 
 <h2 id="operations">How to use it</h2>
 <ol class="steps">
@@ -441,12 +435,10 @@
 
 <p>The four statuses are <strong>Present</strong>, <strong>Absent</strong>, <strong>Late</strong> and <strong>Excused</strong>. Excused is a recorded decision, not a synonym for absent; use it only when the school has accepted the reason.</p>
 
-<div class="shot-slot">
-  <div class="shot-slot-inner">
-    <span class="shot-slot-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 8h8M8 12h3M13 12h3M8 16h3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
-    <div><p class="shot-title">Screenshot pending: Mark register tab with mixed statuses</p><p>Capture a section register with Present, Absent, Late and Excused represented, plus the Save button. Use fictional students.</p></div>
-  </div>
-</div>
+<figure>
+  <img class="diagram" src="assets/screenshots/attendance-mark.png" alt="Attendance mark register for a real class section with mixed statuses and the Save register action">
+  <figcaption><strong>Attendance mark register.</strong> Attendance mark register for a real class section with mixed statuses and the Save register action.</figcaption>
+</figure>
 
 <h2 id="mark">Take a register</h2>
 <ol class="steps">
@@ -546,12 +538,10 @@
   <li><strong>Grade scale</strong> maps score bands to grades and remarks. The scale must cover every score from 0 to 100.</li>
 </ul>
 
-<div class="shot-slot">
-  <div class="shot-slot-inner">
-    <span class="shot-slot-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 19V5M4 19h16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M8 15l3-4 3 2 4-6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-    <div><p class="shot-title">Screenshot pending: Assessment setup with weights</p><p>Capture three components whose weights visibly total 100%, with the Lock this class control and the locked badge.</p></div>
-  </div>
-</div>
+<figure>
+  <img class="diagram" src="assets/screenshots/grading-setup.png" alt="Scores and grading setup showing assessment component weights totalling 100 percent and the lock control">
+  <figcaption><strong>Assessment setup.</strong> Assessment setup with component weights totalling 100% and the class lock control.</figcaption>
+</figure>
 
 <h2 id="setup">Set up assessments</h2>
 <ol class="steps">

@@ -44,6 +44,19 @@ public class CacheConfig {
         cacheManager.registerCustomCache("recaptchaConfig",
                 Caffeine.newBuilder().maximumSize(10).expireAfterWrite(Duration.ofSeconds(30)).build());
 
+        // --- new: global platform theme --- single cached entry, evicted on admin update
+        cacheManager.registerCustomCache("platformTheme",
+                Caffeine.newBuilder().maximumSize(10).expireAfterWrite(Duration.ofMinutes(5)).build());
+
+        // Plan resources are read from the admin DB on tenant writes, so keep the
+        // cross-DB hop short and evict on plan/subscription changes.
+        cacheManager.registerCustomCache("planEntitlements",
+                Caffeine.newBuilder().maximumSize(5_000).expireAfterWrite(Duration.ofSeconds(30)).build());
+
+        // Subscription gateway keys are read from platform settings on every payment call.
+        cacheManager.registerCustomCache("subscriptionBillingSettings",
+                Caffeine.newBuilder().maximumSize(100).expireAfterWrite(Duration.ofSeconds(30)).build());
+
         return cacheManager;
     }
 }

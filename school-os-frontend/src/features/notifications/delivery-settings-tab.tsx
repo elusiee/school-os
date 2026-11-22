@@ -87,6 +87,7 @@ export function DeliverySettingsTab() {
   const [channel, setChannel] = useState<ChannelMode>('EMAIL')
   const [customDraft, setCustomDraft] = useState('')
   const [customGroup, setCustomGroup] = useState('')
+  const [groupError, setGroupError] = useState('')
   const [showAdvanced, setShowAdvanced] = useState(false)
 
   const [edits, setEdits] = useState<Record<string, string>>({})
@@ -117,12 +118,17 @@ export function DeliverySettingsTab() {
     setEdits({})
     setAdded([])
     setShowError(false)
+    setGroupError('')
   }
 
   const loadCustomGroup = (e: React.FormEvent) => {
     e.preventDefault()
     const g = customDraft.trim().toUpperCase()
-    if (!g) return
+    if (!g) {
+      setGroupError('Enter the setting group')
+      return
+    }
+    setGroupError('')
     setCustomGroup(g)
     setEdits({})
     setAdded([])
@@ -234,6 +240,9 @@ export function DeliverySettingsTab() {
               Load settings
             </Button>
           </form>
+        )}
+        {channel === 'CUSTOM' && groupError && (
+          <p role="alert" className="mt-2 text-sm font-medium text-danger">{groupError}</p>
         )}
 
         {channel === 'WHATSAPP' && (

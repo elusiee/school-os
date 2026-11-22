@@ -27,6 +27,8 @@ import type {
 import type {
   PlatformSettingResponse,
   PlatformSettingUpsertRequest,
+  PlatformThemeRequest,
+  PlatformThemeResponse,
   Read200,
   RecaptchaUpdateRequest
 } from '../../model';
@@ -430,6 +432,154 @@ export function useGetSettingByKey<TData = Awaited<ReturnType<typeof getSettingB
 }
 
 
+
+
+export const getTheme = (
+
+  options?: SecondParameter<typeof adminApiRequest>,signal?: AbortSignal
+) => {
+
+
+      return adminApiRequest<PlatformThemeResponse>(
+      {url: `/settings/theme`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getGetThemeQueryKey = () => {
+    return [
+    `/settings/theme`
+    ] as const;
+    }
+
+
+export const getGetThemeQueryOptions = <TData = Awaited<ReturnType<typeof getTheme>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTheme>>, TError, TData>>, request?: SecondParameter<typeof adminApiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetThemeQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTheme>>> = ({ signal }) => getTheme(requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTheme>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetThemeQueryResult = NonNullable<Awaited<ReturnType<typeof getTheme>>>
+export type GetThemeQueryError = ErrorType<unknown>
+
+
+export function useGetTheme<TData = Awaited<ReturnType<typeof getTheme>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTheme>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTheme>>,
+          TError,
+          Awaited<ReturnType<typeof getTheme>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof adminApiRequest>}
+  , queryClient?: QueryClient
+   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetTheme<TData = Awaited<ReturnType<typeof getTheme>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTheme>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTheme>>,
+          TError,
+          Awaited<ReturnType<typeof getTheme>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof adminApiRequest>}
+  , queryClient?: QueryClient
+   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetTheme<TData = Awaited<ReturnType<typeof getTheme>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTheme>>, TError, TData>>, request?: SecondParameter<typeof adminApiRequest>}
+  , queryClient?: QueryClient
+   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetTheme<TData = Awaited<ReturnType<typeof getTheme>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTheme>>, TError, TData>>, request?: SecondParameter<typeof adminApiRequest>}
+  , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetThemeQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+export const updateTheme = (
+    platformThemeRequest: BodyType<PlatformThemeRequest>,
+  options?: SecondParameter<typeof adminApiRequest>,signal?: AbortSignal
+) => {
+
+
+      return adminApiRequest<PlatformThemeResponse>(
+      {url: `/settings/theme`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: platformThemeRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getUpdateThemeMutationKey = () => ['updateTheme'] as const;
+
+export const getUpdateThemeMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateTheme>>, TError,UpdateThemeMutationVariables, TContext>, request?: SecondParameter<typeof adminApiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateTheme>>, TError,UpdateThemeMutationVariables, TContext> => {
+
+const mutationKey = getUpdateThemeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateTheme>>, UpdateThemeMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  updateTheme(data,requestOptions)
+        }
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateThemeMutationResult = NonNullable<Awaited<ReturnType<typeof updateTheme>>>
+    export type UpdateThemeMutationBody = BodyType<PlatformThemeRequest>
+    export type UpdateThemeMutationError = ErrorType<unknown>
+    export type UpdateThemeMutationVariables = {data: BodyType<PlatformThemeRequest>}
+
+    export const useUpdateTheme = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateTheme>>, TError,UpdateThemeMutationVariables, TContext>, request?: SecondParameter<typeof adminApiRequest>}
+  , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateTheme>>,
+        TError,
+        UpdateThemeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateThemeMutationOptions(options), queryClient);
+    }
 
 
 

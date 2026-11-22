@@ -123,6 +123,7 @@ val PERMISSION_CATALOG: List<PermissionInfo> = listOf(
     PermissionInfo("NOTIFICATION_VIEW", "View Notifications", "View notifications", "NOTIFICATIONS"),
     PermissionInfo("PARENT_CREATE", "Create Parents", "Create parent/guardian records", "PARENTS"),
     PermissionInfo("PARENT_DELETE", "Delete Parents", "Delete parent/guardian records", "PARENTS"),
+    PermissionInfo("PARENT_PORTAL_VIEW", "View Parent Portal", "Access the parent portal and only the children linked to this account.", "PARENTS"),
     PermissionInfo("PARENT_UPDATE", "Update Parents", "Update parent/guardian records", "PARENTS"),
     PermissionInfo("PARENT_VIEW", "View Parents", "View parent/guardian records", "PARENTS"),
     PermissionInfo("PERMISSION_VIEW", "View Permissions", "View available permissions", "RBAC"),

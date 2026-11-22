@@ -1,5 +1,6 @@
 package com.empuci.school_mgt_system.modules.support.service;
 
+import com.empuci.school_mgt_system.common.antivirus.VirusScanner;
 import com.empuci.school_mgt_system.modules.support.entity.SupportTicketAttachment;
 import com.empuci.school_mgt_system.modules.support.enums.SenderType;
 import com.empuci.school_mgt_system.modules.support.repository.SupportTicketAttachmentRepository;
@@ -30,6 +31,7 @@ public class SupportAttachmentService {
     private final SupportAttachmentStorage storage;
     private final SupportAttachmentValidator validator;
     private final SupportTicketAttachmentRepository attachmentRepository;
+    private final VirusScanner virusScanner;
 
     @Value("${app.support.max-attachment-bytes:5242880}")
     private long maxBytes;
@@ -66,6 +68,7 @@ public class SupportAttachmentService {
 
         SupportAttachmentValidator.Detected detected =
                 validator.validate(file.getOriginalFilename(), data, maxBytes);
+        virusScanner.assertClean(data);
 
         // Server-generated key: organization / ticket / random. Nothing from the client is in the path.
         String key = organizationId + "/" + ticketId + "/" + UUID.randomUUID();

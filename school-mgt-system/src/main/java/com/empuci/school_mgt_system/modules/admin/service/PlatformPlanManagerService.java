@@ -3,6 +3,7 @@ package com.empuci.school_mgt_system.modules.admin.service;
 import com.empuci.school_mgt_system.modules.admin.dto.request.PlatformPlanRequest;
 import com.empuci.school_mgt_system.modules.admin.dto.response.PlatformPlanResponse;
 import com.empuci.school_mgt_system.modules.admin.entity.Plan;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.service.PlanEntitlementService;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import lombok.RequiredArgsConstructor;
@@ -20,6 +21,7 @@ public class PlatformPlanManagerService {
 
     @PersistenceContext(unitName = "adminEntityManagerFactory")
     private final EntityManager adminEntityManager;
+    private final PlanEntitlementService planEntitlementService;
 
     @Transactional(readOnly = true, transactionManager = "adminTransactionManager")
     public List<PlatformPlanResponse> getAllPlans() {
@@ -62,6 +64,7 @@ public class PlatformPlanManagerService {
                 .build();
 
         adminEntityManager.persist(plan);
+        planEntitlementService.evictAll();
         return mapToResponse(plan);
     }
 
@@ -85,6 +88,7 @@ public class PlatformPlanManagerService {
         plan.setAiCredits(request.aiCredits());
 
         Plan updatedPlan = adminEntityManager.merge(plan);
+        planEntitlementService.evictAll();
         return mapToResponse(updatedPlan);
     }
 
@@ -106,6 +110,7 @@ public class PlatformPlanManagerService {
         }
 
         adminEntityManager.remove(plan);
+        planEntitlementService.evictAll();
     }
 
     @Transactional(transactionManager = "adminTransactionManager")
@@ -116,6 +121,7 @@ public class PlatformPlanManagerService {
         }
         plan.setIsActive(activeState);
         adminEntityManager.merge(plan);
+        planEntitlementService.evictAll();
     }
 
     private PlatformPlanResponse mapToResponse(Plan plan) {

@@ -56,12 +56,10 @@
 </div>
 <p>Book status badges are <strong>Available</strong>, <strong>All copies out</strong> and <strong>Archived</strong>. Loan badges are <strong>Out</strong>, <strong>Overdue</strong> and <strong>Returned</strong>.</p>
 
-<div class="shot-slot">
-  <div class="shot-slot-inner">
-    <span class="shot-slot-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M8 7h8M8 11h6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
-    <div><p class="shot-title">Screenshot pending: Library Books tab with statuses</p><p>Capture an available title, a title with all copies out, and an archived title, plus the three tabs.</p></div>
-  </div>
-</div>
+<figure>
+  <img class="diagram" src="assets/screenshots/library-books.png" alt="Library Books tab showing one available title and the Books, Loans and Report tabs">
+  <figcaption><strong>Library books.</strong> Library Books tab with one available title and the Books, Loans and Report tabs.</figcaption>
+</figure>
 
 <h2 id="operations">Operations</h2>
 <h3 id="add">Add a book</h3>
@@ -154,12 +152,10 @@
   <li><strong>Empty state</strong> means no reports have been requested yet.</li>
 </ul>
 
-<div class="shot-slot">
-  <div class="shot-slot-inner">
-    <span class="shot-slot-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h9l5 5v13H6z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M14 3v6h6M9 14h8M9 17h5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
-    <div><p class="shot-title">Screenshot pending: Reports list with a completed report</p><p>Capture one queued and one completed report, with the row menu showing Print and Export.</p></div>
-  </div>
-</div>
+<figure>
+  <img class="diagram" src="assets/screenshots/reports-list.png" alt="Reports list showing one ready report job and the row action menu">
+  <figcaption><strong>Reports.</strong> Reports list with one ready job and the row action menu.</figcaption>
+</figure>
 
 <h2 id="operations">Operations</h2>
 <ol class="steps">
@@ -226,12 +222,10 @@
   <li><strong>Entry dialog</strong> shows full identifiers and the formatted details payload.</li>
 </ul>
 
-<div class="shot-slot">
-  <div class="shot-slot-inner">
-    <span class="shot-slot-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 8v4l3 2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
-    <div><p class="shot-title">Screenshot pending: Audit history with filters applied</p><p>Capture a date range and action filter with results, and the detail dialog showing a formatted change. Use fictional actor IDs.</p></div>
-  </div>
-</div>
+<figure>
+  <img class="diagram" src="assets/screenshots/audit-detail.png" alt="Audit history with its filters and the formatted change detail dialog">
+  <figcaption><strong>Audit history.</strong> Audit history with its filters and the formatted change detail dialog.</figcaption>
+</figure>
 
 <h2 id="use">Investigating a change</h2>
 <ol class="steps">
@@ -333,12 +327,10 @@
   <li><strong>User detail</strong> is where assignments are added or revoked and where the effective access can be reviewed.</li>
 </ul>
 
-<div class="shot-slot">
-  <div class="shot-slot-inner">
-    <span class="shot-slot-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M17 8h4M17 12h4M17 16h3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
-    <div><p class="shot-title">Screenshot pending: User detail with two assignments</p><p>Capture one whole-school assignment and one branch assignment with a resource limit, plus the Assign role dialog.</p></div>
-  </div>
-</div>
+<figure>
+  <img class="diagram" src="assets/screenshots/access-user-detail.png" alt="User detail showing a teacher role assignment scoped to one branch">
+  <figcaption><strong>User detail.</strong> User detail showing a teacher role assignment scoped to Main Campus.</figcaption>
+</figure>
 
 <h3 id="assign">Assign a role</h3>
 <ol class="steps">
@@ -420,12 +412,15 @@
 </table>
 </div>
 
-<div class="shot-slot">
-  <div class="shot-slot-inner">
-    <span class="shot-slot-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
-    <div><p class="shot-title">Screenshot pending: Organization settings tab bar</p><p>Capture the six tab labels and the School details form with a logo. Show the Danger zone tab only in a separate screenshot with owner context.</p></div>
-  </div>
-</div>
+<figure>
+  <img class="diagram" src="assets/screenshots/settings-organization.png" alt="Organization settings showing the six tab labels and School details form">
+  <figcaption><strong>Organization settings.</strong> Organization settings with the six tabs and the School details form.</figcaption>
+</figure>
+
+<figure>
+  <img class="diagram" src="assets/screenshots/settings-danger-zone.png" alt="Organization settings Danger zone tab in the school owner context">
+  <figcaption><strong>Danger zone.</strong> Danger zone tab in the school owner context.</figcaption>
+</figure>
 
 <h2 id="identity">Set the school identity</h2>
 <ol class="steps">
@@ -490,12 +485,10 @@
   <li><strong>Switching a field off</strong> hides it from new records. Values already saved are kept.</li>
 </ul>
 
-<div class="shot-slot">
-  <div class="shot-slot-inner">
-    <span class="shot-slot-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="19" cy="17" r="2" fill="none" stroke="currentColor" stroke-width="1.7"/></svg></span>
-    <div><p class="shot-title">Screenshot pending: Custom fields for Students</p><p>Capture three fields in the manager with the live preview showing Additional information. Use neutral example fields.</p></div>
-  </div>
-</div>
+<figure>
+  <img class="diagram" src="assets/screenshots/settings-custom-fields.png" alt="Custom fields for Students with two fields and the live preview">
+  <figcaption><strong>Custom fields.</strong> Custom fields for Students with two fields and the live preview.</figcaption>
+</figure>
 
 <h2 id="operations">Operations</h2>
 <ol class="steps">

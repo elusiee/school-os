@@ -1,10 +1,11 @@
+@import "@fontsource-variable/bricolage-grotesque";
 @import "@fontsource-variable/inter";
 @import "tailwindcss";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-sans: "Bricolage Grotesque Variable", "Inter Variable", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --color-bg: var(--bg);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
@@ -25,16 +26,16 @@
 }
 
 :root {
-  --bg: #f6f7f9;
+  --bg: #F4FAF9;
   --surface: #ffffff;
-  --surface-2: #f1f3f6;
+  --surface-2: #E0F5F1;
   --line: #e3e6ec;
-  --ink: #111827;
+  --ink: #0B1F1C;
   --ink-2: #4b5563;
   --ink-3: #6b7280;
-  --brand: #0f766e;
-  --brand-ink: #ffffff;
-  --brand-soft: #e6f4f2;
+  --brand: #039C88;
+  --brand-ink: #0B1F1C;
+  --brand-soft: #E0F5F1;
   --danger: #b42318;
   --danger-soft: #fdecea;
   --warn: #92600a;
@@ -60,8 +61,8 @@
   --ink: #e8ecf2;
   --ink-2: #a9b3c1;
   --ink-3: #8592a3;
-  --brand: #2dd4bf;
-  --brand-ink: #04211e;
+  --brand: #2FD4BC;
+  --brand-ink: #0B1F1C;
   --brand-soft: #12302d;
   --danger: #ff8a80;
   --danger-soft: #3a1b19;

@@ -4,12 +4,17 @@ import com.empuci.school_mgt_system.common.notification.InternalNotificationRepo
 import com.empuci.school_mgt_system.common.notification.NotificationService;
 import com.empuci.school_mgt_system.common.portal.PortalUrlBuilder;
 import com.empuci.school_mgt_system.common.service.AuthorizationService;
+import com.empuci.school_mgt_system.common.service.ParentPortalAccessService;
 import com.empuci.school_mgt_system.modules.academic.repository.AcademicSessionRepository;
+import com.empuci.school_mgt_system.modules.academic.repository.AttendanceRecordRepository;
 import com.empuci.school_mgt_system.modules.academic.repository.ClassSectionRepository;
 import com.empuci.school_mgt_system.modules.academic.repository.ClassesRepository;
+import com.empuci.school_mgt_system.modules.academic.repository.TermRepository;
 import com.empuci.school_mgt_system.modules.finance.repository.FeeStructureRepository;
 import com.empuci.school_mgt_system.modules.finance.repository.StudentBillRepository;
 import com.empuci.school_mgt_system.modules.forms.service.CustomFieldService;
+import com.empuci.school_mgt_system.modules.grading.repository.GradeScaleRepository;
+import com.empuci.school_mgt_system.modules.grading.repository.TermResultRepository;
 import com.empuci.school_mgt_system.modules.identity.repository.UserRepository;
 import com.empuci.school_mgt_system.modules.organization.entity.Branch;
 import com.empuci.school_mgt_system.modules.organization.entity.Organization;
@@ -19,6 +24,7 @@ import com.empuci.school_mgt_system.modules.student.dto.request.AdmissionConfig;
 import com.empuci.school_mgt_system.modules.student.repository.ParentStudentMappingRepository;
 import com.empuci.school_mgt_system.modules.student.repository.StudentEnrollmentHistoryRepository;
 import com.empuci.school_mgt_system.modules.student.repository.StudentProfileRepository;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.service.PlanEntitlementService;
 import com.empuci.school_mgt_system.security.SecurityContextHelper;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -59,10 +65,16 @@ class StudentLifecycleServiceAdmissionNumberTest {
     private final ClassesRepository classesRepository = mock(ClassesRepository.class);
     private final SecurityContextHelper securityHelper = mock(SecurityContextHelper.class);
     private final AuthorizationService authorizationService = mock(AuthorizationService.class);
+    private final ParentPortalAccessService parentPortalAccess = mock(ParentPortalAccessService.class);
+    private final AttendanceRecordRepository attendanceRepository = mock(AttendanceRecordRepository.class);
+    private final TermResultRepository termResultRepository = mock(TermResultRepository.class);
+    private final TermRepository termRepository = mock(TermRepository.class);
+    private final GradeScaleRepository gradeScaleRepository = mock(GradeScaleRepository.class);
     private final AdmissionNumberFormat admissionNumberFormat = new AdmissionNumberFormat();
     private final PortalUrlBuilder portalUrlBuilder = mock(PortalUrlBuilder.class);
 
     private final CustomFieldService customFieldService = mock(CustomFieldService.class);
+    private final PlanEntitlementService planEntitlementService = mock(PlanEntitlementService.class);
 
     private StudentLifecycleService service;
 
@@ -85,8 +97,14 @@ class StudentLifecycleServiceAdmissionNumberTest {
                 classesRepository,
                 securityHelper,
                 authorizationService,
+                parentPortalAccess,
+                attendanceRepository,
+                termResultRepository,
+                termRepository,
+                gradeScaleRepository,
                 customFieldService,
-                portalUrlBuilder
+                portalUrlBuilder,
+                planEntitlementService
         );
     }
 

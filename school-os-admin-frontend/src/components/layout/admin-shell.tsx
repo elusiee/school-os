@@ -3,13 +3,13 @@ import { Link, Outlet, useNavigate, useRouterState } from '@tanstack/react-route
 import { useQuery } from '@tanstack/react-query'
 import {
   LogOut,
+  Bell,
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
   Sun,
   Monitor,
   KeyRound,
-  Shield,
   ShieldCheck,
   ShieldAlert,
   Menu as MenuIcon,
@@ -22,12 +22,12 @@ import { useAdminAuth } from '@/stores/auth'
 import { useTheme, type ThemeChoice } from '@/stores/theme'
 import { useCurrency, SUPPORTED_CURRENCIES } from '@/stores/currency'
 import { getAdminTwoFactorStatus, twoFactorAdminStatusKey } from '@/lib/api/two-factor'
+import { useAdminUnreadNotificationCount } from '@/lib/api/admin-notifications'
 import { useChangePassword } from '@/lib/api/generated/endpoints/admin-auth-controller/admin-auth-controller'
 import { Modal } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Field, PasswordInput } from '@/components/ui/primitives'
 import { useToasts } from '@/stores/toast'
-import { config } from '@/lib/config'
 import { cn, initials } from '@/lib/utils'
 import {
   Menu,
@@ -129,6 +129,7 @@ export function AdminShell() {
   const navigate = useNavigate()
   const { currency, setCurrency, symbol } = useCurrency()
   const changePasswordMutation = useChangePassword()
+  const unreadCount = useAdminUnreadNotificationCount().data?.count ?? 0
 
   const twoFactorQuery = useQuery({
     queryKey: twoFactorAdminStatusKey,
@@ -177,17 +178,24 @@ export function AdminShell() {
         )}
       >
         <div className="flex h-16 shrink-0 items-center justify-between border-b border-line px-3">
-          <div className={cn('flex items-center gap-2.5 min-w-0', collapsed && 'justify-center w-full')}>
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand text-brand-ink">
-              <Shield className="h-5 w-5" />
-            </div>
-            {!collapsed && (
-              <div className="min-w-0 leading-tight">
-                <p className="truncate text-sm font-semibold">{config.appName}</p>
-                <p className="truncate text-xs text-ink-3">Central Administration</p>
-              </div>
+          <Link
+            to="/"
+            aria-label="School OS Admin home"
+            className={cn('flex min-w-0 items-center gap-2.5', collapsed && 'w-full justify-center')}
+          >
+            {collapsed ? (
+              <>
+                <img src="/brand/school-os-mark.svg" alt="School OS" width={120} height={120} className="h-9 w-9 dark:hidden" />
+                <img src="/brand/school-os-mark-reversed.svg" alt="School OS" width={120} height={120} className="hidden h-9 w-9 dark:block" />
+              </>
+            ) : (
+              <>
+                <img src="/brand/school-os-logo-primary.svg" alt="School OS" width={400} height={280} className="h-11 w-auto dark:hidden" />
+                <img src="/brand/school-os-logo-on-dark.svg" alt="School OS" width={400} height={280} className="hidden h-11 w-auto dark:block" />
+                <span className="rounded bg-brand-soft px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-brand">Admin</span>
+              </>
             )}
-          </div>
+          </Link>
         </div>
 
         <div className="flex-1 overflow-y-auto px-3 py-4">
@@ -212,15 +220,11 @@ export function AdminShell() {
           <div className="fixed inset-0 bg-black/40" onClick={() => setMobileOpen(false)} />
           <div className="relative flex w-72 flex-col bg-surface border-r border-line shadow-xl">
             <div className="flex h-16 items-center justify-between border-b border-line px-4">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand text-brand-ink">
-                  <Shield className="h-5 w-5" />
-                </div>
-                <div>
-                  <p className="text-sm font-semibold">{config.appName}</p>
-                  <p className="text-xs text-ink-3">Central Administration</p>
-                </div>
-              </div>
+              <Link to="/" aria-label="School OS Admin home" className="flex items-center gap-2.5">
+                <img src="/brand/school-os-logo-primary.svg" alt="School OS" width={400} height={280} className="h-11 w-auto dark:hidden" />
+                <img src="/brand/school-os-logo-on-dark.svg" alt="School OS" width={400} height={280} className="hidden h-11 w-auto dark:block" />
+                <span className="rounded bg-brand-soft px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-brand">Admin</span>
+              </Link>
               <button
                 type="button"
                 onClick={() => setMobileOpen(false)}
@@ -250,12 +254,30 @@ export function AdminShell() {
             >
               <MenuIcon className="h-5 w-5" />
             </button>
-            <span className="hidden text-xs font-semibold uppercase tracking-wider text-ink-3 md:inline">
-              Platform Admin Console
-            </span>
+            <Link to="/" aria-label="School OS Admin home" className="flex items-center gap-2">
+              <img src="/brand/school-os-mark.svg" alt="School OS" width={120} height={120} className="h-7 w-7 dark:hidden" />
+              <img src="/brand/school-os-mark-reversed.svg" alt="School OS" width={120} height={120} className="hidden h-7 w-7 dark:block" />
+              <span className="rounded bg-brand-soft px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-brand">Admin</span>
+            </Link>
           </div>
 
           <div className="flex items-center gap-2">
+            <Link
+              to={'/notifications' as any}
+              aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
+              className="relative flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-surface text-ink-2 hover:bg-surface-2"
+            >
+              <Bell className="h-[18px] w-[18px]" aria-hidden />
+              {unreadCount > 0 && (
+                <span
+                  aria-hidden
+                  className="absolute -right-1 -top-1 flex min-w-[16px] items-center justify-center rounded-full bg-brand px-1 text-[10px] font-bold leading-[16px] text-brand-ink shadow-sm"
+                >
+                  {unreadCount > 99 ? '99+' : unreadCount}
+                </span>
+              )}
+            </Link>
+
             {/* Currency Selector */}
             <Menu>
               <MenuTrigger

@@ -7,6 +7,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { StudentPicker } from '@/features/shared/student-picker'
 import { useLocale } from '@/features/settings/brand-context'
 import { usePermissions } from '@/lib/permissions/use-permissions'
+import { useIsParentPortal } from '@/lib/permissions/use-parent-portal'
 import { downloadFile } from '@/lib/download'
 import { fullName } from '@/lib/format'
 import { useListAssignedSubjects } from '@/lib/api/generated/endpoints/classroom-structure-controller/classroom-structure-controller'
@@ -203,9 +204,9 @@ function MissedTab() {
 
 /* --------------------------------------------------------------- Student */
 function StudentTab() {
-  const { has } = usePermissions()
   const { date } = useLocale()
-  const staffView = has('STUDENT_VIEW')
+  const isParentPortal = useIsParentPortal()
+  const staffView = !isParentPortal
   const children = useGetMyChildrenCrossBranch({ query: { enabled: !staffView, retry: false } })
   const [studentId, setStudentId] = useState('')
   const [from, setFrom] = useState(daysAgo(89)), [to, setTo] = useState(today())
@@ -232,17 +233,18 @@ function StudentTab() {
 type Tab = 'mark' | 'report' | 'missed' | 'student'
 export function AttendancePage() {
   const { has, hasAny } = usePermissions()
+  const isParentPortal = useIsParentPortal()
   const tabs = ([
-    has('ATTENDANCE_MARK') && { value: 'mark' as Tab, label: 'Mark register' },
-    has('ATTENDANCE_REPORT') && { value: 'report' as Tab, label: 'Report' },
-    has('ATTENDANCE_VIEW') && { value: 'missed' as Tab, label: 'Missed' },
-    hasAny(['ATTENDANCE_VIEW']) && { value: 'student' as Tab, label: 'By student' },
+    !isParentPortal && has('ATTENDANCE_MARK') && { value: 'mark' as Tab, label: 'Mark register' },
+    !isParentPortal && has('ATTENDANCE_REPORT') && { value: 'report' as Tab, label: 'Report' },
+    !isParentPortal && has('ATTENDANCE_VIEW') && { value: 'missed' as Tab, label: 'Missed' },
+    hasAny(['ATTENDANCE_VIEW']) && { value: 'student' as Tab, label: isParentPortal ? 'My children' : 'By student' },
   ].filter(Boolean)) as { value: Tab; label: string }[]
   const [tab, setTab] = useState<Tab>(tabs[0]?.value ?? 'student')
   const current = tabs.some((t) => t.value === tab) ? tab : tabs[0]?.value
   return (
     <>
-      <PageHeader title="Attendance" description="Mark registers, review who was in class, and fix mistakes." />
+      <PageHeader title="Attendance" description={isParentPortal ? 'Attendance for the children linked to your account.' : 'Mark registers, review who was in class, and fix mistakes.'} />
       <Tabs label="Attendance sections" value={current ?? 'student'} onChange={setTab} tabs={tabs} />
       {current === 'mark' && <MarkTab />}{current === 'report' && <ReportTab />}{current === 'missed' && <MissedTab />}{current === 'student' && <StudentTab />}
     </>

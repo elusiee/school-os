@@ -9,10 +9,11 @@ public record PlatformBroadcastRequest(
         @NotBlank(message = "Title is required") String title,
         @NotBlank(message = "Message body content is required") String body,
 
-        // Channels choice matrix: "IN_APP", "EMAIL", "PHONE"
+        // Channels choice matrix: "IN_APP", "EMAIL", "PHONE" ("SMS" is accepted as an alias)
         @NotEmpty(message = "At least one delivery channel must be specified") Set<String> channels,
 
-        // Audience Targeting Scope: "SYSTEM_WIDE", "ALL_ORGANIZATIONS", "BY_ADMIN_ROLE", "CUSTOM"
+        // Admin UI scopes: "ALL_TENANTS", "ACTIVE_TENANTS_ONLY", "SCHOOL_ADMINS_ONLY", "CUSTOM_LIST".
+        // Legacy aliases: "SYSTEM_WIDE", "ALL_ORGANIZATIONS", "BY_ADMIN_ROLE", "CUSTOM".
         @NotBlank(message = "Targeting scope is required") String audienceScope,
 
         // Optional parameter qualifiers dependent on target scope selections

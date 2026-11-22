@@ -29,6 +29,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.util.*;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
@@ -314,10 +315,17 @@ public class TenantRestoreService {
     }
 
     private void insertRow(Connection connection, String table, String json) throws SQLException {
-        String sql = "INSERT INTO " + table + " SELECT * FROM jsonb_populate_record(NULL::"
-                + table + ", ?::jsonb)";
+        Matcher tableMatcher = SAFE_IDENTIFIER.matcher(table);
+        if (!tableMatcher.matches()) {
+            throw new IllegalStateException("Unsafe table name: " + table);
+        }
+        // Use only the matched text so the validated identifier is what reaches the SQL string.
+        String safeTable = tableMatcher.group();
+        String sql = "INSERT INTO " + safeTable + " SELECT * FROM jsonb_populate_record(NULL::"
+                + safeTable + ", ?::jsonb)";
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, json);
+            // nosemgrep: java.lang.security.audit.formatted-sql-string.formatted-sql-string
             statement.executeUpdate();
         }
     }

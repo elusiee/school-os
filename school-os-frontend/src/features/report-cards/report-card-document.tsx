@@ -16,7 +16,7 @@ export interface ReportCardContext {
   fonts: PdfFonts
 }
 
-const INK = '#111827', MUTED = '#6b7280', LINE = '#d9dde4', SOFT = '#f3f5f8'
+const INK = '#0B1F1C', MUTED = '#6b7280', LINE = '#d9dde4', SOFT = '#F4FAF9'
 
 function Section({ title, color, children, style }: { title: string; color: string; children: React.ReactNode; style?: React.ComponentProps<typeof View>['style'] }) {
   return (

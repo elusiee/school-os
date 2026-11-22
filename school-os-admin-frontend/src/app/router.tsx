@@ -24,6 +24,7 @@ import { PaymentsPage } from '@/features/payments/payments-page'
 import { CreditsPage } from '@/features/credits/credits-page'
 import { SupportPage } from '@/features/support/support-page'
 import { BroadcastsPage } from '@/features/broadcasts/broadcasts-page'
+import { NotificationsPage } from '@/features/notifications/notifications-page'
 import { JobsPage } from '@/features/jobs/jobs-page'
 import { AuditLogsPage } from '@/features/audit-logs/audit-logs-page'
 import { AdminsPage } from '@/features/admin-management/admins-page'
@@ -31,6 +32,7 @@ import { RolesPage } from '@/features/admin-management/roles-page'
 import { FeaturesPage } from '@/features/features/features-page'
 import { SettingsPage } from '@/features/settings/settings-page'
 import { LegalPage } from '@/features/legal/legal-page'
+import { BillingCheckoutPage } from '@/features/billing/billing-checkout-page'
 
 const PAGE_COMPONENTS: Record<string, React.ComponentType> = {
   '/': DashboardPage,
@@ -39,11 +41,13 @@ const PAGE_COMPONENTS: Record<string, React.ComponentType> = {
   '/branches': BranchesPage,
   '/users': UsersPage,
   '/plans': PlansPage,
+  '/billing/checkout': BillingCheckoutPage,
   '/subscriptions': SubscriptionsPage,
   '/payments': PaymentsPage,
   '/credits': CreditsPage,
   '/support': SupportPage,
   '/broadcasts': BroadcastsPage,
+  '/notifications': NotificationsPage,
   '/jobs': JobsPage,
   '/audit-logs': AuditLogsPage,
   '/admin/admins': AdminsPage,

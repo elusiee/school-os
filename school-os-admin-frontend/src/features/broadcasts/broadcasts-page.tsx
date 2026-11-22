@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import {
   Megaphone,
   Send,
@@ -20,6 +21,7 @@ import { Button } from '@/components/ui/button'
 import { Modal, ConfirmDialog } from '@/components/ui/dialog'
 import { PageHeader } from '@/components/ui/states'
 import { useToasts } from '@/stores/toast'
+import { adminNotificationKeys } from '@/lib/api/admin-notifications'
 
 export function BroadcastsPage() {
   const [form, setForm] = useState<PlatformBroadcastRequest>({
@@ -35,6 +37,7 @@ export function BroadcastsPage() {
   const [lastSent, setLastSent] = useState<PlatformBroadcastRequest | null>(null)
 
   const { push: toast } = useToasts()
+  const queryClient = useQueryClient()
   const broadcastMutation = useExecutePlatformBroadcast()
   const { data: orgs } = useGetAll()
 
@@ -59,6 +62,7 @@ export function BroadcastsPage() {
       }
 
       await broadcastMutation.mutateAsync({ data: payload })
+      await queryClient.invalidateQueries({ queryKey: adminNotificationKeys.all })
       toast('Platform broadcast dispatched successfully to targeted recipients.', 'ok')
       setLastSent(payload)
       setForm({

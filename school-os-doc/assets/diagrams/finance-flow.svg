@@ -3,11 +3,11 @@
   <text x="450" y="34" text-anchor="middle" font-size="16" font-weight="700" fill="#141a24">Finance flow</text>
   <text x="450" y="54" text-anchor="middle" font-size="11" fill="#6f7a8b">Fees, bills, payments, refunds</text>
 
-  <rect x="60" y="90" width="190" height="70" rx="10" fill="#e9edfd" stroke="#3452d4"/>
+  <rect x="60" y="90" width="190" height="70" rx="10" fill="#E0F5F1" stroke="#039C88"/>
   <text x="155" y="116" text-anchor="middle" font-size="11" font-weight="700" fill="#141a24">FEE STRUCTURE</text>
   <text x="155" y="134" text-anchor="middle" font-size="9" fill="#46505f">Term fees</text>
 
-  <rect x="340" y="90" width="190" height="70" rx="10" fill="#e9edfd" stroke="#3452d4"/>
+  <rect x="340" y="90" width="190" height="70" rx="10" fill="#E0F5F1" stroke="#039C88"/>
   <text x="435" y="116" text-anchor="middle" font-size="11" font-weight="700" fill="#141a24">BILL</text>
   <text x="435" y="134" text-anchor="middle" font-size="9" fill="#46505f">Snapshot per term</text>
 
@@ -15,8 +15,8 @@
   <text x="705" y="116" text-anchor="middle" font-size="11" font-weight="700" fill="#141a24">PAYMENT</text>
   <text x="705" y="134" text-anchor="middle" font-size="9" fill="#46505f">Record / verify</text>
 
-  <path d="M250 125 H 320" stroke="#3452d4" stroke-width="2"/>
-  <path d="M540 125 H 610" stroke="#3452d4" stroke-width="2"/>
+  <path d="M250 125 H 320" stroke="#039C88" stroke-width="2"/>
+  <path d="M540 125 H 610" stroke="#039C88" stroke-width="2"/>
 
   <rect x="60" y="220" width="190" height="70" rx="10" fill="#fff3df" stroke="#8a5300"/>
   <text x="155" y="246" text-anchor="middle" font-size="11" font-weight="700" fill="#141a24">REFUND / REVERSE</text>

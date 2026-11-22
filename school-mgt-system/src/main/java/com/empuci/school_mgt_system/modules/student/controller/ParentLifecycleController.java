@@ -1,6 +1,7 @@
 package com.empuci.school_mgt_system.modules.student.controller;
 
 import com.empuci.school_mgt_system.modules.student.dto.response.LinkedChildResponse;
+import com.empuci.school_mgt_system.modules.student.dto.response.ParentChildSummaryResponse;
 import com.empuci.school_mgt_system.modules.student.dto.response.ParentStudentLinkResponse;
 import com.empuci.school_mgt_system.security.AuthenticatedUser;
 import com.empuci.school_mgt_system.modules.academic.repository.ClassSectionRepository;
@@ -59,7 +60,7 @@ public class ParentLifecycleController {
     }
     // --- NEW: CROSS-BRANCH MULTI-CHILD DASHBOARD (No X-Active-Branch Required) ---
     @GetMapping("/me/children")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'PARENT_VIEW')")
+    @PreAuthorize("@authorizationEvaluator.hasParentPortalPermission(authentication)")
     public ResponseEntity<List<ChildSummaryResponse>> getMyChildrenCrossBranch() {
         // Extract parent user id from active thread authorization context
         AuthenticatedUser principal = (AuthenticatedUser) Objects.requireNonNull(SecurityContextHolder.getContext().getAuthentication()).getPrincipal();
@@ -67,5 +68,16 @@ public class ParentLifecycleController {
         UUID parentUserId = principal.userId();
 
         return ResponseEntity.ok(service.loadChildrenForParentDashboard(parentUserId));
+    }
+
+    /** Rich relationship-scoped snapshot for the dashboard and My Children. */
+    @GetMapping("/me/children/summary")
+    @PreAuthorize("@authorizationEvaluator.hasParentPortalPermission(authentication)")
+    public ResponseEntity<List<ParentChildSummaryResponse>> getMyChildSummariesCrossBranch() {
+        AuthenticatedUser principal = (AuthenticatedUser) Objects.requireNonNull(
+                SecurityContextHolder.getContext().getAuthentication()).getPrincipal();
+        UUID parentUserId = principal.userId();
+
+        return ResponseEntity.ok(service.loadChildrenSummaryForParentDashboard(parentUserId));
     }
 }

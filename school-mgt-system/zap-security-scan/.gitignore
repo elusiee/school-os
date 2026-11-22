@@ -13,3 +13,6 @@ __pycache__/
 
 # Local configuration contains credentials - never commit it
 zap-scan.config.json
+
+# Local write bodies and DELETE allow-list can contain test-record IDs
+write-fixtures.json

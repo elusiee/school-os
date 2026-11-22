@@ -59,6 +59,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         // School logo for the login screen (public, GET only)
                         .requestMatchers(HttpMethod.GET, "/{schoolSlug}/api/v1/auth/branding/logo").permitAll()
+                        // Email verification callback resolves its own organization from the slug.
+                        .requestMatchers(HttpMethod.GET, "/{schoolSlug}/api/v1/auth/verify-email").permitAll()
                         // Public schedule views: GET-only and governed by per-branch visibility flags.
                         .requestMatchers(HttpMethod.GET,
                                 "/{schoolSlug}/api/v1/public/timetable",
@@ -76,6 +78,7 @@ public class SecurityConfig {
                                 "/{schoolSlug}/api/v1/auth/forgot-password",
                                 "/{schoolSlug}/api/v1/auth/reset-password",
                                 "/{schoolSlug}/api/v1/finance/webhooks/paystack",
+                                "/api/v1/public/billing/webhooks/**",
                                 "/v3/api-docs/**",
                                 "/swagger-ui/**",
                                 "/swagger-ui.html",
@@ -122,7 +125,10 @@ public class SecurityConfig {
                         .requestMatchers("/{schoolSlug}/api/v1/finance/bills/**").hasAuthority("FEE_VIEW")
 
                         // 6. PARENT PORTAL DASHBOARD ACCESSIBILITY
-                        .requestMatchers("/{schoolSlug}/api/v1/parents/me/children").hasAuthority("PARENT_VIEW")
+                        // Relationship checks happen in the service/evaluator. A JWT authority gate here
+                        // would reintroduce branch filtering and break cross-branch parent access.
+                        .requestMatchers("/{schoolSlug}/api/v1/parents/me/children").authenticated()
+                        .requestMatchers("/{schoolSlug}/api/v1/parents/me/children/**").authenticated()
 
                         // 7. GLOBAL READ-ONLY OR MIXED CAPABILITIES (FIXED PATHS WITHOUT /api/v1 PREFIX)
                         // A parent opens their own child's profile and history without STUDENT_VIEW. These two only let the request

@@ -4,11 +4,42 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <title>Empuci Inc. · School OS Handbook</title>
-  <meta name="description" content="The complete operating handbook for School OS: setup, roles, permissions, every module, end-to-end workflows and troubleshooting.">
+  <title>School OS Handbook — Empuci</title>
+  <meta name="description" content="The complete operating handbook for School OS by Empuci: setup, roles, permissions, every module, end-to-end workflows and troubleshooting. One platform, every school.">
   <meta name="author" content="Empuci Inc. · Emmanuel Elusie (Alonsome)">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%233452d4'/%3E%3Cpath d='M32 13 52 49H42L32 29 22 49H12z' fill='white'/%3E%3C/svg%3E">
+  <meta name="theme-color" content="#039C88">
+  <meta name="application-name" content="School OS">
+  <meta name="apple-mobile-web-app-title" content="School OS">
+  <link rel="icon" type="image/svg+xml" sizes="any" href="favicon.svg?v=2">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=2">
+  <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png?v=2">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="School OS">
+  <meta property="og:title" content="School OS Handbook — Empuci">
+  <meta property="og:description" content="The complete operating handbook for School OS by Empuci: setup, roles, permissions, every module, end-to-end workflows and troubleshooting. One platform, every school.">
+  <meta property="og:image" content="assets/brand/school-os-og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="School OS by Empuci">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="School OS Handbook — Empuci">
+  <meta name="twitter:description" content="The complete operating handbook for School OS by Empuci: setup, roles, permissions, every module, end-to-end workflows and troubleshooting. One platform, every school.">
+  <meta name="twitter:image" content="assets/brand/school-os-og.png">
+  <script>
+    /* Set the light/dark token block before first paint; app.js keeps this in sync. */
+    (function () {
+      try {
+        var stored = localStorage.getItem('schoolos-docs:theme');
+        var theme = (stored === 'dark' || stored === 'light')
+          ? stored
+          : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-theme', theme);
+      } catch (e) { /* keep the markup default */ }
+    }());
+  </script>
   <link rel="stylesheet" href="assets/css/docs.css">
+  <script src="assets/js/platform-theme.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -18,13 +49,15 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
     </button>
 
-    <a class="brand" href="#/welcome" aria-label="Empuci Inc. School OS handbook home">
-      <span class="brand-mark" aria-hidden="true">
-        <img src="empuci.jpg" alt="Empuci Inc. logo">
+    <a class="brand" href="#/welcome" aria-label="School OS handbook home">
+      <span class="brand-mark brand-mark--logo">
+        <img class="brand-logo brand-logo--light" src="assets/brand/school-os-logo-primary.svg" alt="School OS" width="400" height="280">
+        <img class="brand-logo brand-logo--dark" src="assets/brand/school-os-logo-on-dark.svg" alt="School OS" width="400" height="280">
+        <img class="brand-logo brand-logo--mobile" src="assets/brand/school-os-mark.svg" alt="School OS" width="120" height="120">
       </span>
       <span class="brand-text">
-        <span class="brand-name">Empuci Inc.</span>
-        <span class="brand-sub">Emmanuel Elusie (Alonsome) · School OS</span>
+        <span class="brand-name" data-platform-name="handbook">School OS Handbook</span>
+        <span class="brand-sub">Empuci Inc. · One Platform, Every School</span>
       </span>
     </a>
 
@@ -51,14 +84,15 @@
     <aside class="sidebar" id="sidebar" aria-label="Documentation navigation">
       <div class="sidebar-scroll">
         <div class="sidebar-intro">
-          <p class="sidebar-eyebrow">Empuci Inc.</p>
-          <p class="sidebar-title">School OS handbook</p>
+          <img class="sidebar-mark" src="assets/brand/school-os-mark.svg" alt="School OS" width="32" height="32">
+          <p class="sidebar-eyebrow" data-platform-name="eyebrow">School OS · Empuci Inc.</p>
+          <p class="sidebar-title" data-platform-name="handbook-lower">School OS handbook</p>
           <p class="sidebar-note">Emmanuel Elusie (Alonsome) · Written from the application source and database migrations.</p>
         </div>
         <nav id="sidebar-nav" class="sidebar-nav" aria-label="Sections"></nav>
         <div class="sidebar-foot">
           <a href="#/about-docs">About this documentation</a>
-          <span class="sidebar-version">Build 1.0 &middot; 20 Nov 2026</span>
+          <span class="sidebar-version">Build 1.0 &middot; 21 Nov 2026</span>
         </div>
       </div>
     </aside>
@@ -74,7 +108,7 @@
         </noscript>
       </div>
       <footer class="page-footer">
-        <p>Empuci Inc. · Emmanuel Elusie (Alonsome) · School OS operating handbook &middot; Built from repository evidence. Screenshots are not included in this build.</p>
+        <p>Empuci Inc. · Emmanuel Elusie (Alonsome) · School OS operating handbook &middot; Built from repository evidence. Genuine screenshots cover verified demo states; pending states are listed in coverage.</p>
         <p><a href="#/about-docs">Scope and evidence</a> &middot; <a href="#/screenshots">Screenshot coverage</a> &middot; <a href="#/troubleshooting">Troubleshooting</a></p>
       </footer>
     </main>

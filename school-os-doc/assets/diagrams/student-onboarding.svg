@@ -3,11 +3,11 @@
   <text x="450" y="34" text-anchor="middle" font-size="16" font-weight="700" fill="#141a24">Student enrolment flow</text>
   <text x="450" y="54" text-anchor="middle" font-size="11" fill="#6f7a8b">Admission to live class</text>
 
-  <rect x="70" y="90" width="210" height="70" rx="10" fill="#f3f5fe" stroke="#3452d4"/>
+  <rect x="70" y="90" width="210" height="70" rx="10" fill="#F4FAF9" stroke="#039C88"/>
   <text x="175" y="116" text-anchor="middle" font-size="11" font-weight="700" fill="#141a24">ADMIT</text>
   <text x="175" y="134" text-anchor="middle" font-size="9" fill="#46505f">Legal guardian consent</text>
 
-  <rect x="330" y="90" width="210" height="70" rx="10" fill="#f3f5fe" stroke="#3452d4"/>
+  <rect x="330" y="90" width="210" height="70" rx="10" fill="#F4FAF9" stroke="#039C88"/>
   <text x="435" y="116" text-anchor="middle" font-size="11" font-weight="700" fill="#141a24">ENROL</text>
   <text x="435" y="134" text-anchor="middle" font-size="9" fill="#46505f">Student + term</text>
 
@@ -15,8 +15,8 @@
   <text x="695" y="116" text-anchor="middle" font-size="11" font-weight="700" fill="#141a24">ASSIGN</text>
   <text x="695" y="134" text-anchor="middle" font-size="9" fill="#46505f">Section</text>
 
-  <path d="M280 125 H 320" stroke="#3452d4" stroke-width="2"/>
-  <path d="M540 125 H 580" stroke="#3452d4" stroke-width="2"/>
+  <path d="M280 125 H 320" stroke="#039C88" stroke-width="2"/>
+  <path d="M540 125 H 580" stroke="#039C88" stroke-width="2"/>
 
   <rect x="70" y="220" width="260" height="70" rx="10" fill="#f3f5f9" stroke="#c9d1df"/>
   <text x="200" y="246" text-anchor="middle" font-size="11" font-weight="700" fill="#141a24">Parent / guardian link</text>

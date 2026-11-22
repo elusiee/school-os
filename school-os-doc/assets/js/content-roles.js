@@ -7,7 +7,7 @@
   DOCS.permissionCodes = [
     'DASHBOARD_VIEW',
     'STUDENT_VIEW','STUDENT_CREATE','STUDENT_UPDATE','STUDENT_DELETE','STUDENT_EXPORT',
-    'PARENT_VIEW','PARENT_CREATE','PARENT_UPDATE','PARENT_DELETE',
+    'PARENT_VIEW','PARENT_CREATE','PARENT_UPDATE','PARENT_DELETE','PARENT_PORTAL_VIEW',
     'STAFF_VIEW','STAFF_CREATE','STAFF_UPDATE','STAFF_DELETE','STAFF_ASSIGN_ROLE','STAFF_VIEW_SENSITIVE',
     'USER_VIEW','USER_CREATE','USER_UPDATE','USER_DISABLE','USER_ENABLE','USER_RESET_PASSWORD',
     'ROLE_VIEW','ROLE_CREATE','ROLE_UPDATE','ROLE_DELETE','ROLE_ASSIGN','ROLE_REVOKE','PERMISSION_VIEW',
@@ -50,7 +50,7 @@
   DOCS.permissionLabels = {
     DASHBOARD_VIEW: 'View Dashboard',
     STUDENT_VIEW: 'View Students', STUDENT_CREATE: 'Create Students', STUDENT_UPDATE: 'Update Students', STUDENT_DELETE: 'Delete Students', STUDENT_EXPORT: 'Export Students',
-    PARENT_VIEW: 'View Parents', PARENT_CREATE: 'Create Parents', PARENT_UPDATE: 'Update Parents', PARENT_DELETE: 'Delete Parents',
+    PARENT_VIEW: 'View Parents', PARENT_CREATE: 'Create Parents', PARENT_UPDATE: 'Update Parents', PARENT_DELETE: 'Delete Parents', PARENT_PORTAL_VIEW: 'View Parent Portal',
     STAFF_VIEW: 'View Staff', STAFF_CREATE: 'Create Staff', STAFF_UPDATE: 'Update Staff', STAFF_DELETE: 'Delete Staff', STAFF_ASSIGN_ROLE: 'Assign Staff Roles', STAFF_VIEW_SENSITIVE: 'View Sensitive Staff Data',
     USER_VIEW: 'View Users', USER_CREATE: 'Create Users', USER_UPDATE: 'Update Users', USER_DISABLE: 'Disable Users', USER_ENABLE: 'Enable Users', USER_RESET_PASSWORD: 'Reset User Password',
     ROLE_VIEW: 'View Roles', ROLE_CREATE: 'Create Roles', ROLE_UPDATE: 'Update Roles', ROLE_DELETE: 'Delete Roles', ROLE_ASSIGN: 'Assign Roles', ROLE_REVOKE: 'Revoke Roles', PERMISSION_VIEW: 'View Permissions',
@@ -138,7 +138,7 @@
     FRONT_DESK: { name: 'Front desk', type: 'Built-in', guide: 'role-operations', summary: 'Front-office student, parent and basic school operations.', watch: 'Can create and update students and parents, but cannot mark attendance, manage fees or publish news.' },
     HR_MANAGER: { name: 'HR manager', type: 'Built-in', guide: 'role-operations', summary: 'Staff and user administration.', watch: 'Can assign and revoke roles and disable users. It does not grant academic or finance access.' },
     LIBRARIAN: { name: 'Librarian', type: 'Built-in', guide: 'role-operations', summary: 'Library operations.', watch: 'Can issue and return books and view library reports. No student editing, fees or attendance marking.' },
-    PARENT: { name: 'Parent', type: 'Built-in', guide: 'role-family', summary: 'Access to the parent’s linked children and related information.', watch: 'The permission codes are broad; the server restricts records to linked children.' },
+    PARENT: { name: 'Parent', type: 'Built-in', guide: 'role-family', summary: 'Access to the parent’s linked children and related information.', watch: 'A school-wide portal role; the server restricts every child-facing record to linked children.' },
     STUDENT: { name: 'Student', type: 'Built-in', guide: 'role-family', summary: 'Access to the student’s own academic and school information.', watch: 'The permission codes mirror the parent role; the server restricts records to the student’s own data.' }
   };
 
@@ -293,12 +293,12 @@
       ANNOUNCEMENT_VIEW MESSAGE_VIEW NOTIFICATION_VIEW TIMETABLE_VIEW
     `.trim().split(/\s+/),
     PARENT: `
-      DASHBOARD_VIEW STUDENT_VIEW
-      RESULT_VIEW RESULT_PRINT RESULT_EXPORT
+      RESULT_VIEW RESULT_PRINT
       ATTENDANCE_VIEW
       FEE_VIEW PAYMENT_VIEW RECEIPT_VIEW RECEIPT_PRINT
       ANNOUNCEMENT_VIEW MESSAGE_VIEW MESSAGE_SEND NOTIFICATION_VIEW
       TIMETABLE_VIEW ASSESSMENT_SCHEDULE_VIEW
+      PARENT_PORTAL_VIEW ACADEMIC_SESSION_VIEW
     `.trim().split(/\s+/),
     STUDENT: `
       DASHBOARD_VIEW STUDENT_VIEW
@@ -762,7 +762,7 @@
 <p>The Legal agreements page lists the terms and policies that apply, and lets you send a data request to see, correct, move or delete personal data. Acceptance history is visible to roles with <code>LEGAL_VIEW</code>; your own request is available to you.</p>
 
 <h2 id="family-problems">Common family problems</h2>
-<details class="faq"><summary>My child is not listed</summary><div class="faq-body"><p>The account is not linked to that student, or the student is enrolled in another branch. The front desk can link the guardian from the student record.</p></div></details>
+<details class="faq"><summary>My child is not listed</summary><div class="faq-body"><p>The account is not linked to that student. Children at another branch are still included once linked, so there is no need to switch branches in the parent portal. The front desk can link the guardian from the student record.</p></div></details>
 <details class="faq"><summary>There is no report card for this term</summary><div class="faq-body"><p>Results are generated per class and term, then finalised. If teachers are still entering scores, the card will not exist yet. Ask the school when results are due.</p></div></details>
 <details class="faq"><summary>I cannot see a form the school mentioned</summary><div class="faq-body"><p>Only published forms are visible. The form may still be a draft, may be scheduled to open later, or may be aimed at a different group.</p></div></details>
 <details class="faq"><summary>I see another child's name in a dropdown</summary><div class="faq-body"><p>That would be a data-scoping defect, not a feature. Note the page, the account and the time, and report it to the school immediately through Support or the front desk.</p></div></details>
@@ -778,7 +778,7 @@
     summary: 'Every permission code in the frontend catalogue, with its label, module, risk level and the seeded roles that hold it.',
     evidence: 'Generated from codes.ts; role grants merged from V22 and later migrations',
     body: `
-<p class="lead">There are <strong>171 permission codes</strong> in the frontend catalogue. Each one is a single capability. This page is the reference: search by code or name, filter by module, and see which built-in roles receive it by default.</p>
+<p class="lead">There are <strong>172 permission codes</strong> in the frontend catalogue. Each one is a single capability. This page is the reference: search by code or name, filter by module, and see which built-in roles receive it by default.</p>
 
 <div class="callout note">
   <p class="callout-title">How to read a code</p>
@@ -837,7 +837,7 @@
 <h2 id="db-only">One database permission is not in this catalogue</h2>
 <div class="callout warning">
   <p class="callout-title">Known discrepancy: NOTIFICATION_ADMIN_MANAGE</p>
-  <p>Migration <code>V48</code> adds <code>NOTIFICATION_ADMIN_MANAGE</code> ("Manage Administrative Notifications") and grants it to the School Owner. It is not present in the frontend permission catalogue (<code>codes.ts</code>), so it does not appear in the 171-row table. It is included in the owner's effective set and in the role counts on this site, but it cannot be ticked in the role editor until the catalogue is regenerated.</p>
+  <p>Migration <code>V48</code> adds <code>NOTIFICATION_ADMIN_MANAGE</code> ("Manage Administrative Notifications") and grants it to the School Owner. It is not present in the frontend permission catalogue (<code>codes.ts</code>), so it does not appear in the 172-row table. It is included in the owner's effective set and in the role counts on this site, but it cannot be ticked in the role editor until the catalogue is regenerated.</p>
 </div>
 
 <h2 id="using-the-dictionary">Using the dictionary in practice</h2>

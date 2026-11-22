@@ -17,6 +17,16 @@ export const channelLabel = (c?: string) => CHANNELS.find((x) => x.value === c)?
 export const MAX_ATTEMPTS = 5
 export const MAX_ATTACHMENTS = 5
 export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024
+/** Must stay in sync with AnnouncementAttachmentValidator on the backend. */
+export const ALLOWED_ATTACHMENT_EXTENSIONS = ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'csv', 'txt', 'png', 'jpg', 'jpeg', 'webp', 'gif'] as const
+export const ATTACHMENT_ACCEPT = ALLOWED_ATTACHMENT_EXTENSIONS.map((e) => `.${e}`).join(',')
+
+export function attachmentTypeError(file: File): string | null {
+  const extension = file.name.includes('.') ? file.name.split('.').pop()!.toLowerCase() : ''
+  return ALLOWED_ATTACHMENT_EXTENSIONS.includes(extension as typeof ALLOWED_ATTACHMENT_EXTENSIONS[number])
+    ? null
+    : `Unsupported file type: ${file.name}`
+}
 
 export type Tone = 'neutral' | 'ok' | 'warn' | 'danger' | 'brand'
 export const STATUS: Record<string, { label: string; tone: Tone }> = {

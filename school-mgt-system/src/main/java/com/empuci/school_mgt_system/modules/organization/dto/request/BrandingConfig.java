@@ -8,14 +8,16 @@ import jakarta.validation.constraints.*;
 /**
  * Typed schema for organizations.branding_config.
  * <p>
- * Security: @JsonIgnoreProperties(ignoreUnknown = false) causes Jackson to fail
- * deserialization on any unknown key. This blocks mass-assignment of arbitrary
- * properties into the JSONB column (e.g. {"John Doe": "John Doe"}).
+ * Unknown keys are deliberately tolerated instead of failing deserialization:
+ * the frontend round-trips the whole brandingConfig object and may send keys
+ * this backend does not model (legacy or newer UI fields). Ignoring unknown
+ * keys keeps those values from being dropped by a save while every known field
+ * below is still validated by its Bean Validation annotations.
  * <p>
  * All fields are optional — clients send partial updates via PATCH and the
  * service layer merges non-null fields into the existing config.
  */
-@JsonIgnoreProperties(ignoreUnknown = false)
+@JsonIgnoreProperties(ignoreUnknown = true)
 public record BrandingConfig(
         @Valid ThemeConfig theme,
         @Valid AssetsConfig assets,
@@ -31,7 +33,7 @@ public record BrandingConfig(
     // ----------------------------------------------------------------
     // theme
     // ----------------------------------------------------------------
-    @JsonIgnoreProperties(ignoreUnknown = false)
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public record ThemeConfig(
             @Pattern(regexp = "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
                     message = "accentColor must be a hex color (#RGB, #RRGGBB or #RRGGBBAA)")
@@ -57,7 +59,7 @@ public record BrandingConfig(
     // ----------------------------------------------------------------
     // assets
     // ----------------------------------------------------------------
-    @JsonIgnoreProperties(ignoreUnknown = false)
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public record AssetsConfig(
             @Size(max = 500)
             String logo,          // asset URL or ID; nullable
@@ -72,12 +74,12 @@ public record BrandingConfig(
     // ----------------------------------------------------------------
     // layout
     // ----------------------------------------------------------------
-    @JsonIgnoreProperties(ignoreUnknown = false)
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public record LayoutConfig(
             @Valid SidebarConfig sidebar
     ) {}
 
-    @JsonIgnoreProperties(ignoreUnknown = false)
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public record SidebarConfig(
             @Pattern(regexp = "^(left|right)$",
                     message = "sidebar.position must be 'left' or 'right'")
@@ -89,7 +91,7 @@ public record BrandingConfig(
     // ----------------------------------------------------------------
     // portal
     // ----------------------------------------------------------------
-    @JsonIgnoreProperties(ignoreUnknown = false)
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public record PortalConfig(
             Boolean showSchoolBranding
     ) {}
@@ -97,7 +99,7 @@ public record BrandingConfig(
     // ----------------------------------------------------------------
     // school
     // ----------------------------------------------------------------
-    @JsonIgnoreProperties(ignoreUnknown = false)
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public record SchoolConfig(
             @Size(min = 1, max = 200)
             String name,
@@ -112,12 +114,12 @@ public record BrandingConfig(
     // ----------------------------------------------------------------
     // documents
     // ----------------------------------------------------------------
-    @JsonIgnoreProperties(ignoreUnknown = false)
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public record DocumentsConfig(
             @Valid ReportCardConfig reportCard
     ) {}
 
-    @JsonIgnoreProperties(ignoreUnknown = false)
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public record ReportCardConfig(
             Boolean showLogo,
             Boolean showWatermark,
@@ -127,7 +129,7 @@ public record BrandingConfig(
     // ----------------------------------------------------------------
     // typography
     // ----------------------------------------------------------------
-    @JsonIgnoreProperties(ignoreUnknown = false)
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public record TypographyConfig(
             @Size(min = 1, max = 100)
             @Pattern(regexp = "^[A-Za-z0-9 ,'\\-]+$",
@@ -138,7 +140,7 @@ public record BrandingConfig(
     // ----------------------------------------------------------------
     // localization
     // ----------------------------------------------------------------
-    @JsonIgnoreProperties(ignoreUnknown = false)
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public record LocalizationConfig(
             @Pattern(regexp = "^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-[A-Z]{2})?$",
                     message = "locale must be a BCP-47 tag like 'en', 'en-US' or 'zh-Hant-TW'")
@@ -166,7 +168,7 @@ public record BrandingConfig(
     // ----------------------------------------------------------------
     // admissionConfig
     // ----------------------------------------------------------------
-//    @JsonIgnoreProperties(ignoreUnknown = false)
+//    @JsonIgnoreProperties(ignoreUnknown = true)
 //    public record AdmissionConfig(
 //            @Size(max = 200)
 //            @Pattern(regexp = "^[A-Z0-9{}_\\-/ ]+$",

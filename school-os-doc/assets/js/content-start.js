@@ -55,7 +55,7 @@
   <li><strong>Search everything.</strong> Press <kbd>Ctrl</kbd> + <kbd>K</kbd> (or <kbd>/</kbd>) and type a screen name, a task, a status or a permission code. Results include matching text and jump straight to the section.</li>
   <li><strong>Follow the three-column layout.</strong> The left column is the full manual; the middle is the page; the right column follows the headings on the page.</li>
   <li><strong>Use deep links.</strong> Every heading has a link button. Copy it to send a colleague to the exact paragraph.</li>
-  <li><strong>Check the evidence line.</strong> Each page states how it was verified. Screenshots are not included in this build; the <a href="#/screenshots">coverage page</a> explains why and what to capture.</li>
+  <li><strong>Check the evidence line.</strong> Each page states how it was verified. Genuine screenshots accompany the pages where the demo school has a suitable state; the <a href="#/screenshots">coverage page</a> lists what is captured and what remains pending.</li>
   <li><strong>Print or save as PDF.</strong> Use the print button in the top bar. Navigation and controls are removed automatically.</li>
 </ul>
 
@@ -67,11 +67,11 @@
 
 <div class="callout note">
   <p class="callout-title">A note on the name</p>
-  <p>The current frontend configuration brands the product as <strong>Aula</strong>. The repository, the documentation task and this handbook call it <strong>School OS</strong>. They are the same application.</p>
+  <p><strong>School OS</strong> is the product name used by the application, the repository and this handbook. Some earlier builds referred to the product as <strong>Aula</strong>; they are the same application.</p>
 </div>
 
 <h2 id="what-is-not-here">What this handbook does not claim</h2>
-<p>This is a documentation build, not a product announcement. It describes only behaviour that could be traced to the application source, the API contract or the database migrations. Where something could not be verified &mdash; most importantly, the appearance of screens &mdash; the page says so instead of guessing. There are no invented features, permissions, menu paths or screenshots.</p>
+<p>This is a documentation build, not a product announcement. It describes only behaviour that could be traced to the application source, the API contract or the database migrations. Screenshots are genuine captures from the running application, and states without a suitable demo state are left pending rather than invented. There are no invented features, permissions or menu paths.</p>
 <p>Read <a href="#/about-docs">About this documentation</a> for the exact sources inspected and the known gaps.</p>
 `
   });
@@ -400,7 +400,7 @@
     title: 'About this documentation',
     group: 'help',
     order: 1,
-    summary: 'What was inspected, how claims were verified, why screenshots are missing, and how to keep this handbook true.',
+    summary: 'What was inspected, how claims were verified, how screenshots were captured, and how to keep this handbook true.',
     evidence: 'Documentation audit',
     body: `
 <p class="lead">This handbook was written from the application itself, not from a marketing brief. Every screen path, menu label, permission code and role seed was traced to a file in the repository. This page records the method and the limits so future editors can extend the work without guessing.</p>
@@ -412,7 +412,7 @@
   <tbody>
     <tr><td><code>school-os-frontend/src/app/navigation.ts</code></td><td>Exact sidebar groups, labels, paths and visibility rules.</td></tr>
     <tr><td><code>school-os-frontend/src/app/router.tsx</code></td><td>Every route, detail route, public page and which screens are built.</td></tr>
-    <tr><td><code>school-os-frontend/src/lib/permissions/codes.ts</code></td><td>The 171-code frontend permission catalogue, module grouping and human labels.</td></tr>
+    <tr><td><code>school-os-frontend/src/lib/permissions/codes.ts</code></td><td>The 172-code frontend permission catalogue, module grouping and human labels.</td></tr>
     <tr><td><code>school-os-frontend/src/features/onboarding/onboarding-model.ts</code></td><td>The 15-step setup order, exact button labels, role bundles and completion signals.</td></tr>
     <tr><td><code>school-mgt-system/src/main/resources/db/migration/V22__dynamic_rbac.sql</code></td><td>Tenant roles, permission seeds and default role grants.</td></tr>
     <tr><td><code>V34</code>, <code>V35</code>, <code>V38</code>, <code>V42</code>, <code>V45</code>, <code>V46</code>, <code>V48</code>, <code>V50</code>, <code>V52</code>, <code>V53</code>, <code>V56</code></td><td>Later permission codes and the roles that receive them by default.</td></tr>
@@ -431,20 +431,19 @@
   <li><strong>Warnings and edge cases</strong> quote the conditions the interface itself checks, such as weights totalling 100%, grade scales covering 0&ndash;100, or a section's class and session being unchangeable after creation.</li>
 </ul>
 
-<h2 id="screenshots">Why there are no screenshots</h2>
-<div class="callout warning">
-  <p class="callout-title">Screenshots were not captured</p>
-  <p>The environment used to build this handbook could not start a shell or a browser, so the running application could not be launched and no genuine screenshot could be taken. Rather than fabricate images or reuse unrelated mock-ups, this build ships without screenshots and marks each module's visual state as pending.</p>
-  <p>The <a href="#/screenshots">screenshot coverage</a> page lists every screen that needs an image and the exact capture standard. The repository's <code>DOCUMENTATION_AUDIT.md</code> records the same gap.</p>
+<h2 id="screenshots">Screenshot evidence</h2>
+<div class="callout note">
+  <p class="callout-title">Genuine captures only</p>
+  <p>Thirty screenshots in this build were taken from the running application in the Greenfield Academy demo workspace, using the school owner account and a verified parent session. Captions state the school, role and state shown. Eight module slots remain pending where the demo tenant has no suitable data; those slots were deliberately not filled with staged or unrelated images. The <a href="#/screenshots">screenshot coverage</a> page records the files and the remaining work.</p>
 </div>
 
 <h2 id="known-gaps">Known gaps and discrepancies</h2>
 <ul>
-  <li><strong>One database permission is not in the frontend catalogue.</strong> <code>NOTIFICATION_ADMIN_MANAGE</code> is seeded by <code>V48</code> and granted to the School Owner, but it does not appear in <code>codes.ts</code>. The dictionary documents the 171 frontend codes and calls out this extra code separately.</li>
+  <li><strong>One database permission is not in the frontend catalogue.</strong> <code>NOTIFICATION_ADMIN_MANAGE</code> is seeded by <code>V48</code> and granted to the School Owner, but it does not appear in <code>codes.ts</code>. The dictionary documents the 172 frontend codes and calls out this extra code separately.</li>
   <li><strong>Role grants change over time.</strong> The role matrix merges the original V22 seeds with later default grants. Schools can edit built-in roles, so the matrix is a starting point, not a live view of any school.</li>
   <li><strong>Backend-only behaviour.</strong> Some rules are enforced by the API without a dedicated screen. This handbook describes the user-visible consequence and labels the rule as server-enforced where the UI does not show it.</li>
   <li><strong>Mobile and admin apps.</strong> Their screens are not documented here. The web application is the reference.</li>
-  <li><strong>No browser testing.</strong> Interactive states were read from source. They were not clicked through in a running build.</li>
+  <li><strong>Browser verification.</strong> Captured screens were signed in and clicked through in the running app. Other interactive states were read from source and remain labelled as source-verified rather than screenshot-verified.</li>
 </ul>
 
 <h2 id="maintaining">Maintaining this handbook</h2>
@@ -466,8 +465,9 @@
     <tr><td><code>assets/js/content-*.js</code></td><td>All article content, grouped by section.</td></tr>
     <tr><td><code>assets/js/app.js</code></td><td>Router, navigation, search, table of contents, theme, checklist and permission table.</td></tr>
     <tr><td><code>assets/diagrams/*.svg</code></td><td>Hand-authored diagrams. No runtime diagram library.</td></tr>
+    <tr><td><code>assets/screenshots/*.png</code></td><td>Genuine application captures for states that exist in the demo tenant.</td></tr>
     <tr><td><code>README.md</code></td><td>How to open, host, extend and maintain the handbook.</td></tr>
-    <tr><td><code>DOCUMENTATION_AUDIT.md</code></td><td>The evidence record, including the screenshot limitation.</td></tr>
+    <tr><td><code>DOCUMENTATION_AUDIT.md</code></td><td>The evidence record, including the screenshot capture run and remaining gaps.</td></tr>
   </tbody>
 </table>
 </div>

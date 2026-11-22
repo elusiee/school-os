@@ -2,6 +2,7 @@
 package com.empuci.school_mgt_system.common.notification;
 
 import com.empuci.school_mgt_system.common.notification.dto.PagedNotificationsResponse;
+import com.empuci.school_mgt_system.common.notification.dto.UnreadNotificationCountResponse;
 import com.empuci.school_mgt_system.common.service.AuthorizationService;
 import com.empuci.school_mgt_system.security.BranchContext;
 import com.empuci.school_mgt_system.security.SecurityContextHelper;
@@ -101,6 +102,26 @@ public class InternalNotificationController {
                         alertPage.getTotalPages()
                 )
         );
+    }
+
+    // Lightweight count for the header bell. Uses exactly the same visibility rules as the inbox list.
+    @GetMapping("/unread-count")
+    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'NOTIFICATION_VIEW')")
+    public ResponseEntity<UnreadNotificationCountResponse> getUnreadCount() {
+
+        UUID organizationId = TenantContext.getOrganizationId();
+        UUID userId = securityContextHelper.getAuthenticatedUserId();
+        UUID branchId = requireNotificationBranchContext(organizationId, userId);
+
+        long count = repository.countUnreadVisibleToUser(
+                organizationId,
+                branchId,
+                userId,
+                safeRoles(visibleRoles(userId, organizationId, branchId)),
+                safePermissions(visiblePermissions(userId, organizationId, branchId))
+        );
+
+        return ResponseEntity.ok(new UnreadNotificationCountResponse(count));
     }
 
     // 2. MARK INDIVIDUAL NOTIFICATION AS READ

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { allowedActions, buildRecipients, describeAudience, emptyForm, FILTERS, formatBytes, isLive, manualTokens, parseRecipients, statusMeta, suffixesFor, toLocalInput, toRequestBody, validateCompose, type ComposeForm } from './broadcast-model'
+import { allowedActions, attachmentTypeError, ATTACHMENT_ACCEPT, buildRecipients, describeAudience, emptyForm, FILTERS, formatBytes, isLive, manualTokens, parseRecipients, statusMeta, suffixesFor, toLocalInput, toRequestBody, validateCompose, type ComposeForm } from './broadcast-model'
 
 const form = (over: Partial<ComposeForm> = {}): ComposeForm => ({ ...emptyForm(), title: 'Resumption', message: 'Dear {{school_name}} parents', roles: ['PARENT'], ...over })
 
@@ -83,6 +83,19 @@ describe('request body', () => {
     const b = toRequestBody(form({ customVars: [{ key: 'term', value: 'Second Term' }, { key: ' ', value: 'x' }], scheduleOn: true, scheduledFor: '2026-10-31T09:00' }), 'SEND_NOW')
     expect(b.customVariables).toEqual({ term: 'Second Term' })
     expect(b.scheduledFor).toBe(new Date('2026-10-31T09:00').toISOString())
+  })
+})
+
+describe('attachments', () => {
+  it('accepts only document, text and image types the backend can validate', () => {
+    expect(attachmentTypeError(new File(['x'], 'notice.PDF'))).toBeNull()
+    expect(attachmentTypeError(new File(['x'], 'scores.xlsx'))).toBeNull()
+    expect(attachmentTypeError(new File(['x'], 'photo.webp'))).toBeNull()
+    expect(attachmentTypeError(new File(['x'], 'malware.exe'))).toContain('Unsupported file type')
+    expect(attachmentTypeError(new File(['x'], 'page.html'))).toContain('Unsupported file type')
+    expect(attachmentTypeError(new File(['x'], 'script.svg'))).toContain('Unsupported file type')
+    expect(ATTACHMENT_ACCEPT).toContain('.pdf')
+    expect(ATTACHMENT_ACCEPT).not.toContain('.svg')
   })
 })
 

@@ -4,8 +4,10 @@ import com.empuci.school_mgt_system.modules.admin.dto.request.PlatformSubscripti
 import com.empuci.school_mgt_system.modules.admin.dto.response.PlatformSubscriptionResponse;
 import com.empuci.school_mgt_system.modules.admin.entity.Plan;
 import com.empuci.school_mgt_system.modules.admin.entity.Subscription;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.service.PlanEntitlementService;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,6 +21,9 @@ public class PlatformSubscriptionManagerService {
 
     @PersistenceContext(unitName = "admin")
     private EntityManager adminEntityManager;
+
+    @Autowired
+    private PlanEntitlementService planEntitlementService;
 
     @Transactional(readOnly = true, transactionManager = "adminTransactionManager")
     public List<PlatformSubscriptionResponse> getAllSubscriptions() {
@@ -77,6 +82,7 @@ public class PlatformSubscriptionManagerService {
                 .build();
 
         adminEntityManager.persist(sub);
+        planEntitlementService.evict(request.organizationId());
         return mapToResponse(sub);
     }
 
@@ -92,6 +98,7 @@ public class PlatformSubscriptionManagerService {
             sub.setEndDate(OffsetDateTime.now());
         }
         adminEntityManager.merge(sub);
+        planEntitlementService.evict(sub.getOrganizationId());
     }
 
     private PlatformSubscriptionResponse mapToResponse(Subscription sub) {

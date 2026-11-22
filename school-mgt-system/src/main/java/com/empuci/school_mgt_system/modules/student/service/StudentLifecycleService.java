@@ -7,10 +7,22 @@ import com.empuci.school_mgt_system.common.notification.dto.EmailContext;
 import com.empuci.school_mgt_system.common.notification.model.NotificationModel;
 import com.empuci.school_mgt_system.common.portal.PortalUrlBuilder;
 import com.empuci.school_mgt_system.common.service.AuthorizationService;
+import com.empuci.school_mgt_system.common.service.ParentPortalAccessService;
+import com.empuci.school_mgt_system.modules.academic.entity.AcademicSession;
+import com.empuci.school_mgt_system.modules.academic.entity.AttendanceRecord;
+import com.empuci.school_mgt_system.modules.academic.entity.AttendanceStatus;
 import com.empuci.school_mgt_system.modules.academic.entity.Classes;
 import com.empuci.school_mgt_system.modules.academic.entity.SectionCategory;
+import com.empuci.school_mgt_system.modules.academic.entity.Term;
+import com.empuci.school_mgt_system.modules.academic.entity.TermStatus;
 import com.empuci.school_mgt_system.modules.academic.repository.AcademicSessionRepository;
+import com.empuci.school_mgt_system.modules.academic.repository.AttendanceRecordRepository;
 import com.empuci.school_mgt_system.modules.academic.repository.ClassesRepository;
+import com.empuci.school_mgt_system.modules.academic.repository.TermRepository;
+import com.empuci.school_mgt_system.modules.grading.entity.TermResult;
+import com.empuci.school_mgt_system.modules.grading.entity.TermResultStatus;
+import com.empuci.school_mgt_system.modules.grading.repository.GradeScaleRepository;
+import com.empuci.school_mgt_system.modules.grading.repository.TermResultRepository;
 import com.empuci.school_mgt_system.modules.finance.entity.FeeStructure;
 import com.empuci.school_mgt_system.modules.finance.entity.StudentBill;
 import com.empuci.school_mgt_system.modules.finance.repository.FeeStructureRepository;
@@ -26,11 +38,13 @@ import com.empuci.school_mgt_system.modules.organization.repository.BranchReposi
 import com.empuci.school_mgt_system.modules.student.dto.request.*;
 import com.empuci.school_mgt_system.modules.student.dto.response.ChildSummaryResponse;
 import com.empuci.school_mgt_system.modules.student.dto.response.LinkedChildResponse;
+import com.empuci.school_mgt_system.modules.student.dto.response.ParentChildSummaryResponse;
 import com.empuci.school_mgt_system.modules.student.dto.response.ParentStudentLinkResponse;
 import com.empuci.school_mgt_system.modules.student.dto.response.StudentEnrollmentHistoryResponse;
 import com.empuci.school_mgt_system.modules.student.dto.response.StudentProfileResponse;
 import com.empuci.school_mgt_system.modules.student.entity.*;
 import com.empuci.school_mgt_system.modules.student.repository.*;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.service.PlanEntitlementService;
 import com.empuci.school_mgt_system.modules.academic.entity.ClassSection;
 import com.empuci.school_mgt_system.modules.academic.repository.ClassSectionRepository;
 import com.empuci.school_mgt_system.security.BranchContext;
@@ -88,8 +102,14 @@ public class StudentLifecycleService {
     private final ClassesRepository classesRepository;
     private final SecurityContextHelper securityHelper;
     private final AuthorizationService authorizationService;
+    private final ParentPortalAccessService parentPortalAccess;
+    private final AttendanceRecordRepository attendanceRepository;
+    private final TermResultRepository termResultRepository;
+    private final TermRepository termRepository;
+    private final GradeScaleRepository gradeScaleRepository;
     private final CustomFieldService customFieldService;
     private final PortalUrlBuilder portalUrlBuilder;
+    private final PlanEntitlementService planEntitlementService;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -143,7 +163,19 @@ public class StudentLifecycleService {
 
     private StudentProfile loadStudentWithPermission(UUID studentId, String permissionCode) {
         UUID branchId = BranchContext.getBranchId();
-        Optional<StudentProfile> student = branchId == null
+        UUID organizationId = TenantContext.getOrganizationId();
+        UUID userId = securityHelper.getAuthenticatedUserId();
+
+        boolean linkedParent = "STUDENT_VIEW".equals(permissionCode)
+                && userId != null
+                && organizationId != null
+                && (securityHelper.hasAuthority("PARENT_PORTAL_VIEW")
+                || securityHelper.hasAuthority("PARENT_VIEW"))
+                && parentMappingRepository
+                .findByParentStudentAndOrganization(userId, studentId, organizationId)
+                .isPresent();
+
+        Optional<StudentProfile> student = linkedParent || branchId == null
                 ? studentRepository.findById(studentId)
                 : studentRepository.findByIdAndBranchId(studentId, branchId);
 
@@ -151,8 +183,6 @@ public class StudentLifecycleService {
                 new org.springframework.web.server.ResponseStatusException(
                         org.springframework.http.HttpStatus.NOT_FOUND, "Student record not found"));
 
-        UUID organizationId = TenantContext.getOrganizationId();
-        UUID userId = securityHelper.getAuthenticatedUserId();
         if (organizationId == null || userId == null
                 || result.getOrganization() == null
                 || !organizationId.equals(result.getOrganization().getId())) {
@@ -162,9 +192,6 @@ public class StudentLifecycleService {
 
         UUID classSectionId = result.getCurrentClassSection() == null
                 ? null : result.getCurrentClassSection().getId();
-        boolean linkedParent = "STUDENT_VIEW".equals(permissionCode)
-                && securityHelper.hasAuthority("PARENT_VIEW")
-                && parentMappingRepository.existsByParentUserIdAndStudentProfileId(userId, studentId);
         if (!linkedParent) {
         ResourceAccess sectionAccess = authorizationService.getAccessibleResourceIds(
                 userId, organizationId, branchId, permissionCode, ResourceType.CLASS_SECTION);
@@ -199,6 +226,13 @@ public class StudentLifecycleService {
     public StudentProfileResponse admitStudent(StudentCreateRequest request) {
         UUID branchId = BranchContext.getBranchId();
         UUID organizationId = TenantContext.getOrganizationId();
+        planEntitlementService.assertWithinLimit(
+                organizationId,
+                PlanEntitlementService.MAX_STUDENTS,
+                studentRepository.countByOrganizationId(organizationId),
+                1,
+                "students"
+        );
 
         // The school chooses: automatic numbering, or the person enrolling types each number.
         AdmissionConfig admissionConfig = loadAdmissionConfig(organizationId);
@@ -798,6 +832,153 @@ public class StudentLifecycleService {
         return childrenSummaries;
     }
 
+    /**
+     * Cross-branch, relationship-scoped dashboard snapshot. The child list comes only from the
+     * parent's own links; no branch context or client-supplied student ID is consulted.
+     */
+    @Transactional(readOnly = true)
+    public List<ParentChildSummaryResponse> loadChildrenSummaryForParentDashboard(UUID parentUserId) {
+        UUID organizationId = TenantContext.getOrganizationId();
+        if (organizationId == null || parentUserId == null) {
+            return List.of();
+        }
+
+        List<ParentStudentMapping> mappings =
+                parentMappingRepository.findByParentAndOrganization(parentUserId, organizationId);
+        if (mappings.isEmpty()) {
+            return List.of();
+        }
+        List<UUID> childIds = mappings.stream()
+                .map(mapping -> mapping.getStudentProfile().getId())
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        if (childIds.isEmpty()) {
+            return List.of();
+        }
+
+        AcademicSession session = academicSessionRepository.findByOrganizationIdAndIsCurrentTrue(organizationId)
+                .orElseGet(() -> academicSessionRepository.findByOrganizationIdAndIsArchivedFalse(organizationId)
+                        .stream().findFirst().orElse(null));
+        Term term = null;
+        if (session != null && session.getId() != null) {
+            term = termRepository.findByAcademicSessionIdAndStatus(session.getId(), TermStatus.ACTIVE)
+                    .orElseGet(() -> termRepository.findByAcademicSessionIdOrderBySequenceAsc(session.getId())
+                            .stream().findFirst().orElse(null));
+        }
+        LocalDate from = term != null ? term.getStartDate() : session != null ? session.getStartDate() : LocalDate.now().minusMonths(1);
+        LocalDate to = term != null ? term.getEndDate() : session != null ? session.getEndDate() : LocalDate.now();
+        if (from == null) from = LocalDate.now().minusMonths(1);
+        if (to == null) to = LocalDate.now();
+        if (to.isBefore(from)) { LocalDate swap = from; from = to; to = swap; }
+        UUID sessionId = session != null ? session.getId() : null;
+        String sessionName = session != null ? session.getName() : null;
+        String termName = term != null ? term.getName() : null;
+
+        Map<UUID, TermResult> published = new HashMap<>();
+        for (TermResult result : termResultRepository.findPublishedForStudents(
+                childIds, organizationId, TermResultStatus.FINALIZED)) {
+            published.putIfAbsent(result.getStudentProfile().getId(), result);
+        }
+
+        List<ParentChildSummaryResponse> summaries = new ArrayList<>();
+        for (ParentStudentMapping mapping : mappings) {
+            StudentProfile student = studentRepository.findById(mapping.getStudentProfile().getId())
+                    .orElseThrow(() -> new RuntimeException("Linked student profile metadata missing"));
+            parentPortalAccess.requireChildAccess(parentUserId, organizationId, student.getId());
+
+            ClassSection section = student.getCurrentClassSection();
+            User teacher = section == null ? null : section.getClassTeacher();
+            String teacherName = teacher == null ? null
+                    : (teacher.getFirstName() + " " + teacher.getLastName()).trim();
+            String teacherPhone = teacher == null ? null : teacher.getPhone();
+
+            List<AttendanceRecord> logs =
+                    attendanceRepository.findByStudentProfileIdAndDateBetween(student.getId(), from, to);
+            long present = logs.stream().filter(r -> r.getStatus() == AttendanceStatus.PRESENT).count();
+            long absent = logs.stream().filter(r -> r.getStatus() == AttendanceStatus.ABSENT).count();
+            long late = logs.stream().filter(r -> r.getStatus() == AttendanceStatus.LATE).count();
+            long excused = logs.stream().filter(r -> r.getStatus() == AttendanceStatus.EXCUSED).count();
+            long total = present + absent + late + excused;
+            BigDecimal attendanceRate = total == 0 ? null
+                    : BigDecimal.valueOf(present + late)
+                            .multiply(BigDecimal.valueOf(100))
+                            .divide(BigDecimal.valueOf(total), 2, java.math.RoundingMode.HALF_UP);
+
+            // Current fees means bills raised for the current session. When no session is
+            // configured, fall back to all bills rather than hiding known balances.
+            List<StudentBill> bills = billRepository.findByStudentProfileId(student.getId()).stream()
+                    .filter(bill -> sessionId == null
+                            || bill.getFeeStructure() == null
+                            || bill.getFeeStructure().getAcademicSession() == null
+                            || sessionId.equals(bill.getFeeStructure().getAcademicSession().getId()))
+                    .toList();
+            BigDecimal billed = BigDecimal.ZERO, paidAmount = BigDecimal.ZERO, balance = BigDecimal.ZERO;
+            for (StudentBill bill : bills) {
+                billed = billed.add(nz(bill.getTotalAmount()));
+                paidAmount = paidAmount.add(nz(bill.getAmountPaid()));
+                balance = balance.add(nz(bill.getBalanceDue()));
+            }
+            String feeStatus = bills.isEmpty() ? "NONE"
+                    : balance.compareTo(BigDecimal.ZERO) <= 0 ? "PAID"
+                    : paidAmount.compareTo(BigDecimal.ZERO) > 0 ? "PARTIALLY_PAID"
+                    : "UNPAID";
+
+            TermResult result = published.get(student.getId());
+            String reportStatus = result == null || result.getStatus() == null ? null : result.getStatus().name();
+            String reportTermName = result == null || result.getTerm() == null ? null : result.getTerm().getName();
+            String reportSessionName = result == null || result.getTerm() == null
+                    || result.getTerm().getAcademicSession() == null
+                    ? null : result.getTerm().getAcademicSession().getName();
+            String gradeLabel = result == null || result.getAverageScore() == null ? null
+                    : gradeScaleRepository.findMatchingGrade(organizationId, result.getAverageScore())
+                            .map(grade -> grade.getGradeLabel()).orElse(null);
+
+            summaries.add(new ParentChildSummaryResponse(
+                    student.getId(),
+                    student.getFirstName(),
+                    student.getLastName(),
+                    student.getAdmissionNumber(),
+                    student.getBranch() == null ? null : student.getBranch().getId(),
+                    student.getBranch() == null ? null : student.getBranch().getName(),
+                    section == null ? null : section.getName(),
+                    mapping.getRelationship() == null ? null : mapping.getRelationship().name(),
+                    mapping.getIsPrimaryContact(),
+                    teacherName,
+                    teacherPhone,
+                    reportStatus,
+                    reportTermName,
+                    reportSessionName,
+                    result == null ? null : result.getPosition(),
+                    result == null ? null : result.getTotalScore(),
+                    result == null ? null : result.getAverageScore(),
+                    gradeLabel,
+                    null,
+                    null,
+                    result == null ? null : result.getTeacherRemark(),
+                    result == null ? null : result.getGeneratedAt(),
+                    from,
+                    to,
+                    present,
+                    absent,
+                    late,
+                    excused,
+                    attendanceRate,
+                    feeStatus,
+                    termName,
+                    bills.size(),
+                    billed,
+                    paidAmount,
+                    balance
+            ));
+        }
+        return summaries;
+    }
+
+    private static BigDecimal nz(BigDecimal value) {
+        return value == null ? BigDecimal.ZERO : value;
+    }
+
     @Transactional(readOnly = true)
     public List<LinkedChildResponse> listLinkedChildren(UUID parentId) {
         UUID organizationId = TenantContext.getOrganizationId();
@@ -1126,6 +1307,11 @@ public class StudentLifecycleService {
         UUID branchId = BranchContext.getBranchId();
         requireResourceAccess("STUDENT_CREATE", ResourceType.CLASS_SECTION, classSectionId);
         UUID organizationId = TenantContext.getOrganizationId();
+        planEntitlementService.assertFeatureAllowed(
+                organizationId,
+                PlanEntitlementService.STUDENT_BULK_IMPORT,
+                "bulk student import"
+        );
 
         // 1. Structural Validation Barriers
         ClassSection section = classSectionRepository.findByIdAndBranchId(classSectionId, branchId)
@@ -1306,6 +1492,13 @@ public class StudentLifecycleService {
                         }
                     } else {
                         // 🆕 EXECUTE BRAND NEW STUDENT ADMISSION BLOCK
+                        planEntitlementService.assertWithinLimit(
+                                organizationId,
+                                PlanEntitlementService.MAX_STUDENTS,
+                                studentRepository.countByOrganizationId(organizationId),
+                                1,
+                                "students"
+                        );
                         if (admissionNumber.isEmpty()) {
                             admissionNumber = generateUniqueAdmissionNumber(organizationId, branchId);
                         }

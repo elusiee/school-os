@@ -45,12 +45,13 @@ export function RegisterPage() {
 
   if (done) {
     return (
-      <AuthLayout title="Your school is ready" subtitle="Sign in with the administrator account you just created.">
+      <AuthLayout title="Check the administrator email" subtitle="Confirm the address before signing in.">
         <div className="rounded-xl border border-ok/30 bg-ok-soft p-4 text-sm text-ok">
           <p className="flex items-center gap-2 font-medium"><CheckCircle2 className="h-4 w-4" aria-hidden />{done.organizationName} was created</p>
+          <p className="mt-2 text-ink-2">We sent a confirmation link to the administrator email{done.ownerEmail ? ` (${done.ownerEmail})` : ''}. Confirm it before signing in.</p>
           <p className="mt-2 text-ink-2">Your school address is <span className="font-mono font-medium text-ink">/{done.schoolSlug}</span>. Share it with your staff. They can also find the school from the home page.</p>
         </div>
-        <Button asChild className="mt-6 w-full"><Link to={`/${done.schoolSlug}/login` as never}>Continue to sign in</Link></Button>
+        <Button asChild variant="secondary" className="mt-6 w-full"><Link to={`/${done.schoolSlug}/login` as never}>Continue to sign in</Link></Button>
       </AuthLayout>
     )
   }

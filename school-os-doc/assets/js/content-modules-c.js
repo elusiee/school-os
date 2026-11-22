@@ -58,12 +58,10 @@
   <li>Class sections if fees are class-specific.</li>
 </ul>
 
-<div class="shot-slot">
-  <div class="shot-slot-inner">
-    <span class="shot-slot-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M3 10h18M7 15h4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
-    <div><p class="shot-title">Screenshot pending: Finance overview</p><p>Capture the shared page header for each finance screen so the four labels and paths are visibly distinct. Add a diagram of fee to bill to payment to report.</p></div>
-  </div>
-</div>
+<figure>
+  <img class="diagram" src="assets/screenshots/finance-overview.png" alt="Finance workspace showing the shared header and the Fees, Bills, Payments and Financial reports navigation entries">
+  <figcaption><strong>Finance workspace.</strong> Finance workspace with the shared header and the four finance screens visible in the sidebar.</figcaption>
+</figure>
 
 <h2 id="related">Related</h2>
 <ul>
@@ -108,12 +106,10 @@
   <li><strong>Empty state</strong> means the session has no fees yet; it is not a permission failure.</li>
 </ul>
 
-<div class="shot-slot">
-  <div class="shot-slot-inner">
-    <span class="shot-slot-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h16v12H4z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 7V5h8v2M8 12h8M8 15h5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
-    <div><p class="shot-title">Screenshot pending: Fees catalogue for a session</p><p>Capture five fees: two compulsory whole-school, one compulsory class-specific, two optional. Show the Add fee button.</p></div>
-  </div>
-</div>
+<figure>
+  <img class="diagram" src="assets/screenshots/finance-fees.png" alt="Fees catalogue showing six active fee charges for demo class sections">
+  <figcaption><strong>Fees catalogue.</strong> Fees catalogue showing six active fee charges for demo class sections.</figcaption>
+</figure>
 
 <h2 id="operations">Operations</h2>
 <h3 id="add">Add a fee</h3>
@@ -197,12 +193,10 @@
   <li><strong>Empty state</strong> means no bills exist for the current filters; generate them or widen the filter.</li>
 </ul>
 
-<div class="shot-slot">
-  <div class="shot-slot-inner">
-    <span class="shot-slot-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M9 8h6M9 12h6M9 16h3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
-    <div><p class="shot-title">Screenshot pending: Bills for a term with mixed balances</p><p>Capture one paid bill, one partly paid and one unpaid, plus the Generate bills control and the term selector.</p></div>
-  </div>
-</div>
+<figure>
+  <img class="diagram" src="assets/screenshots/finance-bills.png" alt="Bills for one student showing billed, paid and balance totals with two unpaid fee lines">
+  <figcaption><strong>Bills.</strong> Bills for one demo student showing billed, paid and balance totals with two unpaid fee lines.</figcaption>
+</figure>
 
 <h2 id="generate">Generate bills</h2>
 <ol class="steps">
@@ -296,12 +290,10 @@
   <li><strong>Online payments</strong> start from the family-facing bill view and return to the same records once settled.</li>
 </ul>
 
-<div class="shot-slot">
-  <div class="shot-slot-inner">
-    <span class="shot-slot-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M3 10h18M7 15h3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
-    <div><p class="shot-title">Screenshot pending: Payments list with a receipt action</p><p>Capture a verified payment and a reversed payment, with the row menu showing Print receipt and Reverse. Use fictional references.</p></div>
-  </div>
-</div>
+<figure>
+  <img class="diagram" src="assets/screenshots/finance-payments.png" alt="Payments list showing paid, verified and waiting payments and the row action menu">
+  <figcaption><strong>Payments.</strong> Payments list with paid, verified and waiting payments and the row action menu.</figcaption>
+</figure>
 
 <h2 id="record">Record a payment</h2>
 <ol class="steps">
@@ -395,12 +387,10 @@
   <li><strong>Empty state</strong> means there is nothing recorded for the branch yet, not that money is missing.</li>
 </ul>
 
-<div class="shot-slot">
-  <div class="shot-slot-inner">
-    <span class="shot-slot-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 19V5M4 19h16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><rect x="7" y="11" width="3" height="5" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="12" y="8" width="3" height="8" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="17" y="5" width="3" height="11" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span>
-    <div><p class="shot-title">Screenshot pending: Financial reports summary</p><p>Capture the top summary cards and one breakdown table. Use the demo branch and note the period the figures cover.</p></div>
-  </div>
-</div>
+<figure>
+  <img class="diagram" src="assets/screenshots/finance-reports.png" alt="Financial reports summary cards for the demo branch, covering all time">
+  <figcaption><strong>Financial reports.</strong> Financial reports summary cards for the demo branch, covering all time.</figcaption>
+</figure>
 
 <h2 id="use">Using the reports</h2>
 <ol class="steps">
@@ -472,12 +462,10 @@
   <li><strong>Attachments and personal data</strong> should be limited to what the audience needs.</li>
 </ul>
 
-<div class="shot-slot">
-  <div class="shot-slot-inner">
-    <span class="shot-slot-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M8 9h8M8 12h5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
-    <div><p class="shot-title">Screenshot pending: Communication navigation</p><p>Capture the sidebar group expanded so the five labels are visible together. This is an orientation shot, not a data shot.</p></div>
-  </div>
-</div>
+<figure>
+  <img class="diagram" src="assets/screenshots/communication-navigation.png" alt="Application sidebar with the Communication group expanded showing News, Announcements, Messages, Forms and Notifications">
+  <figcaption><strong>Communication navigation.</strong> Communication navigation with all five entries visible together.</figcaption>
+</figure>
 
 <h2 id="access">Access requirements</h2>
 <p>Each screen has separate permissions: <code>ANNOUNCEMENT_VIEW</code> for News, <code>NOTIFICATION_VIEW</code> plus an announcement permission for Announcements, <code>MESSAGE_VIEW</code> for Messages, <code>FORM_VIEW</code> or <code>FORM_SUBMIT</code> for Forms, and <code>NOTIFICATION_VIEW</code> for Notifications. Sending and publishing are separate permissions.</p>
@@ -595,12 +583,10 @@
   <li><strong>Retry</strong> is available for failed deliveries within the retry limit.</li>
 </ul>
 
-<div class="shot-slot">
-  <div class="shot-slot-inner">
-    <span class="shot-slot-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 10v4l10 5V5zM14 8l6-3v14l-6-3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></span>
-    <div><p class="shot-title">Screenshot pending: Announcement composer with audience and channels</p><p>Capture the audience selector, channel choices and a completed draft. Do not show real parent contact details.</p></div>
-  </div>
-</div>
+<figure>
+  <img class="diagram" src="assets/screenshots/announcements-compose.png" alt="Announcement composer showing the audience selector and channel choices">
+  <figcaption><strong>Announcement composer.</strong> Announcement composer with audience and channel choices.</figcaption>
+</figure>
 
 <h2 id="statuses">Statuses</h2>
 <div class="table-wrap">
@@ -695,12 +681,10 @@
   <li><strong>Empty state</strong> appears when there are no conversations yet.</li>
 </ul>
 
-<div class="shot-slot">
-  <div class="shot-slot-inner">
-    <span class="shot-slot-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v12H9l-5 4z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M8 9h8M8 12h5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
-    <div><p class="shot-title">Screenshot pending: Message thread</p><p>Capture a two-message thread with the composer, using fictional staff accounts.</p></div>
-  </div>
-</div>
+<figure>
+  <img class="diagram" src="assets/screenshots/messages-thread.png" alt="Internal messages list showing three real messages with recipients and timestamps">
+  <figcaption><strong>Messages list.</strong> Internal messages list showing three messages with recipients and timestamps.</figcaption>
+</figure>
 
 <h2 id="operations">Operations</h2>
 <ol class="steps">
@@ -777,12 +761,10 @@
   <li><strong>Submissions</strong> lists responses for review and export.</li>
 </ul>
 
-<div class="shot-slot">
-  <div class="shot-slot-inner">
-    <span class="shot-slot-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 8h8M8 12h8M8 16h4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
-    <div><p class="shot-title">Screenshot pending: Form builder with preview</p><p>Capture a draft form with four field types and the live preview beside it, plus the Publish button disabled or enabled state.</p></div>
-  </div>
-</div>
+<figure>
+  <img class="diagram" src="assets/screenshots/forms-builder.png" alt="Archived form detail showing its fields and live preview">
+  <figcaption><strong>Form detail and preview.</strong> Archived form detail with its fields and live preview.</figcaption>
+</figure>
 
 <h2 id="build">Build and publish a form</h2>
 <ol class="steps">

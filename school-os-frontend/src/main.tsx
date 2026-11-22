@@ -9,7 +9,8 @@ import './styles.css'
 
 applyTheme(useTheme.getState().choice)
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => applyTheme(useTheme.getState().choice))
-document.title = import.meta.env.VITE_APP_NAME ?? 'Aula'
+const appName = import.meta.env.VITE_APP_NAME ?? 'School OS'
+document.title = appName === 'School OS' ? 'School OS — One Platform, Every School' : appName
 
 // Public pages (sign-in, register) use the bootstrap client. The signed-in app swaps in a
 // branch-scoped client below WorkspaceProvider.

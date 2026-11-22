@@ -8,6 +8,7 @@ import {
   Receipt,
   Wallet,
   Headset,
+  Bell,
   Megaphone,
   Cpu,
   History,
@@ -94,6 +95,13 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         purpose: 'Tier limits, pricing, and feature package configuration.',
       },
       {
+        label: 'Subscription Checkout',
+        path: '/billing/checkout',
+        icon: CreditCard,
+        rule: any('SUBSCRIPTION_MANAGE'),
+        purpose: 'Start a provider-neutral subscription payment for a school.',
+      },
+      {
         label: 'Subscriptions',
         path: '/subscriptions',
         icon: Repeat,
@@ -125,6 +133,12 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         icon: Headset,
         rule: any('PLATFORM_SUPPORT_VIEW'),
         purpose: 'Multi-tenant help desk, ticket reassignment, and conversation threads.',
+      },
+      {
+        label: 'Notifications',
+        path: '/notifications',
+        icon: Bell,
+        purpose: 'In-app copy of every platform broadcast and its read state.',
       },
       {
         label: 'Broadcasts',

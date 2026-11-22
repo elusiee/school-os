@@ -1,10 +1,12 @@
 package com.empuci.school_mgt_system.modules.identity.controller;
 
 import com.empuci.school_mgt_system.common.exception.RecaptchaVerificationException;
+import com.empuci.school_mgt_system.common.portal.PortalUrlBuilder;
 import com.empuci.school_mgt_system.common.service.AuthorizationService;
 import com.empuci.school_mgt_system.common.twofactor.TwoFactorWebUtils;
 import com.empuci.school_mgt_system.common.twofactor.dto.TwoFactorLoginRequest;
 import com.empuci.school_mgt_system.modules.admin.service.PlatformSettingManagerService;
+import com.empuci.school_mgt_system.modules.admin.service.PlatformThemeService;
 import com.empuci.school_mgt_system.modules.identity.dto.request.ForgotPasswordRequest;
 import com.empuci.school_mgt_system.modules.identity.dto.request.LoginRequest;
 import com.empuci.school_mgt_system.modules.identity.dto.request.OrganizationRegistrationRequest;
@@ -22,7 +24,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
+import java.net.URI;
 import java.util.Map;
 import java.util.UUID;
 
@@ -35,6 +39,8 @@ public class AuthController {
     private final SecurityContextHelper securityContext;
     private final RecaptchaService recaptchaService;
     private final PlatformSettingManagerService settingService;
+    private final PlatformThemeService platformThemeService;
+    private final PortalUrlBuilder portalUrlBuilder;
 
     @PostMapping("/api/${api.version:v1}/auth/register")
     public ResponseEntity<OrganizationRegistrationResponse> registerOrganization(
@@ -57,8 +63,30 @@ public class AuthController {
         var cfg = settingService.loadRecaptchaConfig();
         return new PublicConfigResponse(
                 cfg.enabled(),
-                cfg.enabled() ? cfg.siteKey() : null
+                cfg.enabled() ? cfg.siteKey() : null,
+                platformThemeService.getTheme()
         );
+    }
+
+    /**
+     * Public email-confirmation callback used by the registration email.
+     * Always redirects back to the tenant login page with a status hint.
+     */
+    @GetMapping("/{schoolSlug}/api/${api.version:v1}/auth/verify-email")
+    public ResponseEntity<Void> verifyEmail(
+            @PathVariable("schoolSlug") String schoolSlug,
+            @RequestParam("token") String token
+    ) {
+        try {
+            authService.verifyEmail(schoolSlug, token);
+            return ResponseEntity.status(HttpStatus.FOUND)
+                    .location(URI.create(portalUrlBuilder.getLoginUrl(schoolSlug) + "?verified=1"))
+                    .build();
+        } catch (ResponseStatusException ex) {
+            return ResponseEntity.status(HttpStatus.FOUND)
+                    .location(URI.create(portalUrlBuilder.getLoginUrl(schoolSlug) + "?verify=expired"))
+                    .build();
+        }
     }
 
     @PostMapping("/{schoolSlug}/api/${api.version:v1}/auth/login")

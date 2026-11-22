@@ -3,29 +3,40 @@ import { Link, Outlet, useNavigate, useRouterState } from '@tanstack/react-route
 import * as Dialog from '@radix-ui/react-dialog'
 import { useQuery } from '@tanstack/react-query'
 import { Bell, Building2, Check, ChevronDown, ChevronRight, LogOut, Menu as MenuIcon, Monitor, Moon, PanelLeftClose, PanelLeftOpen, ShieldCheck, Sun, X, AlertTriangle, Download } from 'lucide-react'
-import { NAV, ALL_ITEMS, type NavItem } from '@/app/navigation'
+import { NAV, ALL_ITEMS, navItemApplies, type NavItem } from '@/app/navigation'
 import { useBranches } from '@/app/workspace'
 import { usePermissions } from '@/lib/permissions/use-permissions'
+import { useIsParentPortal } from '@/lib/permissions/use-parent-portal'
 import { useAuth } from '@/stores/auth'
 import { tokens } from '@/lib/auth/tokens'
 import { useTheme, type ThemeChoice } from '@/stores/theme'
-import { config } from '@/lib/config'
 import { cn, initials } from '@/lib/utils'
 import { useBrand } from '@/features/settings/brand-context'
-import { SchoolLogo } from '@/features/branding/school-logo'
-import { useBranding } from '@/lib/api/generated/endpoints/branding-controller/branding-controller'
 import { GuideBanner, GuideHost, GuideMenuItem } from '@/features/onboarding/guide-host'
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuTrigger } from '@/components/ui/dropdown'
 import { Button } from '@/components/ui/button'
 import { listTenantExports, cancelTenantDeletion, downloadTenantExport, tenantLifecycleExportsKey } from '@/lib/api/tenant-lifecycle'
 import { useToasts } from '@/stores/toast'
 import { normalizeError } from '@/lib/api/errors'
+import { useUnreadNotificationCount } from '@/lib/api/notifications'
 
 const to = (slug: string, path: string) => `/${slug}${path}` as never
 
+/** Only a real URL/path is a usable logo source; stray text in the config is not. */
+const LOGO_SOURCE = /^(https?:\/\/|\/|\.\/|\.\.\/|data:image\/)|\.(png|jpe?g|gif|svg|webp|avif)(\?.*)?$/i
+const schoolLogo = (logo: string | null | undefined) => {
+  if (!logo) return null
+  const value = logo.trim()
+  return LOGO_SOURCE.test(value) ? value : null
+}
+
 function useVisibleNav() {
   const { allows } = usePermissions()
-  return NAV.map((g) => ({ ...g, items: g.items.filter((i) => allows(i.rule)) })).filter((g) => g.items.length > 0)
+  const isParentPortal = useIsParentPortal()
+  return NAV.map((g) => ({
+    ...g,
+    items: g.items.filter((i) => navItemApplies(i, isParentPortal) && (i.audience === 'parent' || allows(i.rule))),
+  })).filter((g) => g.items.length > 0)
 }
 
 function NavList({ onNavigate, collapsed = false }: { onNavigate?: () => void; collapsed?: boolean }) {
@@ -75,31 +86,52 @@ function Brand({ orgName, collapsed = false }: { orgName: string; collapsed?: bo
   const { brand } = useBrand()
   const showSchool = brand.portal.showSchoolBranding
   const slug = useAuth((s) => s.tenantSlug)
-  const { has } = usePermissions()
-  const info = useBranding({ query: { retry: false, enabled: showSchool && has('BRANDING_MANAGE') } })
-  const logoVersion = info.data?.logo?.sha256 ?? info.data?.logo?.id
-  const mark = <svg viewBox="0 0 100 100" className="h-5 w-5"><path d="M50 22 78 74H64L50 46 36 74H22z" fill="currentColor" /></svg>
-  const title = showSchool ? brand.school.shortName || brand.school.name || orgName : config.appName
   const subtitle = showSchool ? brand.school.name || orgName : orgName
+  const logo = showSchool ? schoolLogo(brand.assets.logo) : null
+  const href = slug ? `/${slug}` : '/'
   return (
-    <div className={cn('flex items-center gap-2.5 px-3', collapsed && 'justify-center px-0')}>
-      <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-brand text-brand-ink" aria-hidden>
-        {showSchool && brand.assets.logo ? <img src={brand.assets.logo} alt="" className="h-full w-full object-contain" />
-          : showSchool ? <SchoolLogo slug={slug} version={logoVersion} className="h-full w-full object-contain" fallback={mark} />
-          : mark}
-      </div>
-      {!collapsed && (
-        <div className="min-w-0 leading-tight">
-          <p className="truncate text-sm font-semibold text-[color:var(--sidebar-ink)]">{title}</p>
-          <p className="truncate text-xs text-[color:var(--sidebar-ink-2)]">{subtitle}</p>
-        </div>
-      )}
+    <div className={cn('px-3', collapsed && 'flex justify-center px-0')}>
+      <Link
+        to={href as never}
+        aria-label={subtitle ? `School OS — ${subtitle}` : 'School OS'}
+        title={collapsed ? subtitle : undefined}
+        className={cn('inline-flex shrink-0 items-center', collapsed && 'justify-center')}
+      >
+        {logo ? (
+          <img
+            src={logo}
+            alt={subtitle ? `${subtitle} logo` : 'School logo'}
+            className={collapsed ? 'h-9 w-9 rounded object-contain' : 'h-14 max-w-[180px] object-contain'}
+          />
+        ) : collapsed ? (
+          <>
+            <img src="/brand/school-os-mark.svg" alt="School OS" width={120} height={120} className="h-9 w-9 dark:hidden" />
+            <img src="/brand/school-os-mark-reversed.svg" alt="School OS" width={120} height={120} className="hidden h-9 w-9 dark:block" />
+          </>
+        ) : (
+          <>
+            <img src="/brand/school-os-logo-primary.svg" alt="School OS" width={400} height={280} className="h-14 w-auto dark:hidden" />
+            <img src="/brand/school-os-logo-on-dark.svg" alt="School OS" width={400} height={280} className="hidden h-14 w-auto dark:block" />
+          </>
+        )}
+      </Link>
+      {!collapsed && <p className="mt-1.5 truncate text-xs text-[color:var(--sidebar-ink-2)]">{subtitle}</p>}
     </div>
   )
 }
 
-function BranchSwitcher() {
+function BranchSwitcher({ isParentPortal }: { isParentPortal: boolean }) {
   const { branches, active, switchBranch, orgWide } = useBranches()
+  if (isParentPortal) {
+    return (
+      <div className="flex h-9 items-center rounded-lg border border-line bg-surface px-3" title="Your children can attend any campus of this school">
+        <span className="flex items-center gap-2">
+          <Building2 className="h-4 w-4 text-ink-3" aria-hidden />
+          <span className="text-sm font-medium">All campuses</span>
+        </span>
+      </div>
+    )
+  }
   if (!active) return null
   const label = (
     <span className="flex items-center gap-2">
@@ -168,8 +200,9 @@ function UserMenu() {
 function Breadcrumbs({ orgName }: { orgName: string }) {
   const slug = useAuth((s) => s.tenantSlug)!
   const pathname = useRouterState({ select: (s) => s.location.pathname })
+  const isParentPortal = useIsParentPortal()
   const rest = pathname.replace(`/${slug}`, '').replace(/\/$/, '')
-  const item = ALL_ITEMS.find((i) => i.path === rest)
+  const item = ALL_ITEMS.find((i) => i.path === rest && navItemApplies(i, isParentPortal))
   const crumbs = item && item.path !== '' ? [orgName, item.group, item.label] : [orgName, 'Dashboard']
   return (
     <nav aria-label="Breadcrumb" className="hidden min-w-0 md:block">
@@ -274,6 +307,9 @@ export function AppShell({ children }: { children?: ReactNode }) {
   const [collapsed, setCollapsed] = useState(() => { try { return localStorage.getItem(COLLAPSE_KEY) === '1' } catch { return false } })
   const orgName = organization?.name ?? slug.split('-').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')
   const { has } = usePermissions()
+  const isParentPortal = useIsParentPortal()
+  const canViewNotifications = has('NOTIFICATION_VIEW')
+  const unreadCount = useUnreadNotificationCount(canViewNotifications).data?.count ?? 0
   const right = brand.layout.sidebar.position === 'right'
   const canCollapse = brand.layout.sidebar.collapsible
   const isCollapsed = canCollapse && collapsed
@@ -334,12 +370,28 @@ export function AppShell({ children }: { children?: ReactNode }) {
           <ImpersonationBanner />
         <header className="flex h-14 shrink-0 items-center gap-3 border-b border-line bg-surface px-4">
           <button className="rounded-lg p-2 text-ink-2 hover:bg-surface-2 lg:hidden" aria-label="Open menu" onClick={() => setOpen(true)}><MenuIcon className="h-5 w-5" /></button>
+          <Link to={to(slug, '')} aria-label="School OS home" className="shrink-0 lg:hidden">
+            <img src="/brand/school-os-mark.svg" alt="School OS" width={120} height={120} className="h-7 w-7 dark:hidden" />
+            <img src="/brand/school-os-mark-reversed.svg" alt="School OS" width={120} height={120} className="hidden h-7 w-7 dark:block" />
+          </Link>
           <Breadcrumbs orgName={orgName} />
           <div className="ml-auto flex items-center gap-2">
-            <BranchSwitcher />
-            {has('NOTIFICATION_VIEW') && (
-              <Link to={to(slug, '/notifications')} aria-label="Notifications" className="flex h-9 w-9 items-center justify-center rounded-lg text-ink-2 hover:bg-surface-2">
+            <BranchSwitcher isParentPortal={isParentPortal} />
+            {canViewNotifications && (
+              <Link
+                to={to(slug, '/notifications')}
+                aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
+                className="relative flex h-9 w-9 items-center justify-center rounded-lg text-ink-2 hover:bg-surface-2"
+              >
                 <Bell className="h-[18px] w-[18px]" aria-hidden />
+                {unreadCount > 0 && (
+                  <span
+                    aria-hidden
+                    className="absolute -right-0.5 -top-0.5 flex min-w-[16px] items-center justify-center rounded-full bg-brand px-1 text-[10px] font-bold leading-[16px] text-brand-ink shadow-sm"
+                  >
+                    {unreadCount > 99 ? '99+' : unreadCount}
+                  </span>
+                )}
               </Link>
             )}
             <UserMenu />

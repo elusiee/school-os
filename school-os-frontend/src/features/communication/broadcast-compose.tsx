@@ -18,7 +18,8 @@ import { cn } from '@/lib/utils'
 import { AUDIENCES, audienceLabel } from './audience'
 import { PersonPicker } from './person-picker'
 import {
-  CHANNELS, CUSTOM_TEMPLATE, MAX_ATTACHMENTS, MAX_ATTACHMENT_BYTES, channelLabel, describeAudience, emptyForm, formatBytes, parseRecipients,
+  ATTACHMENT_ACCEPT, CHANNELS, CUSTOM_TEMPLATE, MAX_ATTACHMENTS, MAX_ATTACHMENT_BYTES, attachmentTypeError,
+  channelLabel, describeAudience, emptyForm, formatBytes, parseRecipients,
   recipientsOf, toLocalInput, toRequestBody, usesEmail, validateCompose, type Channel, type ComposeForm,
 } from './broadcast-model'
 
@@ -104,8 +105,11 @@ export function BroadcastCompose({ draftId, onDone, onCancel }: { draftId?: stri
 
   const errors = validateCompose(form)
   const totalFiles = existing.length + added.length
-  const attachmentProblem = added.find((f) => f.size > MAX_ATTACHMENT_BYTES)
-    ? 'Each file must be 10 MB or smaller.' : totalFiles > MAX_ATTACHMENTS ? `At most ${MAX_ATTACHMENTS} attachments.` : null
+  const attachmentTypeErrorFound = added.map(attachmentTypeError).find((e) => e !== null)
+  const attachmentProblem = attachmentTypeErrorFound
+    ?? (added.find((f) => f.size > MAX_ATTACHMENT_BYTES)
+      ? 'Each file must be 10 MB or smaller.'
+      : totalFiles > MAX_ATTACHMENTS ? `At most ${MAX_ATTACHMENTS} attachments.` : null)
   const canSubmit = errors.length === 0 && !attachmentProblem
 
   const pickFiles = (list: FileList | null) => { if (list) setAdded((a) => [...a, ...Array.from(list)]) }
@@ -236,8 +240,8 @@ export function BroadcastCompose({ draftId, onDone, onCancel }: { draftId?: stri
           <Card className="space-y-3 p-5">
             <div className="flex items-center justify-between"><h2 className="font-medium text-ink">4. Attachments</h2>
               <Button variant="secondary" disabled={totalFiles >= MAX_ATTACHMENTS} onClick={() => fileInput.current?.click()}><Paperclip className="h-4 w-4" aria-hidden />Add files</Button></div>
-            <input ref={fileInput} type="file" multiple hidden aria-label="Choose attachments" onChange={(e) => { pickFiles(e.target.files); e.target.value = '' }} />
-            <p className="text-xs text-ink-3">Up to {MAX_ATTACHMENTS} files, 10 MB each. {isEmail ? '' : 'Attachments only go out with email.'}</p>
+            <input ref={fileInput} type="file" multiple hidden accept={ATTACHMENT_ACCEPT} aria-label="Choose attachments" onChange={(e) => { pickFiles(e.target.files); e.target.value = '' }} />
+            <p className="text-xs text-ink-3">Up to {MAX_ATTACHMENTS} files, 10 MB each. PDF, Office documents, CSV, TXT and common images only. {isEmail ? '' : 'Attachments only go out with email.'}</p>
             {totalFiles === 0 && <p className="text-sm text-ink-3">No attachments.</p>}
             <ul className="divide-y divide-line">
               {existing.map((a) => (
@@ -246,7 +250,7 @@ export function BroadcastCompose({ draftId, onDone, onCancel }: { draftId?: stri
                   <Button variant="ghost" aria-label={`Remove ${a.fileName}`} onClick={() => setRemoving(a)}><Trash2 className="h-4 w-4" aria-hidden /></Button></li>
               ))}
               {added.map((f, i) => (
-                <li key={`${f.name}-${i}`} className="flex items-center gap-3 py-2 text-sm"><Paperclip className="h-4 w-4 text-brand" aria-hidden /><span className="min-w-0 flex-1 truncate text-ink">{f.name} <span className="text-xs text-ink-3">(new)</span></span><span className={cn('text-xs', f.size > MAX_ATTACHMENT_BYTES ? 'text-danger' : 'text-ink-3')}>{formatBytes(f.size)}</span>
+                <li key={`${f.name}-${i}`} className="flex items-center gap-3 py-2 text-sm"><Paperclip className="h-4 w-4 text-brand" aria-hidden /><span className={cn('min-w-0 flex-1 truncate', attachmentTypeError(f) ? 'text-danger' : 'text-ink')}>{f.name} <span className="text-xs text-ink-3">(new)</span></span><span className={cn('text-xs', f.size > MAX_ATTACHMENT_BYTES ? 'text-danger' : 'text-ink-3')}>{formatBytes(f.size)}</span>
                   <Button variant="ghost" aria-label={`Remove ${f.name}`} onClick={() => setAdded(added.filter((_, k) => k !== i))}><X className="h-4 w-4" aria-hidden /></Button></li>
               ))}
             </ul>

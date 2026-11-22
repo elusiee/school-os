@@ -21,6 +21,7 @@ describe('parseBrand', () => {
     expect(b.theme.primaryColor).toBe('#1e3a8a')
     expect(b.localization.timeFormat).toBe('12-hour')
     expect(b.admissionConfig.currentSequenceCounter).toBe(7)
+    expect(b.typography.fontFamily).toBe('Inter')
   })
   it.each([[null], [undefined], ['not json'], [42], [[]]])('falls back to defaults for %s', (raw) => expect(parseBrand(raw)).toEqual(DEFAULT_BRAND))
   it('accepts a JSON string', () => expect(parseBrand(JSON.stringify(SAMPLE)).school.name).toBe('Greenwich Academy'))
@@ -28,7 +29,7 @@ describe('parseBrand', () => {
     const b = parseBrand({ theme: { primaryColor: 'red' }, layout: { sidebar: { position: 'top' } }, typography: { fontFamily: 'Comic Sans' }, admissionConfig: { paddingLength: 99, sequenceReset: 'WEEKLY' }, localization: { dateFormat: 'D/M' } })
     expect(b.theme.primaryColor).toBe(DEFAULT_BRAND.theme.primaryColor)
     expect(b.layout.sidebar.position).toBe('left')
-    expect(b.typography.fontFamily).toBe('Inter')
+    expect(b.typography.fontFamily).toBe(DEFAULT_BRAND.typography.fontFamily)
     expect(b.admissionConfig.paddingLength).toBe(10)
     expect(b.admissionConfig.sequenceReset).toBe('YEARLY')
     expect(b.localization.dateFormat).toBe('DD/MM/YYYY')
@@ -36,6 +37,7 @@ describe('parseBrand', () => {
   it('defaults match the agreed UI choices', () => {
     expect(DEFAULT_BRAND.localization.dateFormat).toBe('DD/MM/YYYY')
     expect(DEFAULT_BRAND.localization.timeFormat).toBe('24-hour')
+    expect(DEFAULT_BRAND.typography.fontFamily).toBe('Bricolage Grotesque')
   })
 })
 
@@ -60,7 +62,7 @@ describe('buildBrandPayload', () => {
 })
 
 describe('colour safety', () => {
-  it('picks readable text', () => { expect(readableOn('#1e3a8a')).toBe('#ffffff'); expect(readableOn('#fde68a')).toBe('#0b1220') })
+  it('picks readable text', () => { expect(readableOn('#1e3a8a')).toBe('#ffffff'); expect(readableOn('#fde68a')).toBe('#0B1F1C') })
   it('computes contrast', () => expect(contrastRatio('#000000', '#ffffff')).toBeCloseTo(21, 0))
   it('blocks a main color that blends into the background', () => {
     expect(themeProblems({ ...DEFAULT_BRAND.theme, primaryColor: '#f1f5f9', backgroundColor: '#f1f5f9' }).length).toBeGreaterThan(0)
@@ -83,13 +85,32 @@ describe('applyBrandTheme', () => {
     applyBrandTheme(parseBrand(SAMPLE), false, el)
     expect(el.style.getPropertyValue('--brand')).toBe('#1e3a8a')
     expect(el.style.getPropertyValue('--sidebar-bg')).toBe('#0f172a')
+    expect(el.style.getPropertyValue('--font-sans')).toContain('Inter Variable')
     clearBrandTheme(el)
     expect(el.style.getPropertyValue('--brand')).toBe('')
+    expect(el.style.getPropertyValue('--font-sans')).toBe('')
   })
-  it('keeps dark mode surfaces and drops an unreadable main color', () => {
+  it('uses Bricolage Grotesque for the default font', () => {
+    const el = document.createElement('div')
+    applyBrandTheme(parseBrand({}), false, el)
+    expect(el.style.getPropertyValue('--font-sans')).toContain('Bricolage Grotesque Variable')
+  })
+  it('keeps dark mode surfaces and derives a readable main color', () => {
     const el = document.createElement('div')
     applyBrandTheme(parseBrand({ theme: { primaryColor: '#111827' } }), true, el)
-    expect(el.style.getPropertyValue('--brand')).toBe('')
+    const primary = el.style.getPropertyValue('--brand')
+    expect(primary).not.toBe('')
+    expect(primary).not.toBe('#111827')
+    expect(contrastRatio(primary, '#151b23')).toBeGreaterThanOrEqual(3)
     expect(el.style.getPropertyValue('--sidebar-bg')).toBe('')
+  })
+  it('sets a light chosen main color instead of leaving the product default', () => {
+    const el = document.createElement('div')
+    applyBrandTheme(parseBrand({ theme: { primaryColor: '#f1f5f9', backgroundColor: '#f1f5f9' } }), false, el)
+    const primary = el.style.getPropertyValue('--brand')
+    expect(primary).not.toBe('')
+    expect(primary).not.toBe(DEFAULT_BRAND.theme.primaryColor)
+    expect(primary).not.toBe('#f1f5f9')
+    expect(contrastRatio(primary, '#f1f5f9')).toBeGreaterThanOrEqual(3)
   })
 })

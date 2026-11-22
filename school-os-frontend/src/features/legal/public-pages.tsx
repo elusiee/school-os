@@ -1,11 +1,9 @@
 import { Link } from '@tanstack/react-router'
 import { ArrowLeft } from 'lucide-react'
-import { config } from '@/lib/config'
 import { cn } from '@/lib/utils'
 import { Card, Skeleton } from '@/components/ui/primitives'
 import { EmptyState, ErrorState } from '@/components/ui/states'
 import { useDocument, useDocuments1 } from '@/lib/api/generated/endpoints/public-legal-controller/public-legal-controller'
-import { SchoolLogo } from '@/features/branding/school-logo'
 import { PublicDataRequestForm } from './data-request-form'
 import { RichText } from './rich-text'
 import { plainDate } from './dates'
@@ -30,10 +28,10 @@ function PublicShell({ slug, title, back, children }: { slug?: string; title: st
     <div className="min-h-full bg-bg">
       <header className="border-b border-line bg-surface">
         <div className="mx-auto flex max-w-3xl items-center gap-2.5 px-4 py-3">
-          <div className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-lg bg-brand text-brand-ink">
-            <SchoolLogo slug={slug} className="h-full w-full object-contain" fallback={<svg viewBox="0 0 100 100" className="h-4 w-4"><path d="M50 22 78 74H64L50 46 36 74H22z" fill="currentColor" /></svg>} />
-          </div>
-          <span className="text-sm font-semibold text-ink">{config.appName}</span>
+          <Link to={(slug ? `/${slug}` : '/') as never} aria-label="School OS home" className="inline-flex shrink-0 items-center">
+            <img src="/brand/school-os-logo-primary.svg" alt="School OS" width={400} height={280} className="h-10 w-auto dark:hidden" />
+            <img src="/brand/school-os-logo-on-dark.svg" alt="School OS" width={400} height={280} className="hidden h-10 w-auto dark:block" />
+          </Link>
         </div>
       </header>
       <main className="mx-auto max-w-3xl px-4 py-8">

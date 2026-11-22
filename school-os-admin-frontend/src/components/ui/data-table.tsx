@@ -17,6 +17,8 @@ export function DataTable<T>({
   loading,
   onRowClick,
   rowLabel,
+  fixed,
+  compact,
 }: {
   columns: Column<T>[]
   rows: T[]
@@ -24,17 +26,23 @@ export function DataTable<T>({
   loading?: boolean
   onRowClick?: (row: T) => void
   rowLabel?: (row: T) => string
+  /** Use table-fixed so wide cell editors cannot push action columns off screen. */
+  fixed?: boolean
+  /** Tighter cell padding for dense settings tables. */
+  compact?: boolean
 }) {
+  const pad = compact ? 'px-2 py-2' : 'px-4 py-3'
+  const padDense = compact ? 'px-2 py-2' : 'px-4 py-3.5'
   const primary = columns.find((c) => c.primary) ?? columns[0]
   const rest = columns.filter((c) => c !== primary)
 
   return (
     <Card className="overflow-hidden">
-      <table className="hidden w-full text-left text-sm md:table">
+      <table className={`hidden w-full text-left text-sm md:table${fixed ? ' table-fixed' : ''}`}>
         <thead className="border-b border-line bg-surface-2 text-xs uppercase tracking-wide text-ink-3">
           <tr>
             {columns.map((c) => (
-              <th key={c.header} scope="col" className={`px-4 py-3 font-medium ${c.className ?? ''}`}>
+              <th key={c.header} scope="col" className={`${pad} font-medium ${c.className ?? ''}`}>
                 {c.header}
               </th>
             ))}
@@ -45,7 +53,7 @@ export function DataTable<T>({
             Array.from({ length: 6 }, (_, i) => (
               <tr key={i}>
                 {columns.map((c) => (
-                  <td key={c.header} className="px-4 py-3.5">
+                  <td key={c.header} className={padDense}>
                     <Skeleton className="h-4 w-3/4" />
                   </td>
                 ))}
@@ -62,7 +70,7 @@ export function DataTable<T>({
                 className={onRowClick ? 'cursor-pointer hover:bg-surface-2' : undefined}
               >
                 {columns.map((c) => (
-                  <td key={c.header} className={`px-4 py-3 text-ink ${c.className ?? ''}`}>
+                  <td key={c.header} className={`${pad} text-ink ${c.className ?? ''}`}>
                     {c.cell(r)}
                   </td>
                 ))}

@@ -10,6 +10,7 @@ import { generatePassword, RowMenu, useRefresh, useRun } from '@/features/shared
 import { SecretDialog } from '@/features/shared/secret-dialog'
 import { useLocale } from '@/features/settings/brand-context'
 import { usePermissions } from '@/lib/permissions/use-permissions'
+import { usePlan } from '@/lib/api/subscription'
 import { useAuth } from '@/stores/auth'
 import { useDebounced } from '@/hooks/use-debounced'
 import { fullName } from '@/lib/format'
@@ -89,6 +90,7 @@ export function UsersPage() {
   const slug = useAuth((s) => s.tenantSlug)!
   const navigate = useNavigate()
   const { has } = usePermissions()
+  const plan = usePlan()
   const { orgWide } = useBranches()
   const { date } = useLocale()
   const run = useRun()
@@ -141,7 +143,10 @@ export function UsersPage() {
 
   return (
     <>
-      <PageHeader title="Users" description="Everyone with an account. Open a person to see and change what they can do." actions={has('USER_CREATE') ? <Button onClick={() => { setEditing(null); setFormOpen(true) }}><Plus className="h-4 w-4" aria-hidden />Add user</Button> : undefined} />
+      <PageHeader title="Users" description="Everyone with an account. Open a person to see and change what they can do." actions={has('USER_CREATE') && !plan.atLimit('max_users') ? <Button onClick={() => { setEditing(null); setFormOpen(true) }}><Plus className="h-4 w-4" aria-hidden />Add user</Button> : undefined} />
+      {has('USER_CREATE') && plan.atLimit('max_users') && (
+        <p className="mb-3 rounded-lg bg-warn-soft px-3 py-2 text-sm text-warn">Your plan's user limit has been reached. Upgrade to add more users.</p>
+      )}
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <div className="relative min-w-56 flex-1"><Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-ink-3" aria-hidden /><Input aria-label="Search users" placeholder="Search name or email" className="pl-9" value={q} onChange={(e) => setQ(e.target.value)} /></div>
         {orgWide && <Segmented label="Which users" value={scope} onChange={setScope} options={[{ value: 'branch', label: 'This branch' }, { value: 'school', label: 'Whole school' }]} />}

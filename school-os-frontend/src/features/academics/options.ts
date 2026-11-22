@@ -36,9 +36,16 @@ export function useSessionTerm(enabled = true) {
 
   const sessionOptions: ComboOption[] = sessions.map((s) => ({ value: s.id!, label: s.name ?? 'Session', hint: s.isCurrent ? 'Current session' : undefined }))
   const termOptions: ComboOption[] = terms.map((t) => ({ value: t.id!, label: t.name ?? 'Term', hint: t.status === 'ACTIVE' ? 'Active' : t.status === 'SOFT_LOCKED' ? 'Locked' : 'Archived' }))
+  const currentSession = sessions.find((s) => s.isCurrent) ?? sessions[0]
+  const selectedSession = sessions.find((s) => s.id === sessionId) ?? currentSession
+  const currentTerm = terms.find((t) => t.status === 'ACTIVE') ?? terms[0]
+  const selectedTerm = terms.find((t) => t.id === termId) ?? currentTerm
+
   return {
     sessionId, setSessionId: (id: string) => { setSessionId(id); setTermId('') }, termId, setTermId,
-    sessionOptions, termOptions, terms, loading: sessionsQ.isPending || (!!sessionId && termsQ.isPending), error: sessionsQ.error ?? termsQ.error,
+    sessions, terms, currentSession, selectedSession, currentTerm, selectedTerm,
+    sessionOptions, termOptions,
+    loading: sessionsQ.isPending || (!!sessionId && termsQ.isPending), error: sessionsQ.error ?? termsQ.error,
   }
 }
 

@@ -1,24 +1,33 @@
-import { Page } from '@playwright/test';
+import fs from 'fs';
+import path from 'path';
+import { Page } from 'playwright-core';
+import { config } from './config';
 
-export async function captureViewport(page: Page, fileName: string): Promise<string> {
-  const path = `assets/images/screenshots/${fileName}`;
-  await page.screenshot({ path });
-  return path;
+export interface CaptureOptions {
+  fullPage?: boolean;
+  mobile?: boolean;
+  settleMs?: number;
 }
 
-export async function captureFullPage(page: Page, fileName: string): Promise<string> {
-  const path = `assets/images/screenshots/${fileName}`;
-  await page.screenshot({ path, fullPage: true });
-  return path;
+function filePath(fileName: string): string {
+  return path.join(config.docsScreenshotsDir, path.basename(fileName));
 }
 
-export async function captureElement(
+export async function captureScreenshot(
   page: Page,
-  selector: string,
   fileName: string,
+  options: CaptureOptions = {},
 ): Promise<string> {
-  const element = page.locator(selector).first();
-  const path = `assets/images/screenshots/${fileName}`;
-  await element.screenshot({ path });
-  return path;
+  const target = filePath(options.mobile ? fileName.replace(/\.png$/, '-mobile.png') : fileName);
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+
+  await page.setViewportSize(options.mobile ? config.mobileViewport : config.desktopViewport);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(options.settleMs ?? 500);
+  await page.screenshot({ path: target, fullPage: options.fullPage ?? true });
+  return target;
+}
+
+export function screenshotPath(fileName: string): string {
+  return filePath(fileName);
 }

@@ -31,4 +31,19 @@ public interface TermResultRepository extends JpaRepository<TermResult, UUID> {
             @Param("studentIds") Collection<UUID> studentIds,
             @Param("termId") UUID termId
     );
+
+    /** Latest published result per child. Parents must never see a draft position. */
+    @Query("""
+    SELECT tr
+    FROM TermResult tr
+    WHERE tr.studentProfile.id IN :studentIds
+      AND tr.studentProfile.organization.id = :organizationId
+      AND tr.status = :status
+    ORDER BY tr.generatedAt DESC, tr.id DESC
+    """)
+    List<TermResult> findPublishedForStudents(
+            @Param("studentIds") Collection<UUID> studentIds,
+            @Param("organizationId") UUID organizationId,
+            @Param("status") TermResultStatus status
+    );
 }

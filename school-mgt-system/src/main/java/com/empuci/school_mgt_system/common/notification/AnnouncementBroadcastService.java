@@ -1,5 +1,6 @@
 package com.empuci.school_mgt_system.common.notification;
 
+import com.empuci.school_mgt_system.common.antivirus.VirusScanner;
 import com.empuci.school_mgt_system.common.notification.dto.*;
 import com.empuci.school_mgt_system.common.notification.dto.AnnouncementBroadcastResponse.DeliveryCounts;
 import com.empuci.school_mgt_system.common.notification.model.AnnouncementAttachment;
@@ -44,6 +45,8 @@ public class AnnouncementBroadcastService {
     private final UserRepository userRepository;
     private final TemplateVariableRenderer templateVariableRenderer;
     private final TemplateVariableCatalog templateVariableCatalog;
+    private final AnnouncementAttachmentValidator attachmentValidator;
+    private final VirusScanner virusScanner;
 
     // ------------------------------------------------------------------
     // Create / edit
@@ -459,14 +462,15 @@ public class AnnouncementBroadcastService {
                             "Attachment [" + name + "] is larger than 10 MB");
                 }
 
-                String contentType = payload.contentType() == null || payload.contentType().isBlank()
-                        ? "application/octet-stream"
-                        : payload.contentType().trim();
+                // Decide the type from the bytes, never from the client, and scan the exact
+                // in-memory bytes that are about to be persisted (no TOCTOU with a temp file).
+                AnnouncementAttachmentValidator.Detected detected = attachmentValidator.validate(name, bytes);
+                virusScanner.assertClean(bytes);
 
                 AnnouncementAttachment attachment = new AnnouncementAttachment();
                 attachment.setBroadcastId(broadcast.getId());
-                attachment.setFileName(name.length() > 255 ? name.substring(0, 255) : name);
-                attachment.setContentType(contentType.length() > 150 ? contentType.substring(0, 150) : contentType);
+                attachment.setFileName(detected.fileName());
+                attachment.setContentType(detected.contentType());
                 attachment.setSizeBytes(bytes.length);
                 attachment.setContent(bytes);
                 attachmentRepository.save(attachment);

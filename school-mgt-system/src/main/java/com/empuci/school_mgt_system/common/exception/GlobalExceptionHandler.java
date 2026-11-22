@@ -49,6 +49,8 @@ public class GlobalExceptionHandler {
     // Replace them with ResourceNotFoundException / ConflictException over time, then delete these two patterns.
     private static final Pattern LOOKS_LIKE_NOT_FOUND = Pattern.compile("not found|does not exist|missing|not exist", Pattern.CASE_INSENSITIVE);
     private static final Pattern LOOKS_LIKE_CONFLICT = Pattern.compile("already (assigned|exists|active|used|linked)|duplicate", Pattern.CASE_INSENSITIVE);
+    private static final String GENERIC_SERVER_MESSAGE =
+            "An unexpected error occurred processing your transaction.";
 
     @ExceptionHandler(BadCredentialsException.class)
     public ResponseEntity<Map<String, Object>> handleBadCredentials(BadCredentialsException ex) {
@@ -77,7 +79,7 @@ public class GlobalExceptionHandler {
             status = HttpStatus.INTERNAL_SERVER_ERROR;
         }
         String detail = ex.getBody() != null ? ex.getBody().getDetail() : null;
-        return build(status, detail != null ? detail : status.getReasonPhrase(), null);
+        return build(status, safeDetail(status, detail), null);
     }
 
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
@@ -126,8 +128,7 @@ public class GlobalExceptionHandler {
         if (status == null) {
             status = HttpStatus.INTERNAL_SERVER_ERROR;
         }
-        String message = ex.getReason() != null ? ex.getReason() : status.getReasonPhrase();
-        return build(status, message, null);
+        return build(status, safeDetail(status, ex.getReason()), null);
     }
 
     @ExceptionHandler(ResourceNotFoundException.class)
@@ -148,6 +149,16 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ConflictException.class)
     public ResponseEntity<Map<String, Object>> handleConflict(ConflictException ex) {
         return build(HttpStatus.CONFLICT, ex.getMessage(), null);
+    }
+
+    @ExceptionHandler(PlanLimitExceededException.class)
+    public ResponseEntity<Map<String, Object>> handlePlanLimit(PlanLimitExceededException ex) {
+        return buildWithCode(HttpStatus.CONFLICT, ex.getMessage(), null, ex.code(), ex.resourceCode());
+    }
+
+    @ExceptionHandler(FeatureNotEntitledException.class)
+    public ResponseEntity<Map<String, Object>> handleFeatureNotEntitled(FeatureNotEntitledException ex) {
+        return buildWithCode(HttpStatus.FORBIDDEN, ex.getMessage(), null, ex.code(), ex.resourceCode());
     }
 
     @ExceptionHandler(com.empuci.school_mgt_system.modules.academic.scheduling.validation.ScheduleValidationException.class)
@@ -241,14 +252,37 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, Object>> handleCatchAllFallback(Exception ex) {
         log.error("Unhandled request failure", ex);
-        return build(HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred processing your transaction.", null);
+        return build(HttpStatus.INTERNAL_SERVER_ERROR, GENERIC_SERVER_MESSAGE, null);
     }
+
+    private String safeDetail(HttpStatus status, String detail) {
+        if (status.is5xxServerError()) {
+            return GENERIC_SERVER_MESSAGE;
+        }
+        return detail != null ? detail : status.getReasonPhrase();
+    }
+
+    /** Adds stable machine-readable codes for plan entitlement failures. */
+    private ResponseEntity<Map<String, Object>> buildWithCode(
+            HttpStatus status, String message, Map<String, String> fieldErrors,
+            String code, String resourceCode) {
+        ResponseEntity<Map<String, Object>> response = build(status, message, fieldErrors);
+        Map<String, Object> body = new LinkedHashMap<>(response.getBody());
+        if (code != null && !code.isBlank()) {
+            body.put("code", code);
+        }
+        if (resourceCode != null && !resourceCode.isBlank()) {
+            body.put("resource", resourceCode);
+        }
+        return new ResponseEntity<>(body, status);
+    }
+
     /** Same shape as before (timestamp, status, error, message), plus an optional "errors" map of field to message. */
     private ResponseEntity<Map<String, Object>> build(HttpStatus status, String message, Map<String, String> fieldErrors) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("timestamp", Instant.now().toString());
         body.put("status", status.value());
-        body.put("error", status.getReasonPhrase());
+        body.put("error", status.is5xxServerError() ? "RequestFailed" : status.getReasonPhrase());
         body.put("message", message);
         if (fieldErrors != null && !fieldErrors.isEmpty()) {
             body.put("errors", fieldErrors);

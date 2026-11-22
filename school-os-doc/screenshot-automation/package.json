@@ -4,16 +4,17 @@
   "private": true,
   "description": "Playwright screenshot capture and documentation integration for the School OS handbook.",
   "scripts": {
-    "screenshots:auth": "node dist/auth.js",
-    "screenshots:discover": "node dist/discover.js",
-    "screenshots:capture": "node dist/capture.js",
-    "screenshots:workflows": "node dist/workflows.js",
-    "screenshots:validate": "node dist/validate.js",
-    "screenshots:all": "node dist/index.js"
+    "screenshots:build": "tsc -p tsconfig.json",
+    "screenshots:auth": "npm run screenshots:build && node dist/authentication.js",
+    "screenshots:discover": "npm run screenshots:build && node dist/route-discovery.js",
+    "screenshots:capture": "npm run screenshots:build && node dist/index.js",
+    "screenshots:workflows": "npm run screenshots:build && node dist/index.js --workflows",
+    "screenshots:validate": "npm run screenshots:build && node dist/validation.js",
+    "screenshots:all": "npm run screenshots:build && node dist/index.js --all"
   },
   "devDependencies": {
-    "@playwright/test": "^1.49.0",
-    "typescript": "^5.5.0",
-    "ts-node": "^10.9.0"
+    "@types/node": "^24.10.1",
+    "playwright-core": "^1.56.1",
+    "typescript": "^5.9.2"
   }
 }

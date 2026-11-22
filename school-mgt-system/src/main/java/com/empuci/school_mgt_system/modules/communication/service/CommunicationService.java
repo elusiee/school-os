@@ -42,52 +42,45 @@ public class CommunicationService {
     @Transactional
     public AnnouncementResponse create(AnnouncementRequest request) {
         User actor = actor();
-
-        // 1. Build trusted variables supplied by the application.
-        Map<String, Object> systemVariables = templateVariableRenderer.buildSystemVariables(
-                actor.getOrganization().getName(),
-                actor.getOrganization().getAddress(),
-                activeBranch() == null ? "" : Objects.requireNonNull(activeBranch()).getName(),
-                null // Populate from your User entity when its display-name accessor is known.
-        );
-
-        // 2. Merge user-defined custom variables.
-        // System values override any attempted custom-variable collision.
-        Map<String, Object> mergedVariables = templateVariableRenderer.mergeVariables(
-                systemVariables,
-                request.customVariables()
-        );
-
-        // 3. Render title and body BEFORE any delivery channel runs.
-        String renderedTitle = templateVariableRenderer.renderText(
-                request.title(),
-                mergedVariables
-        );
-
-        String renderedBody = templateVariableRenderer.renderText(
-                request.body(),
-                mergedVariables
-        );
+        Map<String, Object> variables = variablesFor(actor, request.customVariables());
 
         Announcement a = Announcement.builder().organization(actor.getOrganization()).branch(activeBranch())
-                .createdBy(actor).title(renderedTitle).body(renderedBody).audienceRole(normalize(request.audienceRole())).build();
+                .createdBy(actor).title(render(request.title(), variables))
+                .body(render(request.body(), variables))
+                .audienceRole(normalize(request.audienceRole())).build();
         AnnouncementResponse response = announcement(announcements.save(a));
         audit.record(actor, "CREATE", "ANNOUNCEMENT", a.getId(), "Announcement created");
         return response;
     }
     @Transactional(readOnly = true)
     public Page<AnnouncementResponse> list(Pageable pageable) {
-        return announcements.findVisible(orgId(), BranchContext.getBranchId(), pageable).map(this::announcement);
+        User actor = actor();
+        return announcements.findVisible(
+                orgId(),
+                BranchContext.getBranchId(),
+                actor.getId(),
+                viewerRoles(actor),
+                isAnnouncementManager(actor),
+                AnnouncementStatus.PUBLISHED,
+                pageable
+        ).map(this::announcement);
     }
     @Transactional(readOnly = true)
-    public AnnouncementResponse get(UUID id) { return announcement(findAnnouncement(id)); }
+    public AnnouncementResponse get(UUID id) { return announcement(findVisibleAnnouncement(id)); }
     @Transactional
     public AnnouncementResponse update(UUID id, AnnouncementRequest request) {
+        User actor = actor();
         Announcement a = findAnnouncement(id);
-        if (a.getStatus() != AnnouncementStatus.DRAFT) throw new ResponseStatusException(HttpStatus.CONFLICT, "Only draft announcements can be edited");
-        a.setTitle(request.title()); a.setBody(request.body()); a.setAudienceRole(normalize(request.audienceRole())); a.setUpdatedAt(Instant.now());
+        if (a.getStatus() != AnnouncementStatus.DRAFT) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Only draft announcements can be edited");
+        }
+        Map<String, Object> variables = variablesFor(actor, request.customVariables());
+        a.setTitle(render(request.title(), variables));
+        a.setBody(render(request.body(), variables));
+        a.setAudienceRole(normalize(request.audienceRole()));
+        a.setUpdatedAt(Instant.now());
         AnnouncementResponse response = announcement(announcements.save(a));
-        audit.record(actor(), "UPDATE", "ANNOUNCEMENT", a.getId(), "Announcement updated");
+        audit.record(actor, "UPDATE", "ANNOUNCEMENT", a.getId(), "Announcement updated");
         return response;
     }
     @Transactional
@@ -151,26 +144,11 @@ public class CommunicationService {
     @Transactional(readOnly = true)
     public Page<MessageResponse> listMessages(Pageable pageable) {
         User actor = actor();
-        // A user may hold several roles. Group messages must be visible for every
-        // assigned role, not only whichever role happens to be returned first.
-        Set<String> roles = authorization.getUserRoles(actor.getId(), orgId()).stream()
-                .filter(Objects::nonNull)
-                .map(String::trim)
-                .filter(role -> !role.isEmpty())
-                .map(role -> role.toUpperCase(Locale.ROOT))
-                .collect(Collectors.toSet());
-
-        // Avoid an empty IN clause and do not expose all group messages to users
-        // who have no assigned roles.
-        if (roles.isEmpty()) {
-            roles = Set.of("__NO_ASSIGNED_ROLE__");
-        }
-
         return messages.findVisible(
                 orgId(),
                 BranchContext.getBranchId(),
                 actor.getId(),
-                roles,
+                viewerRoles(actor),
                 pageable
         ).map(this::message);
     }
@@ -179,10 +157,64 @@ public class CommunicationService {
                 && (BranchContext.getBranchId() == null || a.getBranch() == null || BranchContext.getBranchId().equals(a.getBranch().getId())))
                 .orElseThrow(() -> notFound("Announcement not found"));
     }
+
+    /** Read path: drafts stay with their author/managers, and audience role is enforced. */
+    private Announcement findVisibleAnnouncement(UUID id) {
+        User actor = actor();
+        Announcement announcement = findAnnouncement(id);
+        Set<String> roles = viewerRoles(actor);
+        String audience = normalize(announcement.getAudienceRole());
+        boolean visible = isAnnouncementManager(actor)
+                || actor.getId().equals(announcement.getCreatedBy().getId())
+                || (announcement.getStatus() == AnnouncementStatus.PUBLISHED
+                    && (audience == null || roles.contains(audience)));
+        if (!visible) {
+            throw notFound("Announcement not found");
+        }
+        return announcement;
+    }
+
+    /** System values always win over custom values, and placeholders are checked on create AND update. */
+    private Map<String, Object> variablesFor(User actor, Map<String, Object> customVariables) {
+        return templateVariableRenderer.mergeVariables(
+                templateVariableRenderer.buildSystemVariables(
+                        actor.getOrganization().getName(),
+                        actor.getOrganization().getAddress(),
+                        activeBranch() == null ? "" : Objects.requireNonNull(activeBranch()).getName(),
+                        null),
+                customVariables);
+    }
+
+    private String render(String text, Map<String, Object> variables) {
+        try {
+            return templateVariableRenderer.renderText(text, variables);
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
+        }
+    }
+
+    /** A user may hold several roles; all of them count for group announcements/messages. */
+    private Set<String> viewerRoles(User actor) {
+        Set<String> roles = authorization.getUserRoles(actor.getId(), orgId()).stream()
+                .filter(Objects::nonNull)
+                .map(String::trim)
+                .filter(role -> !role.isEmpty())
+                .map(role -> role.toUpperCase(Locale.ROOT))
+                .collect(Collectors.toSet());
+        // Avoid an empty IN clause and do not expose group content to users with no roles.
+        return roles.isEmpty() ? Set.of("__NO_ASSIGNED_ROLE__") : roles;
+    }
+
+    private boolean isAnnouncementManager(User actor) {
+        UUID branchId = BranchContext.getBranchId();
+        return authorization.hasPermission(actor.getId(), orgId(), branchId, "ANNOUNCEMENT_PUBLISH")
+                || authorization.hasPermission(actor.getId(), orgId(), branchId, "ANNOUNCEMENT_UPDATE");
+    }
+
     private User actor() { return users.findById(security.getAuthenticatedUserId()).filter(u -> orgId().equals(u.getOrganization().getId())).orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authenticated user not found")); }
     private com.empuci.school_mgt_system.modules.organization.entity.Branch activeBranch() { UUID id = BranchContext.getBranchId(); return id == null ? null : branches.findByIdAndOrganizationId(id, orgId()).orElseThrow(() -> notFound("Active branch not found")); }
     private UUID orgId() { UUID id = TenantContext.getOrganizationId(); if (id == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Tenant context is required"); return id; }
-    private String normalize(String value) { return value == null || value.isBlank() ? null : value.trim().toUpperCase(); }
+    private String normalize(String value) { return value == null || value.isBlank() ? null : value.trim().toUpperCase(Locale.ROOT); }
     private ResponseStatusException notFound(String msg) { return new ResponseStatusException(HttpStatus.NOT_FOUND, msg); }
     private AnnouncementResponse announcement(Announcement a) { return new AnnouncementResponse(a.getId(), a.getBranch() == null ? null : a.getBranch().getId(), a.getTitle(), a.getBody(), a.getAudienceRole(), a.getStatus(), a.getPublishedAt(), a.getCreatedAt()); }
     private MessageResponse message(Message m) { return new MessageResponse(m.getId(), m.getSender().getId(), m.getRecipient() == null ? null : m.getRecipient().getId(), m.getAudienceRole(), m.getSubject(), m.getBody(), m.getSentAt(), Boolean.TRUE.equals(m.getRead())); }

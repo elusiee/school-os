@@ -77,6 +77,7 @@ function backend() {
     const key = `${method} ${url}`
     switch (key) {
       case 'post /auth/login': return ok({ accessToken: 'A1', refreshToken: 'R1', user: { id: 'me', email: 'ada@school.edu', firstName: 'Ada', lastName: 'Obi', organizationId: 'o1', assignments: [{ assignmentId: 'x', role: { id: 'rr', name: 'Anything' }, scope: { type: 'ORGANIZATION' }, permissions: perms }] } })
+      case 'get /notifications/unread-count': return ok({ count: 0 })
       case 'get /legal/requirements': return ok(legalReqs)
       case 'post /legal/acceptances': return ok({ id: 'ac1' })
       case 'get /legal/acceptances': return ok(page([{ id: 'ac0', documentKey: 'privacy', title: 'Privacy Policy', versionLabel: '1.4', userEmail: 'ada@school.edu', acceptedAt: '2026-10-05T09:00:00Z', ipAddress: '10.0.0.7' }]))
@@ -232,9 +233,38 @@ describe('roles and permissions', () => {
     expect(calls('post', '/roles')).toHaveLength(0)
   })
 
+  it('imports recommended roles once and skips names already in use', async () => {
+    const user = await go(['ROLE_VIEW', 'ROLE_CREATE', 'PERMISSION_VIEW'], '/admin/roles')
+    await user.click(await screen.findByRole('button', { name: /Import recommended roles/ }))
+    expect(await screen.findByText(/All 11 presets are selected by default/)).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox', { name: 'Import SCHOOL_OWNER' })).toBeNull()
+    expect(await screen.findByText(/preset permissions are not in the current catalogue/)).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Import 9 roles' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Import 9 roles' }))
+    await waitFor(() => expect(calls('post', '/roles')).toHaveLength(9))
+    const names = calls('post', '/roles').map((c) => c.body.name)
+    expect(names).not.toContain('SCHOOL_OWNER')
+    expect(names).not.toContain('TEACHER')
+    expect(names).not.toContain('ACCOUNTANT')
+    expect(names).toContain('SCHOOL_ADMINISTRATOR')
+    expect(new Set(names).size).toBe(9)
+    expect(calls('post', '/users/u1/roles')).toHaveLength(0)
+  })
+
+  it('leaves a deselected recommended role out of the import', async () => {
+    const user = await go(['ROLE_VIEW', 'ROLE_CREATE', 'PERMISSION_VIEW'], '/admin/roles')
+    await user.click(await screen.findByRole('button', { name: /Import recommended roles/ }))
+    await user.click(await screen.findByRole('checkbox', { name: 'Import LIBRARIAN' }))
+    expect(await screen.findByRole('button', { name: 'Import 8 roles' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Import 8 roles' }))
+    await waitFor(() => expect(calls('post', '/roles')).toHaveLength(8))
+    expect(calls('post', '/roles').map((c) => c.body.name)).not.toContain('LIBRARIAN')
+  })
+
   it('is read-only without the update permission', async () => {
     const user = await go(['ROLE_VIEW'], '/admin/roles')
     expect(screen.queryByRole('button', { name: /New role/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Import recommended roles/ })).toBeNull()
     await user.click((await screen.findAllByText('Accountant'))[0])
     expect(await screen.findByText('You can see this role but not change it.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Save role' })).toBeNull()
@@ -848,7 +878,7 @@ describe('support tickets', () => {
     expect(await screen.findByRole('heading', { name: 'Cannot print report cards' })).toBeInTheDocument()
     expect(screen.getByText(/The PDF is blank\./)).toBeInTheDocument()
     expect(screen.getByText('Which browser are you using?')).toBeInTheDocument()
-    expect(screen.getByText('Aula support')).toBeInTheDocument()
+    expect(screen.getByText('School OS support')).toBeInTheDocument()
     expect(screen.queryByText('SECRET INTERNAL NOTE')).toBeNull()
     expect(screen.getByText('Status changed from Open to Waiting for you')).toBeInTheDocument()
     expect(screen.getByText('Sade from support')).toBeInTheDocument()

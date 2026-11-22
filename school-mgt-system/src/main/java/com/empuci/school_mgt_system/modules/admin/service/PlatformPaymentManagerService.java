@@ -4,6 +4,8 @@ import com.empuci.school_mgt_system.modules.admin.dto.request.PlatformPaymentVer
 import com.empuci.school_mgt_system.modules.admin.dto.response.PlatformPaymentResponse;
 import com.empuci.school_mgt_system.modules.admin.dto.response.PlatformRevenueStatisticsResponse;
 import com.empuci.school_mgt_system.modules.admin.entity.Payment;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.api.WebhookPayload;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.service.SubscriptionSettlementService;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import lombok.RequiredArgsConstructor;
@@ -24,6 +26,7 @@ public class PlatformPaymentManagerService {
 
     @PersistenceContext(unitName = "adminEntityManagerFactory")
     private final EntityManager adminEntityManager;
+    private final SubscriptionSettlementService settlementService;
 
     @Transactional(readOnly = true, transactionManager = "adminTransactionManager")
     public List<PlatformPaymentResponse> getAllPayments() {
@@ -84,6 +87,11 @@ public class PlatformPaymentManagerService {
         p.setMetadata(updatedMetadata);
 
         Payment updated = adminEntityManager.merge(p);
+        if (updated.getMetadata() != null && "SUBSCRIPTION".equalsIgnoreCase(
+                String.valueOf(updated.getMetadata().get("kind")))) {
+            settlementService.settle("MANUAL", new WebhookPayload(
+                    "manual.verify", updated.getProviderReference(), "success", Map.of()));
+        }
         return mapToResponse(updated);
     }
 

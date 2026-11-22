@@ -46,6 +46,8 @@ import static org.mockito.Mockito.when;
 @Transactional
 public class FinanceControllerIntegrationTest {
 
+    private static final String PORTAL_ORIGIN = "http://localhost:5173";
+
     @Autowired
     private MockMvc mockMvc;
 
@@ -87,6 +89,7 @@ public class FinanceControllerIntegrationTest {
 
         mockMvc.perform(post("/greenfield/api/v1/auth/login")
                         .with(csrf())
+                        .header("Origin", PORTAL_ORIGIN)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(loginPayload)))
                 .andExpect(status().isOk())
@@ -130,6 +133,7 @@ public class FinanceControllerIntegrationTest {
         // Spring Security intercepts the thread, flags that TEACHERS cannot hit /users, and returns a 403 Forbidden!
         mockMvc.perform(post("/api/v1/users")
                         .with(csrf())
+                        .header("Origin", PORTAL_ORIGIN)
                         .header("X-Active-Branch", "20000000-0000-4000-8000-000000000001")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"hack@hack.com\",\"password\":\"12345678\","

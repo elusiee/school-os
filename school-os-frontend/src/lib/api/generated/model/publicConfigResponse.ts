@@ -10,7 +10,10 @@
  * OpenAPI spec version: 1.0.0
  */
 
+import type { PlatformThemeResponse } from './platformThemeResponse';
+
 export interface PublicConfigResponse {
   recaptchaEnabled?: boolean;
   recaptchaSiteKey?: string;
+  theme?: PlatformThemeResponse;
 }

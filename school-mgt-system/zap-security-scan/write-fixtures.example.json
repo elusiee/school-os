@@ -1,0 +1,33 @@
+{
+  "_readme": [
+    "Copy to write-fixtures.json and edit locally; that file is git-ignored.",
+    "Endpoint keys may be an operationId, 'METHOD {template}', or",
+    "'surface:METHOD {template}' where surface is public, tenant or admin.",
+    "A body may be a JSON object or a raw JSON string. deleteAllowList uses the",
+    "same key formats and is the only way to permit DELETE requests."
+  ],
+  "deleteAllowList": [],
+  "endpoints": {
+    "enrollStudent": {
+      "contentType": "application/json",
+      "headers": [
+        "X-ZAP-Scan: write-fixture"
+      ],
+      "body": {
+        "firstName": "ZAP",
+        "lastName": "Scan",
+        "gender": "MALE"
+      }
+    },
+    "tenant:PATCH /api/v1/academics/classes/{classId}": {
+      "contentType": "application/json",
+      "body": {
+        "name": "ZAP Scan Class"
+      }
+    },
+    "DELETE /api/v1/<dedicated-test-resource>/{id}": {
+      "skip": true,
+      "reason": "Example only: replace with a disposable test record before allow-listing a DELETE."
+    }
+  }
+}

@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { Plus } from 'lucide-react'
+import { Plus, Upload } from 'lucide-react'
 import { PermissionPicker } from './permission-picker'
+import { ImportRolesDialog } from './import-roles-dialog'
 import { useRefresh, useRun, RowMenu } from '@/features/shared/actions'
 import { usePermissions } from '@/lib/permissions/use-permissions'
 import { getListRoleQueryKey, useListRole, usePermissions as usePermissionCatalogue } from '@/lib/api/generated/endpoints/role-controller/role-controller'
@@ -62,6 +63,7 @@ export function RolesPage() {
   const refresh = useRefresh()
   const [editing, setEditing] = useState<RoleResponse | null>(null)
   const [open, setOpen] = useState(false)
+  const [importOpen, setImportOpen] = useState(false)
   const [deleting, setDeleting] = useState<RoleResponse | null>(null)
   // PATCH /roles/{id} checks school-wide roles only: a campus-only ROLE_UPDATE does not count.
   const canUpdate = hasSchoolWide('ROLE_UPDATE')
@@ -79,11 +81,15 @@ export function RolesPage() {
   return (
     <>
       <PageHeader title="Roles & permissions" description="Roles bundle permissions. What someone can do depends only on the permissions in the roles they are assigned."
-        actions={has('ROLE_CREATE') ? <Button onClick={() => openRole(null)}><Plus className="h-4 w-4" aria-hidden />New role</Button> : undefined} />
+        actions={has('ROLE_CREATE') ? <>
+          <Button variant="secondary" onClick={() => setImportOpen(true)}><Upload className="h-4 w-4" aria-hidden />Import recommended roles</Button>
+          <Button onClick={() => openRole(null)}><Plus className="h-4 w-4" aria-hidden />New role</Button>
+        </> : undefined} />
       {roles.isError ? <ErrorState error={roles.error} onRetry={() => roles.refetch()} />
-        : !roles.isPending && rows.length === 0 ? <EmptyState title="No roles yet" description="Create a role, then assign it to people from their access page." />
+        : !roles.isPending && rows.length === 0 ? <EmptyState title="No roles yet" description="Create a role or import the recommended catalogue, then assign roles to people from their access page." />
         : <DataTable columns={columns} rows={rows} rowKey={(r) => r.id ?? r.name ?? ''} loading={roles.isPending} onRowClick={openRole} rowLabel={(r) => `Open ${r.name}`} />}
       <RoleEditor role={editing} open={open} onOpenChange={setOpen} canEdit={editing ? canUpdate : has('ROLE_CREATE')} />
+      <ImportRolesDialog open={importOpen} onOpenChange={setImportOpen} roles={roles.data ?? []} />
       <ConfirmDialog open={!!deleting} onOpenChange={(o) => !o && setDeleting(null)} danger title={`Delete ${deleting?.name}?`} confirmLabel="Delete role"
         description="Anyone who has this role through an assignment will lose the permissions it gave them. This can't be undone."
         onConfirm={async () => { if (deleting?.id) await run(async () => { await del.mutateAsync({ roleId: deleting.id! }); await refresh(getListRoleQueryKey()) }, 'Role deleted.') }} />

@@ -3,6 +3,7 @@ import { keepPreviousData } from '@tanstack/react-query'
 import { Plus, Search } from 'lucide-react'
 import { useDebounced } from '@/hooks/use-debounced'
 import { usePermissions } from '@/lib/permissions/use-permissions'
+import { usePlan } from '@/lib/api/subscription'
 import { useLocale } from '@/features/settings/brand-context'
 import { RowMenu, useRefresh, useRun } from '@/features/shared/actions'
 import { formatBytes } from '@/features/support/support-model'
@@ -40,6 +41,7 @@ function StorageCard() {
 
 export function FilesPage() {
   const { has } = usePermissions()
+  const plan = usePlan()
   const { dateTime } = useLocale()
   const run = useRun(), refresh = useRefresh()
   const del = useDeleteAsset()
@@ -77,7 +79,10 @@ export function FilesPage() {
   return (
     <>
       <PageHeader title="Files" description="Documents and images stored for your school."
-        actions={canUpload ? <Button onClick={() => setUploading(true)}><Plus className="h-4 w-4" aria-hidden />Upload a file</Button> : undefined} />
+        actions={canUpload && plan.allows('asset_upload') ? <Button onClick={() => setUploading(true)}><Plus className="h-4 w-4" aria-hidden />Upload a file</Button> : undefined} />
+      {canUpload && !plan.allows('asset_upload') && (
+        <p className="mb-3 rounded-lg bg-warn-soft px-3 py-2 text-sm text-warn">File uploads are not included in your plan. Upgrade to unlock them.</p>
+      )}
       <StorageCard />
       <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_14rem]">
         <div className="relative">

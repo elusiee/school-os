@@ -11,6 +11,7 @@ public enum EmailContext {
     ATTENDANCE_ALERT("attendance-alert", "Student Absence Notification"),
     PAYMENT_FAILED("payment-failed", "Payment Processing Issue"),
     PASSWORD_RESET("password-reset", "Password Reset Request"),
+    SCHOOL_REGISTRATION_CONFIRMED("school-registration-confirmation", "School OS is ready for your school"),
     STUDENT_PROMOTION("student-promotion", "Student Promotion Notification"),
     STUDENT_ADMISSION("student-admission", "New Student Admission Confirmation"),
     STUDENT_GRADUATION("student-graduation", "Student Graduation Announcement"),

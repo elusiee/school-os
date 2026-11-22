@@ -88,4 +88,7 @@ public class User {
     @Column(name = "last_login_at")
     private java.time.Instant lastLoginAt;
 
+    @Column(name = "email_verified_at")
+    private java.time.Instant emailVerifiedAt;
+
 }

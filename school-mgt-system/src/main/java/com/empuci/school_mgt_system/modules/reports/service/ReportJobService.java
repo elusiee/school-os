@@ -7,6 +7,7 @@ import com.empuci.school_mgt_system.modules.reports.dto.*;
 import com.empuci.school_mgt_system.modules.reports.entity.ReportJob;
 import com.empuci.school_mgt_system.modules.reports.repository.ReportJobRepository;
 import com.empuci.school_mgt_system.modules.organization.repository.BranchRepository;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.service.PlanEntitlementService;
 import com.empuci.school_mgt_system.security.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.*;
@@ -26,10 +27,16 @@ public class ReportJobService {
     private final BranchRepository branches;
     private final SecurityContextHelper security;
     private final AuditService audit;
+    private final PlanEntitlementService planEntitlementService;
 
     @Transactional
     public ReportJobResponse create(ReportJobRequest request) {
         User user = actor();
+        planEntitlementService.assertFeatureAllowed(
+                user.getOrganization().getId(),
+                PlanEntitlementService.REPORT_GENERATION,
+                "report generation"
+        );
         ReportJob job = ReportJob.builder().organization(user.getOrganization()).branch(branch())
                 .requestedBy(user).reportType(request.reportType().trim().toUpperCase())
                 .parameters(request.parameters()).status(ReportJob.ReportStatus.COMPLETED).completedAt(Instant.now()).build();

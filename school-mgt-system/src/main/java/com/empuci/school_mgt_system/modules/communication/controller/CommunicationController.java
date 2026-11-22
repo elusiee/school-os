@@ -7,6 +7,7 @@ import org.springframework.data.domain.*;
 import org.springframework.http.*;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 import java.util.UUID;
 
 @RestController
@@ -16,7 +17,10 @@ public class CommunicationController {
     private final CommunicationService service;
     @GetMapping("/announcements")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ANNOUNCEMENT_VIEW')")
-    public Page<AnnouncementResponse> announcements(@RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) { return service.list(PageRequest.of(page, Math.min(size, 100))); }
+    public Page<AnnouncementResponse> announcements(@RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
+        validPage(page, size);
+        return service.list(PageRequest.of(page, Math.min(size, 100)));
+    }
     @GetMapping("/announcements/{id}")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ANNOUNCEMENT_VIEW')")
     public AnnouncementResponse get(@PathVariable UUID id) { return service.get(id); }
@@ -37,5 +41,14 @@ public class CommunicationController {
     public ResponseEntity<MessageResponse> send(@Valid @RequestBody MessageRequest request) { return ResponseEntity.status(HttpStatus.ACCEPTED).body(service.send(request)); }
     @GetMapping("/messages")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'MESSAGE_VIEW')")
-    public Page<MessageResponse> messages(@RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) { return service.listMessages(PageRequest.of(page, Math.min(size, 100))); }
+    public Page<MessageResponse> messages(@RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
+        validPage(page, size);
+        return service.listMessages(PageRequest.of(page, Math.min(size, 100)));
+    }
+
+    private static void validPage(int page, int size) {
+        if (page < 0 || size < 1) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "page must be >= 0 and size must be >= 1");
+        }
+    }
 }

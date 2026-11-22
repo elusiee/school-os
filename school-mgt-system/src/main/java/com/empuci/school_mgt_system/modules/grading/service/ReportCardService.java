@@ -33,6 +33,7 @@ import com.empuci.school_mgt_system.modules.student.entity.ParentStudentMapping;
 import com.empuci.school_mgt_system.modules.student.entity.StudentProfile;
 import com.empuci.school_mgt_system.modules.student.repository.ParentStudentMappingRepository;
 import com.empuci.school_mgt_system.modules.student.repository.StudentProfileRepository;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.service.PlanEntitlementService;
 
 import com.empuci.school_mgt_system.security.BranchContext;
 import com.empuci.school_mgt_system.security.SecurityContextHelper;
@@ -76,11 +77,14 @@ public class ReportCardService {
     private final SecurityContextHelper securityHelper;
     private final AuditService audit;
     private final PortalUrlBuilder portalUrlBuilder;
+    private final PlanEntitlementService planEntitlementService;
 
     @Transactional
     public void aggregateClassResults(ResultGenerateRequest request) {
         UUID orgId = TenantContext.getOrganizationId();
         UUID branchId = BranchContext.getBranchId();
+        planEntitlementService.assertFeatureAllowed(
+                orgId, PlanEntitlementService.REPORT_CARD_GENERATION, "report card generation");
 
         // 1. Load and validate the target class section.
         ClassSection targetSection = classSectionRepository
@@ -273,10 +277,16 @@ public class ReportCardService {
     @Transactional(readOnly = true)
     public ReportCardResponse loadReportCard(UUID studentId, UUID termId) {
         UUID organizationId = TenantContext.getOrganizationId();
+        boolean linkedParent = isLinkedParent(studentId);
 
-        // 1. Resolve the student inside the caller's tenant and branch before touching result data.
-        //    A student from another tenant or branch is indistinguishable from a missing report card.
-        StudentProfile student = studentRepository.findByIdInActiveBranch(studentId)
+        // 1. Resolve the student inside the caller's tenant before touching result data.
+        //    Linked parents are school-wide; staff remain constrained to the active branch.
+        StudentProfile student = (linkedParent
+                ? studentRepository.findById(studentId)
+                : studentRepository.findByIdInActiveBranch(studentId))
+                .filter(candidate -> candidate.getOrganization() != null
+                        && organizationId != null
+                        && organizationId.equals(candidate.getOrganization().getId()))
                 .orElseThrow(this::reportCardNotFound);
 
         // 2. Resolve the academic term inside the caller's tenant.
@@ -289,8 +299,8 @@ public class ReportCardService {
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
                         "Report card results have not been compiled for this student and term yet."));
-        if (isLinkedParent(studentId)) {
-            verifyResultTenantBranch(result);
+        if (linkedParent) {
+            verifyResultTenantBranch(result, true);
         } else {
             verifyResultScope(result, "RESULT_VIEW");
         }
@@ -599,6 +609,8 @@ public class ReportCardService {
     public void finalizeReportCard(UUID classSectionId) {
         UUID branchId = BranchContext.getBranchId();
         UUID orgId = TenantContext.getOrganizationId();
+        planEntitlementService.assertFeatureAllowed(
+                orgId, PlanEntitlementService.REPORT_CARD_GENERATION, "report card generation");
         ClassSection targetSection = classSectionRepository.findById(classSectionId)
                 .filter(section -> section.getOrganization() != null
                         && orgId.equals(section.getOrganization().getId())
@@ -759,9 +771,9 @@ public class ReportCardService {
                 HttpStatus.NOT_FOUND, "Report card not found for this student and term.");
     }
 
-    private void verifyResultTenantBranch(TermResult result) {
+    private void verifyResultTenantBranch(TermResult result, boolean allowCrossBranch) {
         UUID orgId = TenantContext.getOrganizationId();
-        UUID branchId = BranchContext.getBranchId();
+        UUID branchId = allowCrossBranch ? null : BranchContext.getBranchId();
         if (result.getStudentProfile() == null || result.getStudentProfile().getOrganization() == null
                 || !Objects.equals(orgId, result.getStudentProfile().getOrganization().getId())
                 || result.getClassSection() == null || result.getClassSection().getBranch() == null
@@ -772,8 +784,13 @@ public class ReportCardService {
     }
     private boolean isLinkedParent(UUID studentId) {
         UUID userId = securityHelper.getAuthenticatedUserId();
-        return userId != null && securityHelper.hasAuthority("PARENT_VIEW")
-                && parentStudentMappingRepository.existsByParentUserIdAndStudentProfileId(userId, studentId);
+        boolean portalIdentity = securityHelper.hasAuthority("PARENT_PORTAL_VIEW")
+                || securityHelper.hasAuthority("PARENT_VIEW");
+        UUID organizationId = TenantContext.getOrganizationId();
+        return userId != null && organizationId != null && portalIdentity
+                && parentStudentMappingRepository
+                .findByParentStudentAndOrganization(userId, studentId, organizationId)
+                .isPresent();
     }
 
     private boolean isResultInScope(TermResult result, UUID orgId, UUID branchId, Set<String> permissionCodes) {

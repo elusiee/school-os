@@ -26,6 +26,9 @@
 
   function applyTheme(theme) {
     document.documentElement.setAttribute('data-theme', theme);
+    if (window.SCHOOL_OS_PLATFORM_THEME && window.SCHOOL_OS_PLATFORM_THEME.sync) {
+      window.SCHOOL_OS_PLATFORM_THEME.sync();
+    }
     var buttons = document.querySelectorAll('[data-theme-toggle]');
     for (var i = 0; i < buttons.length; i++) {
       var next = theme === 'dark' ? 'light' : 'dark';
@@ -52,6 +55,11 @@
 
   function remove(key) {
     try { localStorage.removeItem(key); } catch (e) { /* ignore */ }
+  }
+
+  function handbookName() {
+    var platform = window.SCHOOL_OS_PLATFORM_THEME;
+    return (platform && platform.handbookName) || 'School OS Handbook';
   }
 
   function baseUrl() {
@@ -168,7 +176,7 @@
         '<p><button class="button primary" type="button" data-open-search>Search the handbook</button> ' +
         '<a class="button" href="#/welcome">Go to the welcome page</a></p>' +
       '</div>';
-    document.title = 'Page not found — School OS Handbook';
+    document.title = 'Page not found — ' + handbookName();
     buildToc();
     closeNav();
     bindContentExtras();
@@ -212,7 +220,7 @@
         : '<div class="callout tip"><p class="callout-title">No unresolved internal links</p><p>Every <code>href="#/..."</code> in the registered articles resolves to an article slug.</p></div>') +
       (duplicates.length ? '<div class="callout warning"><p class="callout-title">Duplicate slugs</p><p>' + DOCS.escapeHtml(duplicates.join(', ')) + '</p></div>' : '') +
       '<p class="small muted">This page is intentionally absent from the sidebar. Open it at <code>#/__link-check</code>.</p>';
-    document.title = 'Link check — School OS Handbook';
+    document.title = 'Link check — ' + handbookName();
     buildToc();
     closeNav();
     bindContentExtras();
@@ -275,7 +283,7 @@
 
     host.innerHTML = crumbs + header + '<div class="article-body" id="article-body">' + article.body + '</div>' + relatedHtml + pager;
 
-    document.title = article.title + ' — School OS Handbook';
+    document.title = article.title + ' — ' + handbookName();
 
     enhanceHeadings(article.slug);
     buildToc();

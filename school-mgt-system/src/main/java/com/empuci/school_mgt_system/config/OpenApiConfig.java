@@ -368,6 +368,13 @@ public class OpenApiConfig {
                 "GET"
         );
 
+        // Email verification callback is public and redirects to the login page.
+        markOperationPublic(
+                openApi,
+                apiPrefix + "/auth/verify-email",
+                "GET"
+        );
+
         // Paystack webhook is explicitly permitted by Spring Security.
         PathItem webhook = openApi.getPaths().get(
                 apiPrefix + "/finance/webhooks/paystack"
@@ -378,6 +385,12 @@ public class OpenApiConfig {
                     operation -> operation.setSecurity(new ArrayList<>())
             );
         }
+
+        // Subscription webhooks are server-to-server and signature-verified.
+        openApi.getPaths().entrySet().stream()
+                .filter(entry -> entry.getKey().contains("/public/billing/webhooks/"))
+                .forEach(entry -> entry.getValue().readOperations().forEach(
+                        operation -> operation.setSecurity(new ArrayList<>())));
     }
 
     private static void markOperationPublic(

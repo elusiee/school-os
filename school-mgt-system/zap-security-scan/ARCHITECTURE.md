@@ -27,7 +27,9 @@ OpenAPI exposes three groups used by the runner:
 - `GET /v3/api-docs/platform`
 
 If the application is not running, the runner falls back to the bundled
-read-only snapshots `zap-public-readonly.json` and `zap-tenant-readonly.json`.
+read-only snapshots `zap-public-readonly.json` and `zap-tenant-readonly.json`
+for GET-only runs. `--include-writes` deliberately disables that fallback: write
+bodies require the live `requestBody` schemas.
 
 ## 2. Tenant authentication
 
@@ -120,8 +122,9 @@ Flow (`modules/admin/controller/AdminAuthController.java`,
    controller `@PreAuthorize` annotations, e.g. `ADMIN_*` codes.
 
 Admin surface scanning is opt-in (`scan.includeAdmin` or `--include-admin`)
-because some admin endpoints change platform-wide state. The runner still limits
-itself to safe `GET` operations.
+because some admin endpoints change platform-wide state. By default the runner
+still limits itself to safe `GET` operations. All methods are planned for the
+admin surface only when both `--include-admin` and `--include-writes` are given.
 
 ## 5. Cross-cutting controls relevant to scanning
 
@@ -132,6 +135,12 @@ itself to safe `GET` operations.
 - **CORS** (`WebConfig.addCorsMappings`): configured origins only, credentials
   allowed, `X-Active-Branch` and `Authorization` exposed. Worth checking in a
   ZAP passive scan.
+- **Frontend-origin gate** (`security/FrontendOriginFilter`): CORS is not
+  access control, so every `/{slug}/api/**`, `/api/**` and SpringDoc browser
+  request must carry an allowed `Origin` (`http://localhost:5173` or
+  `http://localhost:5174`). Webhooks and actuator health/prometheus are exempt
+  because they are not browser calls. The ZAP-only token bypass is disabled by
+  default and must only be enabled on a disposable scan backend.
 - **Stateless sessions**: no cookies for authentication; the only session-like
   state is the refresh token stored server-side.
 - **CSRF disabled** by design for the stateless JSON API.
@@ -204,10 +213,57 @@ Entity tables used for IDOR/business-logic data and path-parameter resolution:
 > The seeded users in the backup share one hash, so the same local seed password
 > is likely to work for several accounts.
 
-## 7. What the runner intentionally does not do
+## 7. Opt-in write surface
+
+`--include-writes` (or `scan.includeWrites` / `ZAP_INCLUDE_WRITES=true`) is the
+only switch that adds `POST`, `PUT`, `PATCH` or `DELETE` requestor entries. It is
+independent of `scan.mode`: `--mode active` and `--mode full` never enable
+write requests by themselves.
+
+The runner uses the live OpenAPI documents in write mode. JSON request bodies
+are generated from `requestBody` schemas with local `$ref`/`allOf` resolution,
+enums, formats and seeded values. Backup-derived IDs, the configured school
+slug and the authenticated session's organization/user/branch IDs are preferred
+over invented values; generated UUIDs and dates fill remaining required fields.
+Operations with unsupported content types, missing schemas, unresolved
+required fields or action/singleton path segments are skipped and recorded with
+reasons in `write-endpoints.json`.
+
+DELETE requests require an explicit allow-list entry in `write-fixtures.json`
+(`deleteAllowList`) or `scan.deleteAllowList`. This prevents a write scan from
+removing organizations, settings, roles, plans or other critical singleton
+state. `write-fixtures.json` can also override bodies/headers or skip specific
+operation keys; it is git-ignored.
+
+The optional authorization suite normally samples one GET per resource family.
+`scan.authzIncludeAll` removes that budget and probes every discovered tenant
+endpoint with its original method and generated body, including resolved
+resource IDs and intentionally public routes. Because that mode mutates data,
+it belongs on the same disposable clone backend used for write scans.
+
+Before a real write or active run the runner verifies that both
+`school_db_backup.sql` and `school_admin_db_backup.sql` exist and are non-empty.
+It does not create backups or restore them. Dry runs only warn.
+
+For authenticated contexts, the AF plan declares manual authentication and
+header session management using
+`Authorization: Bearer {%env:ZAP_AUTH_HEADER_VALUE%}` plus the session's
+`X-Active-Branch`. The token is injected as an environment variable when ZAP
+starts, so it is not written into the YAML plan. The `activeScan` job references
+the context's named user.
+
+Because the API now gates browser origins, a scan backend must opt in to the
+token exemption (`ZAP_ORIGIN_EXEMPTION_ENABLED=true`) and the runner must send
+the matching `X-ZAP-Scan-Token` (`ZAP_ORIGIN_EXEMPTION_TOKEN`). The runner adds
+it to its HTTP client, requestor headers and AF session-management parameters
+using `{%env:ZAP_ORIGIN_EXEMPTION_TOKEN%}`. This bypass only relaxes the origin
+check; the real tenant/admin JWT is still required. Keep the backend flag closed
+outside the scan and redact/delete token-bearing plans after the run.
+
+## 8. What the runner intentionally does not do
 
 - It sends only `GET`, `HEAD` and `OPTIONS` by default; `POST`, `PUT`, `PATCH`
-  and `DELETE` are never planned in passive mode.
+  and `DELETE` are never planned unless `--include-writes` is supplied.
 - It excludes auth flows, exports/prints, file download/content paths, and
   mutation-looking path segments (`activate`, `publish`, `refund`, `transfer`,
   `assign`, etc.).
@@ -216,16 +272,18 @@ Entity tables used for IDOR/business-logic data and path-parameter resolution:
 - It does not dump JWTs or passwords into reports. Temporary plans are deleted
   after use, and report/log text is redacted.
 - Active scanning (`--mode active`) is opt-in and should only be used against a
-  disposable database that can be restored.
+  disposable database that can be restored. It does not imply `--include-writes`.
 
-## 8. Known gaps before a full assessment
+## 9. Known gaps before a full assessment
 
 - The backend must be running for authenticated scanning
   (`http://localhost:8080` by default).
 - A plaintext password for a real test account is required.
-- The tenant OpenAPI snapshot is read-only; mutation workflows (fees, results,
-  student transfers, role assignment, notifications) still need dedicated,
-  data-aware tests with disposable records, as described in `OWASP-ZAP.md`.
+- The bundled tenant OpenAPI snapshot is read-only; write mode must use the
+  live spec. Multi-step mutation workflows (fees, results, student transfers,
+  role assignment, notifications) still need dedicated, data-aware tests with
+  disposable records and carefully chosen fixtures, as described in
+  `OWASP-ZAP.md`.
 - Cross-tenant checks need a second school account with a known password
   (`secondTenant`). Branch isolation needs one branch-scoped account assigned to
   a single branch (`branchIdentities`), for example

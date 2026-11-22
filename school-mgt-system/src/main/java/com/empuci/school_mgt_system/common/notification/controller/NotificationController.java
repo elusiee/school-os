@@ -173,6 +173,8 @@ public class NotificationController {
                         ContentDisposition.attachment()
                                 .filename(file.fileName(), StandardCharsets.UTF_8)
                                 .build().toString())
+                .header("X-Content-Type-Options", "nosniff")
+                .header("Content-Security-Policy", "default-src 'none'; sandbox")
                 .body(file.content());
     }
 

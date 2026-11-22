@@ -48,7 +48,7 @@ export function NewTicketDialog({ open, onOpenChange, onCreated }: { open: boole
   })
 
   return (
-    <Modal open={open} onOpenChange={(o) => !isSubmitting && onOpenChange(o)} size="lg" title="New support ticket" description="Tell the Aula support team what you need. Replies appear on the ticket."
+    <Modal open={open} onOpenChange={(o) => !isSubmitting && onOpenChange(o)} size="lg" title="New support ticket" description="Tell the School OS support team what you need. Replies appear on the ticket."
       footer={<><Button variant="secondary" onClick={() => onOpenChange(false)} disabled={isSubmitting}>Cancel</Button><Button form="ticket-form" type="submit" loading={isSubmitting}>Send ticket</Button></>}>
       <form id="ticket-form" onSubmit={submit} noValidate className="space-y-4">
         <Field id="tk-subject" label="Subject" required error={errors.subject?.message}>{(a) => <Input {...a} autoFocus maxLength={200} {...register('subject')} />}</Field>

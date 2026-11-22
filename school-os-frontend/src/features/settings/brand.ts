@@ -22,8 +22,9 @@ export type TimeFormat = '12-hour' | '24-hour'
 export const DATE_FORMATS: DateFormat[] = ['DD/MM/YYYY', 'MM/DD/YYYY', 'YYYY-MM-DD']
 export const TIME_FORMATS: TimeFormat[] = ['24-hour', '12-hour']
 
-/** Fonts the app can really render. Inter is bundled; the others are common system stacks. */
+/** Fonts the app can really render. Both variable fonts are bundled; the others are common system stacks. */
 export const FONTS: Record<string, string> = {
+  'Bricolage Grotesque': '"Bricolage Grotesque Variable", "Bricolage Grotesque", "Inter Variable", "Inter", ui-sans-serif, system-ui, sans-serif',
   Inter: '"Inter Variable", "Inter", ui-sans-serif, system-ui, sans-serif',
   'System default': 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif',
   Georgia: 'Georgia, "Times New Roman", serif',
@@ -32,14 +33,14 @@ export const FONTS: Record<string, string> = {
 }
 
 export const DEFAULT_BRAND: BrandConfig = {
-  theme: { accentColor: '#f59e0b', primaryColor: '#0f766e', sidebarColor: '#ffffff', secondaryColor: '#10b981', backgroundColor: '#f6f7f9' },
+  theme: { accentColor: '#f59e0b', primaryColor: '#039C88', sidebarColor: '#ffffff', secondaryColor: '#10b981', backgroundColor: '#F4FAF9' },
   assets: { logo: null, favicon: null, watermark: '' },
   layout: { sidebar: { position: 'left', collapsible: true } },
   portal: { showSchoolBranding: true },
   school: { name: '', motto: '', shortName: '' },
   principalName: '',
   documents: { reportCard: { showLogo: true, showWatermark: true, showSchoolMotto: true } },
-  typography: { fontFamily: 'Inter' },
+  typography: { fontFamily: 'Bricolage Grotesque' },
   localization: { locale: 'en-NG', currency: 'NGN', timezone: 'Africa/Lagos', dateFormat: 'DD/MM/YYYY', timeFormat: '24-hour', currencySymbol: '₦' },
   admissionConfig: { format: '{PREFIX}{SEPARATOR}{YEAR}{SEPARATOR}{SEQ}', prefix: '', enabled: true, separator: '/', paddingLength: 4, sequenceReset: 'YEARLY', currentSequenceCounter: 1, counterScope: 'GLOBAL' },
 }
@@ -83,7 +84,11 @@ export function parseBrand(raw: unknown): BrandConfig {
     school: { name: str(school.name, ''), motto: str(school.motto, ''), shortName: str(school.shortName, '') },
     principalName: str(o.principalName, ''),
     documents: { reportCard: { showLogo: bool(docs.showLogo, true), showWatermark: bool(docs.showWatermark, true), showSchoolMotto: bool(docs.showSchoolMotto, true) } },
-    typography: { fontFamily: str(g('typography').fontFamily, 'Inter') in FONTS ? str(g('typography').fontFamily, 'Inter') : 'Inter' },
+    typography: {
+      fontFamily: str(g('typography').fontFamily, d.typography.fontFamily) in FONTS
+        ? str(g('typography').fontFamily, d.typography.fontFamily)
+        : d.typography.fontFamily,
+    },
     localization: {
       locale: str(loc.locale, d.localization.locale), currency: str(loc.currency, d.localization.currency), timezone: str(loc.timezone, d.localization.timezone),
       dateFormat: pick(loc.dateFormat, DATE_FORMATS, 'DD/MM/YYYY'), timeFormat: pick(loc.timeFormat, TIME_FORMATS, '24-hour'), currencySymbol: str(loc.currencySymbol, d.localization.currencySymbol),
@@ -94,6 +99,21 @@ export function parseBrand(raw: unknown): BrandConfig {
       currentSequenceCounter: Math.max(0, Math.round(num(adm.currentSequenceCounter, 1))),
       counterScope: pick(adm.counterScope, ['GLOBAL', 'BRANCH'], 'GLOBAL'),
     },
+  }
+}
+
+/**
+ * Reset only the appearance settings a school can mess up: colors, font, sidebar
+ * position/behaviour and the school-branding toggle. School identity, logos and
+ * regional settings are preserved.
+ */
+export function resetBrandAppearance(current: BrandConfig): BrandConfig {
+  return {
+    ...current,
+    theme: structuredClone(DEFAULT_BRAND.theme),
+    typography: structuredClone(DEFAULT_BRAND.typography),
+    layout: structuredClone(DEFAULT_BRAND.layout),
+    portal: structuredClone(DEFAULT_BRAND.portal),
   }
 }
 
@@ -131,11 +151,26 @@ const rgb = (hex: string): [number, number, number] => [1, 3, 5].map((i) => pars
 const lin = (c: number) => { const s = c / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4 }
 export const luminance = (hex: string) => { const [r, g, b] = rgb(hex); return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b) }
 export const contrastRatio = (a: string, b: string) => { const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05) }
-export const readableOn = (bg: string) => (contrastRatio(bg, '#ffffff') >= contrastRatio(bg, '#0b1220') ? '#ffffff' : '#0b1220')
+export const readableOn = (bg: string) => (contrastRatio(bg, '#ffffff') >= contrastRatio(bg, '#0B1F1C') ? '#ffffff' : '#0B1F1C')
 export function mix(a: string, b: string, t: number) {
   const [r1, g1, b1] = rgb(a), [r2, g2, b2] = rgb(b)
   const h = (x: number, y: number) => Math.round(x + (y - x) * t).toString(16).padStart(2, '0')
   return `#${h(r1, r2)}${h(g1, g2)}${h(b1, b2)}`
+}
+
+/**
+ * Keep the colour the person chose, but nudge it towards the reading surface only when it
+ * would otherwise disappear. Mid greys that are close to both black and white are nudged too.
+ */
+export function ensureContrast(chosen: string, surface: string, minRatio = 3): string {
+  const readable = (c: string) => contrastRatio(c, readableOn(c)) >= 4.5
+  if (contrastRatio(chosen, surface) >= minRatio && readable(chosen)) return chosen
+  const toward = luminance(surface) > 0.35 ? '#0B1F1C' : '#ffffff'
+  for (let step = 1; step <= 20; step++) {
+    const candidate = mix(chosen, toward, step / 20)
+    if (contrastRatio(candidate, surface) >= minRatio && readable(candidate)) return candidate
+  }
+  return toward
 }
 
 /** Things that would make the app hard to read. Saving is blocked while any exist. */
@@ -168,18 +203,19 @@ export function clearBrandTheme(root: HTMLElement = document.documentElement) {
   VARS.forEach((v) => root.style.removeProperty(v))
 }
 
-/** Dark mode keeps its own surfaces; only the main color carries over, and only if it stays readable. */
+/**
+ * Dark mode keeps its own surfaces; the school's main colour still carries over, derived to a
+ * readable shade when the exact hex would vanish. A chosen colour is never silently dropped.
+ */
 export function applyBrandTheme(brand: BrandConfig, dark: boolean, root: HTMLElement = document.documentElement) {
   clearBrandTheme(root)
   const set = (k: string, v: string) => root.style.setProperty(k, v)
-  const surface = dark ? '#151b23' : '#ffffff'
+  const surface = dark ? '#151b23' : brand.theme.backgroundColor
   set('--font-sans', FONTS[brand.typography.fontFamily])
-  const primary = brand.theme.primaryColor
-  const usable = contrastRatio(primary, surface) >= 3
-  if (usable) {
-    set('--brand', primary); set('--brand-ink', readableOn(primary)); set('--brand-soft', mix(surface, primary, dark ? 0.22 : 0.12))
-    set('--accent', brand.theme.accentColor); set('--secondary', brand.theme.secondaryColor)
-  }
+  const primary = ensureContrast(brand.theme.primaryColor, surface, 3)
+  set('--brand', primary); set('--brand-ink', readableOn(primary)); set('--brand-soft', mix(surface, primary, dark ? 0.22 : 0.12))
+  set('--accent', ensureContrast(brand.theme.accentColor, surface, 2))
+  set('--secondary', ensureContrast(brand.theme.secondaryColor, surface, 3))
   if (dark) return
   set('--bg', brand.theme.backgroundColor)
   const side = brand.theme.sidebarColor

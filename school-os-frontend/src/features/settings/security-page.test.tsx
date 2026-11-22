@@ -15,6 +15,7 @@ function backend() {
   api.defaults.adapter = async (cfg: InternalAxiosRequestConfig) => {
     const url = cfg.url ?? ''
     const ok = (data: unknown) => ({ data, status: 200, statusText: 'OK', headers: {}, config: cfg })
+    if (url === '/notifications/unread-count') return ok({ count: 0 })
     if (url === '/auth/2fa/status') {
       return ok({
         enabled, pendingEnrollment: false,

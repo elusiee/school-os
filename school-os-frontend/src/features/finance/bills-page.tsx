@@ -5,6 +5,7 @@ import { StudentPicker } from '@/features/shared/student-picker'
 import { useSessionTerm } from '@/features/academics/options'
 import { useLocale } from '@/features/settings/brand-context'
 import { usePermissions } from '@/lib/permissions/use-permissions'
+import { useIsParentPortal } from '@/lib/permissions/use-parent-portal'
 import { useAuth } from '@/stores/auth'
 import { useToasts } from '@/stores/toast'
 import { fullName } from '@/lib/format'
@@ -51,7 +52,8 @@ export function BillsPage() {
   const { money } = useLocale()
   const user = useAuth((s) => s.user)
   const run = useRun(), refresh = useRefresh()
-  const staffView = has('STUDENT_VIEW')
+  const isParentPortal = useIsParentPortal()
+  const staffView = !isParentPortal
   const children = useGetMyChildrenCrossBranch({ query: { enabled: !staffView, retry: false } })
   const [studentId, setStudentId] = useState('')
   const [studentName, setStudentName] = useState('')
@@ -76,15 +78,15 @@ export function BillsPage() {
 
   return (
     <>
-      <PageHeader title="Bills" description="What each student owes, and what has been paid." actions={has('FEE_CREATE') ? <Button variant="secondary" onClick={() => setInvoicing(true)}><FilePlus2 className="h-4 w-4" aria-hidden />Generate bills</Button> : undefined} />
+      <PageHeader title="Bills" description={isParentPortal ? 'Bills for the children linked to your account.' : 'What each student owes, and what has been paid.'} actions={!isParentPortal && has('FEE_CREATE') ? <Button variant="secondary" onClick={() => setInvoicing(true)}><FilePlus2 className="h-4 w-4" aria-hidden />Generate bills</Button> : undefined} />
       <div className="mb-5 max-w-sm">
-        <Field id="bills-student" label="Student">
+        <Field id="bills-student" label={isParentPortal ? 'Child' : 'Student'}>
           {(a) => staffView
             ? <StudentPicker id={a.id} value={studentId} onChange={(id, label) => { setStudentId(id); setStudentName(label); setPay({}) }} />
             : <Select {...a} value={studentId} onChange={(e) => { setStudentId(e.target.value); setStudentName(fullName(children.data?.find((c) => c.studentProfileId === e.target.value))); setPay({}) }} placeholder={children.isPending ? 'Loading…' : 'Choose a child'}>{(children.data ?? []).map((c) => <option key={c.studentProfileId} value={c.studentProfileId}>{fullName(c)}{c.branchName ? ` · ${c.branchName}` : ''}</option>)}</Select>}
         </Field>
       </div>
-      {!studentId ? <EmptyState title="Choose a student" description="Their bills will show here." />
+      {!studentId ? <EmptyState title={isParentPortal ? 'Choose a child' : 'Choose a student'} description="Their bills will show here." />
         : bills.isError ? <ErrorState error={bills.error} onRetry={() => bills.refetch()} />
         : bills.isPending ? <Skeleton className="h-40 w-full" />
         : rows.length === 0 ? <EmptyState title="No bills yet" description={`${studentName || 'This student'} has not been billed. Bills appear after they are generated for a term.`} />

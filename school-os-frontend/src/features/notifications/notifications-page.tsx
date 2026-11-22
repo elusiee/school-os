@@ -11,6 +11,7 @@ import { usePermissions } from '@/lib/permissions/use-permissions'
 import { getGetBranchAlertsQueryKey, useClearAllReadNotifications, useClearNotificationBadge, useDeleteNotification, useGetBranchAlerts } from '@/lib/api/generated/endpoints/internal-notification-controller/internal-notification-controller'
 import { getListNotificationManagementQueryKey, useListNotificationManagement, useSendNotificationManagement } from '@/lib/api/generated/endpoints/notification-management-controller/notification-management-controller'
 import { Pagination } from '@/components/ui/data-table'
+import { unreadNotificationCountKey } from '@/lib/api/notifications'
 import { Button } from '@/components/ui/button'
 import { Badge, Card, Field, Input, Skeleton, Textarea } from '@/components/ui/primitives'
 import { Segmented, Select, Tabs } from '@/components/ui/controls'
@@ -29,7 +30,7 @@ function AlertsTab() {
   const q = useGetBranchAlerts({ isRead: read === 'read', page, size: PAGE }, { query: { placeholderData: keepPreviousData, retry: false } })
   const markRead = useClearNotificationBadge(), del = useDeleteNotification(), clear = useClearAllReadNotifications()
   const rows = q.data?.content ?? []
-  const reload = () => refresh(getGetBranchAlertsQueryKey())
+  const reload = () => refresh(getGetBranchAlertsQueryKey(), unreadNotificationCountKey)
   return (
     <>
       <div className="mb-4 flex flex-wrap items-end gap-3">

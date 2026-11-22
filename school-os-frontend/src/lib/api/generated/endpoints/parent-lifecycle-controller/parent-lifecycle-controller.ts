@@ -31,6 +31,7 @@ import type {
 import type {
   ChildSummaryResponse,
   LinkedChildResponse,
+  ParentChildSummaryResponse,
   ParentStudentLinkResponse,
   ParentStudentMapRequest
 } from '../../model';
@@ -366,6 +367,89 @@ export function useGetMyChildrenCrossBranch<TData = Awaited<ReturnType<typeof ge
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetMyChildrenCrossBranchQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+export const getMyChildSummariesCrossBranch = (
+
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<ParentChildSummaryResponse[]>(
+      {url: `/parents/me/children/summary`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getGetMyChildSummariesCrossBranchQueryKey = () => {
+    return [
+    `/parents/me/children/summary`
+    ] as const;
+    }
+
+
+export const getGetMyChildSummariesCrossBranchQueryOptions = <TData = Awaited<ReturnType<typeof getMyChildSummariesCrossBranch>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyChildSummariesCrossBranch>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMyChildSummariesCrossBranchQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMyChildSummariesCrossBranch>>> = ({ signal }) => getMyChildSummariesCrossBranch(requestOptions, signal);
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMyChildSummariesCrossBranch>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetMyChildSummariesCrossBranchQueryResult = NonNullable<Awaited<ReturnType<typeof getMyChildSummariesCrossBranch>>>
+export type GetMyChildSummariesCrossBranchQueryError = ErrorType<unknown>
+
+
+export function useGetMyChildSummariesCrossBranch<TData = Awaited<ReturnType<typeof getMyChildSummariesCrossBranch>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyChildSummariesCrossBranch>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMyChildSummariesCrossBranch>>,
+          TError,
+          Awaited<ReturnType<typeof getMyChildSummariesCrossBranch>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+, queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMyChildSummariesCrossBranch<TData = Awaited<ReturnType<typeof getMyChildSummariesCrossBranch>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyChildSummariesCrossBranch>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMyChildSummariesCrossBranch>>,
+          TError,
+          Awaited<ReturnType<typeof getMyChildSummariesCrossBranch>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+, queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMyChildSummariesCrossBranch<TData = Awaited<ReturnType<typeof getMyChildSummariesCrossBranch>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyChildSummariesCrossBranch>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+, queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetMyChildSummariesCrossBranch<TData = Awaited<ReturnType<typeof getMyChildSummariesCrossBranch>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyChildSummariesCrossBranch>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+, queryClient?: QueryClient
+):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetMyChildSummariesCrossBranchQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

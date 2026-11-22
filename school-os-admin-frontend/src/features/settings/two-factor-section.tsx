@@ -36,7 +36,7 @@ function groupSecret(secret: string) {
 function downloadCodes(codes: string[]) {
   const content = [
     '==================================================',
-    'Aula School OS - Platform Admin 2FA Recovery Codes',
+    'School OS - Platform Admin 2FA Recovery Codes',
     '==================================================',
     '',
     'Each recovery code can be used ONCE if you lose access to your authenticator app.',

@@ -114,7 +114,7 @@ export function TicketDetailPage() {
               const staff = m.senderType === 'PLATFORM_ADMIN'
               return (
                 <Card key={m.id} className={staff ? 'border-brand/30 p-4' : 'p-4'}>
-                  <p className="text-xs text-ink-3"><span className="font-medium text-ink">{staff ? 'Aula support' : (m.sender?.name ?? 'You')}</span> · {dateTime(m.createdAt)}</p>
+                  <p className="text-xs text-ink-3"><span className="font-medium text-ink">{staff ? 'School OS support' : (m.sender?.name ?? 'You')}</span> · {dateTime(m.createdAt)}</p>
                   <p className="mt-1.5 whitespace-pre-line text-sm text-ink">{m.message}</p>
                   <AttachmentList ticketId={t.id!} items={attachmentsOf(t, m.id ?? '')} />
                 </Card>

@@ -56,7 +56,7 @@ export function SupportPage() {
   ]
   return (
     <>
-      <PageHeader title="Support" description="Ask the Aula support team for help and follow your requests."
+      <PageHeader title="Support" description="Ask the School OS support team for help and follow your requests."
         actions={canCreate ? <Button onClick={() => setCreating(true)}><Plus className="h-4 w-4" aria-hidden />New ticket</Button> : undefined} />
       {!canSee ? <EmptyState title="You can open tickets, but not list them" description="Ask a school administrator for permission to view support tickets." />
         : (

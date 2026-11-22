@@ -6,6 +6,7 @@ import { Plus } from 'lucide-react'
 import { RowMenu, useRefresh, useRun } from '@/features/shared/actions'
 import { TIMEZONES } from './validate'
 import { usePermissions } from '@/lib/permissions/use-permissions'
+import { usePlan } from '@/lib/api/subscription'
 import { getGetCampusesQueryKey, useGetCampuses, useProvisionCampus, useUpdateCampusDetails } from '@/lib/api/generated/endpoints/branch-controller/branch-controller'
 import type { BranchResponse as Branch } from '@/lib/api/generated/model'
 import { DataTable, type Column } from '@/components/ui/data-table'
@@ -56,9 +57,11 @@ function BranchDialog({ item, open, onOpenChange }: { item: Branch | null; open:
 
 export function BranchesPage() {
   const { has } = usePermissions()
+  const plan = usePlan()
   const list = useGetCampuses()
   const [dialog, setDialog] = useState<{ item: Branch | null } | null>(null)
   const rows = list.data ?? []
+  const branchesAtLimit = plan.atLimit('max_branches') && rows.length > 0
   const columns: Column<Branch>[] = [
     { header: 'Branch', primary: true, cell: (b) => <span className="flex items-center gap-2 font-medium text-ink">{b.name}{b.isDefault && <Badge tone="brand">Main</Badge>}</span> },
     { header: 'Code', cell: (b) => b.code ? <span className="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-xs font-medium text-ink">{b.code}</span> : <span className="text-ink-3">-</span> },
@@ -69,7 +72,10 @@ export function BranchesPage() {
   return (
     <>
       <PageHeader title="Branches" description="The campuses of your school. People switch between them from the top bar."
-        actions={has('BRANCH_CREATE') ? <Button onClick={() => setDialog({ item: null })}><Plus className="h-4 w-4" aria-hidden />Add branch</Button> : undefined} />
+        actions={has('BRANCH_CREATE') && !branchesAtLimit ? <Button onClick={() => setDialog({ item: null })}><Plus className="h-4 w-4" aria-hidden />Add branch</Button> : undefined} />
+      {has('BRANCH_CREATE') && branchesAtLimit && (
+        <p className="mb-3 rounded-lg bg-warn-soft px-3 py-2 text-sm text-warn">Your plan's branch limit has been reached. Upgrade to add more campuses.</p>
+      )}
       {list.isError ? <ErrorState error={list.error} onRetry={() => list.refetch()} />
         : !list.isPending && rows.length === 0 ? <EmptyState title="No branches yet" />
         : <DataTable columns={columns} rows={rows} rowKey={(b) => b.id ?? ''} loading={list.isPending} />}

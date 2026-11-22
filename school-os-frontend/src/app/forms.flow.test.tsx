@@ -49,6 +49,7 @@ function backend() {
       case 'post /auth/login': return ok({ accessToken: 'A1', refreshToken: 'R1', user: { id: 'me', email: 'ada@school.edu', firstName: 'Ada', lastName: 'Obi', organizationId: 'o1', assignments: [{ assignmentId: 'x', role: { id: 'rr', name: 'Anything' }, scope: { type: 'ORGANIZATION' }, permissions: perms }] } })
       case 'get /branches': return ok([{ id: 'b1', name: 'Main Campus', isDefault: true }])
       case 'get /organizations/me': return ok({ id: 'o1', name: 'Greenfield Academy', slug: SLUG, brandingConfig: {} })
+      case 'get /notifications/unread-count': return ok({ count: 0 })
       case 'get /custom-fields/user-registration': return ok(userDefinition)
       case 'get /users': case 'get /users/branch': return ok(page([u1]))
       case 'get /users/u1': return ok({ ...u1, customFields: { blood_group: 'O+', notes: 'Allergic to dust' } })

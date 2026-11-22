@@ -13,11 +13,16 @@ import {
   HardDrive,
   Activity,
   Edit2,
+  Check,
+  X,
   Save,
   Key,
   Coins,
+  Palette,
 } from 'lucide-react'
 import { TwoFactorSection } from './two-factor-section'
+import { PlatformThemeSection } from './platform-theme-section'
+import { SubscriptionGatewaySection } from './subscription-gateway-section'
 import { useCurrency, SUPPORTED_CURRENCIES } from '@/stores/currency'
 import {
   useGetAllSettings,
@@ -51,14 +56,17 @@ export function SettingsPage() {
     searchParams.tab === 'security' ||
     searchParams.tab === 'preferences' ||
     searchParams.tab === 'recaptcha' ||
-    searchParams.tab === 'diagnostics'
+    searchParams.tab === 'diagnostics' ||
+    searchParams.tab === 'theme'
       ? searchParams.tab
       : 'settings'
 
-  const [activeTab, setActiveTab] = useState<'settings' | 'security' | 'preferences' | 'recaptcha' | 'diagnostics'>(initialTab)
+  const [activeTab, setActiveTab] = useState<'settings' | 'security' | 'preferences' | 'recaptcha' | 'diagnostics' | 'theme'>(initialTab)
   const [search, setSearch] = useState('')
   const [settingModalOpen, setSettingModalOpen] = useState(false)
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
+  const [editingKey, setEditingKey] = useState<string | null>(null)
+  const [editingValue, setEditingValue] = useState('')
 
   const { currency, setCurrency, format: formatCurrency } = useCurrency()
 
@@ -146,12 +154,37 @@ export function SettingsPage() {
     setSelectedKey(row.settingKey ?? null)
     setSettingForm({
       settingKey: row.settingKey ?? '',
-      settingValue: row.settingValue ?? '',
+      // Sensitive values are masked by the API; never load the mask into the form.
+      settingValue: row.isSensitive ? '' : (row.settingValue ?? ''),
       description: row.description ?? '',
       isSensitive: row.isSensitive ?? false,
     })
     setSettingError(null)
     setSettingModalOpen(true)
+  }
+
+  const startInlineEdit = (row: PlatformSettingResponse) => {
+    setEditingKey(row.settingKey ?? null)
+    setEditingValue(row.isSensitive ? '' : (row.settingValue ?? ''))
+  }
+
+  const commitInlineEdit = async (row: PlatformSettingResponse) => {
+    if (!row.settingKey) return
+    try {
+      await saveSettingMutation.mutateAsync({
+        data: {
+          settingKey: row.settingKey,
+          settingValue: editingValue,
+          description: row.description ?? '',
+          isSensitive: row.isSensitive ?? false,
+        },
+      })
+      await queryClient.invalidateQueries({ queryKey: getGetAllSettingsQueryKey() })
+      setEditingKey(null)
+      toast(`Setting "${row.settingKey}" updated.`, 'ok')
+    } catch (err: any) {
+      toast(err?.message ?? 'Failed to update setting.', 'danger')
+    }
   }
 
   const filteredSettings = (settingsQuery.data ?? []).filter((s) => {
@@ -166,6 +199,7 @@ export function SettingsPage() {
     {
       header: 'Configuration Key',
       primary: true,
+      className: 'w-[27%]',
       cell: (row) => (
         <div>
           <span className="font-mono font-semibold text-ink">{row.settingKey}</span>
@@ -175,14 +209,57 @@ export function SettingsPage() {
     },
     {
       header: 'Value',
-      cell: (row) => (
-        <span className="font-mono text-xs text-ink-2">
-          {row.isSensitive ? '••••••••••••••••' : row.settingValue || '(empty)'}
-        </span>
+      className: 'w-[30%]',
+      cell: (row) => editingKey === row.settingKey ? (
+        <div className="flex items-center gap-1">
+          <Input
+            autoFocus
+            type={row.isSensitive ? 'password' : 'text'}
+            value={editingValue}
+            onChange={(e) => setEditingValue(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') void commitInlineEdit(row)
+              if (e.key === 'Escape') setEditingKey(null)
+            }}
+            placeholder={row.isSensitive ? 'Keep current' : 'Value'}
+            className="h-8 min-w-0 flex-1"
+          />
+          <Button
+            size="sm"
+            className="px-2"
+            aria-label="Save value"
+            title="Save value"
+            loading={saveSettingMutation.isPending}
+            onClick={() => void commitInlineEdit(row)}
+          >
+            <Check className="h-4 w-4" />
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="px-2"
+            aria-label="Cancel edit"
+            title="Cancel edit"
+            onClick={() => setEditingKey(null)}
+          >
+            <X className="h-4 w-4" />
+          </Button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => startInlineEdit(row)}
+          title="Click to edit this value"
+          className="group flex w-full min-w-0 items-center gap-2 text-left font-mono text-xs text-ink-2 hover:text-brand"
+        >
+          <span className="truncate">{row.isSensitive ? '••••••••••••••••' : (row.settingValue || '(empty)')}</span>
+          <Edit2 className="h-3.5 w-3.5 shrink-0 opacity-0 group-hover:opacity-100" aria-hidden />
+        </button>
       ),
     },
     {
       header: 'Security Classification',
+      className: 'w-[17%]',
       cell: (row) => (
         <Badge tone={row.isSensitive ? 'warn' : 'neutral'}>
           {row.isSensitive ? 'Encrypted / Secret' : 'Standard Config'}
@@ -191,15 +268,16 @@ export function SettingsPage() {
     },
     {
       header: 'Last Modifier',
+      className: 'w-[17%]',
       cell: (row) => (
-        <span className="text-xs text-ink-3">
+        <span className="block truncate text-xs text-ink-3" title={row.updatedByAdminEmail || 'System'}>
           {row.updatedByAdminEmail || 'System'}
         </span>
       ),
     },
     {
       header: 'Actions',
-      className: 'text-right',
+      className: 'w-[9%] whitespace-nowrap text-right',
       cell: (row) => (
         <Button
           variant="ghost"
@@ -229,6 +307,7 @@ export function SettingsPage() {
           { id: 'settings', label: 'Platform Properties', icon: Settings },
           { id: 'security', label: 'Security & 2FA', icon: Lock },
           { id: 'preferences', label: 'Currency & Display', icon: Coins },
+          { id: 'theme', label: 'Platform Theme', icon: Palette },
           { id: 'recaptcha', label: 'Bot & reCAPTCHA v3', icon: Shield },
           { id: 'diagnostics', label: 'System Diagnostics & Telemetry', icon: Server },
         ].map((tab) => {
@@ -255,6 +334,10 @@ export function SettingsPage() {
       {/* Tab 1: Platform Properties */}
       {activeTab === 'settings' && (
         <div className="space-y-4">
+          <SubscriptionGatewaySection settings={settingsQuery.data ?? []} />
+          <p className="text-xs text-ink-3">
+            Click any value in the table to edit it inline. Secrets are hidden and can be replaced by typing a new value.
+          </p>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="relative flex-1 max-w-md">
               <Search className="absolute left-3 top-2.5 h-4 w-4 text-ink-3" />
@@ -282,6 +365,8 @@ export function SettingsPage() {
               rows={filteredSettings}
               loading={settingsQuery.isLoading}
               rowKey={(r) => r.settingKey ?? Math.random().toString()}
+              fixed
+              compact
             />
           )}
         </div>
@@ -344,6 +429,9 @@ export function SettingsPage() {
           </div>
         </Card>
       )}
+
+      {/* Tab: Platform Theme */}
+      {activeTab === 'theme' && <PlatformThemeSection />}
 
       {/* Tab 4: reCAPTCHA */}
       {activeTab === 'recaptcha' && (
@@ -506,13 +594,17 @@ export function SettingsPage() {
             )}
           </Field>
 
-          <Field id="setValue" label="Value">
+          <Field
+            id="setValue"
+            label="Value"
+            hint={settingForm.isSensitive ? 'Leave blank to keep the current secret.' : undefined}
+          >
             {(a) => (
               <Input
                 {...a}
                 value={settingForm.settingValue ?? ''}
                 onChange={(e) => setSettingForm((p) => ({ ...p, settingValue: e.target.value }))}
-                placeholder="Configuration value string"
+                placeholder={settingForm.isSensitive ? 'Leave blank to keep current value' : 'Configuration value string'}
               />
             )}
           </Field>

@@ -234,6 +234,7 @@
  "GET /parents/{parentId}/students": "listLinkedChildren",
  "GET /parents/{parentId}/has-children": "hasChildrenLinked",
  "GET /parents/me/children": "getMyChildrenCrossBranch",
+ "GET /parents/me/children/summary": "getMyChildSummariesCrossBranch",
  "GET /notifications": "getBranchAlerts",
  "GET /notifications/template-variables": "getTemplateVariables",
  "GET /notifications/settings/{group}": "getSettingsNotification",

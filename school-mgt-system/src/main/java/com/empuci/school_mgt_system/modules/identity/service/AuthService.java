@@ -5,6 +5,8 @@ import com.empuci.school_mgt_system.common.notification.dto.EmailContext;
 import com.empuci.school_mgt_system.common.notification.model.NotificationModel;
 import com.empuci.school_mgt_system.common.portal.PortalUrlBuilder;
 import com.empuci.school_mgt_system.common.twofactor.dto.TwoFactorLoginRequest;
+import com.empuci.school_mgt_system.modules.admin.dto.response.PlatformThemeResponse;
+import com.empuci.school_mgt_system.modules.admin.service.PlatformThemeService;
 import com.empuci.school_mgt_system.modules.identity.dto.request.LoginRequest;
 import com.empuci.school_mgt_system.modules.identity.dto.request.OrganizationRegistrationRequest;
 import com.empuci.school_mgt_system.modules.identity.dto.request.RefreshTokenRequest;
@@ -24,6 +26,8 @@ import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.http.HttpStatus;
 
@@ -36,6 +40,8 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 @Slf4j
 public class AuthService {
+
+    private static final int EMAIL_VERIFICATION_EXPIRY_HOURS = 24;
 
     private final UserRepository userRepository;
     private final RefreshTokenRepository refreshTokenRepository;
@@ -50,6 +56,8 @@ public class AuthService {
     private final AssignmentResourceScopeRepository assignmentResourceScopeRepository;
     private final TwoFactorAuthService twoFactorAuthService;
     private final PortalUrlBuilder portalUrlBuilder;
+    private final EmailVerificationTokenRepository emailVerificationTokenRepository;
+    private final PlatformThemeService platformThemeService;
 
     @Value("${app.token.expiration}")
     private int EXPIRATION_MINUTES; // Tokens expire rapidly for safety
@@ -117,6 +125,46 @@ public class AuthService {
                 .build();
         assignmentRepository.save(assignment);
 
+        // Snapshot the persisted entities for the after-commit callback: owner and organization
+        // were reassigned above, so they are not effectively final for the anonymous class.
+        final Organization registeredOrganization = organization;
+        final User registeredOwner = owner;
+
+        // Single-use, hashed verification link. The raw token only exists in the email.
+        String rawVerificationToken = UUID.randomUUID() + "-" + UUID.randomUUID();
+        EmailVerificationToken verificationToken = EmailVerificationToken.builder()
+                .tokenHash(jwtService.hashToken(rawVerificationToken))
+                .user(owner)
+                .organization(organization)
+                .expiresAt(Instant.now().plus(Duration.ofHours(EMAIL_VERIFICATION_EXPIRY_HOURS)))
+                .build();
+        emailVerificationTokenRepository.save(verificationToken);
+
+        String ccEmail = request.email() != null && !request.email().equalsIgnoreCase(request.ownerEmail())
+                ? request.email()
+                : null;
+        Map<String, Object> emailVariables = buildSchoolRegistrationEmailVariables(
+                theme(), organization, owner, rawVerificationToken);
+
+        // NotificationService is @Async; dispatching only after commit avoids
+        // sending a link for a registration that was later rolled back.
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                try {
+                    notificationService.sendEmailNotification(new NotificationModel(
+                            registeredOwner.getEmail(),
+                            EmailContext.SCHOOL_REGISTRATION_CONFIRMED,
+                            null,
+                            emailVariables
+                    ), ccEmail);
+                } catch (Exception ex) {
+                    log.error("Failed to dispatch school registration confirmation email for organization {}",
+                            registeredOrganization.getId(), ex);
+                }
+            }
+        });
+
         return new OrganizationRegistrationResponse(
                 organization.getId(),
                 organization.getName(),
@@ -125,6 +173,71 @@ public class AuthService {
                 owner.getEmail(),
                 ownerRole.getId()
         );
+    }
+
+    private PlatformThemeResponse theme() {
+        return platformThemeService.getTheme();
+    }
+
+    private Map<String, Object> buildSchoolRegistrationEmailVariables(
+            PlatformThemeResponse theme,
+            Organization organization,
+            User owner,
+            String rawVerificationToken) {
+        Map<String, Object> variables = new HashMap<>();
+        variables.put("productName", theme.productName());
+        variables.put("primaryColor", theme.primaryColor());
+        variables.put("accentColor", theme.accentColor());
+        variables.put("secondaryColor", theme.secondaryColor());
+        variables.put("backgroundColor", theme.backgroundColor());
+        variables.put("sidebarColor", theme.sidebarColor());
+        variables.put("fontFamily", theme.fontFamily());
+        variables.put("schoolName", organization.getName());
+        variables.put("firstName", owner.getFirstName());
+        variables.put("schoolSlug", organization.getSlug());
+        variables.put("verificationUrl",
+                portalUrlBuilder.getVerifyEmailUrl(organization.getSlug(), rawVerificationToken));
+        variables.put("loginUrl", portalUrlBuilder.getLoginUrl(organization.getSlug()));
+        variables.put("expiryHours", EMAIL_VERIFICATION_EXPIRY_HOURS);
+        return variables;
+    }
+
+    /**
+     * Consumes a school registration verification link. Deliberately does not
+     * block login — this only records that the owner confirmed their address.
+     */
+    @Transactional
+    public boolean verifyEmail(String slug, String rawToken) {
+        if (slug == null || slug.isBlank() || rawToken == null || rawToken.isBlank()) {
+            throw invalidVerificationLink();
+        }
+
+        Organization organization = organizationRepository
+                .findBySlug(slug.trim().toLowerCase(Locale.ROOT))
+                .orElseThrow(AuthService::invalidVerificationLink);
+
+        String tokenHash = jwtService.hashToken(rawToken);
+        EmailVerificationToken token = emailVerificationTokenRepository
+                .findByOrganizationIdAndTokenHashAndConsumedAtIsNull(organization.getId(), tokenHash)
+                .orElseThrow(AuthService::invalidVerificationLink);
+
+        Instant now = Instant.now();
+        if (token.getExpiresAt() == null || token.getExpiresAt().isBefore(now)
+                || token.getConsumedAt() != null) {
+            throw invalidVerificationLink();
+        }
+
+        User user = token.getUser();
+        user.setEmailVerifiedAt(now);
+        userRepository.save(user);
+
+        token.setConsumedAt(now);
+        emailVerificationTokenRepository.save(token);
+        return true;
+    }
+
+    private static ResponseStatusException invalidVerificationLink() {
+        return new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid or expired verification link");
     }
 
     @Transactional

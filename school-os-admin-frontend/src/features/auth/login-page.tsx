@@ -3,11 +3,10 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { Shield, ShieldCheck, Loader2 } from 'lucide-react'
+import { ShieldCheck, Loader2 } from 'lucide-react'
 import { useAdminAuth } from '@/stores/auth'
 import { Button } from '@/components/ui/button'
 import { Card, Field, Input, PasswordInput } from '@/components/ui/primitives'
-import { config } from '@/lib/config'
 
 const loginSchema = z.object({
   email: z.string().email('Please enter a valid email address.').min(1, 'Email is required.'),
@@ -194,12 +193,16 @@ export function LoginPage({ redirectUrl }: { redirectUrl?: string }) {
     <div className="flex min-h-screen items-center justify-center bg-bg p-4 sm:p-6">
       <Card className="w-full max-w-md p-6 sm:p-8 shadow-sm">
         <div className="mb-6 flex flex-col items-center text-center">
-          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-brand text-brand-ink">
-            {twoFactor ? <ShieldCheck className="h-6 w-6" /> : <Shield className="h-6 w-6" />}
+          <div className="inline-flex">
+            <img src="/brand/school-os-logo-primary.svg" alt="School OS" width={400} height={280} className="h-14 w-auto dark:hidden" />
+            <img src="/brand/school-os-logo-on-dark.svg" alt="School OS" width={400} height={280} className="hidden h-14 w-auto dark:block" />
           </div>
-          <h1 className="text-xl font-semibold text-ink">
-            {twoFactor ? 'Two-Step Verification' : config.appName}
-          </h1>
+          <span className="mt-2 rounded bg-brand-soft px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-brand">Admin</span>
+          {twoFactor ? (
+            <h1 className="mt-3 text-xl font-semibold text-ink">Two-Step Verification</h1>
+          ) : (
+            <h1 className="sr-only">School OS Admin</h1>
+          )}
           <p className="mt-1 text-sm text-ink-2">
             {twoFactor
               ? 'Enter your authentication code to verify your administrator identity.'

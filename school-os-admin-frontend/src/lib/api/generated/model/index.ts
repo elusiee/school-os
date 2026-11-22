@@ -264,6 +264,8 @@ export * from './platformRoleResponse';
 export * from './platformRoleUpsertRequest';
 export * from './platformSettingResponse';
 export * from './platformSettingUpsertRequest';
+export * from './platformThemeRequest';
+export * from './platformThemeResponse';
 export * from './platformSubscriptionCreateRequest';
 export * from './platformSubscriptionResponse';
 export * from './platformSystemHealthResponse';

@@ -34,6 +34,7 @@ function backend() {
     const url = cfg.url ?? ''
     seen.push({ url, auth: cfg.headers.get('Authorization') as string | undefined, branch: cfg.headers.get('X-Active-Branch') as string | undefined, body: cfg.data ? JSON.parse(cfg.data) : undefined })
     const ok = (data: unknown) => ({ data, status: 200, statusText: 'OK', headers: {}, config: cfg })
+    if (url === '/notifications/unread-count') return ok({ count: 0 })
     if (url === '/auth/login') {
       const body = JSON.parse(cfg.data)
       if (body.password !== 'correct-horse') {

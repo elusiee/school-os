@@ -6,6 +6,7 @@ import com.empuci.school_mgt_system.modules.admin.dto.request.PlatformSettingUps
 import com.empuci.school_mgt_system.modules.admin.dto.response.PlatformSettingResponse;
 import com.empuci.school_mgt_system.modules.admin.entity.PlatformAdmin;
 import com.empuci.school_mgt_system.modules.admin.entity.PlatformSetting;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.service.SubscriptionBillingSettingsService;
 
 import com.empuci.school_mgt_system.security.SecretCipher;
 import jakarta.persistence.EntityManager;
@@ -39,6 +40,8 @@ public class PlatformSettingManagerService {
     public static final String KEY_RECAPTCHA_SECRET_KEY = "RECAPTCHA.SECRET_KEY";
     public static final String KEY_RECAPTCHA_MIN_SCORE  = "RECAPTCHA.MIN_SCORE";
     private static final String RECAPTCHA_PREFIX        = "RECAPTCHA.";
+    /** Sent by the API for masked secrets; never store this as a real value. */
+    private static final String MASKED_VALUE            = "********";
 
     @Value("${google.recaptcha.verify.url}")
     private String verifyUrl;
@@ -48,6 +51,7 @@ public class PlatformSettingManagerService {
 
     private final SecretCipher cipher;
     private final FeatureFlagReader featureFlagReader;
+    private final SubscriptionBillingSettingsService subscriptionBillingSettings;
 
     // ============================================================
     // EXISTING GENERIC SETTING METHODS
@@ -90,7 +94,23 @@ public class PlatformSettingManagerService {
     @Transactional(transactionManager = "adminTransactionManager")
     public PlatformSettingResponse upsertSetting(PlatformSettingUpsertRequest request, UUID adminId) {
         String key = request.settingKey().trim().toUpperCase();
-        upsertSettingInternal(key, request.settingValue(), request.isSensitive(), adminId, request.description());
+        PlatformSetting existing = adminEntityManager.find(PlatformSetting.class, key);
+        boolean keepExistingSecret = existing != null
+                && Boolean.TRUE.equals(existing.getIsSensitive())
+                && (request.settingValue() == null
+                    || request.settingValue().isBlank()
+                    || MASKED_VALUE.equals(request.settingValue()));
+        String suppliedValue = keepExistingSecret
+                ? readRawSetting(key)
+                : request.settingValue();
+        boolean sensitive = keepExistingSecret
+                ? Boolean.TRUE.equals(existing.getIsSensitive())
+                : request.isSensitive();
+
+        upsertSettingInternal(key, suppliedValue, sensitive, adminId, request.description());
+        if (key.startsWith("SUBSCRIPTION.")) {
+            subscriptionBillingSettings.evict();
+        }
 
         PlatformSetting saved = adminEntityManager.find(PlatformSetting.class, key);
         return mapToResponse(saved);

@@ -59,7 +59,7 @@ public class AcademicController {
     }
 
     @GetMapping("/{sessionId}/terms")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'TERM_VIEW')")
+    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'TERM_VIEW') or @authorizationEvaluator.hasPermission(authentication, 'ACADEMIC_SESSION_VIEW')")
     public ResponseEntity<List<TermResponse>> listTerms(@PathVariable UUID sessionId, @RequestParam(defaultValue = "false") boolean includeArchived) {
         return ResponseEntity.ok(academicService.getTermsForSession(sessionId, includeArchived));
     }

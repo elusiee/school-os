@@ -27,6 +27,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.zip.Deflater;
 import java.util.zip.ZipEntry;
@@ -48,6 +49,7 @@ public class TenantExportService {
     public static final int FORMAT_VERSION = 1;
 
     private static final Pattern SAFE_IDENTIFIER = Pattern.compile("^[a-z_][a-z0-9_]*$");
+    private static final Pattern SAFE_PREDICATE = Pattern.compile("(?i)^[a-z_][a-z0-9_ ?().=]*$");
 
     private final TenantDataInventory inventory;
     private final TenantArchiveStore store;
@@ -313,15 +315,26 @@ public class TenantExportService {
                              String predicate, UUID organizationId, Instant timestamp,
                              Map<String, Object> counts, AtomicLong written) throws Exception {
         MessageDigest digest = MessageDigest.getInstance("SHA-256");
-        String sql = "SELECT * FROM " + table + " WHERE " + predicate;
+        Matcher tableMatcher = SAFE_IDENTIFIER.matcher(table);
+        Matcher predicateMatcher = SAFE_PREDICATE.matcher(predicate);
+        if (!tableMatcher.matches()
+                || !predicateMatcher.matches()
+                || !predicate.contains("?")) {
+            throw new IllegalArgumentException("Unsafe tenant query component");
+        }
+        // Use only the matched text so the validated values are what reach the SQL string.
+        String safeTable = tableMatcher.group();
+        String safePredicate = predicateMatcher.group();
+        String sql = "SELECT * FROM " + safeTable + " WHERE " + safePredicate;
 
         zip.putNextEntry(entry(timestamp, entryName));
         long rowCount = 0;
         try (NonClosingOutputStream nonClosing = new NonClosingOutputStream(zip);
              BufferedOutputStream body = new BufferedOutputStream(nonClosing, 64 * 1024);
              PreparedStatement statement = connection.prepareStatement(sql)) {
-            TenantDataInventory.bindPredicate(statement, predicate, organizationId);
+            TenantDataInventory.bindPredicate(statement, safePredicate, organizationId);
             statement.setFetchSize(properties.getExportFetchSize());
+            // nosemgrep: java.lang.security.audit.formatted-sql-string.formatted-sql-string
             try (ResultSet rs = statement.executeQuery()) {
                 ResultSetMetaData meta = rs.getMetaData();
                 while (rs.next()) {

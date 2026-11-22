@@ -3,10 +3,10 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, Info } from 'lucide-react'
+import { AlertTriangle, Info, RotateCcw } from 'lucide-react'
 import { useBrand } from './brand-context'
 import { useBranches } from '@/app/workspace'
-import { applyBrandTheme, buildBrandPayload, DATE_FORMATS, FONTS, formatAdmissionNumber, parseBrand, readableOn, themeProblems, type BrandConfig } from './brand'
+import { applyBrandTheme, buildBrandPayload, DATE_FORMATS, FONTS, formatAdmissionNumber, parseBrand, readableOn, resetBrandAppearance, themeProblems, type BrandConfig } from './brand'
 import { CURRENCIES, TIMEZONES, validateBrand, type BrandErrors } from './validate'
 import { usePermissions } from '@/lib/permissions/use-permissions'
 import { useAuth } from '@/stores/auth'
@@ -49,7 +49,7 @@ function ColorField({ id, label, value, onChange, hint }: { id: string; label: s
   const [text, setText] = useState(value)
   useEffect(() => setText(value), [value])
   return (
-    <Field id={id} label={label} hint={hint} error={/^#[0-9a-f]{6}$/i.test(text) ? undefined : 'Use a color like #0f766e'}>
+    <Field id={id} label={label} hint={hint} error={/^#[0-9a-f]{6}$/i.test(text) ? undefined : 'Use a color like #039C88'}>
       {(a) => (
         <div className="flex items-center gap-2">
           <input type="color" aria-label={`${label} picker`} value={value} onChange={(e) => onChange(e.target.value)} className="h-10 w-12 cursor-pointer rounded-lg border border-line bg-surface p-1" />
@@ -199,6 +199,19 @@ function BrandingEditor({ tab, canEdit }: { tab: Exclude<Tab, 'details'>; canEdi
       <div inert={!canEdit} className={canEdit ? '' : 'opacity-75'}>
         {tab === 'appearance' && (
           <>
+            <div className="mb-3 flex justify-end">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setDraft((current) => resetBrandAppearance(current))
+                  toast('Appearance reset in the form. Save changes to apply it for everyone.', 'neutral')
+                }}
+              >
+                <RotateCcw className="h-4 w-4" aria-hidden />
+                Restore appearance defaults
+              </Button>
+            </div>
             <Section title="Colors" description="These re-skin the whole workspace for everyone in your school. Check the preview as you go.">
               <div className="grid gap-4 sm:grid-cols-2">
                 <ColorField id="primary" label="Main color" hint="Buttons, links and active items" value={t.primaryColor} onChange={(v) => patch((d) => { d.theme.primaryColor = v })} />

@@ -15,6 +15,7 @@ import com.empuci.school_mgt_system.modules.media.service.AssetService;
 import com.empuci.school_mgt_system.modules.media.service.AssetValidator;
 import com.empuci.school_mgt_system.modules.media.storage.AssetStorage;
 import com.empuci.school_mgt_system.modules.organization.repository.BranchRepository;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.service.PlanEntitlementService;
 import com.empuci.school_mgt_system.security.AuthenticatedUser;
 import com.empuci.school_mgt_system.security.BranchContext;
 import com.empuci.school_mgt_system.security.SecurityContextHelper;
@@ -61,7 +62,7 @@ class AssetServiceTest {
 
         service = new AssetService(assets, mock(AssetQueryRepository.class), branding,
                 mock(UserRepository.class), mock(BranchRepository.class), authorization, security,
-                storage, new AssetValidator(), scanner);
+                storage, new AssetValidator(), scanner, mock(PlanEntitlementService.class));
         ReflectionTestUtils.setField(service, "maxFileBytes", 10L * 1024 * 1024);
         ReflectionTestUtils.setField(service, "maxLogoBytes", 2L * 1024 * 1024);
         ReflectionTestUtils.setField(service, "maxTotalBytes", 1024L * 1024 * 1024);

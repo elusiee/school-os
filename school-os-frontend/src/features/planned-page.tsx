@@ -1,6 +1,7 @@
 import { Hammer } from 'lucide-react'
-import type { NavItem } from '@/app/navigation'
+import { navItemApplies, type NavItem } from '@/app/navigation'
 import { usePermissions } from '@/lib/permissions/use-permissions'
+import { useIsParentPortal } from '@/lib/permissions/use-parent-portal'
 import { ForbiddenPage } from '@/components/layout/forbidden'
 import { PageHeader } from '@/components/ui/states'
 import { Badge, Card } from '@/components/ui/primitives'
@@ -8,7 +9,8 @@ import { Badge, Card } from '@/components/ui/primitives'
 /** Honest placeholder for screens that arrive in a later phase. Still permission-guarded. */
 export function PlannedPage({ item }: { item: NavItem }) {
   const { allows } = usePermissions()
-  if (!allows(item.rule)) return <ForbiddenPage />
+  const isParentPortal = useIsParentPortal()
+  if (!navItemApplies(item, isParentPortal) || (item.audience !== 'parent' && !allows(item.rule))) return <ForbiddenPage />
   return (
     <>
       <PageHeader title={item.label} description={item.purpose} actions={<Badge tone="warn">Planned · Phase {item.phase}</Badge>} />
@@ -24,5 +26,7 @@ export function PlannedPage({ item }: { item: NavItem }) {
 /** Blocks a screen the user has no permission for, even if they type its address by hand. */
 export function RouteGuard({ item, children }: { item: NavItem; children: React.ReactNode }) {
   const { allows } = usePermissions()
-  return allows(item.rule) ? <>{children}</> : <ForbiddenPage />
+  const isParentPortal = useIsParentPortal()
+  const allowed = navItemApplies(item, isParentPortal) && (item.audience === 'parent' || allows(item.rule))
+  return allowed ? <>{children}</> : <ForbiddenPage />
 }

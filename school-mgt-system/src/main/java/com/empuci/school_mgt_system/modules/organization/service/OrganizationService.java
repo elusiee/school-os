@@ -11,6 +11,7 @@ import com.empuci.school_mgt_system.modules.organization.entity.Organization;
 import com.empuci.school_mgt_system.modules.organization.repository.BranchRepository;
 import com.empuci.school_mgt_system.modules.organization.repository.OrganizationRepository;
 import com.empuci.school_mgt_system.modules.student.dto.request.AdmissionConfig;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.service.PlanEntitlementService;
 import com.empuci.school_mgt_system.modules.student.service.AdmissionConfigValidator;
 import com.empuci.school_mgt_system.modules.student.service.AdmissionNumberFormat;
 import com.empuci.school_mgt_system.common.exception.ConflictException;
@@ -41,6 +42,7 @@ public class OrganizationService {
     private final CacheManager cacheManager;
     private final AdmissionNumberFormat admissionNumberFormat;
     private final AdmissionConfigValidator admissionConfigValidator;
+    private final PlanEntitlementService planEntitlementService;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     public OrganizationResponse getMyOrganization() {
@@ -230,6 +232,16 @@ public class OrganizationService {
     public BranchResponse createBranch(BranchCreateRequest request) {
         UUID orgId = TenantContext.getOrganizationId();
         boolean isFirstBranch = !branchRepository.existsByOrganizationIdAndIsDefault(orgId, true);
+        // The default branch is always allowed so a new school can start.
+        if (!isFirstBranch) {
+            planEntitlementService.assertWithinLimit(
+                    orgId,
+                    PlanEntitlementService.MAX_BRANCHES,
+                    branchRepository.findByOrganizationId(orgId).size(),
+                    1,
+                    "branches"
+            );
+        }
 
         String code = normalizeBranchCode(request.code());
         if (code != null && branchRepository.existsByOrganizationIdAndCode(orgId, code)) {

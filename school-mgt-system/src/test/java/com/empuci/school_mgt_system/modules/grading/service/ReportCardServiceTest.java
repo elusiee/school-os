@@ -32,6 +32,7 @@ import com.empuci.school_mgt_system.modules.organization.entity.Branch;
 import com.empuci.school_mgt_system.modules.organization.entity.Organization;
 import com.empuci.school_mgt_system.modules.organization.repository.OrganizationRepository;
 import com.empuci.school_mgt_system.modules.student.entity.Gender;
+import com.empuci.school_mgt_system.modules.student.entity.ParentStudentMapping;
 import com.empuci.school_mgt_system.modules.student.entity.StudentProfile;
 import com.empuci.school_mgt_system.modules.student.repository.ParentStudentMappingRepository;
 import com.empuci.school_mgt_system.modules.student.repository.StudentProfileRepository;
@@ -246,6 +247,7 @@ class ReportCardServiceTest {
 
     private void stubStaffAuthorization(boolean allowed) {
         when(securityHelper.getAuthenticatedUserId()).thenReturn(USER_ID);
+        when(securityHelper.hasAuthority("PARENT_PORTAL_VIEW")).thenReturn(false);
         when(securityHelper.hasAuthority("PARENT_VIEW")).thenReturn(false);
         when(authorizationService.hasResourceAccess(
                 eq(USER_ID), eq(ORG_ID), eq(BRANCH_ID), eq("RESULT_VIEW"),
@@ -302,12 +304,15 @@ class ReportCardServiceTest {
     }
 
     @Test
-    void linkedParentCanReadTheirChildsReportCardWithoutStaffResourceScopes() {
-        stubStudentAndTerm();
+    void linkedParentCanReadTheirChildsReportCardAcrossBranchesWithoutStaffResourceScopes() {
+        // The child attends BRANCH_ID, while the parent portal has another campus active.
+        BranchContext.setBranchId(OTHER_BRANCH_ID);
+        when(studentRepository.findById(STUDENT_ID)).thenReturn(Optional.of(student));
+        when(termRepository.findByIdAndOrganizationId(TERM_ID, ORG_ID)).thenReturn(Optional.of(term));
         when(securityHelper.getAuthenticatedUserId()).thenReturn(USER_ID);
-        when(securityHelper.hasAuthority("PARENT_VIEW")).thenReturn(true);
-        when(parentStudentMappingRepository.existsByParentUserIdAndStudentProfileId(USER_ID, STUDENT_ID))
-                .thenReturn(true);
+        when(securityHelper.hasAuthority("PARENT_PORTAL_VIEW")).thenReturn(true);
+        when(parentStudentMappingRepository.findByParentStudentAndOrganization(USER_ID, STUDENT_ID, ORG_ID))
+                .thenReturn(Optional.of(ParentStudentMapping.builder().studentProfile(student).build()));
         when(termResultRepository.findByStudentProfileIdAndTermId(STUDENT_ID, TERM_ID))
                 .thenReturn(Optional.of(termResult));
         when(scoreRepository.findByStudentProfileIdAndClassSectionId(STUDENT_ID, SECTION_ID))
@@ -321,7 +326,24 @@ class ReportCardServiceTest {
         ReportCardResponse response = service.loadReportCard(STUDENT_ID, TERM_ID);
 
         assertEquals(RESULT_ID, response.id());
+        verify(studentRepository).findById(STUDENT_ID);
         verifyNoInteractions(authorizationService);
+    }
+
+    @Test
+    void parentWithoutALinkCannotUseStaffScopesToReadAChild() {
+        stubStudentAndTerm();
+        when(securityHelper.getAuthenticatedUserId()).thenReturn(USER_ID);
+        when(securityHelper.hasAuthority("PARENT_PORTAL_VIEW")).thenReturn(true);
+        when(parentStudentMappingRepository.findByParentStudentAndOrganization(USER_ID, STUDENT_ID, ORG_ID))
+                .thenReturn(Optional.empty());
+        when(termResultRepository.findByStudentProfileIdAndTermId(STUDENT_ID, TERM_ID))
+                .thenReturn(Optional.of(termResult));
+
+        assertStatus(HttpStatus.NOT_FOUND, () -> service.loadReportCard(STUDENT_ID, TERM_ID));
+
+        verify(studentRepository).findByIdInActiveBranch(STUDENT_ID);
+        verifyNoInteractions(scoreRepository);
     }
 
     @Test

@@ -32,6 +32,8 @@ generates typed functions and TanStack Query hooks into `src/lib/api/generated`.
   them discards the old cache, so nothing from another branch or school can be shown.
 - `src/lib/permissions/codes.ts`: the 128 permission codes, generated from `reference/V22__dynamic_rbac.sql`
   (`npm run generate:permissions`). A test fails if navigation refers to a code that does not exist.
+- `src/features/access/role-presets.ts`: opt-in recommended role catalogue, generated from `../school_db_data.sql`
+  (`npm run generate:role-presets`). Importing creates editable custom roles; it never changes user assignments.
 - `src/app/navigation.ts`: the sidebar. Each entry lists the exact codes that make it visible.
 - Registering a school lives at `/register` and calls the API with no school in the path.
 

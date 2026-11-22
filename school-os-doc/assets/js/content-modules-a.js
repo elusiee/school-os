@@ -7,10 +7,10 @@
     title: 'Dashboard',
     group: 'modules',
     order: 1,
-    summary: 'The landing screen after sign-in: branch context, headline counts, suggested destinations and the roles that apply to you here.',
+    summary: 'The landing screen after sign-in: branch context and headline counts for staff, or a relationship-scoped family snapshot for parents.',
     evidence: 'Verified in dashboard-page.tsx and app-shell.tsx',
     body: `
-<p class="lead">The dashboard is the one signed-in screen every account can open. It is a starting point, not a report: it shows where you are, what you can reach and which assignments are active.</p>
+<p class="lead">The dashboard is the one signed-in screen every account can open. It is a starting point, not a report: staff see where they are, what they can reach and which assignments are active; guardians see a school-wide family snapshot built only from their own linked children.</p>
 
 <h2 id="navigation">Navigation</h2>
 <div class="table-wrap">
@@ -23,7 +23,7 @@
 </div>
 
 <h2 id="access">Access requirements</h2>
-<p>Any signed-in account can open the dashboard; no permission code is required. What appears inside it depends on the branches and roles assigned to you. The top bar always shows the branch you are working in.</p>
+<p>Any signed-in account can open the dashboard; no single permission code is required. Staff content depends on the branches and roles assigned to you. The parent version is selected by <code>PARENT_PORTAL_VIEW</code>; <code>ACADEMIC_SESSION_VIEW</code> fills the current session and active term banner, and <code>GET /parents/me/children/summary</code> supplies only children linked to that guardian account.</p>
 
 <h2 id="prerequisites">Prerequisites</h2>
 <ul>
@@ -45,12 +45,25 @@
 </table>
 </div>
 
-<div class="shot-slot">
-  <div class="shot-slot-inner">
-    <span class="shot-slot-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke="1.7"/><path d="M3 9h18M8 14h5" fill="none" stroke="currentColor" stroke="1.7"/></svg></span>
-    <div><p class="shot-title">Screenshot pending: Dashboard for a branch administrator</p><p>Capture the greeting, both headline counts, Where to next and Your access here. Use the demo school and an administrator with one branch assignment. Do not include real names.</p></div>
-  </div>
-</div>
+<h3 id="parent-dashboard">Parent dashboard</h3>
+<p>The parent view replaces school-wide counts and role tiles with relationship-scoped information:</p>
+<ul>
+  <li><strong>Current school calendar</strong> names the current session and active term with both start and end dates, plus the days left in the term.</li>
+  <li><strong>Family at a glance</strong> totals only linked children: campuses, outstanding fees and average attendance.</li>
+  <li><strong>Performance summary</strong> gives one row per child with position, published average, report term and session, teacher remark, attendance and fee status. A position is shown only when the report is finalized; otherwise it reads <em>Not available</em>.</li>
+  <li><strong>Child cards</strong> show class teacher name and phone, campus, attendance present/absent counts, fee status and latest published average. A first-place result adds a small local ribbon celebration.</li>
+</ul>
+<p>If the new summary endpoint is unavailable during a rolling deploy, the dashboard falls back to the lightweight linked-children list; richer fields remain blank rather than showing data from another family.</p>
+
+<figure>
+  <img class="diagram" src="assets/screenshots/dashboard-admin.png" alt="School OS dashboard for the Greenfield Academy school owner showing headline counts, Where to next and Your access here">
+  <figcaption><strong>Dashboard — school owner.</strong> Greenfield Academy dashboard for the school owner, with the headline counts, Where to next and Your access here sections.</figcaption>
+</figure>
+
+<figure>
+  <img class="diagram" src="assets/screenshots/dashboard-parent.png" alt="Parent portal dashboard showing the calendar banner, family snapshot, performance summary and linked child cards">
+  <figcaption><strong>Dashboard — parent.</strong> Parent portal dashboard showing the calendar banner, family snapshot, performance summary and enriched child cards.</figcaption>
+</figure>
 </div>
 
 <h2 id="operations">What you can do</h2>
@@ -58,6 +71,8 @@
   <li><strong>Confirm the branch.</strong><p>Read the branch name in the top bar. If it is not the campus you intend to work in, switch branches before opening anything else.</p></li>
   <li><strong>Follow a destination.</strong><p>Choose a card under <strong>Where to next</strong>. Only areas your permissions allow are offered.</p></li>
   <li><strong>Check your access.</strong><p>Under <strong>Your access here</strong>, read the role names and scopes. This is the quickest way to explain why a colleague sees a different menu.</p></li>
+  <li><strong>For guardians, read the calendar first.</strong><p>The session and term dates frame every attendance and fee figure below.</p></li>
+  <li><strong>Review each child's summary.</strong><p>Use the position, attendance and fee status to decide which detailed page to open. Only finalized reports carry a position.</p></li>
 </ol>
 
 <h2 id="states">Empty and restricted states</h2>
@@ -67,7 +82,7 @@
 </ul>
 
 <h2 id="limits">Limits</h2>
-<p>The dashboard does not change data and does not replace module reports. Counts are headline figures for the active branch; use <a href="#/module-students">Students</a> and <a href="#/module-reports">Reports</a> for detail.</p>
+<p>The dashboard does not change data and does not replace module reports. Staff counts are headline figures for the active branch; use <a href="#/module-students">Students</a> and <a href="#/module-reports">Reports</a> for detail. Parent summary figures are limited to linked children and never include school-wide totals or staff aggregate results.</p>
 
 <h2 id="related">Related</h2>
 <ul>
@@ -134,12 +149,10 @@
   <li><strong>Empty states</strong> distinguish no students yet from no rows matching the current search.</li>
 </ul>
 
-<div class="shot-slot">
-  <div class="shot-slot-inner">
-    <span class="shot-slot-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M3 9h18M8 14h5" fill="none" stroke="currentColor" stroke-width="1.7"/></svg></span>
-    <div><p class="shot-title">Screenshot pending: Students list with filters</p><p>Capture the page header, search, filters and at least three rows with different enrollments. Use fictional students created for documentation.</p></div>
-  </div>
-</div>
+<figure>
+  <img class="diagram" src="assets/screenshots/students-list.png" alt="Students page showing the search, filters and enrolled student rows in Greenfield Academy">
+  <figcaption><strong>Students list.</strong> Students list in Greenfield Academy with the search, filters and active student rows.</figcaption>
+</figure>
 
 <h2 id="enroll">Enroll a student</h2>
 <ol class="steps">
@@ -290,21 +303,24 @@
     title: 'My children',
     group: 'modules',
     order: 4,
-    summary: 'The parent and guardian view of each linked child\u2019s published timetable and assessment schedule.',
-    evidence: 'Verified in children-schedule-page.tsx and navigation rules',
+    summary: 'Linked children with class teacher, report position, attendance and fee status; schedules live on a separate Child schedule page.',
+    evidence: 'Verified in my-children-page.tsx, child-schedule-page.tsx and navigation rules',
     body: `
-<p class="lead">My children is the family-facing schedule page. It shows only children linked to the signed-in guardian's record, and only published schedules.</p>
+<p class="lead">My children lists only the children linked to the signed-in guardian's record, across every campus, with a status card for each child. Timetables and assessment dates live on the separate Child schedule page.</p>
 
 <h2 id="navigation">Navigation</h2>
 <div class="table-wrap">
 <table>
   <thead><tr><th>Group</th><th>Label</th><th>Address</th></tr></thead>
-  <tbody><tr><td><strong>People</strong></td><td>My children</td><td><code>/{schoolSlug}/children</code></td></tr></tbody>
+  <tbody>
+    <tr><td><strong>People</strong></td><td>My children</td><td><code>/{schoolSlug}/children</code></td></tr>
+    <tr><td><strong>People</strong></td><td>Child schedule</td><td><code>/{schoolSlug}/child-schedule</code></td></tr>
+  </tbody>
 </table>
 </div>
 
 <h2 id="access">Access requirements</h2>
-<p>The menu entry requires <code>PARENT_VIEW</code> plus at least one of <code>TIMETABLE_VIEW</code> or <code>ASSESSMENT_SCHEDULE_VIEW</code>. The server limits the data to students linked to your own guardian record; the permission codes are broad but the records are not.</p>
+<p>Both menu entries require <code>PARENT_PORTAL_VIEW</code>. The schedule page also needs <code>TIMETABLE_VIEW</code> or <code>ASSESSMENT_SCHEDULE_VIEW</code> for its tabs. <code>ACADEMIC_SESSION_VIEW</code> supplies the session and term pickers, which default to the current session and its active term. The dashboard and My children load <code>GET /parents/me/children/summary</code>; the server derives the child list from your own guardian links across every campus of the school and never accepts a child ID from the page.</p>
 
 <h2 id="prerequisites">Prerequisites</h2>
 <ul>
@@ -312,30 +328,32 @@
   <li>The school must have published a timetable or assessment schedule for the current term. Drafts are never shown.</li>
 </ul>
 
-<h2 id="understanding">Understanding the page</h2>
+<h2 id="understanding">Understanding the pages</h2>
 <ul>
-  <li><strong>Tabs</strong> appear only when you hold the matching permission: <strong>Timetable</strong> for lessons and <strong>Assessments</strong> for scheduled assessment sessions.</li>
-  <li><strong>Each child</strong> is shown separately, so siblings do not get mixed into one grid.</li>
+  <li><strong>My children</strong> shows each linked child's name, admission number, class and campus, plus class teacher name and phone, latest published position and average, attendance present/absent counts and current fee status. It does not load timetables or assessments.</li>
+  <li><strong>Report position</strong> reads <em>Not available</em> until the result is finalized. A first-place result shows a small celebration.</li>
+  <li><strong>Attendance and fees</strong> are current-term summaries: attendance counts come from the active term dates and fees from bills in the current session, reported as paid, partially paid, not paid or no bills.</li>
+  <li><strong>Child schedule</strong> asks for one child at a time, then shows <strong>Timetable</strong> and <strong>Assessments</strong> tabs when you hold the matching permissions.</li>
+  <li><strong>Session and term</strong> are prefilled on the schedule page from the current session and its active term, so most parents do not need to change anything.</li>
   <li><strong>Empty states</strong> name the missing thing: no linked children, or nothing published for that child yet.</li>
 </ul>
 
-<div class="shot-slot">
-  <div class="shot-slot-inner">
-    <span class="shot-slot-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M3 10h18M8 3v4M16 3v4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
-    <div><p class="shot-title">Screenshot pending: My children, Timetable tab</p><p>Capture a guardian with two linked children and a published weekly timetable. Blur any real names and class details.</p></div>
-  </div>
-</div>
+<figure>
+  <img class="diagram" src="assets/screenshots/children-list.png" alt="My children page for a guardian with linked students and their class, teacher, attendance and fee summaries">
+  <figcaption><strong>My children.</strong> My children for a guardian with linked students and their class, attendance and fee summaries.</figcaption>
+</figure>
 
 <h2 id="operations">What you can do</h2>
 <ol class="steps">
-  <li><strong>Choose a child.</strong><p>If more than one child is linked, select the child whose schedule you want to read.</p></li>
-  <li><strong>Switch tab.</strong><p>Use <strong>Timetable</strong> for the weekly lessons and <strong>Assessments</strong> for scheduled tests and examinations.</p></li>
-  <li><strong>Read the detail.</strong><p>Lessons and sessions show the subject, time, and the room or venue where the school publishes it. Teacher names may be hidden by the school's public-schedule settings.</p></li>
+  <li><strong>Review linked children.</strong><p>My children shows every child linked to your account, including children at different campuses, with a status card for each one.</p></li>
+  <li><strong>Open the schedule.</strong><p>Choose a child card to reach Child schedule with that child already selected.</p></li>
+  <li><strong>Change session or term if needed.</strong><p>The current session and active term are preselected. Choosing another session refreshes the term list.</p></li>
+  <li><strong>Switch tab.</strong><p>Use <strong>Timetable</strong> for weekly lessons and <strong>Assessments</strong> for scheduled tests and examinations.</p></li>
 </ol>
 
 <h2 id="limits">Limits</h2>
 <ul>
-  <li>This page does not show attendance, results or bills. Those live under <a href="#/module-report-cards">Report cards</a>, attendance views and <a href="#/module-bills">Bills</a>.</li>
+  <li>These pages show only summary attendance, result and fee values. Full records live under <a href="#/module-report-cards">Report cards</a>, attendance views and <a href="#/module-bills">Bills</a>.</li>
   <li>If a schedule is missing, the cause is either no published version or the child not being linked. Neither can be fixed from this page.</li>
   <li>Draft timetables and unpublished assessments are never visible here.</li>
 </ul>
@@ -394,12 +412,10 @@
   <li><strong>Empty state</strong> distinguishes no staff yet from no match.</li>
 </ul>
 
-<div class="shot-slot">
-  <div class="shot-slot-inner">
-    <span class="shot-slot-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M5 20c0-3.9 3.1-7 7-7s7 3.1 7 7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
-    <div><p class="shot-title">Screenshot pending: Staff list with role badges</p><p>Capture three staff rows: one with no role, one branch-scoped teacher, one school-wide administrator. Show the row menu with Assign a role.</p></div>
-  </div>
-</div>
+<figure>
+  <img class="diagram" src="assets/screenshots/staff-list.png" alt="Staff page showing role badges and the row action menu">
+  <figcaption><strong>Staff list.</strong> Staff list showing role badges and the row action menu.</figcaption>
+</figure>
 
 <h2 id="add">Add a staff member</h2>
 <ol class="steps">
@@ -497,12 +513,10 @@
   <li><strong>Add term</strong> creates a term inside the selected session.</li>
 </ul>
 
-<div class="shot-slot">
-  <div class="shot-slot-inner">
-    <span class="shot-slot-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M3 10h18M8 3v4M16 3v4M8 14h3M8 17h6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
-    <div><p class="shot-title">Screenshot pending: Sessions with terms expanded</p><p>Capture two sessions, one marked current, with three terms visible and the row menu showing Make current.</p></div>
-  </div>
-</div>
+<figure>
+  <img class="diagram" src="assets/screenshots/sessions-terms.png" alt="Sessions and terms page with the current session, one active term and the row action menu">
+  <figcaption><strong>Sessions and terms.</strong> Sessions and terms with the current session, one active term and the row action menu.</figcaption>
+</figure>
 
 <h2 id="create-session">Create a session</h2>
 <ol class="steps">
@@ -603,12 +617,15 @@
 </table>
 </div>
 
-<div class="shot-slot">
-  <div class="shot-slot-inner">
-    <span class="shot-slot-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20V9l8-5 8 5v11" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M9 20v-6h6v6" fill="none" stroke="currentColor" stroke-width="1.7"/></svg></span>
-    <div><p class="shot-title">Screenshot pending: Classes tab and Sections tab</p><p>Capture two screenshots: the class list with levels, and the section list for one class with capacity and class teacher visible.</p></div>
-  </div>
-</div>
+<figure>
+  <img class="diagram" src="assets/screenshots/classes-list.png" alt="Classes page showing the class list with levels">
+  <figcaption><strong>Classes tab.</strong> Classes list with levels in Greenfield Academy.</figcaption>
+</figure>
+
+<figure>
+  <img class="diagram" src="assets/screenshots/classes-sections.png" alt="Sections tab for a class showing capacity and class teacher">
+  <figcaption><strong>Class sections.</strong> Sections tab for a class, showing capacity and class teacher.</figcaption>
+</figure>
 
 <h2 id="create-class">Create a class</h2>
 <ol class="steps">
@@ -707,12 +724,10 @@
   <li><strong>Empty state</strong> distinguishes an empty catalogue from a filtered result.</li>
 </ul>
 
-<div class="shot-slot">
-  <div class="shot-slot-inner">
-    <span class="shot-slot-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M8 7h8M8 11h6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
-    <div><p class="shot-title">Screenshot pending: Subjects list</p><p>Capture at least six subjects with short codes, including one being edited. Use the demo school.</p></div>
-  </div>
-</div>
+<figure>
+  <img class="diagram" src="assets/screenshots/subjects-list.png" alt="Subjects page showing short codes and the row action menu">
+  <figcaption><strong>Subjects list.</strong> Subjects list with short codes and the row action menu.</figcaption>
+</figure>
 
 <h2 id="operations">Operations</h2>
 <h3 id="create">Add a subject</h3>

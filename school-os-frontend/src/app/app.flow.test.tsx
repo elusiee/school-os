@@ -35,6 +35,7 @@ function backend() {
     if (url === '/branches') return ok([{ id: 'b1', name: 'Main Campus', isDefault: true }, { id: 'b2', name: 'Annex Campus' }])
     if (url === '/dashboard/summary') return ok(cfg.headers.get('X-Active-Branch') === 'b2' ? { students: 45, users: 6 } : { students: 120, users: 14 })
     if (url === '/organizations/me') return ok({ id: 'o1', name: 'Greenfield Academy', slug: SLUG, brandingConfig: storedBranding() })
+    if (url === '/notifications/unread-count') return ok({ count: 0 })
     if (url === '/organizations/settings' && cfg.method === 'patch') return ok({ id: 'o1', name: 'Greenfield Academy', slug: SLUG, brandingConfig: JSON.parse(cfg.data).brandingConfig })
     if (url === '/students' && cfg.method === 'post') return ok({ id: 's9', admissionNumber: 'GA/2026/0042' })
     if (url === '/students') return ok({ content: [{ id: 's1', firstName: 'Ada', lastName: 'Obi', admissionNumber: 'GA/2026/0001', gender: 'FEMALE', enrollmentStatus: 'ACTIVE', admissionDate: '2026-09-01' }], page: { totalElements: 1, totalPages: 1, number: 0, size: 20 } })
@@ -54,7 +55,7 @@ async function boot(path: string) {
   // Let whatever the previous test left on screen finish redirecting before moving on, or the two navigations race.
   await act(async () => { await new Promise((r) => setTimeout(r, 60)) })
   // Navigating to the page the shared router is already on never settles, so only wait when the page changes.
-  if (router.state.location.pathname !== path) await act(() => router.navigate({ to: path as never, replace: true }))
+  if (router.state.location.href !== path) await act(() => router.navigate({ to: path as never, replace: true }))
   return view
 }
 
@@ -93,6 +94,16 @@ describe('sign in to dashboard', () => {
     await user.click(await screen.findByRole('button', { name: 'Sign in' }))
     expect(await screen.findByText('Enter your email address')).toBeInTheDocument()
     expect(seen.filter((r) => r.url === '/auth/login')).toHaveLength(0)
+  })
+
+  it('confirms a verified school email on the sign-in screen', async () => {
+    await boot(`/${SLUG}/login?verified=1`)
+    expect(await screen.findByRole('status')).toHaveTextContent('Your school email is confirmed. You can sign in now.')
+  })
+
+  it('warns when a confirmation link has expired', async () => {
+    await boot(`/${SLUG}/login?verify=expired`)
+    expect(await screen.findByRole('alert')).toHaveTextContent(/invalid or has expired/i)
   })
 
   it('signs in, filters navigation by permission, and switches branch without stale data', async () => {
@@ -178,6 +189,8 @@ describe('school registration', () => {
     await user.type(screen.getByLabelText(/^Password/), 'password123')
     await user.click(screen.getByRole('button', { name: 'Create school' }))
     expect(await screen.findByText(/Greenwich Academy was created/)).toBeInTheDocument()
+    expect(screen.getByText(/confirmation link to the administrator email/i)).toBeInTheDocument()
+    expect(screen.getByText(/Confirm it before signing in/i)).toBeInTheDocument()
     const call = seen.find((r) => r.url === '/auth/register')!
     expect(call.base).toMatch(/\/api\/v1$/)
     expect(call.base).not.toMatch(/greenfield|greenwich/)

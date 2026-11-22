@@ -15,6 +15,8 @@ Records what was verified while building the School OS handbook and what was not
 - `school-mgt-system/src/main/resources/db/migration/V1__init_schema.sql` — core entities and FKs.
 - `school-os-frontend/src/features/onboarding/onboarding-model.ts` — setup sequence, bundles, labels.
 - `school-mgt-system/src/main/resources/db/migration/V34__*.sql` through `V56__*.sql` — later grants and lifecycle rules.
+- `school-os-doc/screenshot-automation/src/scenarios.ts` — screen states mapped to handbook slots.
+- `school-os-doc/screenshot-automation/src/config.ts` — capture output path and viewport settings.
 
 ## Verified behaviour included
 
@@ -40,12 +42,24 @@ Records what was verified while building the School OS handbook and what was not
   `V48` adds `NOTIFICATION_ADMIN_MANAGE`, which is absent from the static catalogue.
   It is documented as a discrepancy and is not added to the handbook table.
 
+## Screenshot capture
+
+- 30 genuine PNG captures were taken from the running application in the
+  `greenfield-academy` demo workspace: 28 through the Playwright runner with the
+  school owner account, and 2 from a verified parent smoke session.
+- Captions were checked against the DOM state visible at capture time. Where demo
+  data differed from the original placeholder wording, the caption was corrected.
+- 9 scenario definitions are marked `pending` in the runner. They map to 8 module
+  slots because child schedule shares the My children slot. No image was staged
+  or fabricated for those states.
+
 ## Known limits
 
-- Screenshots: no genuine captures exist. Placeholder slots and a capture protocol
-  are committed instead.
-- Shell/browser tooling was unavailable in the build environment, so runtime
-  behaviour of the generated site was validated by static checks only.
+- Eight module slots remain pending: parents, calendar closures, generated report
+  cards, news, notifications, files, legal agreements and support tickets. The
+  demo tenant has no suitable data, and parent-only schedule data was unavailable.
+- Interactive states outside the captured scenarios were verified from source,
+  not by clicking through every path in a browser.
 
 ## Validation performed
 
@@ -54,8 +68,12 @@ Records what was verified while building the School OS handbook and what was not
 - Checklist persistence.
 - Permission table filters and CSV export logic.
 - TOC, scroll spy, reading progress, theme and print.
+- Screenshot runner TypeScript build and PNG validation: 30 files, no failures.
+- Documentation figure check: 30 `<figure>` images, all paths resolve, no assets
+  outside `assets/screenshots/`.
 
 ## Open items
 
-- Capture genuine screenshots per module.
-- Run the hosted or local site through a real browser for interaction checks.
+- Capture the eight pending module slots when suitable demo data exists.
+- Recapture parent-only schedule state if parent credentials with linked data
+  become available.

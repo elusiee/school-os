@@ -4,6 +4,8 @@ OWASP ZAP security-scan orchestrator for the School Management System.
 
 Default behaviour is deliberately conservative:
   * only HTTP GET requests are sent by the scan plan
+  * POST/PUT/PATCH/DELETE require --include-writes in every mode, including
+    --mode active/full
   * credentials are read from a local config file or environment variables
   * ZAP runs in an isolated home directory
   * output reports are redacted before they are kept
@@ -30,9 +32,10 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Iterable
+import uuid
 
 # ---------------------------------------------------------------------------
 # Paths
@@ -40,13 +43,23 @@ from typing import Any, Iterable
 
 TOOL_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = TOOL_DIR.parent
-TENANT_BACKUP = PROJECT_ROOT / "school_db_backup.sql"
-ADMIN_BACKUP = PROJECT_ROOT / "school_admin_db_backup.sql"
+BACKUP_DIR = TOOL_DIR / "backups"
+TENANT_BACKUP = BACKUP_DIR / "school_db_backup.sql"
+ADMIN_BACKUP = BACKUP_DIR / "school_admin_db_backup.sql"
+# Older checkouts kept the dumps one directory up; keep reading them if the
+# managed backups/ directory has not been populated yet.
+if not TENANT_BACKUP.exists() and (PROJECT_ROOT / "school_db_backup.sql").exists():
+    TENANT_BACKUP = PROJECT_ROOT / "school_db_backup.sql"
+if not ADMIN_BACKUP.exists() and (PROJECT_ROOT / "school_admin_db_backup.sql").exists():
+    ADMIN_BACKUP = PROJECT_ROOT / "school_admin_db_backup.sql"
 DEFAULT_CONFIG = TOOL_DIR / "zap-scan.config.json"
 EXAMPLE_CONFIG = TOOL_DIR / "zap-scan.config.example.json"
+DEFAULT_WRITE_FIXTURES = TOOL_DIR / "write-fixtures.json"
 GENERATED_DIR = TOOL_DIR / "generated"
 REPORTS_DIR = TOOL_DIR / "reports"
 ZAP_HOME = TOOL_DIR / ".zap-home"
+DEFAULT_ORIGIN_EXEMPTION_HEADER = "X-ZAP-Scan-Token"
+ZAP_ORIGIN_EXEMPTION_ENV = "ZAP_ORIGIN_EXEMPTION_TOKEN"
 
 DEFAULT_ZAP_PATH = Path(r"C:\Program Files\ZAP\Zed Attack Proxy")
 
@@ -135,6 +148,15 @@ def redact_text(text: str) -> str:
         # ZAP auth header values
         (
             re.compile(r"(?i)(ZAP_AUTH_HEADER_VALUE\s*=\s*)[^\r\n]+"),
+            r"\1<redacted>",
+        ),
+        # ZAP-only origin exemption token (default backend/header name)
+        (
+            re.compile(r"(?i)(X-ZAP-Scan-Token\s*[:=]\s*)[^\s\"',}\]]+"),
+            r"\1<redacted>",
+        ),
+        (
+            re.compile(r"(?i)(ZAP_ORIGIN_EXEMPTION_TOKEN\s*=\s*)[^\r\n]+"),
             r"\1<redacted>",
         ),
     ]
@@ -266,6 +288,7 @@ TENANT_TABLES = {
     "support_tickets", "support_ticket_attachments", "assets", "grade_scales",
     "report_jobs", "parent_student_maps", "student_bills", "library_loans",
     "legal_documents", "legal_document_versions", "data_subject_requests",
+    "calendar_events", "internal_notifications",
 }
 
 ADMIN_TABLES = {
@@ -562,9 +585,20 @@ BASE_CONFIG: dict[str, Any] = {
         "activeScanPolicy": "API",
         "maxActiveScanMinutes": 15,
         "authzChecks": False,
+        "authzIncludeAll": False,
         "authzMaxEndpoints": 12,
         "authzMaxAdminEndpoints": 4,
         "maxEndpointsPerSurface": 250,
+        # Opt-in all-methods mode. GET-only remains the default even in active
+        # or full mode; mutation-capable requests require this flag explicitly.
+        "includeWrites": False,
+        "writeFixtures": str(DEFAULT_WRITE_FIXTURES),
+        "deleteAllowList": [],
+        # Set only for a disposable scan backend whose origin-exemption flag is on.
+        "originExemption": {
+            "header": DEFAULT_ORIGIN_EXEMPTION_HEADER,
+            "token": "",
+        },
     },
 }
 
@@ -581,7 +615,32 @@ ENV_OVERRIDES = {
     "secondTenant.password": "ZAP_SECOND_TENANT_PASSWORD",
     "zap.path": "ZAP_PATH",
     "scan.mode": "ZAP_SCAN_MODE",
+    "scan.authzMaxEndpoints": "ZAP_AUTHZ_MAX_ENDPOINTS",
+    "scan.authzMaxAdminEndpoints": "ZAP_AUTHZ_MAX_ADMIN_ENDPOINTS",
+    "scan.authzIncludeAll": "ZAP_AUTHZ_INCLUDE_ALL",
+    "scan.writeFixtures": "ZAP_WRITE_FIXTURES",
+    "scan.originExemption.header": "ZAP_ORIGIN_EXEMPTION_HEADER",
+    "scan.originExemption.token": "ZAP_ORIGIN_EXEMPTION_TOKEN",
 }
+
+BOOL_ENV_OVERRIDES = {
+    "scan.includeWrites": "ZAP_INCLUDE_WRITES",
+    "scan.authzIncludeAll": "ZAP_AUTHZ_INCLUDE_ALL",
+}
+
+TRUE_VALUES = {"1", "true", "yes", "on"}
+FALSE_VALUES = {"0", "false", "no", "off"}
+
+
+def parse_env_bool(name: str, value: str) -> bool:
+    lowered = value.strip().lower()
+    if lowered in TRUE_VALUES:
+        return True
+    if lowered in FALSE_VALUES:
+        return False
+    raise SystemExit(
+        f"{name} must be one of {', '.join(sorted(TRUE_VALUES | FALSE_VALUES))}; got {value!r}"
+    )
 
 
 def set_dotted(config: dict[str, Any], dotted: str, value: Any) -> None:
@@ -604,7 +663,27 @@ def load_config(path: Path | None) -> dict[str, Any]:
         if value:
             set_dotted(config, dotted, value)
 
+    for dotted, env_name in BOOL_ENV_OVERRIDES.items():
+        value = os.environ.get(env_name)
+        if value:
+            set_dotted(config, dotted, parse_env_bool(env_name, value))
+
     return config
+
+
+def origin_exemption_headers(config: dict[str, Any]) -> dict[str, str]:
+    """Return the ZAP-only origin-bypass header, or {} when no token is configured."""
+    settings = (config.get("scan") or {}).get("originExemption") or {}
+    if not isinstance(settings, dict):
+        return {}
+    header = str(settings.get("header") or DEFAULT_ORIGIN_EXEMPTION_HEADER).strip()
+    token = str(settings.get("token") or "").strip()
+    if not re.fullmatch(r"[A-Za-z0-9-]+", header):
+        raise SystemExit(
+            "scan.originExemption.header must be a valid HTTP header name; got "
+            f"{header!r}"
+        )
+    return {header: token} if token else {}
 
 
 def validate_config(config: dict[str, Any], need_auth: bool) -> list[str]:
@@ -668,9 +747,15 @@ class HttpResponse:
 
 
 class HttpClient:
-    def __init__(self, base_url: str, timeout: int = 30) -> None:
+    def __init__(
+        self,
+        base_url: str,
+        timeout: int = 30,
+        default_headers: dict[str, str] | None = None,
+    ) -> None:
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
+        self.default_headers = dict(default_headers or {})
 
     def request(
         self,
@@ -684,10 +769,15 @@ class HttpClient:
             "Accept-Encoding": "identity",
             "User-Agent": "school-mgt-zap-scan/1.0",
         }
+        request_headers.update(self.default_headers)
         if headers:
             request_headers.update(headers)
+        parsed = urllib.parse.urlparse(url)
+        if parsed.scheme.lower() not in {"http", "https"} or not parsed.netloc:
+            raise RuntimeError(f"Refusing non-HTTP(S) URL: {url}")
         request = urllib.request.Request(url, data=body, headers=request_headers, method=method.upper())
         try:
+            # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
             with urllib.request.urlopen(request, timeout=self.timeout) as response:
                 return HttpResponse(
                     status=response.status,
@@ -998,6 +1088,11 @@ def login_branch_identities(
 # ---------------------------------------------------------------------------
 
 HTTP_METHODS = {"get", "head", "options"}
+WRITE_METHODS = {"post", "put", "patch", "delete"}
+ALL_METHODS = HTTP_METHODS | WRITE_METHODS
+MUTATING_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
+SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+AF_CONTEXT_USER = "zap-scan-user"
 
 
 @dataclass
@@ -1009,9 +1104,19 @@ class Endpoint:
     operation_id: str = ""
     summary: str = ""
     template: str = ""
+    body: str | None = None
+    content_type: str | None = None
+    headers: list[str] = field(default_factory=list)
 
 
-def load_spec(client: HttpClient, group: str, fallback: Path | None, warnings: list[str]) -> dict[str, Any] | None:
+def load_spec(
+    client: HttpClient,
+    group: str,
+    fallback: Path | None,
+    warnings: list[str],
+    *,
+    allow_fallback: bool = True,
+) -> dict[str, Any] | None:
     try:
         spec = client.get_json(f"/v3/api-docs/{group}")
         if isinstance(spec, dict) and spec.get("paths"):
@@ -1020,7 +1125,7 @@ def load_spec(client: HttpClient, group: str, fallback: Path | None, warnings: l
     except Exception as exc:
         warnings.append(f"Could not fetch live OpenAPI group '{group}': {exc}")
 
-    if fallback and fallback.exists():
+    if fallback and fallback.exists() and allow_fallback:
         try:
             spec = json.loads(fallback.read_text(encoding="utf-8"))
             if isinstance(spec, dict) and spec.get("paths"):
@@ -1028,6 +1133,11 @@ def load_spec(client: HttpClient, group: str, fallback: Path | None, warnings: l
                 return spec
         except Exception as exc:
             warnings.append(f"Could not read bundled fallback {fallback}: {exc}")
+    elif fallback and not allow_fallback:
+        warnings.append(
+            f"Live OpenAPI group '{group}' is required for write mode; the bundled "
+            f"read-only fallback {fallback.name} was intentionally not used."
+        )
     return None
 
 
@@ -1108,12 +1218,17 @@ def sample_ids_from_backups(
         "organizationId": org_ids,
         "userId": _backup_ids(tenant, "users", filter_value=org_id),
         "studentId": _backup_ids(tenant, "student_profiles", filter_value=org_id),
+        "studentProfileId": _backup_ids(tenant, "student_profiles", filter_value=org_id),
         "branchId": _backup_ids(tenant, "branches", filter_value=org_id),
         "sessionId": session_ids,
+        "academicSessionId": session_ids,
         "termId": term_ids,
         "sectionId": _backup_ids(tenant, "class_sections", filter_value=org_id),
+        "classSectionId": _backup_ids(tenant, "class_sections", filter_value=org_id),
         "classId": _backup_ids(tenant, "classes", filter_value=org_id),
         "subjectId": _backup_ids(tenant, "subjects", filter_value=org_id),
+        "feeStructureId": _backup_ids(tenant, "fee_structures", filter_value=org_id),
+        "studentBillId": _backup_ids(tenant, "student_bills", filter_column=""),
         "roleId": _backup_ids(tenant, "roles", filter_value=org_id),
         "transactionId": _backup_ids(tenant, "transactions", filter_value=org_id),
         "bookId": _backup_ids(tenant, "library_books", filter_value=org_id),
@@ -1127,6 +1242,10 @@ def sample_ids_from_backups(
         "assetId": _backup_ids(tenant, "assets", filter_value=org_id),
         "gradeScaleId": _backup_ids(tenant, "grade_scales", filter_value=org_id),
         "reportJobId": _backup_ids(tenant, "report_jobs", filter_value=org_id),
+        "eventId": _backup_ids(tenant, "calendar_events", filter_value=org_id),
+        "notificationId": _backup_ids(
+            tenant, "internal_notifications", filter_value=org_id
+        ),
         "parentId": _backup_ids(
             tenant, "parent_student_maps", column="parent_user_id", filter_column=""
         ),
@@ -1274,6 +1393,591 @@ def resolve_parameter(
     return []
 
 
+# ---------------------------------------------------------------------------
+# Opt-in write support: fixtures, schema-driven bodies and inclusion policy
+# ---------------------------------------------------------------------------
+
+
+class SchemaGenerationError(Exception):
+    """Raised when a request body cannot be safely instantiated offline."""
+
+
+@dataclass
+class WriteFixtures:
+    path: Path | None = None
+    endpoints: dict[str, dict[str, Any]] = field(default_factory=dict)
+    delete_allow_list: set[str] = field(default_factory=set)
+    warnings: list[str] = field(default_factory=list)
+
+
+def new_write_report(include_writes: bool, fixtures: WriteFixtures) -> dict[str, Any]:
+    return {
+        "generatedAt": now_utc().isoformat(),
+        "includeWrites": include_writes,
+        "fixturesFile": str(fixtures.path) if fixtures.path else None,
+        "deleteAllowList": sorted(fixtures.delete_allow_list),
+        "surfaces": {},
+        "warnings": list(fixtures.warnings),
+    }
+
+
+def ensure_write_surface(report: dict[str, Any], surface: str) -> dict[str, Any]:
+    return report["surfaces"].setdefault(surface, {
+        "included": [],
+        "skipped": [],
+        "counts": {"included": 0, "skipped": 0},
+    })
+
+
+def record_write_skip(
+    report: dict[str, Any],
+    surface: str,
+    method: str,
+    template: str,
+    operation_id: str,
+    reason: str,
+    category: str,
+) -> None:
+    entry = ensure_write_surface(report, surface)
+    item = {
+        "method": method.upper(),
+        "template": template,
+        "operationId": operation_id,
+        "reason": reason,
+        "category": category,
+    }
+    if item not in entry["skipped"]:
+        entry["skipped"].append(item)
+        entry["counts"]["skipped"] += 1
+
+
+def record_write_include(
+    report: dict[str, Any],
+    surface: str,
+    method: str,
+    template: str,
+    operation_id: str,
+    content_type: str | None,
+    body_source: str,
+    body: Any,
+) -> None:
+    entry = ensure_write_surface(report, surface)
+    body_keys: list[str] = []
+    if isinstance(body, dict):
+        body_keys = sorted(str(key) for key in body)
+    entry["included"].append({
+        "method": method.upper(),
+        "template": template,
+        "operationId": operation_id,
+        "contentType": content_type,
+        "bodySource": body_source,
+        "bodyKeys": body_keys,
+    })
+    entry["counts"]["included"] += 1
+
+
+def count_write_operations(spec: dict[str, Any]) -> int:
+    return sum(
+        1
+        for path_item in (spec.get("paths") or {}).values()
+        if isinstance(path_item, dict)
+        for method, operation in path_item.items()
+        if method in WRITE_METHODS and isinstance(operation, dict)
+    )
+
+
+def count_writes_in_report(report: dict[str, Any]) -> tuple[int, int]:
+    included = sum(
+        surface["counts"]["included"] for surface in report["surfaces"].values()
+    )
+    skipped = sum(
+        surface["counts"]["skipped"] for surface in report["surfaces"].values()
+    )
+    return included, skipped
+
+
+def record_disabled_writes(
+    spec: dict[str, Any], surface: str, report: dict[str, Any]
+) -> None:
+    """Explicitly account for write operations that were discovered but not requested."""
+    paths = spec.get("paths") or {}
+    found = 0
+    for template, path_item in paths.items():
+        if not isinstance(path_item, dict):
+            continue
+        for method, operation in path_item.items():
+            if method not in WRITE_METHODS or not isinstance(operation, dict):
+                continue
+            found += 1
+            record_write_skip(
+                report,
+                surface,
+                method,
+                template,
+                str(operation.get("operationId", "")),
+                "--include-writes was not supplied; --mode active/full alone does "
+                "not enable write requests.",
+                "not-requested",
+            )
+    if found:
+        report["warnings"].append(
+            f"{surface}: {found} write operation(s) were discovered but not "
+            "included. Pass --include-writes to opt in."
+        )
+
+
+def resolve_write_fixture_path(value: str | Path) -> Path:
+    path = Path(value).expanduser()
+    return path if path.is_absolute() else TOOL_DIR / path
+
+
+def load_write_fixtures(config: dict[str, Any]) -> WriteFixtures:
+    """Load optional local overrides; a missing default fixture file is normal."""
+    configured = str(config.get("scan", {}).get("writeFixtures") or "")
+    path = resolve_write_fixture_path(configured or DEFAULT_WRITE_FIXTURES)
+    fixtures = WriteFixtures(path=path)
+
+    if not path.exists():
+        if configured and path != DEFAULT_WRITE_FIXTURES:
+            fixtures.warnings.append(f"Write fixture file not found: {path}")
+        return fixtures
+
+    payload = safe_json_load(path, {})
+    if not isinstance(payload, dict):
+        raise SystemExit(f"Write fixtures must be a JSON object: {path}")
+
+    endpoints = payload.get("endpoints") or {}
+    if not isinstance(endpoints, dict):
+        raise SystemExit(f"'endpoints' must be a JSON object in {path}")
+    for key, value in endpoints.items():
+        if isinstance(value, dict):
+            fixtures.endpoints[str(key)] = value
+        else:
+            fixtures.warnings.append(
+                f"Ignoring write fixture '{key}': expected an object."
+            )
+
+    allow_list = payload.get("deleteAllowList") or []
+    if not isinstance(allow_list, list):
+        raise SystemExit(f"'deleteAllowList' must be a JSON array in {path}")
+    fixtures.delete_allow_list = {
+        str(item) for item in allow_list if isinstance(item, str) and item
+    }
+
+    configured_allow = config.get("scan", {}).get("deleteAllowList") or []
+    if isinstance(configured_allow, list):
+        fixtures.delete_allow_list.update(
+            str(item) for item in configured_allow if isinstance(item, str) and item
+        )
+    elif configured_allow:
+        fixtures.warnings.append("scan.deleteAllowList must be an array; ignored.")
+    return fixtures
+
+
+def fixture_keys(
+    surface: str, method: str, template: str, operation_id: str
+) -> list[str]:
+    """Return fixture keys from most specific to least specific."""
+    keys = [
+        f"{surface}:{method.upper()} {template}",
+        f"{method.upper()} {template}",
+    ]
+    if operation_id:
+        keys += [f"{surface}:{operation_id}", operation_id]
+    return keys
+
+
+def find_fixture(
+    fixtures: WriteFixtures,
+    surface: str,
+    method: str,
+    template: str,
+    operation_id: str,
+) -> dict[str, Any] | None:
+    for key in fixture_keys(surface, method, template, operation_id):
+        value = fixtures.endpoints.get(key)
+        if isinstance(value, dict):
+            return value
+    return None
+
+
+def resolve_local_ref(
+    spec: dict[str, Any], value: Any, label: str
+) -> dict[str, Any]:
+    """Resolve a local OpenAPI $ref chain without loading external documents."""
+    seen: set[str] = set()
+    current = value
+    while isinstance(current, dict) and "$ref" in current:
+        ref = str(current.get("$ref", ""))
+        if not ref.startswith("#/"):
+            raise SchemaGenerationError(f"{label}: external $ref is not supported: {ref}")
+        if ref in seen:
+            raise SchemaGenerationError(f"{label}: circular $ref: {ref}")
+        seen.add(ref)
+        target: Any = spec
+        for part in ref[2:].split("/"):
+            part = part.replace("~1", "/").replace("~0", "~")
+            if not isinstance(target, dict) or part not in target:
+                raise SchemaGenerationError(f"{label}: unresolved $ref: {ref}")
+            target = target[part]
+        current = target
+    if not isinstance(current, dict):
+        raise SchemaGenerationError(f"{label}: expected an object after $ref resolution")
+    return current
+
+
+def _schema_type(schema: dict[str, Any]) -> str:
+    value = schema.get("type")
+    if isinstance(value, list):
+        for item in value:
+            if item and item != "null":
+                return str(item)
+        return "null"
+    return str(value or "")
+
+
+def _safe_enum_value(enum: list[Any]) -> Any:
+    unsafe = {
+        "approve", "reject", "cancel", "refund", "publish", "archive",
+        "send", "activate", "deactivate", "suspend", "finalize", "reset",
+        "verify", "test", "delete",
+    }
+    for value in enum:
+        if str(value).lower() not in unsafe:
+            return value
+    return enum[0]
+
+
+def _has_literal_example(schema: dict[str, Any]) -> bool:
+    return any(
+        schema.get(key) is not None
+        for key in ("example", "default", "enum")
+    )
+
+
+def _seeded_value_for_field(
+    name: str,
+    mapping: dict[str, list[str]],
+    context: dict[str, str],
+) -> Any | None:
+    lower = name.lower()
+    lower_mapping = {key.lower(): values for key, values in mapping.items()}
+
+    for key in (name, lower):
+        values = mapping.get(key) or lower_mapping.get(key) or []
+        if values:
+            return values[0]
+
+    exact_context = {
+        "schoolslug": "schoolSlug",
+        "slug": "schoolSlug",
+        "organizationid": "organizationId",
+        "orgid": "organizationId",
+        "tenantid": "organizationId",
+        "userid": "userId",
+        "branchid": "branchId",
+        "activebranch": "branchId",
+        "activebranchid": "branchId",
+        "email": "email",
+        "baseurl": "baseUrl",
+    }
+    context_key = exact_context.get(lower)
+    if context_key and context.get(context_key):
+        return context[context_key]
+
+    if lower.endswith("id"):
+        base = lower[:-2]
+        for candidate in (lower, base + "id", base.rstrip("_") + "id"):
+            values = lower_mapping.get(candidate) or []
+            if values:
+                return values[0]
+
+    seeded_text = {
+        "name": "ZAP Security Scan",
+        "firstname": "ZAP",
+        "lastname": "Scan",
+        "title": "ZAP Scan Record",
+        "description": "Created by an opt-in ZAP write scan.",
+        "reason": "Automated ZAP security scan.",
+        "subject": "ZAP security scan",
+        "message": "Automated ZAP security scan message.",
+        "body": "Automated ZAP security scan body.",
+        "code": "ZAP-SCAN-001",
+        "address": "1 Test Street",
+        "phone": "+15550000000",
+        "phonenumber": "+15550000000",
+        "username": "zap-scan",
+        "password": "ZapScan-Pass123!",
+    }
+    if lower in seeded_text:
+        return seeded_text[lower]
+    return None
+
+
+def generate_schema_value(
+    schema: dict[str, Any],
+    spec: dict[str, Any],
+    mapping: dict[str, list[str]],
+    context: dict[str, str],
+    *,
+    field_name: str = "value",
+    depth: int = 0,
+) -> Any:
+    """Generate one realistic value for an OpenAPI schema, without external I/O."""
+    if depth > 8:
+        raise SchemaGenerationError(f"{field_name}: schema nesting limit reached")
+
+    schema = resolve_local_ref(spec, schema, field_name)
+
+    for key in ("example", "default"):
+        if schema.get(key) is not None:
+            return schema[key]
+    enum = schema.get("enum")
+    if isinstance(enum, list) and enum:
+        return _safe_enum_value(enum)
+
+    variants = schema.get("oneOf") or schema.get("anyOf") or []
+    if isinstance(variants, list) and variants:
+        errors: list[str] = []
+        for index, variant in enumerate(variants):
+            try:
+                return generate_schema_value(
+                    variant, spec, mapping, context,
+                    field_name=f"{field_name}[{index}]", depth=depth + 1,
+                )
+            except SchemaGenerationError as exc:
+                errors.append(str(exc))
+        raise SchemaGenerationError(
+            f"{field_name}: no oneOf/anyOf variant could be generated: {'; '.join(errors)}"
+        )
+
+    all_of = schema.get("allOf")
+    if isinstance(all_of, list) and all_of:
+        merged: dict[str, Any] = {"type": "object", "properties": {}, "required": []}
+        for index, part in enumerate(all_of):
+            resolved = resolve_local_ref(spec, part, f"{field_name}.allOf[{index}]")
+            merged["properties"].update(resolved.get("properties") or {})
+            merged["required"].extend(resolved.get("required") or [])
+            if resolved.get("type") and resolved.get("type") != "object":
+                merged["type"] = resolved["type"]
+            for key in ("example", "default", "enum"):
+                if merged.get(key) is None and resolved.get(key) is not None:
+                    merged[key] = resolved[key]
+        merged["required"] = list(dict.fromkeys(merged["required"]))
+        return generate_schema_value(
+            merged, spec, mapping, context, field_name=field_name, depth=depth + 1
+        )
+
+    schema_type = _schema_type(schema)
+    properties = schema.get("properties")
+    if schema_type == "object" or (not schema_type and isinstance(properties, dict)):
+        result: dict[str, Any] = {}
+        required = set(schema.get("required") or [])
+        for prop_name, prop_schema in (properties or {}).items():
+            is_required = prop_name in required
+            if not is_required and not _has_literal_example(prop_schema or {}):
+                continue
+            try:
+                result[prop_name] = generate_schema_value(
+                    prop_schema if isinstance(prop_schema, dict) else {},
+                    spec, mapping, context,
+                    field_name=prop_name, depth=depth + 1,
+                )
+            except SchemaGenerationError as exc:
+                if is_required:
+                    raise SchemaGenerationError(
+                        f"{field_name}.{prop_name}: {exc}"
+                    ) from exc
+        return result
+
+    if schema_type == "array":
+        item_schema = schema.get("items") or {}
+        try:
+            item = generate_schema_value(
+                item_schema if isinstance(item_schema, dict) else {},
+                spec, mapping, context,
+                field_name=f"{field_name}[]", depth=depth + 1,
+            )
+        except SchemaGenerationError as exc:
+            raise SchemaGenerationError(f"{field_name}[]: {exc}") from exc
+        return [item]
+
+    seeded = _seeded_value_for_field(field_name, mapping, context)
+    if seeded is not None:
+        return seeded
+
+    if schema_type == "string":
+        fmt = str(schema.get("format") or "").lower()
+        today = now_utc().date()
+        if fmt == "uuid":
+            return str(uuid.uuid5(uuid.NAMESPACE_URL, f"zap-scan/{field_name}"))
+        if fmt == "date":
+            offset = 1
+            if "start" in field_name.lower():
+                offset = 0
+            elif "end" in field_name.lower():
+                offset = 30
+            return (today + timedelta(days=offset)).isoformat()
+        if fmt in {"date-time", "datetime"}:
+            return now_utc().isoformat()
+        if fmt == "email":
+            return context.get("email") or "zap-scan@example.invalid"
+        if fmt in {"uri", "url"}:
+            return context.get("baseUrl") or "http://localhost:8080"
+        return "ZAP"
+
+    if schema_type == "integer":
+        return 1
+    if schema_type == "number":
+        return 1.0
+    if schema_type == "boolean":
+        return True
+    if schema_type == "null":
+        return None
+
+    # An untyped required field is still better represented by a short stable
+    # string than silently omitted; this keeps validation failures explicit.
+    return "ZAP"
+
+
+def write_body_from_fixture(value: Any) -> str:
+    if isinstance(value, str):
+        return value
+    return json.dumps(value, separators=(",", ":"))
+
+
+def request_body_schema(
+    operation: dict[str, Any], spec: dict[str, Any]
+) -> tuple[dict[str, Any] | None, str | None, str | None]:
+    """Return ``(schema, content_type, error)`` for a JSON request body."""
+    request_body = operation.get("requestBody")
+    if not request_body:
+        return None, None, "operation has no requestBody; supply a write fixture"
+    try:
+        request_body = resolve_local_ref(spec, request_body, "requestBody")
+    except SchemaGenerationError as exc:
+        return None, None, str(exc)
+
+    content = request_body.get("content") or {}
+    json_types = [
+        str(name) for name in content
+        if name == "application/json" or str(name).endswith("+json")
+    ]
+    if not json_types:
+        found = ", ".join(sorted(str(name) for name in content)) or "none"
+        return None, None, f"unsupported requestBody content type(s): {found}"
+
+    content_type = "application/json" if "application/json" in json_types else json_types[0]
+    media = content.get(content_type) or {}
+    schema = media.get("schema")
+    if not isinstance(schema, dict):
+        return None, None, f"{content_type} has no request body schema"
+    return schema, content_type, None
+
+
+def is_singleton_delete(path: str, operation_id: str) -> bool:
+    """Return True for DELETE routes that could remove whole-tenant configuration."""
+    haystack = f"{path} {operation_id}".lower()
+    markers = (
+        "organization", "settings", "config", "branding", "subscription",
+        "plan", "permission", "role", "admin", "tenant", "legal",
+    )
+    return any(marker in haystack for marker in markers)
+
+
+def assess_write_endpoint(
+    endpoint: Endpoint,
+    operation: dict[str, Any],
+    spec: dict[str, Any],
+    mapping: dict[str, list[str]],
+    context: dict[str, str],
+    fixtures: WriteFixtures,
+    report: dict[str, Any],
+) -> Endpoint | None:
+    """Apply the write policy and attach a generated or fixture-supplied body."""
+    method = endpoint.method.upper()
+    template = endpoint.template or endpoint.path
+    operation_id = endpoint.operation_id
+
+    def skip(reason: str, category: str) -> None:
+        record_write_skip(
+            report, endpoint.surface, method, template, operation_id,
+            reason, category,
+        )
+
+    fixture = find_fixture(
+        fixtures, endpoint.surface, method, template, operation_id
+    )
+    if fixture and fixture.get("skip") is True:
+        skip(str(fixture.get("reason") or "explicitly skipped in write fixtures"), "fixture")
+        return None
+
+    segments = {segment.lower() for segment in template.split("/") if segment}
+    if segments & EXCLUDE_SEGMENTS:
+        skip("path contains an action, auth, file, admin or documentation segment", "unsafe-path")
+        return None
+
+    allow_keys = fixture_keys(endpoint.surface, method, template, operation_id)
+    if method == "DELETE":
+        if not (set(allow_keys) & fixtures.delete_allow_list):
+            detail = (
+                "DELETE requires an explicit allow-list entry in write-fixtures.json "
+                "(deleteAllowList) or scan.deleteAllowList"
+            )
+            if is_singleton_delete(template, operation_id):
+                detail += "; this route targets singleton/critical state"
+            skip(detail, "delete-not-allow-listed")
+            return None
+
+    content_type: str | None = None
+    body_payload: Any = None
+    body_source = "none"
+
+    if fixture and "body" in fixture:
+        body_payload = fixture["body"]
+        content_type = str(
+            fixture.get("contentType") or fixture.get("content_type") or "application/json"
+        )
+        endpoint.body = None if body_payload is None else write_body_from_fixture(body_payload)
+        body_source = "fixture"
+    elif fixture and fixture.get("noBody") is True:
+        content_type = fixture.get("contentType") or None
+        body_source = "fixture-no-body"
+    elif method == "DELETE":
+        body_source = "none"
+    else:
+        schema, generated_type, error = request_body_schema(operation, spec)
+        if error or schema is None:
+            skip(error or "could not read request body schema", "unsupported-body")
+            return None
+        try:
+            body_payload = generate_schema_value(schema, spec, mapping, context)
+        except SchemaGenerationError as exc:
+            skip(f"could not generate a safe request body: {exc}", "body-generation")
+            return None
+        endpoint.body = json.dumps(body_payload, separators=(",", ":"))
+        content_type = generated_type
+        body_source = "openapi-schema"
+
+    endpoint.content_type = str(content_type) if content_type else None
+    headers: list[str] = []
+    if fixture:
+        fixture_headers = fixture.get("headers") or []
+        if isinstance(fixture_headers, dict):
+            headers.extend(f"{key}: {value}" for key, value in fixture_headers.items())
+        elif isinstance(fixture_headers, list):
+            headers.extend(str(item) for item in fixture_headers if item)
+    if endpoint.body is not None and endpoint.content_type:
+        headers.append(f"Content-Type: {endpoint.content_type}")
+    endpoint.headers = headers
+
+    record_write_include(
+        report, endpoint.surface, method, template, operation_id,
+        endpoint.content_type, body_source, body_payload,
+    )
+    return endpoint
+
+
 def build_endpoints(
     spec: dict[str, Any],
     surface: str,
@@ -1282,8 +1986,16 @@ def build_endpoints(
     mapping: dict[str, list[str]],
     max_endpoints: int,
     warnings: list[str],
+    *,
+    include_writes: bool = False,
+    write_context: dict[str, str] | None = None,
+    fixtures: WriteFixtures | None = None,
+    write_report: dict[str, Any] | None = None,
 ) -> tuple[list[Endpoint], dict[str, int]]:
     paths = spec.get("paths") or {}
+    methods = ALL_METHODS if include_writes else HTTP_METHODS
+    fixtures = fixtures or WriteFixtures()
+    write_context = write_context or {}
     endpoints: list[Endpoint] = []
     skipped = 0
     expanded = 0
@@ -1291,12 +2003,12 @@ def build_endpoints(
     for path, path_item in paths.items():
         if not isinstance(path_item, dict):
             continue
-        if not any(method in path_item for method in HTTP_METHODS):
+        if not any(method in path_item for method in methods):
             continue
 
         shared_parameters = path_item.get("parameters") or []
         for method, operation in path_item.items():
-            if method not in HTTP_METHODS or not isinstance(operation, dict):
+            if method not in methods or not isinstance(operation, dict):
                 continue
 
             # Skip operations that are explicitly protected when we intend to
@@ -1327,6 +2039,16 @@ def build_endpoints(
 
             if unresolved:
                 skipped += 1
+                if include_writes and method in WRITE_METHODS and write_report is not None:
+                    record_write_skip(
+                        write_report,
+                        surface,
+                        method,
+                        path,
+                        str(operation.get("operationId", "")),
+                        "no sample value for a required path parameter",
+                        "unresolved-path",
+                    )
                 continue
 
             # Expand a small cartesian product for enum/id alternatives.
@@ -1363,7 +2085,7 @@ def build_endpoints(
 
                 query = ("?" + "&".join(query_parts)) if query_parts else ""
                 full_path = prefix_path.rstrip("/") + resolved_path + query
-                endpoints.append(Endpoint(
+                endpoint = Endpoint(
                     surface=surface,
                     method=method.upper(),
                     path=resolved_path,
@@ -1371,7 +2093,22 @@ def build_endpoints(
                     operation_id=str(operation.get("operationId", "")),
                     summary=str(operation.get("summary", "")),
                     template=path,
-                ))
+                )
+                if include_writes and method in WRITE_METHODS:
+                    if write_report is None:
+                        warnings.append(
+                            f"{surface} {method.upper()} {path}: write report missing; skipping."
+                        )
+                        skipped += 1
+                        continue
+                    endpoint = assess_write_endpoint(
+                        endpoint, operation, spec, mapping, write_context,
+                        fixtures, write_report,
+                    )
+                    if endpoint is None:
+                        skipped += 1
+                        continue
+                endpoints.append(endpoint)
                 expanded += 1
 
     # Deduplicate while preserving order.
@@ -1389,6 +2126,32 @@ def build_endpoints(
             f"{surface}: capped endpoint list at {max_endpoints} "
             f"(from {len(unique)}) to keep the scan bounded."
         )
+        if include_writes and write_report is not None:
+            dropped = unique[max_endpoints:]
+            for endpoint in dropped:
+                if endpoint.method not in MUTATING_METHODS:
+                    continue
+                record_write_skip(
+                    write_report,
+                    surface,
+                    endpoint.method,
+                    endpoint.template or endpoint.path,
+                    endpoint.operation_id,
+                    "dropped by maxEndpointsPerSurface cap after body generation",
+                    "endpoint-cap",
+                )
+                for item in list(
+                    ensure_write_surface(write_report, surface)["included"]
+                ):
+                    if (
+                        item["method"] == endpoint.method
+                        and item["template"] == (endpoint.template or endpoint.path)
+                        and item["operationId"] == endpoint.operation_id
+                    ):
+                        included = ensure_write_surface(write_report, surface)
+                        included["included"].remove(item)
+                        included["counts"]["included"] -= 1
+                        break
         unique = unique[:max_endpoints]
 
     return unique, {"generated": expanded, "unique": len(unique), "skipped": skipped}
@@ -1453,7 +2216,7 @@ EXCLUDE_SEGMENTS = {
 def filter_safe_endpoints(endpoints: list[Endpoint], warnings: list[str]) -> list[Endpoint]:
     safe: list[Endpoint] = []
     for endpoint in endpoints:
-        if endpoint.method not in {"GET", "HEAD", "OPTIONS"}:
+        if endpoint.method not in SAFE_METHODS:
             continue
         segments = {
             segment.lower()
@@ -1464,6 +2227,31 @@ def filter_safe_endpoints(endpoints: list[Endpoint], warnings: list[str]) -> lis
             continue
         safe.append(endpoint)
     return safe
+
+
+def filter_scan_endpoints(
+    endpoints: list[Endpoint], include_writes: bool, warnings: list[str]
+) -> list[Endpoint]:
+    """Keep safe GETs and, in opt-in mode, writes already vetted by policy.
+
+    Write endpoints have already passed the action/singleton and body checks in
+    :func:`assess_write_endpoint`, so they are not filtered again here.
+    """
+    if not include_writes:
+        return filter_safe_endpoints(endpoints, warnings)
+
+    result: list[Endpoint] = []
+    for endpoint in endpoints:
+        if endpoint.method in SAFE_METHODS:
+            segments = {
+                segment.lower()
+                for segment in endpoint.path.split("/")
+                if segment
+            }
+            if segments & EXCLUDE_SEGMENTS:
+                continue
+        result.append(endpoint)
+    return result
 
 
 # ---------------------------------------------------------------------------
@@ -1488,6 +2276,7 @@ def build_plan(
 ) -> dict[str, Any]:
     scan_config = config["scan"]
     mode = str(scan_config.get("mode", "passive")).lower()
+    include_writes = bool(scan_config.get("includeWrites", False))
     batch_size = max(1, min(40, int(scan_config.get("maxRequestsPerMinute", 45)) - 5))
     delay_seconds = 60
 
@@ -1496,6 +2285,39 @@ def build_plan(
         headers.append(f"Authorization: Bearer {session.token}")
     if session and session.branch_id:
         headers.append(f"X-Active-Branch: {session.branch_id}")
+    exemption_headers = origin_exemption_headers(config)
+    for header_name, token in exemption_headers.items():
+        headers.append(f"{header_name}: {token}")
+
+    context: dict[str, Any] = {
+        "name": f"{surface}-api",
+        "urls": [context_url],
+        "includePaths": [include_regex],
+        "excludePaths": exclude_regexes,
+    }
+    if session and session.token:
+        # Active scans must be associated with an authenticated context user.
+        # The token itself is injected as a process environment variable at run
+        # time so no secret is written into the saved YAML plan.
+        session_parameters: dict[str, str] = {
+            "Authorization": "Bearer {%env:ZAP_AUTH_HEADER_VALUE%}",
+        }
+        if session.branch_id:
+            session_parameters["X-Active-Branch"] = session.branch_id
+        for header_name in exemption_headers:
+            session_parameters[header_name] = "{%env:ZAP_ORIGIN_EXEMPTION_TOKEN%}"
+        context["authentication"] = {"method": "manual"}
+        context["sessionManagement"] = {
+            "method": "headers",
+            "parameters": session_parameters,
+        }
+        context["users"] = [{
+            "name": AF_CONTEXT_USER,
+            "credentials": {
+                "username": AF_CONTEXT_USER,
+                "password": AF_CONTEXT_USER,
+            },
+        }]
 
     jobs: list[dict[str, Any]] = [
         {
@@ -1516,7 +2338,9 @@ def build_plan(
                     "url": endpoint.url,
                     "name": endpoint.operation_id or f"{endpoint.method} {endpoint.path}",
                     "method": endpoint.method,
-                    **({"headers": list(headers)} if headers else {}),
+                    **({"headers": list(headers) + list(endpoint.headers)}
+                       if headers or endpoint.headers else {}),
+                    **({"data": endpoint.body} if endpoint.body is not None else {}),
                 }
                 for endpoint in batch
             ],
@@ -1553,14 +2377,17 @@ def build_plan(
                 "defaultPolicy": str(scan_config.get("activeScanPolicy", "API")),
             },
         })
+        active_parameters: dict[str, Any] = {
+            "context": f"{surface}-api",
+            "policy": str(scan_config.get("activeScanPolicy", "API")),
+            "maxRuleDurationInMins": 1,
+            "maxScanDurationInMins": int(scan_config.get("maxActiveScanMinutes", 15)),
+        }
+        if session and session.token:
+            active_parameters["user"] = AF_CONTEXT_USER
         jobs.append({
             "type": "activeScan",
-            "parameters": {
-                "context": f"{surface}-api",
-                "policy": str(scan_config.get("activeScanPolicy", "API")),
-                "maxRuleDurationInMins": 1,
-                "maxScanDurationInMins": int(scan_config.get("maxActiveScanMinutes", 15)),
-            },
+            "parameters": active_parameters,
         })
         jobs.append({
             "type": "passiveScan-wait",
@@ -1573,8 +2400,11 @@ def build_plan(
         "reportDescription": (
             "OWASP ZAP security assessment of the "
             f"{surface} API surface. "
-            + ("Active scanning was enabled." if mode in {"active", "full"} else
-               "Passive scanning only; requests were limited to HTTP GET.")
+            + ("Active scanning was enabled. " if mode in {"active", "full"} else
+               "Passive scanning only. ")
+            + ("Write requests were explicitly included."
+               if include_writes else
+               "Requests were limited to HTTP GET.")
         ),
     }
 
@@ -1594,14 +2424,7 @@ def build_plan(
 
     return {
         "env": {
-            "contexts": [
-                {
-                    "name": f"{surface}-api",
-                    "urls": [context_url],
-                    "includePaths": [include_regex],
-                    "excludePaths": exclude_regexes,
-                }
-            ],
+            "contexts": [context],
             "parameters": {
                 "failOnError": False,
                 "failOnWarning": False,
@@ -1639,6 +2462,30 @@ def write_plan_yaml(plan: dict[str, Any], path: Path) -> None:
             lines.append("      excludePaths:")
             for value in context["excludePaths"]:
                 lines.append(f"        - {scalar(value)}")
+        authentication = context.get("authentication")
+        if authentication:
+            lines.append("      authentication:")
+            for key, value in authentication.items():
+                lines.append(f"        {key}: {scalar(value)}")
+        session_management = context.get("sessionManagement")
+        if session_management:
+            lines.append("      sessionManagement:")
+            lines.append(f"        method: {scalar(session_management['method'])}")
+            session_parameters = session_management.get("parameters") or {}
+            if session_parameters:
+                lines.append("        parameters:")
+                for key, value in session_parameters.items():
+                    lines.append(f"          {key}: {scalar(value)}")
+        users = context.get("users") or []
+        if users:
+            lines.append("      users:")
+            for user in users:
+                lines.append(f"        - name: {scalar(user['name'])}")
+                credentials = user.get("credentials") or {}
+                if credentials:
+                    lines.append("          credentials:")
+                    for key, value in credentials.items():
+                        lines.append(f"            {key}: {scalar(value)}")
     lines.append("  parameters:")
     for key, value in plan["env"]["parameters"].items():
         lines.append(f"    {key}: {scalar(value)}")
@@ -1663,6 +2510,8 @@ def write_plan_yaml(plan: dict[str, Any], path: Path) -> None:
                     lines.append("        headers:")
                     for header in request["headers"]:
                         lines.append(f"          - {scalar(header)}")
+                if request.get("data") is not None:
+                    lines.append(f"        data: {scalar(request['data'])}")
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
@@ -1723,6 +2572,18 @@ def run_zap_plan(
     ]
 
     environment = dict(os.environ)
+    if session and session.token:
+        # Consumed by the AF context's header session management. Each surface
+        # gets its own ZAP process, so there is no cross-surface token leakage.
+        environment["ZAP_AUTH_HEADER_VALUE"] = session.token
+    exemption_token = str(
+        ((config.get("scan") or {}).get("originExemption") or {}).get("token") or ""
+    ).strip()
+    if exemption_token:
+        # Used by the AF context session-management header placeholder. The
+        # runner opens this only for disposable scan backends; the backend flag
+        # must be closed again after the run.
+        environment[ZAP_ORIGIN_EXEMPTION_ENV] = exemption_token
 
     timeout_seconds = int(config["zap"].get("timeoutMinutes", 45)) * 60
     started = time.time()
@@ -1942,6 +2803,8 @@ def summarize_run(
     started: datetime,
     authz_results: list[dict[str, Any]] | None = None,
     mode: str = "passive",
+    include_writes: bool = False,
+    write_report: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     surface_summaries: dict[str, Any] = {}
     totals = {"High": 0, "Medium": 0, "Low": 0, "Informational": 0, "Unknown": 0}
@@ -1981,6 +2844,25 @@ def summarize_run(
         "startedAt": started.isoformat(),
         "finishedAt": now_utc().isoformat(),
         "mode": mode,
+        "includeWrites": include_writes,
+        "writeEndpoints": {
+            "enabled": include_writes,
+            "reportFile": str(run_dir / "write-endpoints.json")
+            if write_report is not None else None,
+            "counts": (
+                {
+                    "included": sum(
+                        surface["counts"]["included"]
+                        for surface in write_report["surfaces"].values()
+                    ),
+                    "skipped": sum(
+                        surface["counts"]["skipped"]
+                        for surface in write_report["surfaces"].values()
+                    ),
+                }
+                if write_report is not None else None
+            ),
+        },
         "scope": {
             "surfaces": surfaces,
             "identities": [
@@ -2015,6 +2897,25 @@ def summarize_run(
         f"- Finished: {summary['finishedAt']}",
         f"- Surfaces: {', '.join(surfaces)}",
         f"- Mode: {summary['mode']}",
+        f"- Write requests: {'enabled (--include-writes)' if include_writes else 'disabled (GET-only)'}",
+        "",
+        "## Write operations",
+        "",
+    ]
+    if write_report is not None:
+        write_counts = summary["writeEndpoints"]["counts"] or {"included": 0, "skipped": 0}
+        lines += [
+            f"- Included: {write_counts['included']}",
+            f"- Skipped: {write_counts['skipped']}",
+            f"- Decisions: `{summary['writeEndpoints']['reportFile']}`",
+            "",
+            "Every discovered write operation is either included or listed with "
+            "an explicit skip reason in `write-endpoints.json`. DELETE requests "
+            "require an explicit allow-list entry.",
+        ]
+    else:
+        lines += ["- No write-endpoint report was produced for this run."]
+    lines += [
         "",
         "## Alert totals",
         "",
@@ -2148,13 +3049,18 @@ def _is_resource_specific(endpoint: Endpoint) -> bool:
 
 
 def select_authz_endpoints(
-    endpoints: list[Endpoint], limit: int
+    endpoints: list[Endpoint], limit: int, include_all: bool = False
 ) -> tuple[list[Endpoint], list[dict[str, str]]]:
     """Choose representative GET collection endpoints and record every skip.
 
-    Resource-specific routes are rejected: an ID that is valid in tenant A does
-    not exist in tenant B, so a 404 would say nothing about tenant isolation.
+    Resource-specific routes are rejected by default: an ID that is valid in
+    tenant A does not exist in tenant B, so a 404 would say nothing about tenant
+    isolation. ``include_all`` is the explicit opt-in used for disposable scan
+    backends; it probes every discovered endpoint and records no selection skips.
     """
+    if include_all:
+        return list(endpoints), []
+
     skipped: list[dict[str, str]] = []
     candidates: list[Endpoint] = []
 
@@ -2313,6 +3219,49 @@ def classify_authz_status(status: int | None) -> tuple[str, str, str]:
     )
 
 
+def classify_public_status(status: int | None) -> tuple[str, str, str]:
+    """Classify an intentionally public endpoint without flagging a bypass."""
+    if status is None:
+        return (
+            AUTHZ_FAIL,
+            "error",
+            "No HTTP response was received; investigate the request failure.",
+        )
+    if 200 <= status < 300:
+        return (
+            AUTHZ_PASS,
+            "intended-public",
+            f"HTTP {status}: this endpoint is intentionally public and the 2xx "
+            "response is expected.",
+        )
+    if status in {401, 403}:
+        return (
+            AUTHZ_PASS,
+            "stricter-than-policy",
+            f"HTTP {status}: public access was denied. This exposes no data and "
+            "is not an authorization bypass.",
+        )
+    if status == 404:
+        return (
+            AUTHZ_PASS,
+            "ambiguous-404",
+            "Public endpoint was hidden with HTTP 404; no data was exposed.",
+        )
+    if 500 <= status < 600:
+        return (
+            AUTHZ_FAIL,
+            "server-error",
+            f"Unexpected server error HTTP {status}; investigate before treating "
+            "this control as effective.",
+        )
+    return (
+        AUTHZ_REVIEW,
+        "inconclusive",
+        f"Inconclusive HTTP {status}; the response does not establish an "
+        "authorization decision.",
+    )
+
+
 def classify_branch_metadata_status(
     status: int | None, target_name: str
 ) -> tuple[str, str, str]:
@@ -2413,16 +3362,32 @@ def _authz_record(
     }
 
 
-def _authz_get(
+def _authz_request(
     client: HttpClient,
+    endpoint: Endpoint,
     url: str,
     session: Session | None,
     delay: float,
 ) -> tuple[HttpResponse | None, str]:
-    """Issue exactly one GET. Never accepts a caller-supplied method."""
+    """Issue exactly one probe using the endpoint's discovered HTTP method."""
+    headers = authz_headers(session)
+    for raw_header in endpoint.headers:
+        name, separator, value = raw_header.partition(":")
+        if not separator or not name.strip():
+            continue
+        lowered = name.strip().lower()
+        # Identity headers come only from the session being probed.
+        if lowered in {"authorization", "x-active-branch"}:
+            continue
+        headers[name.strip()] = value.strip()
+    body = (
+        endpoint.body.encode("utf-8")
+        if endpoint.body is not None and endpoint.method in MUTATING_METHODS
+        else None
+    )
     try:
         response = client.request(
-            AUTHZ_METHOD, url, headers=authz_headers(session) or None
+            endpoint.method, url, headers=headers or None, body=body
         )
         return response, ""
     except Exception as exc:  # noqa: BLE001 - one failure must not abort the run
@@ -2432,12 +3397,29 @@ def _authz_get(
             time.sleep(delay)
 
 
+def _authz_get(
+    client: HttpClient,
+    url: str,
+    session: Session | None,
+    delay: float,
+) -> tuple[HttpResponse | None, str]:
+    """Issue a GET for the branch-isolation checks."""
+    endpoint = Endpoint(
+        surface=session.surface if session else "anonymous",
+        method=AUTHZ_METHOD,
+        path=_url_path(url),
+        url=url,
+    )
+    return _authz_request(client, endpoint, url, session, delay)
+
+
 def _append_authz_response(
     results: list[dict[str, Any]],
     *,
     check: str,
     direction: str,
     identity: str,
+    method: str,
     path: str,
     response: HttpResponse | None,
     error: str,
@@ -2451,7 +3433,7 @@ def _append_authz_response(
         check,
         direction=direction,
         identity=identity,
-        method=AUTHZ_METHOD,
+        method=method,
         path=path,
         status=status,
         result=result,
@@ -2505,18 +3487,33 @@ def authz_checks(
     branch_sessions: list[Session] | None = None,
     organization_branches: list[dict[str, str]] | None = None,
 ) -> list[dict[str, Any]]:
-    """Run bounded, GET-only authorization checks and classify every outcome."""
+    """Run authorization checks and classify every outcome.
+
+    Sampling is the default. ``scan.authzIncludeAll`` opts into probing every
+    discovered endpoint, including writes and resolved resource IDs.
+    """
     results: list[dict[str, Any]] = []
     scan = config.get("scan", {})
-    limit = max(1, int(scan.get("authzMaxEndpoints", 12)))
-    admin_limit = max(1, int(scan.get("authzMaxAdminEndpoints", 4)))
+    include_all = bool(scan.get("authzIncludeAll", False))
+    limit = (
+        len(tenant_endpoints)
+        if include_all
+        else max(1, int(scan.get("authzMaxEndpoints", 12)))
+    )
+    admin_limit = (
+        len(tenant_endpoints)
+        if include_all
+        else max(1, int(scan.get("authzMaxAdminEndpoints", 4)))
+    )
     rate = max(1, int(scan.get("maxRequestsPerMinute", 45)))
     delay = max(0.5, 60.0 / rate)
 
     tenant_slug = tenant_session.tenant_slug or str(config.get("schoolSlug", ""))
     second_slug = (second_session.tenant_slug if second_session else "") or ""
 
-    selected, skipped = select_authz_endpoints(tenant_endpoints, limit)
+    selected, skipped = select_authz_endpoints(
+        tenant_endpoints, limit, include_all=include_all
+    )
     for skip in skipped:
         results.append(_authz_record(
             "endpoint-selection",
@@ -2547,15 +3544,18 @@ def authz_checks(
             evidence="not-executed",
         ))
     for endpoint in selected:
-        response, error = _authz_get(client, endpoint.url, None, delay)
+        is_public = _is_public_authz_path(endpoint.path)
+        response, error = _authz_request(client, endpoint, endpoint.url, None, delay)
         _append_authz_response(
             results,
             check="tenant-unauthenticated",
             direction=f"anonymous->{tenant_slug or 'tenant'}",
             identity="anonymous",
+            method=endpoint.method,
             path=endpoint.path,
             response=response,
             error=error,
+            classifier=classify_public_status if is_public else classify_authz_status,
         )
 
     # 2. Bidirectional tenant isolation.
@@ -2617,13 +3617,18 @@ def authz_checks(
         ))
     else:
         for endpoint in selected:
-            b_url = rewrite_tenant_slug(endpoint.url, tenant_slug, second_slug)
+            is_public = _is_public_authz_path(endpoint.path)
+            b_url = (
+                endpoint.url
+                if is_public
+                else rewrite_tenant_slug(endpoint.url, tenant_slug, second_slug)
+            )
             if not b_url:
                 results.append(_authz_record(
                     "cross-tenant",
                     direction=f"{tenant_slug}->{second_slug}",
                     identity=tenant_session.surface,
-                    method=AUTHZ_METHOD,
+                    method=endpoint.method,
                     path=endpoint.path,
                     status=None,
                     result=AUTHZ_NOT_TESTED,
@@ -2634,26 +3639,39 @@ def authz_checks(
                     evidence="not-executed",
                 ))
             else:
-                response, error = _authz_get(client, b_url, tenant_session, delay)
+                response, error = _authz_request(
+                    client, endpoint, b_url, tenant_session, delay
+                )
                 _append_authz_response(
                     results,
                     check="cross-tenant",
                     direction=f"{tenant_slug}->{second_slug}",
                     identity=tenant_session.surface,
+                    method=endpoint.method,
                     path=_url_path(b_url),
                     response=response,
                     error=error,
+                    classifier=(
+                        classify_public_status if is_public
+                        else classify_authz_status
+                    ),
                 )
 
-            response, error = _authz_get(client, endpoint.url, second_session, delay)
+            response, error = _authz_request(
+                client, endpoint, endpoint.url, second_session, delay
+            )
             _append_authz_response(
                 results,
                 check="cross-tenant",
                 direction=f"{second_slug}->{tenant_slug}",
                 identity=second_session.surface,
+                method=endpoint.method,
                 path=endpoint.path,
                 response=response,
                 error=error,
+                classifier=(
+                    classify_public_status if is_public else classify_authz_status
+                ),
             )
 
     # 3. Branch isolation between branches of the primary organization.
@@ -2912,16 +3930,22 @@ def authz_checks(
         ))
     else:
         for endpoint in selected[:admin_limit]:
-            response, error = _authz_get(client, endpoint.url, admin_session, delay)
+            is_public = _is_public_authz_path(endpoint.path)
+            response, error = _authz_request(
+                client, endpoint, endpoint.url, admin_session, delay
+            )
             _append_authz_response(
                 results,
                 check="admin-token-on-tenant-route",
                 direction=f"platform-admin->{tenant_slug or 'tenant'}",
                 identity="platform-admin",
+                method=endpoint.method,
                 path=endpoint.path,
                 response=response,
                 error=error,
-                classifier=classify_admin_status,
+                classifier=(
+                    classify_public_status if is_public else classify_admin_status
+                ),
             )
 
     return results
@@ -2957,6 +3981,8 @@ def run_doctor(config_path: Path | None) -> int:
 
     config = load_config(config_path)
     base_url = config["baseUrl"]
+    include_writes = bool(config.get("scan", {}).get("includeWrites", False))
+    mode = str(config.get("scan", {}).get("mode", "passive")).lower()
 
     print(f"- Python {sys.version.split()[0]} ({sys.executable})")
 
@@ -2972,6 +3998,27 @@ def run_doctor(config_path: Path | None) -> int:
             print(f"- {label} backup: {path.name} ({path.stat().st_size // 1024} KiB)")
         else:
             problems.append(f"{label} backup not found: {path}")
+
+    if include_writes:
+        print("- Write requests: ENABLED (--include-writes / scan.includeWrites)")
+    else:
+        print("- Write requests: disabled (GET-only; --mode active/full does not change this)")
+
+    if include_writes or mode in {"active", "full"}:
+        warnings.append(
+            "Write/active runs require fresh school_db_backup.sql and "
+            "school_admin_db_backup.sql before execution."
+        )
+        fixture_path = resolve_write_fixture_path(
+            config.get("scan", {}).get("writeFixtures") or DEFAULT_WRITE_FIXTURES
+        )
+        if fixture_path.exists():
+            print(f"- Write fixtures: {fixture_path}")
+        else:
+            warnings.append(
+                f"Write fixture file not present: {fixture_path}. Write bodies will "
+                "come from the live OpenAPI schemas; unsupported routes will be skipped."
+            )
 
     if TENANT_BACKUP.exists() and ADMIN_BACKUP.exists():
         discovery = build_discovery()
@@ -3021,7 +4068,11 @@ def run_doctor(config_path: Path | None) -> int:
     else:
         print("- Second tenant: disabled (needed for cross-tenant authorization checks)")
 
-    client = HttpClient(base_url, int(config["scan"].get("requestTimeoutSeconds", 30)))
+    client = HttpClient(
+        base_url,
+        int(config["scan"].get("requestTimeoutSeconds", 30)),
+        origin_exemption_headers(config),
+    )
     try:
         public_config = client.get_json("/api/v1/public/config")
         recaptcha = bool((public_config or {}).get("recaptchaEnabled"))
@@ -3065,8 +4116,78 @@ def run_doctor(config_path: Path | None) -> int:
     return 0
 
 
+def verify_backups_for_mutations(dry_run: bool) -> list[str]:
+    """Verify the two SQL backups before any mutation-capable operation.
+
+    Dry runs only inspect and plan, so a missing backup is a warning. Real write
+    or active runs refuse to start unless both backups exist and are non-empty;
+    the script never creates backups itself and never runs pg_dump.
+    """
+    problems: list[str] = []
+    verified: list[str] = []
+    for label, path in (("Tenant", TENANT_BACKUP), ("Admin", ADMIN_BACKUP)):
+        if not path.exists():
+            message = f"{label} backup not found: {path}"
+            problems.append(message)
+        elif path.stat().st_size == 0:
+            message = f"{label} backup is empty: {path}"
+            problems.append(message)
+        else:
+            verified.append(f"{label} backup verified: {path} ({path.stat().st_size} bytes)")
+
+    if dry_run:
+        warnings = [
+            "Backups are required before a real write or active scan: "
+            f"{TENANT_BACKUP.name} and {ADMIN_BACKUP.name}."
+        ]
+        warnings.extend(problems)
+        return warnings
+
+    if problems:
+        raise SystemExit(
+            "Refusing to start a write/active scan because the SQL backups were not "
+            "verified. Create fresh backups of both databases first:\n  - "
+            + "\n  - ".join(problems)
+            + "\nThe scanner does not run pg_dump or modify the database itself."
+        )
+    return verified
+
+
 def run_scan(args: argparse.Namespace, config: dict[str, Any]) -> int:
     warnings: list[str] = validate_config(config, need_auth=not args.dry_run)
+    include_writes = bool(config["scan"].get("includeWrites", False))
+    mode = str(config["scan"].get("mode", "passive")).lower()
+    mutation_capable = include_writes or mode in {"active", "full"}
+
+    fixtures = load_write_fixtures(config)
+    warnings.extend(fixtures.warnings)
+    write_report = new_write_report(include_writes, fixtures)
+
+    warnings.extend(verify_backups_for_mutations(args.dry_run) if mutation_capable else [
+        "Backups were not required because write requests and active scanning are disabled."
+    ])
+    if mode in {"active", "full"}:
+        warnings.append(
+            "Active scanning can change application state even when write requests "
+            "are not included; use a disposable database."
+        )
+    if include_writes:
+        warnings.append(
+            "Write requests were explicitly enabled with --include-writes. Only "
+            "allow-listed DELETE operations are sent; review write-endpoints.json."
+        )
+    else:
+        warnings.append(
+            "Write requests were not requested. --mode active/full alone does not "
+            "enable POST/PUT/PATCH/DELETE; use --include-writes to opt in."
+        )
+    if origin_exemption_headers(config):
+        warnings.append(
+            "The ZAP origin-exemption token was sent. Close the backend exemption "
+            "flag as soon as this run finishes; it must never stay enabled on a "
+            "normal application instance."
+        )
+
     started = now_utc()
     timestamp = run_id()
     run_dir = Path(args.report_dir) if args.report_dir else REPORTS_DIR / timestamp
@@ -3074,7 +4195,11 @@ def run_scan(args: argparse.Namespace, config: dict[str, Any]) -> int:
     GENERATED_DIR.mkdir(parents=True, exist_ok=True)
 
     base_url = config["baseUrl"]
-    client = HttpClient(base_url, int(config["scan"].get("requestTimeoutSeconds", 30)))
+    client = HttpClient(
+        base_url,
+        int(config["scan"].get("requestTimeoutSeconds", 30)),
+        origin_exemption_headers(config),
+    )
 
     if not args.dry_run:
         try:
@@ -3173,69 +4298,90 @@ def run_scan(args: argparse.Namespace, config: dict[str, Any]) -> int:
 
     tenant_mapping, admin_mapping = sample_ids_from_backups(config)
 
+    primary_session = tenant_session or admin_session
+    write_context: dict[str, str] = {
+        "baseUrl": base_url,
+        "schoolSlug": str(config.get("schoolSlug", "")),
+        "organizationId": str(primary_session.organization_id) if primary_session else "",
+        "userId": str(primary_session.user_id) if primary_session else "",
+        "email": str(primary_session.email) if primary_session else str(config["tenant"].get("email", "")),
+        "branchId": (
+            str(tenant_session.branch_id) if tenant_session
+            else str(config["tenant"].get("branchId", ""))
+        ),
+    }
+
     surfaces: list[str] = []
     endpoints_by_surface: dict[str, list[Endpoint]] = {}
     plans: list[tuple[str, Path, Session | None]] = []
 
     max_endpoints = int(config["scan"].get("maxEndpointsPerSurface", 250))
 
-    if config["scan"].get("includePublic", True):
+    def prepare_surface(
+        surface: str,
+        group: str,
+        fallback: Path | None,
+        mapping: dict[str, list[str]],
+        prefix_path: str,
+    ) -> None:
         spec = load_spec(
-            client, "zap-public", TOOL_DIR / "zap-public-readonly.json", warnings
+            client, group, fallback, warnings, allow_fallback=not include_writes
         )
-        if spec:
-            endpoints, stats = build_endpoints(
-                spec, "public", base_url, "", tenant_mapping, max_endpoints, warnings
-            )
-            endpoints = filter_safe_endpoints(endpoints, warnings)
-            endpoints_by_surface["public"] = endpoints
-            surfaces.append("public")
-            warnings.append(
-                f"public: {stats['unique']} generated, {len(endpoints)} safe GET endpoint(s) requested."
-            )
-        else:
-            warnings.append("Public OpenAPI spec was unavailable; public surface skipped.")
+        if not spec:
+            warnings.append(f"{surface} OpenAPI spec was unavailable; {surface} surface skipped.")
+            return
+
+        if not include_writes:
+            record_disabled_writes(spec, surface, write_report)
+
+        endpoints, stats = build_endpoints(
+            spec,
+            surface,
+            base_url,
+            prefix_path,
+            mapping,
+            max_endpoints,
+            warnings,
+            include_writes=include_writes,
+            write_context=write_context,
+            fixtures=fixtures,
+            write_report=write_report,
+        )
+        endpoints = filter_scan_endpoints(endpoints, include_writes, warnings)
+        endpoints_by_surface[surface] = endpoints
+        surfaces.append(surface)
+        methods = "GET" if not include_writes else "GET and opted-in writes"
+        warnings.append(
+            f"{surface}: {stats['unique']} generated, {len(endpoints)} "
+            f"{methods} endpoint(s) requested."
+        )
+
+    if config["scan"].get("includePublic", True):
+        prepare_surface("public", "zap-public", TOOL_DIR / "zap-public-readonly.json", tenant_mapping, "")
 
     if config["scan"].get("includeTenant", True):
-        spec = load_spec(
-            client, "zap-tenant", TOOL_DIR / "zap-tenant-readonly.json", warnings
+        prepare_surface(
+            "tenant", "zap-tenant", TOOL_DIR / "zap-tenant-readonly.json",
+            tenant_mapping, f"/{config['schoolSlug']}",
         )
-        if spec:
-            endpoints, stats = build_endpoints(
-                spec,
-                "tenant",
-                base_url,
-                f"/{config['schoolSlug']}",
-                tenant_mapping,
-                max_endpoints,
-                warnings,
-            )
-            endpoints = filter_safe_endpoints(endpoints, warnings)
-            endpoints_by_surface["tenant"] = endpoints
-            surfaces.append("tenant")
-            warnings.append(
-                f"tenant: {stats['unique']} generated, {len(endpoints)} safe GET endpoint(s) requested."
-            )
-        else:
-            warnings.append("Tenant OpenAPI spec was unavailable; tenant surface skipped.")
 
     if config["scan"].get("includeAdmin"):
-        spec = load_spec(client, "platform", None, warnings)
-        if spec:
-            endpoints, stats = build_endpoints(
-                spec, "admin", base_url, "", admin_mapping, max_endpoints, warnings
-            )
-            endpoints = filter_safe_endpoints(endpoints, warnings)
-            endpoints_by_surface["admin"] = endpoints
-            surfaces.append("admin")
-            warnings.append(
-                f"admin: {stats['unique']} generated, {len(endpoints)} safe GET endpoint(s) requested."
-            )
-        else:
-            warnings.append("Platform OpenAPI spec was unavailable; admin surface skipped.")
+        prepare_surface("admin", "platform", None, admin_mapping, "")
 
     if not surfaces:
         raise SystemExit("No scan surfaces were available. Is the backend running?")
+
+    included_writes, skipped_writes = count_writes_in_report(write_report)
+    if include_writes:
+        warnings.append(
+            f"Write mode: {included_writes} write request(s) included and "
+            f"{skipped_writes} skipped; see write-endpoints.json for every decision."
+        )
+    write_report["warnings"] = list(warnings)
+    write_report_path = run_dir / "write-endpoints.json"
+    write_report_path.write_text(
+        json.dumps(write_report, indent=2), encoding="utf-8"
+    )
 
     for surface in surfaces:
         endpoints = endpoints_by_surface.get(surface, [])
@@ -3273,7 +4419,8 @@ def run_scan(args: argparse.Namespace, config: dict[str, Any]) -> int:
         plan_path = GENERATED_DIR / f"zap-{surface}-plan-{timestamp}.yaml"
         write_plan_yaml(plan, plan_path)
         plans.append((surface, plan_path, session))
-        print(f"Prepared {surface}: {len(endpoints)} GET request(s) -> {plan_path.name}")
+        label = "GET" if not include_writes else "GET/write"
+        print(f"Prepared {surface}: {len(endpoints)} {label} request(s) -> {plan_path.name}")
 
     if args.dry_run:
         token_redacted = False
@@ -3290,6 +4437,7 @@ def run_scan(args: argparse.Namespace, config: dict[str, Any]) -> int:
                 "plans; use the plans for inspection only."
             )
         print(f"Reports would be written to: {run_dir}")
+        print(f"Write endpoint decisions: {write_report_path}")
         print(
             "No ZAP process was started. Only login/health probes were sent; no "
             "scan requests were issued."
@@ -3362,6 +4510,8 @@ def run_scan(args: argparse.Namespace, config: dict[str, Any]) -> int:
         started,
         authz_results,
         str(config["scan"].get("mode", "passive")),
+        include_writes,
+        write_report,
     )
 
     print()
@@ -3452,7 +4602,26 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     )
     scan_parser.add_argument(
         "--authz-checks", action="store_true", default=None,
-        help="Run safe GET-only authorization checks before the ZAP scan.",
+        help="Run authorization checks before the ZAP scan.",
+    )
+    scan_parser.add_argument(
+        "--authz-include-all", action="store_true", default=None,
+        help=(
+            "Remove the authorization-check sampling budget and probe every "
+            "discovered endpoint, including writes and resource-specific paths. "
+            "Use only against a disposable scan backend."
+        ),
+    )
+    scan_parser.add_argument(
+        "--include-writes", action="store_true", default=None,
+        help=(
+            "Opt in to POST/PUT/PATCH/DELETE requests generated from the live "
+            "OpenAPI spec. GET-only remains the default in every mode."
+        ),
+    )
+    scan_parser.add_argument(
+        "--write-fixtures", type=Path,
+        help="Path to write-fixtures.json (default: zap-security-scan/write-fixtures.json).",
     )
     scan_parser.add_argument(
         "--report-dir", type=Path, help="Explicit report directory."
@@ -3507,6 +4676,13 @@ def main(argv: list[str] | None = None) -> int:
         config["scan"]["includeTenant"] = False
     if getattr(args, "authz_checks", None):
         config["scan"]["authzChecks"] = True
+    if getattr(args, "authz_include_all", None):
+        config["scan"]["authzIncludeAll"] = True
+        config["scan"]["authzChecks"] = True
+    if getattr(args, "include_writes", None):
+        config["scan"]["includeWrites"] = True
+    if getattr(args, "write_fixtures", None):
+        config["scan"]["writeFixtures"] = str(args.write_fixtures)
 
     return run_scan(args, config)
 

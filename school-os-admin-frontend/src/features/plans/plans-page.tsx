@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import {
   CreditCard,
   Plus,
@@ -33,6 +34,12 @@ import { PageHeader, EmptyState, ErrorState } from '@/components/ui/states'
 import { useToasts } from '@/stores/toast'
 import { queryClient } from '@/lib/api/query-client'
 import { useCurrency, SUPPORTED_CURRENCIES } from '@/stores/currency'
+import {
+  assignPlanResource,
+  listPlanResources,
+  removePlanResource,
+  subscriptionBillingKeys,
+} from '@/lib/api/subscription-billing'
 
 export function PlansPage() {
   const currentCurrency = useCurrency((s) => s.currency)
@@ -42,6 +49,9 @@ export function PlansPage() {
   const [activePlanId, setActivePlanId] = useState<string | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<PlatformPlanResponse | null>(null)
   const [toggleTarget, setToggleTarget] = useState<PlatformPlanResponse | null>(null)
+  const [restrictions, setRestrictions] = useState<Record<string, string>>({})
+  const [originalRestrictions, setOriginalRestrictions] = useState<Record<string, string>>({})
+  const [newRestrictionCode, setNewRestrictionCode] = useState('')
 
   const { push: toast } = useToasts()
 
@@ -50,6 +60,25 @@ export function PlansPage() {
   const detailQuery = useGetPlanById(activePlanId ?? '', {
     query: { enabled: !!activePlanId },
   })
+  const catalogQuery = useQuery({
+    queryKey: subscriptionBillingKeys.resources(activePlanId ?? undefined),
+    queryFn: () => listPlanResources(activePlanId ?? undefined),
+    enabled: modalMode !== null,
+  })
+  const catalog = catalogQuery.data ?? []
+
+  // Load assigned restrictions whenever the editor opens for a plan.
+  useEffect(() => {
+    if (modalMode === null || !catalogQuery.data) return
+    const assigned = Object.fromEntries(
+      catalogQuery.data
+        .filter((r) => r.assignedValue !== null && r.assignedValue !== undefined && r.assignedValue !== '')
+        .map((r) => [r.code, String(r.assignedValue)])
+    )
+    setRestrictions({ ...assigned })
+    setOriginalRestrictions({ ...assigned })
+    setNewRestrictionCode('')
+  }, [modalMode, catalogQuery.data])
 
   // Mutations
   const createMutation = useCreatePlan()
@@ -78,6 +107,10 @@ export function PlansPage() {
   const handleOpenCreate = () => {
     setFormData(initialForm)
     setFormError(null)
+    setActivePlanId(null)
+    setRestrictions({})
+    setOriginalRestrictions({})
+    setNewRestrictionCode('')
     setModalMode('create')
   }
 
@@ -100,6 +133,36 @@ export function PlansPage() {
     setModalMode('edit')
   }
 
+  const addRestriction = (code: string) => {
+    const resource = catalog.find((r) => r.code === code)
+    if (!resource) return
+    const initial = resource.type === 'FLAG'
+      ? (resource.defaultValue || 'true')
+      : (resource.defaultValue ?? '')
+    setRestrictions((current) => ({ ...current, [code]: initial }))
+    setNewRestrictionCode('')
+  }
+
+  const removeRestriction = (code: string) => {
+    setRestrictions((current) => {
+      const next = { ...current }
+      delete next[code]
+      return next
+    })
+  }
+
+  const syncRestrictions = async (planId: string) => {
+    const wanted = Object.entries(restrictions).filter(([, value]) => value !== '')
+    for (const [code, value] of wanted) {
+      await assignPlanResource(planId, code, value)
+    }
+    for (const code of Object.keys(originalRestrictions)) {
+      if (!wanted.some(([wantedCode]) => wantedCode === code)) {
+        await removePlanResource(planId, code)
+      }
+    }
+  }
+
   const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!formData.name || !formData.code || formData.price < 0) {
@@ -108,14 +171,22 @@ export function PlansPage() {
     }
 
     try {
+      let savedPlanId: string | undefined
       if (modalMode === 'create') {
-        await createMutation.mutateAsync({ data: formData })
+        const created = await createMutation.mutateAsync({ data: formData })
+        savedPlanId = created?.id
         toast(`Plan "${formData.name}" created successfully.`, 'ok')
       } else if (modalMode === 'edit' && activePlanId) {
         await updateMutation.mutateAsync({ id: activePlanId, data: formData })
+        savedPlanId = activePlanId
         toast(`Plan "${formData.name}" updated successfully.`, 'ok')
       }
+      if (savedPlanId && Object.keys(restrictions).length + Object.keys(originalRestrictions).length > 0) {
+        await syncRestrictions(savedPlanId)
+        toast('Plan restrictions saved.', 'ok')
+      }
       queryClient.invalidateQueries({ queryKey: getGetAllPlansQueryKey() })
+      queryClient.invalidateQueries({ queryKey: ['admin', 'plan-resources'] })
       setModalMode(null)
     } catch (err: any) {
       setFormError(err?.message ?? 'Failed to save subscription plan.')
@@ -395,47 +466,84 @@ export function PlansPage() {
           </div>
 
           <div className="border-t border-line pt-3">
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-ink-3 mb-3">
-              Quota Limits & Inclusions
-            </h4>
-            <div className="grid gap-3 sm:grid-cols-3">
-              <Field id="maxStudents" label="Max Students">
-                {(a) => (
-                  <Input
-                    {...a}
-                    type="number"
-                    min="1"
-                    value={formData.maxStudents ?? ''}
-                    onChange={(e) => setFormData((p) => ({ ...p, maxStudents: parseInt(e.target.value) || undefined }))}
-                    placeholder="Unlimited (blank)"
-                  />
-                )}
-              </Field>
+            <div className="mb-3">
+              <h4 className="text-xs font-semibold uppercase tracking-wider text-ink-3">
+                Restrictions
+              </h4>
+              <p className="mt-1 text-xs text-ink-3">
+                Select a restriction from the list — no need to type codes. Leave a value blank to use the default.
+              </p>
+            </div>
 
-              <Field id="maxBranches" label="Max Campuses">
-                {(a) => (
-                  <Input
-                    {...a}
-                    type="number"
-                    min="1"
-                    value={formData.maxBranches ?? ''}
-                    onChange={(e) => setFormData((p) => ({ ...p, maxBranches: parseInt(e.target.value) || undefined }))}
-                  />
-                )}
-              </Field>
+            <div className="mb-3 flex gap-2">
+              <Select
+                aria-label="Add restriction"
+                value={newRestrictionCode}
+                onChange={(e) => setNewRestrictionCode(e.target.value)}
+              >
+                <option value="">Choose a restriction…</option>
+                {catalog
+                  .filter((r) => !(r.code in restrictions))
+                  .map((r) => (
+                    <option key={r.code} value={r.code}>
+                      {r.name} ({r.code})
+                    </option>
+                  ))}
+              </Select>
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={!newRestrictionCode}
+                onClick={() => addRestriction(newRestrictionCode)}
+              >
+                <Plus className="h-4 w-4" /> Add
+              </Button>
+            </div>
 
-              <Field id="storageQuota" label="Storage (MB)">
-                {(a) => (
-                  <Input
-                    {...a}
-                    type="number"
-                    min="100"
-                    value={formData.storageLimitMb ?? ''}
-                    onChange={(e) => setFormData((p) => ({ ...p, storageLimitMb: parseInt(e.target.value) || undefined }))}
-                    placeholder="10240 MB"
-                  />
-                )}
-              </Field>
+            {catalogQuery.isLoading && <p className="text-xs text-ink-3">Loading restrictions…</p>}
+            {!catalogQuery.isLoading && Object.keys(restrictions).length === 0 && (
+              <p className="rounded-lg bg-surface-2 px-3 py-2 text-xs text-ink-3">
+                No restrictions assigned. Catalog defaults apply.
+              </p>
+            )}
+
+            <div className="space-y-2">
+              {Object.entries(restrictions).map(([code, value]) => {
+                const resource = catalog.find((r) => r.code === code)
+                const isFlag = resource?.type === 'FLAG'
+                return (
+                  <div key={code} className="flex flex-wrap items-center gap-2 rounded-xl border border-line p-2.5">
+                    <div className="min-w-0 flex-1">
+                      <div className="text-sm font-medium text-ink">{resource?.name ?? code}</div>
+                      <div className="font-mono text-[11px] text-ink-3">{code} · {resource?.type ?? 'LIMIT'}</div>
+                    </div>
+                    {isFlag ? (
+                      <Select
+                        aria-label={`${resource?.name ?? code} value`}
+                        value={value}
+                        onChange={(e) => setRestrictions((current) => ({ ...current, [code]: e.target.value }))}
+                        className="w-32"
+                      >
+                        <option value="true">Enabled</option>
+                        <option value="false">Disabled</option>
+                      </Select>
+                    ) : (
+                      <Input
+                        aria-label={`${resource?.name ?? code} value`}
+                        type="number"
+                        min="0"
+                        value={value}
+                        onChange={(e) => setRestrictions((current) => ({ ...current, [code]: e.target.value }))}
+                        placeholder="Unlimited"
+                        className="w-32"
+                      />
+                    )}
+                    <Button type="button" variant="ghost" size="sm" onClick={() => removeRestriction(code)} title="Remove restriction">
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                )
+              })}
             </div>
           </div>
         </form>

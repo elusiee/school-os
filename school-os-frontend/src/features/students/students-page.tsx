@@ -8,6 +8,7 @@ import { ENROLLMENT_STATUSES, EnrollmentBadge, FEE_STATUSES, statusLabel } from 
 import { useSectionOptions } from '@/features/academics/options'
 import { useLocale } from '@/features/settings/brand-context'
 import { usePermissions } from '@/lib/permissions/use-permissions'
+import { usePlan } from '@/lib/api/subscription'
 import { useAuth } from '@/stores/auth'
 import { useDebounced } from '@/hooks/use-debounced'
 import { fullName } from '@/lib/format'
@@ -27,6 +28,7 @@ export function StudentsPage() {
   const slug = useAuth((s) => s.tenantSlug)!
   const navigate = useNavigate()
   const { has } = usePermissions()
+  const plan = usePlan()
   const { date } = useLocale()
   const [filters, setFilters] = useState<Filters>(EMPTY)
   const [page, setPage] = useState(0)
@@ -66,10 +68,17 @@ export function StudentsPage() {
       <PageHeader
         title="Students" description="Everyone enrolled in this branch. Search, filter and open a student to see their profile."
         actions={<>
-          {has('STUDENT_CREATE') && <Button variant="secondary" onClick={() => setBulkOpen(true)}><Upload className="h-4 w-4" aria-hidden />Bulk upload</Button>}
-          {has('STUDENT_CREATE') && <Button onClick={() => setEnrollOpen(true)}><Plus className="h-4 w-4" aria-hidden />Enroll student</Button>}
+          {has('STUDENT_CREATE') && plan.allows('student_bulk_import') && !plan.atLimit('max_students') && <Button variant="secondary" onClick={() => setBulkOpen(true)}><Upload className="h-4 w-4" aria-hidden />Bulk upload</Button>}
+          {has('STUDENT_CREATE') && !plan.atLimit('max_students') && <Button onClick={() => setEnrollOpen(true)}><Plus className="h-4 w-4" aria-hidden />Enroll student</Button>}
         </>}
       />
+      {has('STUDENT_CREATE') && (plan.atLimit('max_students') || !plan.allows('student_bulk_import')) && (
+        <p className="mb-3 rounded-lg bg-warn-soft px-3 py-2 text-sm text-warn">
+          {plan.atLimit('max_students')
+            ? 'Your plan’s student limit has been reached. Upgrade to enroll more students.'
+            : 'Bulk student import is not included in your plan. Upgrade to unlock it.'}
+        </p>
+      )}
 
       <form role="search" aria-label="Filter students" onSubmit={(e) => e.preventDefault()} className="mb-4 space-y-3">
         <div className="grid gap-3 md:grid-cols-[1.5fr_1fr_1fr_1fr_auto]">
@@ -106,7 +115,7 @@ export function StudentsPage() {
       {q.isError ? <ErrorState error={q.error} onRetry={() => q.refetch()} />
         : !q.isPending && (q.data?.content?.length ?? 0) === 0 ? (
           <EmptyState title={filtered ? 'No students match these filters' : 'No students yet'} description={filtered ? 'Try removing a filter or searching for something else.' : 'Enroll your first student, or upload a whole class at once.'}
-            action={filtered ? <Button variant="secondary" onClick={() => setFilters(EMPTY)}>Clear filters</Button> : has('STUDENT_CREATE') ? <Button onClick={() => setEnrollOpen(true)}><Plus className="h-4 w-4" aria-hidden />Enroll student</Button> : undefined} />
+            action={filtered ? <Button variant="secondary" onClick={() => setFilters(EMPTY)}>Clear filters</Button> : has('STUDENT_CREATE') && !plan.atLimit('max_students') ? <Button onClick={() => setEnrollOpen(true)}><Plus className="h-4 w-4" aria-hidden />Enroll student</Button> : undefined} />
         ) : (
           <>
             <div className={q.isPlaceholderData ? 'opacity-60 transition-opacity' : ''} aria-busy={q.isFetching}>

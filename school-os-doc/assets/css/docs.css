@@ -3,24 +3,55 @@
    Static, dependency-free, light and dark, print-ready.
    ========================================================================== */
 
+@font-face {
+  font-family: "Bricolage Grotesque Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 800;
+  src: url("../fonts/bricolage-grotesque-latin-wght-normal.woff2") format("woff2-variations");
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+@font-face {
+  font-family: "Bricolage Grotesque Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 800;
+  src: url("../fonts/bricolage-grotesque-latin-ext-wght-normal.woff2") format("woff2-variations");
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+@font-face {
+  font-family: "Bricolage Grotesque Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 800;
+  src: url("../fonts/bricolage-grotesque-vietnamese-wght-normal.woff2") format("woff2-variations");
+  unicode-range: U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB;
+}
+
 *, *::before, *::after { box-sizing: border-box; }
 
 :root {
-  --bg: #f6f7fb;
-  --bg-soft: #eef1f7;
+  --bg: #F4FAF9;
+  --bg-soft: #E0F5F1;
   --surface: #ffffff;
   --surface-2: #f1f4f9;
   --surface-3: #e8edf5;
-  --ink: #141a24;
+  --ink: #0B1F1C;
   --ink-2: #46505f;
   --ink-3: #6f7a8b;
   --line: #dfe4ee;
   --line-strong: #c9d1df;
-  --brand: #3452d4;
-  --brand-2: #2438a8;
+  --brand: #039C88;
+  --brand-2: #027A6B;
   --brand-ink: #ffffff;
-  --brand-soft: #e9edfd;
-  --brand-softer: #f3f5fe;
+  --brand-soft: #E0F5F1;
+  --brand-softer: #F4FAF9;
+  --sidebar: #E0F5F1;
+  --accent: #f59e0b;
+  --accent-soft: #fff3df;
+  --accent-ink: #8a5300;
+  --product-name: "School OS";
+  --product-name-handbook: "School OS Handbook";
   --ok: #0b6b4f;
   --ok-soft: #e4f5ee;
   --warn: #8a5300;
@@ -41,7 +72,7 @@
   --toc-w: 248px;
   --header-h: 64px;
   --content-w: 900px;
-  --font: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  --font: "Bricolage Grotesque Variable", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
   --mono: "Cascadia Code", "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
   color-scheme: light;
 }
@@ -57,11 +88,15 @@
   --ink-3: #8592a5;
   --line: #273142;
   --line-strong: #354257;
-  --brand: #8ea2ff;
-  --brand-2: #b3c0ff;
-  --brand-ink: #0d1424;
-  --brand-soft: #1c2745;
-  --brand-softer: #161f35;
+  --brand: #2FD4BC;
+  --brand-2: #6EE8D6;
+  --brand-ink: #0B1F1C;
+  --brand-soft: #10312C;
+  --brand-softer: #0C2521;
+  --sidebar: #111721;
+  --accent: #f0b45f;
+  --accent-soft: #2d2110;
+  --accent-ink: #f0b45f;
   --ok: #5ed6ad;
   --ok-soft: #102a22;
   --warn: #f0b45f;
@@ -131,6 +166,15 @@ button { cursor: pointer; }
   box-shadow: var(--shadow-sm);
 }
 .brand-mark svg { width: 24px; height: 24px; }
+.brand-mark--logo {
+  width: auto; height: 44px;
+  display: flex; align-items: center;
+  background: transparent; box-shadow: none; border-radius: 0;
+}
+.brand-logo { display: block; height: 44px; width: auto; }
+.brand-logo--dark, .brand-logo--mobile { display: none; }
+[data-theme="dark"] .brand-logo--light { display: none; }
+[data-theme="dark"] .brand-logo--dark { display: block; }
 .brand-text { display: flex; flex-direction: column; line-height: 1.12; }
 .brand-name { font-weight: 700; letter-spacing: -.02em; font-size: 15px; }
 .brand-sub { font-size: 11px; color: var(--ink-3); letter-spacing: .02em; }
@@ -194,10 +238,11 @@ kbd {
   position: sticky; top: var(--header-h);
   height: calc(100vh - var(--header-h));
   border-right: 1px solid var(--line);
-  background: var(--bg-soft);
+  background: var(--sidebar);
   overflow: hidden;
 }
 .sidebar-scroll { height: 100%; overflow-y: auto; overscroll-behavior: contain; padding: 22px 14px 30px; scrollbar-width: thin; }
+.sidebar-mark { display: block; width: 32px; height: 32px; border-radius: 8px; margin: 0 0 10px; }
 .sidebar-intro { padding: 0 10px 16px; border-bottom: 1px solid var(--line); margin-bottom: 14px; }
 .sidebar-eyebrow { margin: 0; font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--brand); }
 .sidebar-title { margin: 2px 0 4px; font-size: 16px; font-weight: 700; letter-spacing: -.02em; }
@@ -353,7 +398,7 @@ a.card:hover { border-color: var(--brand); transform: translateY(-1px); box-shad
   border: 1px solid color-mix(in srgb, var(--brand) 22%, var(--line));
   border-radius: var(--radius-lg);
   background:
-    radial-gradient(900px 300px at 92% -10%, color-mix(in srgb, var(--brand) 20%, transparent), transparent 65%),
+    radial-gradient(900px 300px at 92% -10%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 65%),
     linear-gradient(145deg, var(--brand-softer), var(--surface) 72%);
 }
 .hero::after {
@@ -436,7 +481,7 @@ td .sub { display: block; font-size: 12px; color: var(--ink-3); margin-top: 1px;
 .checklist-head h3 { margin: 0; font-size: 16px; }
 .checklist-count { margin-left: auto; font-size: 12.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .progress { height: 8px; border-radius: 99px; background: var(--surface-3); overflow: hidden; margin: 10px 0 18px; }
-.progress-bar { height: 100%; width: 0; border-radius: 99px; background: linear-gradient(90deg, var(--brand), color-mix(in srgb, var(--brand) 60%, var(--ok))); transition: width .25s ease; }
+.progress-bar { height: 100%; width: 0; border-radius: 99px; background: linear-gradient(90deg, var(--brand), color-mix(in srgb, var(--accent) 70%, var(--brand))); transition: width .25s ease; }
 .checklist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .checklist li { margin: 0; }
 .checklist label {
@@ -672,6 +717,10 @@ figcaption strong { color: var(--ink-2); }
 }
 @media (max-width: 640px) {
   .print-btn { display: none; }
+  .brand-mark--logo { height: 32px; }
+  .brand-logo--light, .brand-logo--dark { display: none !important; }
+  .brand-logo--mobile { display: block; height: 32px; width: 32px; }
+  .brand-text { display: none; }
   .main { padding: 22px 17px 56px; }
   .content h2 { margin-top: 38px; font-size: 22px; }
   .content h3 { font-size: 17px; }
@@ -693,7 +742,7 @@ figcaption strong { color: var(--ink-2); }
 
 /* ------------------------------------------------------------------ print */
 @media print {
-  :root { --bg: #fff; --surface: #fff; --surface-2: #f4f4f4; --ink: #000; --ink-2: #222; --ink-3: #555; --line: #ccc; --brand: #1b2f8a; }
+  :root { --bg: #fff; --surface: #fff; --surface-2: #F4FAF9; --ink: #0B1F1C; --ink-2: #222; --ink-3: #555; --line: #ccc; --brand: #039C88; }
   html, body { background: #fff !important; font-size: 10.5pt; }
   .topbar, .sidebar, .toc, .scrim, .search-overlay, .page-footer, .page-nav, .skip-link, .heading-anchor, .toc-actions, .reading-progress { display: none !important; }
   .layout { display: block; max-width: none; }
@@ -713,8 +762,6 @@ figcaption strong { color: var(--ink-2); }
   .shot-slot { display: none; }
 }
 .print-only { display: none; }
-
-.brand-mark img { width: 36px; height: 36px; border-radius: 10px; object-fit: contain; display: block; }
 
 .print-btn { display: inline-grid; place-items: center; }
 

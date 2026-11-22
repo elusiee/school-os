@@ -54,9 +54,10 @@ public class AdminAuthService {
 
     @Transactional
     public Object authenticate(AdminLoginRequest request, String userAgent) {
-        PlatformAdmin admin = findAdminByEmail(request.email());
+        PlatformAdmin admin = platformAdminRepository.findByEmail(request.email())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.UNAUTHORIZED, "Invalid email or password"));
         // 3. Verify credentials
-        assert admin != null;
         if (!passwordEncoder.matches(request.password(), admin.getPasswordHash())) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid email or password");
         }
@@ -312,10 +313,6 @@ public class AdminAuthService {
                 role.getCode(),
                 perms
         );
-    }
-
-    private PlatformAdmin findAdminByEmail(String email) {
-        return platformAdminRepository.findByEmail(email).isPresent() ? platformAdminRepository.findByEmail(email).get() : null;
     }
 
     @Transactional

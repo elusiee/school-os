@@ -17,12 +17,14 @@ import com.empuci.school_mgt_system.modules.admin.repository.PlatformRoleReposit
 import com.empuci.school_mgt_system.modules.admin.security.AdminJwtService;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -107,6 +109,19 @@ class AdminAuthServiceTwoFactorLoginTest {
 
         assertThat(result).isEqualTo(challenge);
         assertThat(result).isNotInstanceOf(AdminLoginResponse.class);
+    }
+
+    @Test
+    void unknownAdminEmailReturnsUnauthorizedInsteadOfServerError() {
+        when(platformAdminRepository.findByEmail("missing@platform.test"))
+                .thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.authenticate(
+                new AdminLoginRequest("missing@platform.test", "password"), "JUnit"))
+                .isInstanceOf(ResponseStatusException.class)
+                .extracting(exception -> ((ResponseStatusException) exception)
+                        .getStatusCode().value())
+                .isEqualTo(401);
     }
 
     @Test

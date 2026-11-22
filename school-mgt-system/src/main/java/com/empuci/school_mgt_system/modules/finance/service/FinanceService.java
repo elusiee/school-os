@@ -2,6 +2,7 @@ package com.empuci.school_mgt_system.modules.finance.service;
 
 import com.empuci.school_mgt_system.common.notification.InternalNotificationEntity;
 import com.empuci.school_mgt_system.common.service.AuthorizationService;
+import com.empuci.school_mgt_system.common.service.ParentPortalAccessService;
 import com.empuci.school_mgt_system.modules.finance.dto.response.*;
 import com.empuci.school_mgt_system.modules.finance.model.PaymentGatewayStrategy;
 import com.empuci.school_mgt_system.modules.identity.entity.ResourceAccess;
@@ -88,6 +89,7 @@ public class FinanceService {
     private final AuthorizationService authorizationService;
     private final SecurityContextHelper securityContextHelper;
     private final PortalUrlBuilder portalUrlBuilder;
+    private final ParentPortalAccessService parentPortalAccess;
 
     private static final String PAYSTACK_INITIALIZE_URL = "https://api.paystack.co/transaction/initialize";
 
@@ -223,6 +225,7 @@ public class FinanceService {
     ) {
         UUID orgId = TenantContext.getOrganizationId();
         UUID branchId = BranchContext.getBranchId();
+        boolean parentPortalUser = parentPortalAccess.isParentPortalUser(parentUserId, orgId);
 
         if (request.selectedPayments() == null
                 || request.selectedPayments().isEmpty()) {
@@ -312,7 +315,7 @@ public class FinanceService {
                     || !studentProfileId.equals(billStudent.getId())
                     || billStudent.getOrganization() == null
                     || !orgId.equals(billStudent.getOrganization().getId())
-                    || (branchId != null
+                    || (!parentPortalUser && branchId != null
                     && (billStudent.getBranch() == null
                     || !branchId.equals(billStudent.getBranch().getId())))) {
                 throw new IllegalArgumentException(
@@ -347,18 +350,22 @@ public class FinanceService {
         if (checkoutStudent.getOrganization() == null
                 || !orgId.equals(checkoutStudent.getOrganization().getId())
                 || checkoutStudent.getBranch() == null
-                || (branchId != null
+                || (!parentPortalUser && branchId != null
                 && !branchId.equals(checkoutStudent.getBranch().getId()))) {
             throw new IllegalArgumentException(
                     "Student is outside the active organization or branch"
             );
         }
 
-        requireStudentResourceAccess(
-                checkoutStudent,
-                parentUserId,
-                "PAYMENT_VIEW"
-        );
+        if (parentPortalUser) {
+            parentPortalAccess.requireChildAccess(parentUserId, orgId, studentProfileId);
+        } else {
+            requireStudentResourceAccess(
+                    checkoutStudent,
+                    parentUserId,
+                    "PAYMENT_VIEW"
+            );
+        }
 
         // Paystack requires an integer amount in the smallest currency unit.
         long amountInKobo = combinedTotalAmount
@@ -1089,11 +1096,17 @@ public class FinanceService {
                 .orElseThrow(() -> new RuntimeException("Data Error: Requested transaction ledger entry does not exist: " + transactionId));
         requireTransactionOwnership(tx);
         UUID actorId = securityContextHelper.getAuthenticatedUserId();
-        if (actorId != null) requireStudentResourceAccess(tx.getStudentProfile(), actorId, permission);
         UUID orgId = com.empuci.school_mgt_system.security.TenantContext.getOrganizationId();
+        boolean parentPortalUser = parentPortalAccess.isParentPortalUser(actorId, orgId);
+        if (parentPortalUser) {
+            parentPortalAccess.requireChildAccess(actorId, orgId, tx.getStudentProfile().getId());
+        } else if (actorId != null) {
+            requireStudentResourceAccess(tx.getStudentProfile(), actorId, permission);
+        }
         UUID branchId = BranchContext.getBranchId();
         if (orgId == null || tx.getOrganization() == null || !orgId.equals(tx.getOrganization().getId())
-                || (branchId != null && (tx.getBranch() == null || !branchId.equals(tx.getBranch().getId())))) {
+                || (!parentPortalUser && branchId != null
+                && (tx.getBranch() == null || !branchId.equals(tx.getBranch().getId())))) {
             throw new org.springframework.web.server.ResponseStatusException(
                     org.springframework.http.HttpStatus.NOT_FOUND, "Transaction not found");
         }
@@ -1155,27 +1168,34 @@ public class FinanceService {
 
         UUID organizationId = TenantContext.getOrganizationId();
         UUID userId = securityContextHelper.getAuthenticatedUserId();
+        boolean parentPortalUser = parentPortalAccess.isParentPortalUser(userId, organizationId);
 
-        ResourceAccess sectionAccess = authorizationService.getAccessibleResourceIds(
+        ResourceAccess sectionAccess = parentPortalUser ? null : authorizationService.getAccessibleResourceIds(
                 userId, organizationId, activeBranchId, "PAYMENT_VIEW", ResourceType.CLASS_SECTION);
-        ResourceAccess studentAccess = authorizationService.getAccessibleResourceIds(
+        ResourceAccess studentAccess = parentPortalUser ? null : authorizationService.getAccessibleResourceIds(
                 userId, organizationId, activeBranchId, "PAYMENT_VIEW", ResourceType.STUDENT);
 
-        boolean allStudents = sectionAccess.unrestricted() || studentAccess.unrestricted();
-        List<UUID> sections = sectionAccess.resourceIds().isEmpty()
-                ? List.of(new UUID(0L, 0L)) : List.copyOf(sectionAccess.resourceIds());
-        List<UUID> students = studentAccess.resourceIds().isEmpty()
-                ? List.of(new UUID(0L, 0L)) : List.copyOf(studentAccess.resourceIds());
+        boolean allStudents = !parentPortalUser
+                && (sectionAccess.unrestricted() || studentAccess.unrestricted());
+        Set<UUID> accessibleStudentIds = parentPortalUser
+                ? new HashSet<>(parentPortalAccess.linkedChildIds(userId, organizationId))
+                : studentAccess.resourceIds();
+        Set<UUID> accessibleSectionIds = parentPortalUser
+                ? Set.of() : sectionAccess.resourceIds();
+        List<UUID> sections = accessibleSectionIds.isEmpty()
+                ? List.of(new UUID(0L, 0L)) : List.copyOf(accessibleSectionIds);
+        List<UUID> students = accessibleStudentIds.isEmpty()
+                ? List.of(new UUID(0L, 0L)) : List.copyOf(accessibleStudentIds);
 
         Page<Transaction> transactions = transactionRepository.searchBranchTransactions(
                 organizationId,
-                activeBranchId,
+                parentPortalUser ? null : activeBranchId,
                 cleanReference,
                 studentProfileId,
                 allStudents,
-                !studentAccess.resourceIds().isEmpty(),
+                !accessibleStudentIds.isEmpty(),
                 students,
-                !sectionAccess.resourceIds().isEmpty(),
+                !accessibleSectionIds.isEmpty(),
                 sections,
                 pageable
         );
@@ -1221,6 +1241,7 @@ public class FinanceService {
     public List<StudentBillResponse> getStudentBills(UUID studentId) {
         UUID userId = securityContextHelper.getAuthenticatedUserId();
         UUID organizationId = TenantContext.getOrganizationId();
+        boolean parentPortalUser = parentPortalAccess.isParentPortalUser(userId, organizationId);
 
         StudentProfile student = studentRepository.findById(studentId)
                 .filter(candidate ->
@@ -1239,16 +1260,20 @@ public class FinanceService {
 
         UUID branchId = BranchContext.getBranchId();
 
-        if (branchId != null
-                && (student.getBranch() == null
-                || !branchId.equals(student.getBranch().getId()))) {
-            throw new org.springframework.web.server.ResponseStatusException(
-                    org.springframework.http.HttpStatus.NOT_FOUND,
-                    "Student not found"
-            );
-        }
+        if (parentPortalUser) {
+            parentPortalAccess.requireChildAccess(userId, organizationId, studentId);
+        } else {
+            if (branchId != null
+                    && (student.getBranch() == null
+                    || !branchId.equals(student.getBranch().getId()))) {
+                throw new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.NOT_FOUND,
+                        "Student not found"
+                );
+            }
 
-        requireStudentResourceAccess(student, userId, "FEE_VIEW");
+            requireStudentResourceAccess(student, userId, "FEE_VIEW");
+        }
 
         return billRepository.findByStudentProfileId(studentId)
                 .stream()

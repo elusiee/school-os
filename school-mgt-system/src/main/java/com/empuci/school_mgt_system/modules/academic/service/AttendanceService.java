@@ -2,6 +2,7 @@ package com.empuci.school_mgt_system.modules.academic.service;
 
 import com.empuci.school_mgt_system.common.notification.InternalNotificationEntity;
 import com.empuci.school_mgt_system.common.service.AuthorizationService;
+import com.empuci.school_mgt_system.common.service.ParentPortalAccessService;
 import com.empuci.school_mgt_system.modules.academic.dto.response.AttendanceRecordResponse;
 import com.empuci.school_mgt_system.modules.academic.dto.response.MissedAttendanceResponse;
 import com.empuci.school_mgt_system.modules.identity.entity.ResourceType;
@@ -62,6 +63,7 @@ public class AttendanceService {
     private final AuthorizationService authorizationService;
     private final SecurityContextHelper securityHelper;
     private final PortalUrlBuilder portalUrlBuilder;
+    private final ParentPortalAccessService parentPortalAccess;
 
     
 
@@ -560,21 +562,31 @@ public class AttendanceService {
             LocalDate from,
             LocalDate to
     ) {
-        StudentProfile student = studentRepository
-                .findByIdAndBranchId(
-                        studentId,
-                        BranchContext.getBranchId()
-                )
-                .orElseThrow(() ->
-                        new RuntimeException(
-                                "Student record profile not found on this branch campus"
-                        )
-                );
-
         UUID userId = securityHelper.getAuthenticatedUserId();
         UUID organizationId = TenantContext.getOrganizationId();
+        boolean parentPortalUser = parentPortalAccess.isParentPortalUser(userId, organizationId);
 
-        if (student.getCurrentClassSection() != null
+        StudentProfile student;
+        if (parentPortalUser) {
+            // A parent's children are school-wide, so do not filter by the selected branch.
+            student = studentRepository.findById(studentId)
+                    .filter(candidate -> candidate.getOrganization() != null
+                            && organizationId != null
+                            && organizationId.equals(candidate.getOrganization().getId()))
+                    .orElseThrow(() -> new RuntimeException(
+                            "Student record profile not found in this school"
+                    ));
+            parentPortalAccess.requireChildAccess(userId, organizationId, studentId);
+        } else {
+            student = studentRepository
+                    .findByIdAndBranchId(studentId, BranchContext.getBranchId())
+                    .orElseThrow(() -> new RuntimeException(
+                            "Student record profile not found on this branch campus"
+                    ));
+        }
+
+        if (!parentPortalUser
+                && student.getCurrentClassSection() != null
                 && userId != null
                 && organizationId != null
                 && authorizationService.hasPermission(

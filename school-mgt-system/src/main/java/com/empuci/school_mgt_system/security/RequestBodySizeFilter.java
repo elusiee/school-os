@@ -35,9 +35,19 @@ public class RequestBodySizeFilter extends OncePerRequestFilter {
 
     public static final long MAX_BODY_BYTES = 256L * 1024L;
 
+    /**
+     * Announcement attachments are sent as base64 inside JSON: 5 files x 10 MB need ~67 MB before
+     * the service can reject an oversized file, so this path gets its own bounded ceiling.
+     */
+    public static final long MAX_BROADCAST_BODY_BYTES = 72L * 1024L * 1024L;
+
     /** forms and custom-fields (all paths); create/update of one user, staff member or student. */
     static final Pattern GUARDED = Pattern.compile(
             "/[^/]+/api/v[0-9]+/(?:(?:forms|custom-fields)(?:/.*)?|(?:users|staff|students)(?:/[^/]+)?)$");
+
+    /** POST /notifications/broadcast and PUT /notifications/broadcasts/{id}. */
+    static final Pattern BROADCAST_WRITES = Pattern.compile(
+            "^/[^/]+/api/v[0-9]+/notifications/broadcasts?(?:/[^/]+)?$");
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
@@ -49,17 +59,21 @@ public class RequestBodySizeFilter extends OncePerRequestFilter {
         if (contentType != null && contentType.toLowerCase(Locale.ROOT).startsWith("multipart/")) {
             return true; // file uploads have their own size limit
         }
-        return !GUARDED.matcher(request.getRequestURI()).find();
+        String uri = request.getRequestURI();
+        return !BROADCAST_WRITES.matcher(uri).matches() && !GUARDED.matcher(uri).find();
     }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        if (request.getContentLengthLong() > MAX_BODY_BYTES) {
+        long limit = BROADCAST_WRITES.matcher(request.getRequestURI()).matches()
+                ? MAX_BROADCAST_BODY_BYTES
+                : MAX_BODY_BYTES;
+        if (request.getContentLengthLong() > limit) {
             reject(response);
             return;
         }
-        chain.doFilter(new LimitedRequest(request, MAX_BODY_BYTES), response);
+        chain.doFilter(new LimitedRequest(request, limit), response);
     }
 
     private static void reject(HttpServletResponse response) throws IOException {

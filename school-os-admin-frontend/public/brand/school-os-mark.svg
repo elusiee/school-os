@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120" role="img" aria-label="School OS mark">
+  <title>School OS mark</title>
+  <g transform="translate(0 0) scale(1.0)">
+    <rect width="120" height="120" rx="28" fill="#039C88"/>
+    <path d="M60 24 L102 45 L60 66 L18 45 Z" fill="#FFFFFF"/>
+    <path d="M18 59 L60 80 L102 59" fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" opacity="0.8"/>
+    <path d="M18 73 L60 94 L102 73" fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" opacity="0.5"/>
+    <circle cx="60" cy="45" r="6" fill="#0B1F1C"/>
+  </g>
+</svg>

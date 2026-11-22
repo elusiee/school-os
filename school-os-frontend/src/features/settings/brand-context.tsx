@@ -2,7 +2,8 @@ import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'r
 import { useGetMyOrganization } from '@/lib/api/generated/endpoints/organization-controller/organization-controller'
 import type { OrganizationResponse as Organization } from '@/lib/api/generated/model'
 import { useTheme } from '@/stores/theme'
-import { applyBrandTheme, clearBrandTheme, parseBrand, type BrandConfig } from './brand'
+import { applyBrandTheme, parseBrand, type BrandConfig } from './brand'
+import { restorePlatformTheme, setWorkspaceThemeActive } from './platform-theme'
 import { formatDate, formatDateTime, formatMoney } from '@/lib/format'
 
 interface BrandCtx { brand: BrandConfig; organization: Organization | undefined; rawBranding: unknown; loading: boolean }
@@ -33,17 +34,24 @@ export function BrandProvider({ children }: { children: ReactNode }) {
   const choice = useTheme((s) => s.choice)
 
   useEffect(() => {
+    // From here until unmount the school owns the shared CSS variables; the platform provider
+    // keeps only its own state up to date and does not repaint the workspace behind us.
+    setWorkspaceThemeActive(true)
     const apply = () => applyBrandTheme(brand, document.documentElement.classList.contains('dark'))
     apply()
     const mq = window.matchMedia('(prefers-color-scheme: dark)')
     const onChange = () => queueMicrotask(apply)
     mq.addEventListener('change', onChange)
-    return () => { mq.removeEventListener('change', onChange); clearBrandTheme() }
+    return () => {
+      mq.removeEventListener('change', onChange)
+      setWorkspaceThemeActive(false)
+      restorePlatformTheme()
+    }
   }, [brand, choice])
 
   useEffect(() => {
     const name = brand.school.name || org.data?.name
-    if (name) document.title = name
+    if (name) document.title = `${name} · School OS`
   }, [brand.school.name, org.data?.name])
 
   const value = useMemo(() => ({ brand, organization: org.data, rawBranding: raw, loading: org.isPending }), [brand, org.data, raw, org.isPending])

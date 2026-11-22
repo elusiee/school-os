@@ -1,7 +1,7 @@
 import {
   BookOpen, Building2, CalendarDays, CalendarClock, ClipboardCheck, ClipboardList, DoorOpen, FileBarChart, FileText, Globe2, GraduationCap, History, KeyRound,
   LayoutDashboard, Library, Megaphone, Newspaper, MessageSquare, Bell, Receipt, Settings, ShieldCheck, Table2, Users, UserCog, Wallet,
-  Landmark, School, Layers, LifeBuoy, FolderOpen, Baby, ListPlus, type LucideIcon,
+  Landmark, School, Layers, LifeBuoy, FolderOpen, Baby, ListPlus, CreditCard, type LucideIcon,
 } from 'lucide-react'
 import type { Rule } from '@/lib/permissions/use-permissions'
 import type { PermissionCode } from '@/lib/permissions/codes'
@@ -13,6 +13,8 @@ const all = (...codes: PermissionCode[]): Rule => ({ all: codes })
 /** All of `must`, plus at least one of `one`. */
 const allAndAny = (must: PermissionCode[], one: PermissionCode[]): Rule => ({ all: must, any: one })
 
+export type NavAudience = 'all' | 'staff' | 'parent'
+
 export interface NavItem {
   label: string
   /** path under /{schoolSlug}, "" is the dashboard */
@@ -20,11 +22,20 @@ export interface NavItem {
   icon: LucideIcon
   /** visible only if the user holds one of these permission codes (checked against the active branch) */
   rule?: Rule
+  /** parent portal identities get a different, relationship-scoped workspace */
+  audience?: NavAudience
   /** build phase, shown on screens that are not built yet */
   phase?: 2 | 3 | 4
   purpose?: string
 }
 export interface NavGroup { label: string; items: NavItem[] }
+
+/** One predicate for sidebar, breadcrumbs, route guards and dashboard links. */
+export function navItemApplies(item: NavItem, isParentPortal: boolean): boolean {
+  if (item.audience === 'parent') return isParentPortal
+  if (item.audience === 'staff' && isParentPortal) return false
+  return true
+}
 
 export const NAV: NavGroup[] = [
   { label: 'Overview', items: [{ label: 'Dashboard', path: '', icon: LayoutDashboard }] },
@@ -34,7 +45,8 @@ export const NAV: NavGroup[] = [
       { label: 'Students', path: '/students', icon: GraduationCap, rule: any('STUDENT_VIEW') },
       { label: 'Parents & guardians', path: '/parents', icon: Users, rule: all('USER_VIEW', 'PARENT_VIEW') },
       { label: 'Staff', path: '/staff', icon: UserCog, rule: any('STAFF_VIEW') },
-      { label: 'My children', path: '/children', icon: Baby, rule: allAndAny(['PARENT_VIEW'], ['TIMETABLE_VIEW', 'ASSESSMENT_SCHEDULE_VIEW']) },
+      { label: 'My children', path: '/children', icon: Baby, rule: any('PARENT_PORTAL_VIEW'), audience: 'parent', purpose: 'The children linked to your account, across every campus of this school.' },
+      { label: 'Child schedule', path: '/child-schedule', icon: CalendarClock, rule: any('TIMETABLE_VIEW', 'ASSESSMENT_SCHEDULE_VIEW'), audience: 'parent', purpose: 'Published timetable and assessment dates for one linked child.' },
     ],
   },
   {
@@ -55,7 +67,7 @@ export const NAV: NavGroup[] = [
   {
     label: 'Teaching',
     items: [
-      { label: 'My schedule', path: '/my-schedule', icon: CalendarClock, rule: any('TIMETABLE_VIEW', 'ASSESSMENT_SCHEDULE_VIEW') },
+      { label: 'My schedule', path: '/my-schedule', icon: CalendarClock, rule: any('TIMETABLE_VIEW', 'ASSESSMENT_SCHEDULE_VIEW'), audience: 'staff' },
       { label: 'Attendance', path: '/attendance', icon: ClipboardCheck, rule: any('ATTENDANCE_VIEW'), purpose: 'Record daily and subject attendance, review reports.' },
       { label: 'Scores & grading', path: '/grading', icon: Layers, rule: any('ASSESSMENT_VIEW', 'SCORE_VIEW', 'GRADE_SCALE_VIEW'), purpose: 'Assessment weights, score entry and uploads.' },
       { label: 'Report cards', path: '/report-cards', icon: FileText, rule: any('RESULT_VIEW', 'RESULT_GENERATE') },
@@ -67,14 +79,14 @@ export const NAV: NavGroup[] = [
       { label: 'Fees', path: '/finance/fees', icon: Landmark, rule: any('FEE_STRUCTURE_VIEW'), purpose: 'The fee catalogue for each session.' },
       { label: 'Bills', path: '/finance/bills', icon: Receipt, rule: any('FEE_VIEW'), purpose: 'Student bills and mass invoicing.' },
       { label: 'Financial reports', path: '/finance/reports', icon: FileBarChart, rule: any('FINANCIAL_REPORT_VIEW'), purpose: 'Income, outstanding fees and collection summaries.' },
-      { label: 'Payments & receipts', path: '/finance/payments', icon: Wallet, rule: any('PAYMENT_VIEW'), purpose: 'Record payments, search transactions, reverse or refund, print receipts.' },
+      { label: 'Payments & receipts', path: '/finance/payments', icon: Wallet, rule: any('PAYMENT_VIEW'), audience: 'staff', purpose: 'Record payments, search transactions, reverse or refund, print receipts.' },
     ],
   },
   {
     label: 'Communication',
     items: [
       { label: 'News', path: '/communication/news', icon: Newspaper, rule: any('ANNOUNCEMENT_VIEW'), purpose: 'Write, publish and archive news posts (shown as News in the mobile app).' },
-      { label: 'Announcements', path: '/communication/broadcasts', icon: Megaphone, rule: allAndAny(['NOTIFICATION_VIEW'], ['ANNOUNCEMENT_VIEW', 'ANNOUNCEMENT_PUBLISH']), purpose: 'Send a message by email, SMS, WhatsApp or in the app to a chosen audience. Save drafts, schedule, track delivery and retry.' },
+      { label: 'Announcements', path: '/communication/broadcasts', icon: Megaphone, rule: allAndAny(['NOTIFICATION_VIEW'], ['ANNOUNCEMENT_VIEW', 'ANNOUNCEMENT_PUBLISH']), audience: 'staff', purpose: 'Send a message by email, SMS, WhatsApp or in the app to a chosen audience. Save drafts, schedule, track delivery and retry.' },
       { label: 'Messages', path: '/communication/messages', icon: MessageSquare, rule: any('MESSAGE_VIEW'), purpose: 'Send and read internal messages.' },
       { label: 'Forms', path: '/forms', icon: ClipboardList, rule: any('FORM_VIEW', 'FORM_SUBMIT'), purpose: 'Build forms and surveys, and fill in the ones your school sends you.' },
       { label: 'Notifications', path: '/notifications', icon: Bell, rule: any('NOTIFICATION_VIEW', 'NOTIFICATION_SEND', 'NOTIFICATION_MANAGE'), purpose: 'Your alerts, and alerts you send to a group.' },
@@ -95,6 +107,7 @@ export const NAV: NavGroup[] = [
       { label: 'Roles & permissions', path: '/admin/roles', icon: KeyRound, rule: any('ROLE_VIEW') },
       { label: 'Branches', path: '/admin/branches', icon: Building2, rule: any('BRANCH_VIEW') },
       { label: 'Organization settings', path: '/admin/organization', icon: Settings, rule: any('SCHOOL_VIEW', 'SCHOOL_SETTINGS_VIEW') },
+      { label: 'Subscription & limits', path: '/subscription', icon: CreditCard, rule: any('SCHOOL_SETTINGS_UPDATE'), purpose: 'Manage the school plan, payment and resource limits.' },
       { label: 'Custom fields', path: '/admin/custom-fields', icon: ListPlus, rule: any('FORM_UPDATE'), purpose: 'Extra information collected when adding people and enrolling students.' },
       { label: 'Files', path: '/files', icon: FolderOpen, rule: any('ASSET_VIEW') },
       { label: 'Legal agreements', path: '/legal', icon: ShieldCheck, rule: any('LEGAL_VIEW', 'LEGAL_ACCEPT') },

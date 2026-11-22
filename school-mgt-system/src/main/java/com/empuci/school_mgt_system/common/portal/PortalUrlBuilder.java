@@ -4,11 +4,14 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
 /**
- * Builds absolute URLs pointing directly to frontend pages.
- * Handles tenant slug prefixes and ensures email action buttons never 404.
+ * Builds absolute URLs for email action buttons. Most links point to frontend
+ * pages; the registration verification link targets the public backend callback
+ * that redirects back to the tenant login page.
  */
 @Slf4j
 @Component
@@ -19,6 +22,12 @@ public class PortalUrlBuilder {
 
     @Value("${app.admin.portal.base-url:http://localhost:5174}")
     private String adminPortalBaseUrl;
+
+    @Value("${app.api.base-url:http://localhost:8080}")
+    private String apiBaseUrl;
+
+    @Value("${api.version:${app.api.version:v1}}")
+    private String apiVersion;
 
     /**
      * Builds a clean absolute URL for a frontend page resource under a tenant slug.
@@ -73,6 +82,20 @@ public class PortalUrlBuilder {
 
     public String getResetPasswordUrl(String slug, String token) {
         return buildUrl(slug, PortalPageResource.RESET_PASSWORD, token != null ? token : "");
+    }
+
+    /**
+     * Email confirmation is handled by the public backend callback, which redirects to the
+     * school login page with a verified/expired status hint. This is intentionally not a
+     * frontend page URL.
+     */
+    public String getVerifyEmailUrl(String slug, String rawToken) {
+        String token = URLEncoder.encode(rawToken == null ? "" : rawToken, StandardCharsets.UTF_8);
+        String path = "/api/" + apiVersion + "/auth/verify-email?token=" + token;
+        if (slug == null || slug.isBlank()) {
+            return cleanBaseUrl(apiBaseUrl) + path;
+        }
+        return cleanBaseUrl(apiBaseUrl) + "/" + slug.trim().replaceAll("^/+|/+$", "") + path;
     }
 
     public String getChildrenPortalUrl(String slug) {

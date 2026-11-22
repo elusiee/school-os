@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { keepPreviousData } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
 import { usePermissions } from '@/lib/permissions/use-permissions'
+import { usePlan } from '@/lib/api/subscription'
 import { useLocale } from '@/features/settings/brand-context'
 import { RowMenu } from '@/features/shared/actions'
 import { useListReportJob } from '@/lib/api/generated/endpoints/report-job-controller/report-job-controller'
@@ -19,6 +20,7 @@ const PAGE = 20
 
 export function ReportsPage() {
   const { has } = usePermissions()
+  const plan = usePlan()
   const { dateTime } = useLocale()
   const files = useReportFiles()
   const [page, setPage] = useState(0), [adding, setAdding] = useState(false), [viewing, setViewing] = useState<string | null>(null)
@@ -47,8 +49,11 @@ export function ReportsPage() {
       <PageHeader title="Reports" description="Ask for a report, then print it or save it as a file once it is ready."
         actions={<>
           <Button variant="secondary" onClick={() => list.refetch()} loading={list.isFetching && !list.isPending}>Refresh</Button>
-          {canGenerate && <Button onClick={() => setAdding(true)}><Plus className="h-4 w-4" aria-hidden />Request report</Button>}
+          {canGenerate && plan.allows('report_generation') && <Button onClick={() => setAdding(true)}><Plus className="h-4 w-4" aria-hidden />Request report</Button>}
         </>} />
+      {canGenerate && !plan.allows('report_generation') && (
+        <p className="mb-3 rounded-lg bg-warn-soft px-3 py-2 text-sm text-warn">Report generation is not included in your plan. Upgrade to unlock it.</p>
+      )}
       {list.isError ? <ErrorState error={list.error} onRetry={() => list.refetch()} />
         : !list.isPending && rows.length === 0 ? <EmptyState title="No reports yet" description={canGenerate ? 'Request a report and it will be listed here.' : 'Reports that are requested will be listed here.'} />
         : (

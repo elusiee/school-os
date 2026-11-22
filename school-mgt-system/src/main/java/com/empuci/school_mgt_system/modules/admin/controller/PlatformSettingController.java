@@ -2,10 +2,13 @@ package com.empuci.school_mgt_system.modules.admin.controller;
 
 import com.empuci.school_mgt_system.config.RecaptchaConfigService;
 import com.empuci.school_mgt_system.modules.admin.dto.request.PlatformSettingUpsertRequest;
+import com.empuci.school_mgt_system.modules.admin.dto.request.PlatformThemeRequest;
 import com.empuci.school_mgt_system.modules.admin.dto.response.PlatformSettingResponse;
+import com.empuci.school_mgt_system.modules.admin.dto.response.PlatformThemeResponse;
 import com.empuci.school_mgt_system.modules.admin.entity.PlatformAdmin;
 import com.empuci.school_mgt_system.modules.admin.security.AdminAuthenticatedUser;
 import com.empuci.school_mgt_system.modules.admin.service.PlatformSettingManagerService;
+import com.empuci.school_mgt_system.modules.admin.service.PlatformThemeService;
 import com.empuci.school_mgt_system.modules.admin.service.RecaptchaAdminService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -25,11 +28,26 @@ public class PlatformSettingController {
     private final PlatformSettingManagerService settingService;
     private final RecaptchaAdminService service;
     private final RecaptchaConfigService configService;
+    private final PlatformThemeService platformThemeService;
 
     @GetMapping
     @PreAuthorize("hasAuthority('SYSTEM_VIEW')")
     public ResponseEntity<List<PlatformSettingResponse>> getAllSettings() {
         return ResponseEntity.ok(settingService.getAllSettings());
+    }
+
+    /** Literal route: Spring MVC prefers this over the generic /settings/{key} mapping. */
+    @GetMapping("/theme")
+    @PreAuthorize("hasAuthority('SYSTEM_VIEW')")
+    public ResponseEntity<PlatformThemeResponse> getTheme() {
+        return ResponseEntity.ok(platformThemeService.getTheme());
+    }
+
+    @PutMapping("/theme")
+    @PreAuthorize("hasAuthority('SYSTEM_MANAGE')")
+    public ResponseEntity<PlatformThemeResponse> updateTheme(
+            @RequestBody @Valid PlatformThemeRequest request) {
+        return ResponseEntity.ok(platformThemeService.updateTheme(request));
     }
 
     @GetMapping("/{key}")

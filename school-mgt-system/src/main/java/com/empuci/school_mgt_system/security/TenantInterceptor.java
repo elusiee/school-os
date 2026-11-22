@@ -31,6 +31,7 @@ public class TenantInterceptor implements HandlerInterceptor {
         // 1. PRODUCTION EXEMPTION FILTER: Whitelist public system endpoints
         // Note: Adjusted with wildcards (**) because public assets are now nested under the path variables prefix
         if (path.contains("/api/v1/auth/login") ||
+                path.contains("/api/v1/auth/verify-email") ||
                 path.equals("/api/v1/auth/register") ||
                 path.contains("/api/v1/auth/logout") ||
                 path.contains("/api/v1/test/test-logs") ||

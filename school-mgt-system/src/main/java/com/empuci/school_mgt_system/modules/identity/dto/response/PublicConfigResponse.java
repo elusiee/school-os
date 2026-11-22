@@ -1,3 +1,8 @@
 package com.empuci.school_mgt_system.modules.identity.dto.response;
 
-public record PublicConfigResponse(boolean recaptchaEnabled, String recaptchaSiteKey) {}
+import com.empuci.school_mgt_system.modules.admin.dto.response.PlatformThemeResponse;
+
+public record PublicConfigResponse(boolean recaptchaEnabled,
+                                   String recaptchaSiteKey,
+                                   PlatformThemeResponse theme) {
+}

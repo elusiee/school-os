@@ -19,10 +19,10 @@
   <text x="855" y="116" text-anchor="middle" font-size="11" font-weight="700" fill="#141a24">SCHOOL_OWNER</text>
   <text x="855" y="132" text-anchor="middle" font-size="9" fill="#6f7a8b">All</text>
 
-  <path d="M225 120 H 290" stroke="#3452d4" stroke-width="2"/>
-  <path d="M450 120 H 515" stroke="#3452d4" stroke-width="2"/>
-  <path d="M675 120 H 740" stroke="#3452d4" stroke-width="2"/>
-  <path d="M900 120 H 965" stroke="#3452d4" stroke-width="2"/>
+  <path d="M225 120 H 290" stroke="#039C88" stroke-width="2"/>
+  <path d="M450 120 H 515" stroke="#039C88" stroke-width="2"/>
+  <path d="M675 120 H 740" stroke="#039C88" stroke-width="2"/>
+  <path d="M900 120 H 965" stroke="#039C88" stroke-width="2"/>
 
   <text x="450" y="190" text-anchor="middle" font-size="13" font-weight="700" fill="#141a24">Permission code grants</text>
   <rect x="150" y="206" width="180" height="40" rx="8" fill="#f1f4f9" stroke="#c9d1df"/>

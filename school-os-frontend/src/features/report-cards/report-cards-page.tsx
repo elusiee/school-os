@@ -5,12 +5,15 @@ import { ordinal, formatScore } from './model'
 import { sectionLabel, useSectionOptions, useSessionTerm } from '@/features/academics/options'
 import { useBrand } from '@/features/settings/brand-context'
 import { usePermissions } from '@/lib/permissions/use-permissions'
+import { useIsParentPortal } from '@/lib/permissions/use-parent-portal'
 import { useDebounced } from '@/hooks/use-debounced'
 import { useToasts } from '@/stores/toast'
 import { normalizeError } from '@/lib/api/errors'
+import { usePlan } from '@/lib/api/subscription'
 import { fullName } from '@/lib/format'
 import { saveBlob } from '@/lib/download'
 import { useLoadDirectory } from '@/lib/api/generated/endpoints/student-lifecycle-controller/student-lifecycle-controller'
+import { useGetMyChildrenCrossBranch } from '@/lib/api/generated/endpoints/parent-lifecycle-controller/parent-lifecycle-controller'
 import { getGetStaffReportCardQueryKey, getGetStudentReportCardQueryKey, useGenerateTermResults, useGetStaffReportCard, useGetStudentReportCard } from '@/lib/api/generated/endpoints/report-card-controller/report-card-controller'
 import { useFinalizeTermResults, useUpdateResultStatus } from '@/lib/api/generated/endpoints/report-card-controller/report-card-controller'
 import type { ReportCardResponse } from '@/lib/api/generated/model'
@@ -34,6 +37,8 @@ async function buildPdf(ctx: Omit<import('./report-card-document').ReportCardCon
 
 export function ReportCardsPage() {
   const { has } = usePermissions()
+  const plan = usePlan()
+  const isParentPortal = useIsParentPortal()
   const { brand, organization } = useBrand()
   const toast = useToasts((s) => s.push)
   const qc = useQueryClient()
@@ -48,14 +53,17 @@ export function ReportCardsPage() {
   const [pdf, setPdf] = useState<PdfState>({ status: 'idle' })
   const lastUrl = useRef<string | undefined>(undefined)
 
-  const canSearch = has('STUDENT_VIEW')
-  const canViewStaff = has('RESULT_VIEW')
+  const canSearch = !isParentPortal && has('STUDENT_VIEW')
+  const canViewStaff = !isParentPortal && has('RESULT_VIEW')
+  const children = useGetMyChildrenCrossBranch({ query: { enabled: isParentPortal, retry: false } })
   const search = useDebounced(query)
   const students = useLoadDirectory({ criteria: { nameOrId: search.trim() || undefined, classSectionId: sectionId || undefined, enrollmentStatus: 'ACTIVE' }, page: 0, size: 20 }, { query: { enabled: canSearch } })
   const studentOptions = useMemo<ComboOption[]>(() => {
-    const list = (students.data?.content ?? []).filter((s) => s.id).map((s) => ({ value: s.id!, label: fullName(s), hint: s.admissionNumber }))
+    const list = isParentPortal
+      ? (children.data ?? []).filter((c) => c.studentProfileId).map((c) => ({ value: c.studentProfileId!, label: fullName(c), hint: c.branchName || c.admissionNumber }))
+      : (students.data?.content ?? []).filter((s) => s.id).map((s) => ({ value: s.id!, label: fullName(s), hint: s.admissionNumber }))
     return studentLabel && !list.some((o) => o.value === studentLabel.value) ? [studentLabel, ...list] : list
-  }, [students.data, studentLabel])
+  }, [children.data, isParentPortal, students.data, studentLabel])
 
   const ready = !!studentId && !!st.termId
   const staffQ = useGetStaffReportCard(studentId, st.termId, { query: { enabled: ready && canViewStaff, retry: false } })
@@ -111,25 +119,31 @@ export function ReportCardsPage() {
 
   return (
     <>
-      <PageHeader title="Report cards" description="Pick a student and a term to see their report card and download it as a PDF." />
+      <PageHeader title="Report cards" description={isParentPortal ? 'Choose one of your children and a term to see their report card.' : 'Pick a student and a term to see their report card and download it as a PDF.'} />
 
       <Card className="mb-6 p-4">
         <div className="grid gap-4 md:grid-cols-4">
           <Field id="rc-session" label="Session">{(a) => <Select {...a} value={st.sessionId} onChange={(e) => st.setSessionId(e.target.value)}>{st.sessionOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</Select>}</Field>
           <Field id="rc-term" label="Term">{(a) => <Select {...a} value={st.termId} onChange={(e) => st.setTermId(e.target.value)} placeholder={st.termOptions.length ? 'Choose a term' : 'No terms'}>{st.termOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</Select>}</Field>
-          <Field id="rc-section" label="Class section" hint="Narrows the student list">{(a) => <Combobox id={a.id} value={sectionId} onChange={(v) => { setSectionId(v); setStudentId(''); setStudentLabel(null) }} options={sections.options} loading={sections.loading} clearable placeholder="All classes" />}</Field>
-          <Field id="rc-student" label="Student">
-            {(a) => <Combobox id={a.id} value={studentId} onChange={(v) => { setStudentId(v); setStudentLabel(studentOptions.find((o) => o.value === v) ?? null) }} options={studentOptions} loading={students.isFetching} onQueryChange={setQuery} disabled={!canSearch} placeholder={canSearch ? 'Search by name or number…' : 'Not available'} clearable />}
+          {!isParentPortal && <Field id="rc-section" label="Class section" hint="Narrows the student list">{(a) => <Combobox id={a.id} value={sectionId} onChange={(v) => { setSectionId(v); setStudentId(''); setStudentLabel(null) }} options={sections.options} loading={sections.loading} clearable placeholder="All classes" />}</Field>}
+          <Field id="rc-student" label={isParentPortal ? 'Child' : 'Student'}>
+            {(a) => <Combobox id={a.id} value={studentId} onChange={(v) => { setStudentId(v); setStudentLabel(studentOptions.find((o) => o.value === v) ?? null) }} options={studentOptions} loading={isParentPortal ? children.isPending : students.isFetching} onQueryChange={isParentPortal ? undefined : setQuery} disabled={!isParentPortal && !canSearch} placeholder={isParentPortal ? 'Choose a child' : canSearch ? 'Search by name or number…' : 'Not available'} clearable />}
           </Field>
         </div>
-        {!canSearch && <p className="mt-3 text-sm text-ink-3">Your access doesn't include searching for students.</p>}
-        {has('RESULT_GENERATE') && sectionId && st.termId && (
+        {isParentPortal && children.isError && <ErrorState error={children.error} onRetry={() => children.refetch()} />}
+        {!isParentPortal && !canSearch && <p className="mt-3 text-sm text-ink-3">Your access doesn't include searching for students.</p>}
+        {!isParentPortal && has('RESULT_GENERATE') && !plan.allows('report_card_generation') && (
+          <p className="mt-3 rounded-lg bg-warn-soft px-3 py-2 text-sm text-warn">
+            Report card generation is not included in your plan. Upgrade to unlock it.
+          </p>
+        )}
+        {!isParentPortal && has('RESULT_GENERATE') && plan.allows('report_card_generation') && sectionId && st.termId && (
           <div className="mt-4 flex items-center justify-between gap-3 border-t border-line pt-4">
             <p className="text-sm text-ink-2">Calculate this term's results for everyone in the selected class.</p>
             <Button variant="secondary" size="sm" onClick={() => setConfirm('generate')} loading={generate.isPending}><Sparkles className="h-4 w-4" aria-hidden />Generate class results</Button>
           </div>
         )}
-        {has('RESULT_PUBLISH') && st.termId && (
+        {!isParentPortal && has('RESULT_PUBLISH') && plan.allows('report_card_generation') && st.termId && (
           <div className="mt-4 flex items-center justify-between gap-3 border-t border-line pt-4">
             <p className="text-sm text-ink-2">Mark the generated results for this term as final.</p>
             <Button variant="secondary" size="sm" onClick={() => setConfirm('term')} loading={finalizeTerm.isPending}><ShieldCheck className="h-4 w-4" aria-hidden />Finalize term results</Button>
@@ -137,7 +151,7 @@ export function ReportCardsPage() {
         )}
       </Card>
 
-      {!ready ? <EmptyState title="Choose a student and a term" description="Their report card will appear here, ready to print or download." />
+      {!ready ? <EmptyState title={isParentPortal ? 'Choose a child and a term' : 'Choose a student and a term'} description="Their report card will appear here, ready to print or download." />
         : cardQ.isPending ? <Skeleton className="h-64 w-full" />
         : cardQ.isError ? (cardQ.error.kind === 'not_found'
           ? <EmptyState title="No report card yet" description="Results haven't been generated for this student in this term." />
@@ -164,7 +178,7 @@ export function ReportCardsPage() {
                 <Button className="w-full" variant="secondary" disabled={pdf.status !== 'ready'} onClick={print}><Printer className="h-4 w-4" aria-hidden />Print</Button>
               </Card>
 
-              {(has('RESULT_PUBLISH') || has('RESULT_UPDATE')) && (
+              {!isParentPortal && (has('RESULT_PUBLISH') || has('RESULT_UPDATE')) && (
                 <Card className="p-4">
                   <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-ink-3"><ShieldCheck className="h-3.5 w-3.5" aria-hidden />Publishing</p>
                   {draft
@@ -174,7 +188,7 @@ export function ReportCardsPage() {
                 </Card>
               )}
 
-              {has('RESULT_OVERRIDE') && card.id && (
+              {!isParentPortal && has('RESULT_OVERRIDE') && card.id && (
                 <Card className="p-4">
                   <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-ink-3"><Pencil className="h-3.5 w-3.5" aria-hidden />Correction</p>
                   <Button className="w-full" variant="secondary" onClick={() => setCorrecting(true)}>Correct this result</Button>

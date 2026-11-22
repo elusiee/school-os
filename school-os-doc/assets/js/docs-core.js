@@ -6,9 +6,9 @@
   var DOCS = window.DOCS = window.DOCS || {};
 
   DOCS.version = '1.0';
-  DOCS.published = '20 November 2026';
-  DOCS.appName = 'School OS';
-  DOCS.productNote = 'The frontend configuration brands the product as Aula; this handbook uses the repository name, School OS.';
+  DOCS.published = '21 November 2026';
+  DOCS.appName = (window.SCHOOL_OS_PLATFORM_THEME && window.SCHOOL_OS_PLATFORM_THEME.productName) || 'School OS';
+  DOCS.productNote = 'School OS is the product name used by the application, the repository and this handbook.';
 
   DOCS.groups = [
     { id: 'start', title: 'Start here', order: 1, blurb: 'Orientation, setup and the shape of the system.' },

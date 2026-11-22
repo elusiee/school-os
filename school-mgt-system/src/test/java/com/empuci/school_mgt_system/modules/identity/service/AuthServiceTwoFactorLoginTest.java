@@ -3,11 +3,13 @@ package com.empuci.school_mgt_system.modules.identity.service;
 import com.empuci.school_mgt_system.common.notification.NotificationService;
 import com.empuci.school_mgt_system.common.portal.PortalUrlBuilder;
 import com.empuci.school_mgt_system.common.twofactor.dto.TwoFactorChallengeResponse;
+import com.empuci.school_mgt_system.modules.admin.service.PlatformThemeService;
 import com.empuci.school_mgt_system.common.twofactor.dto.TwoFactorLoginRequest;
 import com.empuci.school_mgt_system.modules.identity.dto.request.LoginRequest;
 import com.empuci.school_mgt_system.modules.identity.dto.response.LoginResponse;
 import com.empuci.school_mgt_system.modules.identity.entity.User;
 import com.empuci.school_mgt_system.modules.identity.repository.AssignmentResourceScopeRepository;
+import com.empuci.school_mgt_system.modules.identity.repository.EmailVerificationTokenRepository;
 import com.empuci.school_mgt_system.modules.identity.repository.PasswordResetTokenRepository;
 import com.empuci.school_mgt_system.modules.identity.repository.PermissionRepository;
 import com.empuci.school_mgt_system.modules.identity.repository.RefreshTokenRepository;
@@ -48,6 +50,9 @@ class AuthServiceTwoFactorLoginTest {
             mock(AssignmentResourceScopeRepository.class);
     private final TwoFactorAuthService twoFactorAuthService = mock(TwoFactorAuthService.class);
     private final PortalUrlBuilder portalUrlBuilder = mock(PortalUrlBuilder.class);
+    private final EmailVerificationTokenRepository emailVerificationTokenRepository =
+            mock(EmailVerificationTokenRepository.class);
+    private final PlatformThemeService platformThemeService = mock(PlatformThemeService.class);
 
     private final AuthService service = new AuthService(
             userRepository,
@@ -62,7 +67,9 @@ class AuthServiceTwoFactorLoginTest {
             roleRepository,
             assignmentResourceScopeRepository,
             twoFactorAuthService,
-            portalUrlBuilder);
+            portalUrlBuilder,
+            emailVerificationTokenRepository,
+            platformThemeService);
 
     private final UUID userId = UUID.randomUUID();
     private final Organization organization = Organization.builder()

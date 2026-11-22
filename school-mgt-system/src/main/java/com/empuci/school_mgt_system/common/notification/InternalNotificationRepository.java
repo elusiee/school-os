@@ -1,4 +1,3 @@
-
 package com.empuci.school_mgt_system.common.notification;
 
 import org.springframework.data.domain.Page;
@@ -47,12 +46,17 @@ public interface InternalNotificationRepository
                         n.targetUser IS NULL
                         AND n.targetPermission IS NULL
                         AND UPPER(n.targetRole) IN :targetRoles
-                    )
+                      )
                     OR (
                         n.targetUser IS NULL
                         AND n.targetRole IS NULL
                         AND n.targetPermission IN :targetPermissions
-                    )
+                      )
+                    OR (
+                        n.targetUser IS NULL
+                        AND n.targetRole IS NULL
+                        AND n.targetPermission IS NULL
+                      )
                   )
             ORDER BY n.createdAt DESC
             """)
@@ -64,6 +68,43 @@ public interface InternalNotificationRepository
             @Param("targetPermissions") Collection<String> targetPermissions,
             @Param("isRead") Boolean isRead,
             Pageable pageable
+    );
+
+    @Query("""
+            SELECT COUNT(n)
+            FROM InternalNotificationEntity n
+            WHERE n.organization.id = :organizationId
+              AND (
+                    :branchId IS NULL
+                    OR n.branch.id = :branchId
+                    OR n.branch IS NULL
+                  )
+              AND n.isRead = false
+              AND (
+                    n.targetUser.id = :userId
+                    OR (
+                        n.targetUser IS NULL
+                        AND n.targetPermission IS NULL
+                        AND UPPER(n.targetRole) IN :targetRoles
+                      )
+                    OR (
+                        n.targetUser IS NULL
+                        AND n.targetRole IS NULL
+                        AND n.targetPermission IN :targetPermissions
+                      )
+                    OR (
+                        n.targetUser IS NULL
+                        AND n.targetRole IS NULL
+                        AND n.targetPermission IS NULL
+                      )
+                  )
+            """)
+    long countUnreadVisibleToUser(
+            @Param("organizationId") UUID organizationId,
+            @Param("branchId") UUID branchId,
+            @Param("userId") UUID userId,
+            @Param("targetRoles") Collection<String> targetRoles,
+            @Param("targetPermissions") Collection<String> targetPermissions
     );
 
     @Query("""
@@ -82,12 +123,17 @@ public interface InternalNotificationRepository
                         n.targetUser IS NULL
                         AND n.targetPermission IS NULL
                         AND UPPER(n.targetRole) IN :targetRoles
-                    )
+                      )
                     OR (
                         n.targetUser IS NULL
                         AND n.targetRole IS NULL
                         AND n.targetPermission IN :targetPermissions
-                    )
+                      )
+                    OR (
+                        n.targetUser IS NULL
+                        AND n.targetRole IS NULL
+                        AND n.targetPermission IS NULL
+                      )
                   )
             """)
     Optional<InternalNotificationEntity> findVisibleNotification(

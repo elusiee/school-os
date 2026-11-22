@@ -13,6 +13,7 @@ import com.empuci.school_mgt_system.modules.organization.repository.Organization
 import com.empuci.school_mgt_system.modules.student.dto.request.AdmissionConfig;
 import com.empuci.school_mgt_system.modules.student.service.AdmissionConfigValidator;
 import com.empuci.school_mgt_system.modules.student.service.AdmissionNumberFormat;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.service.PlanEntitlementService;
 import com.empuci.school_mgt_system.security.TenantContext;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterEach;
@@ -41,6 +42,7 @@ class OrganizationServiceBranchCodeTest {
     private final OrganizationQueryService organizationQueryService = mock(OrganizationQueryService.class);
     private final CacheManager cacheManager = mock(CacheManager.class);
     private final AdmissionConfigValidator admissionConfigValidator = mock(AdmissionConfigValidator.class);
+    private final PlanEntitlementService planEntitlementService = mock(PlanEntitlementService.class);
 
     private OrganizationService service;
 
@@ -53,7 +55,8 @@ class OrganizationServiceBranchCodeTest {
                 organizationQueryService,
                 cacheManager,
                 new AdmissionNumberFormat(),
-                admissionConfigValidator
+                admissionConfigValidator,
+                planEntitlementService
         );
     }
 

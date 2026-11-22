@@ -41,6 +41,7 @@ import com.empuci.school_mgt_system.modules.organization.entity.Branch;
 import com.empuci.school_mgt_system.modules.organization.entity.Organization;
 import com.empuci.school_mgt_system.modules.organization.repository.BranchRepository;
 import com.empuci.school_mgt_system.modules.organization.repository.OrganizationRepository;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.service.PlanEntitlementService;
 import com.empuci.school_mgt_system.security.AuthenticatedUser;
 import com.empuci.school_mgt_system.security.SecurityContextHelper;
 import jakarta.validation.Valid;
@@ -90,6 +91,7 @@ public class UserService {
     private final InternalNotificationRepository internalNotificationRepository;
     private final AuthorizationService authorizationService;
     private final PortalUrlBuilder portalUrlBuilder;
+    private final PlanEntitlementService planEntitlementService;
 
     // ============================================================
     // CURRENT ORGANIZATION
@@ -118,6 +120,14 @@ public class UserService {
     public UserResponse createUser(UserCreateRequest request) {
 
         UUID organizationId = getCurrentOrganizationId();
+
+        planEntitlementService.assertWithinLimit(
+                organizationId,
+                PlanEntitlementService.MAX_USERS,
+                userRepository.countByOrganizationId(organizationId),
+                1,
+                "users"
+        );
 
         if (userRepository.existsByOrganizationIdAndEmail(
                 organizationId,
@@ -222,6 +232,13 @@ public class UserService {
                         "Role not found or inactive"
                 ));
 
+        // A parent portal role is a school-wide relationship identity, never a campus role.
+        // Coerce the request so a parent's children may live in different branches.
+        boolean relationshipRole = role.getRolePermissions().stream()
+                .anyMatch(rp -> "PARENT_PORTAL_VIEW".equals(rp.getPermission().getCode()));
+        ScopeType effectiveScopeType = relationshipRole ? ScopeType.ORGANIZATION : request.scopeType();
+        UUID effectiveBranchId = relationshipRole ? null : request.branchId();
+
         // 4. Find the current user's assignments that grant ROLE_ASSIGN
         // The controller's @PreAuthorize guard already checks this permission.
         // Here, we need the scope of the assignment granting that permission.
@@ -244,7 +261,7 @@ public class UserService {
         // 5. Validate requested scope against the current user's authority
         Branch branch;
 
-        if (request.scopeType() == ScopeType.ORGANIZATION) {
+        if (effectiveScopeType == ScopeType.ORGANIZATION) {
             branch = null;
 
             if (!hasOrganizationScopedRoleAssign) {
@@ -254,14 +271,14 @@ public class UserService {
                 );
             }
 
-            if (request.branchId() != null) {
+            if (!relationshipRole && request.branchId() != null) {
                 throw new ResponseStatusException(
                         HttpStatus.BAD_REQUEST,
                         "Organization-scoped assignment cannot have a branch"
                 );
             }
 
-        } else if (request.scopeType() == ScopeType.BRANCH) {
+        } else if (effectiveScopeType == ScopeType.BRANCH) {
 
             if (!hasOrganizationScopedRoleAssign && !hasBranchScopedRoleAssign) {
                 throw new ResponseStatusException(
@@ -270,14 +287,14 @@ public class UserService {
                 );
             }
 
-            if (request.branchId() == null) {
+            if (effectiveBranchId == null) {
                 throw new ResponseStatusException(
                         HttpStatus.BAD_REQUEST,
                         "Branch-scoped assignment requires a branch"
                 );
             }
 
-            branch = branchRepository.findById(request.branchId())
+            branch = branchRepository.findById(effectiveBranchId)
                     .filter(b -> b.getOrganization() != null
                             && organizationId.equals(b.getOrganization().getId()))
                     .orElseThrow(() -> new ResponseStatusException(
@@ -315,7 +332,7 @@ public class UserService {
         // 6. Prevent duplicate assignment at the same scope
         boolean alreadyAssigned;
 
-        if (request.scopeType() == ScopeType.ORGANIZATION) {
+        if (effectiveScopeType == ScopeType.ORGANIZATION) {
             alreadyAssigned = userRoleAssignmentRepository
                     .existsByUserIdAndRoleIdAndBranchIsNull(
                             userId,
@@ -347,7 +364,7 @@ public class UserService {
                 .role(role)
                 .organization(role.getOrganization())
                 .branch(branch)
-                .scopeType(request.scopeType())
+                .scopeType(effectiveScopeType)
                 .build();
 
         UserRoleAssignment savedAssignment =

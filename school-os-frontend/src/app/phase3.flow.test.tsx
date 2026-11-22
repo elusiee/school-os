@@ -59,6 +59,7 @@ function backend() {
       case 'get /communication/messages': return ok(page([]))
       case 'post /communication/messages': return ok({ id: 'm1' })
       case 'get /notifications': return ok({ content: [{ id: 'n1', title: 'Fee overdue', message: 'Check bills', createdAt: '2026-10-01T10:00:00Z' }], page: 0, size: 20, totalElements: 1, totalPages: 1 })
+      case 'get /notifications/unread-count': return ok({ count: 1 })
       case 'patch /notifications/n1/read': return ok()
       case 'post /auth/forgot-password': return ok()
       case 'get /notifications/template-variables': return ok({ system: [{ name: 'school_name', label: 'School name' }], recipient: [{ name: 'first_name', label: 'First name' }], customVariablesSupported: true })
@@ -81,7 +82,7 @@ function backend() {
       case 'put /notifications/broadcasts/b1': return ok({ id: 'b1', dispatchStatus: 'DRAFT' })
       case 'post /notifications/broadcasts/b1/send': return ok({ id: 'b1', dispatchStatus: 'PENDING' })
       case 'post /notifications/broadcast': return ok('b9')
-      case 'get /notifications/settings/email': return ok({ host: 'mail.x.com', port: '25', password: '********' })
+      case 'get /notifications/settings/EMAIL': return ok({ SMTP_HOST: 'mail.x.com', SMTP_PORT: '25', SMTP_PASSWORD: '********' })
       case 'post /notifications/settings': return ok()
       case 'post /notifications/test/email': return ok('Test email sent to ada@school.edu')
       case 'get /notifications/broadcasts/b9': return ok({ id: 'b9', title: 'Resumption notice', channel: 'EMAIL', dispatchStatus: 'PENDING', createdAt: '2026-10-04T10:00:00Z', message: 'See you Monday', totalDeliveries: 0 })
@@ -102,7 +103,11 @@ async function go(permissions: string[], path: string) {
   await user.type(screen.getByLabelText(/^password/i), 'x-password')
   await user.click(screen.getByRole('button', { name: 'Sign in' }))
   await screen.findAllByText(/Ada/)
+  // Wait for the login screen's post-auth redirect to finish before navigating elsewhere,
+  // otherwise that redirect can overwrite the target route under parallel test load.
+  await waitFor(() => expect(router.state.location.pathname).not.toContain('/login'))
   await act(() => router.navigate({ to: `/${SLUG}${path}` as never }))
+  await waitFor(() => expect(router.state.location.pathname).toBe(`/${SLUG}${path}`))
   return user
 }
 const calls = (method: string, url: string) => seen.filter((r) => r.method === method && r.url === url)
@@ -181,7 +186,9 @@ describe('attendance', () => {
 describe('grading', () => {
   it('refuses assessment weights that do not total 100 and then saves them', async () => {
     const user = await go(['ASSESSMENT_VIEW', 'ASSESSMENT_CONFIG_MANAGE'], '/grading')
-    await user.click((await screen.findAllByRole('button', { name: /Set up assessments/ }))[0])
+    // The button waits for the current session/term to load; give that a little room under parallel test load.
+    const setup = await screen.findAllByRole('button', { name: /Set up assessments/ }, { timeout: 5000 })
+    await user.click(setup[0])
     const dialog = await screen.findByRole('dialog')
     await pick(user, /^Class/, /JSS 1/, dialog)
     await user.click(within(dialog).getByRole('checkbox', { name: 'Mathematics' }))
@@ -300,6 +307,7 @@ describe('communication and notifications', () => {
 
   it('marks an alert as read', async () => {
     const user = await go(['NOTIFICATION_VIEW'], '/notifications')
+    expect(await screen.findByRole('link', { name: 'Notifications, 1 unread' })).toBeInTheDocument()
     expect(await screen.findByText('Fee overdue')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Mark Fee overdue as read' }))
     await waitFor(() => expect(calls('patch', '/notifications/n1/read')).toHaveLength(1))
@@ -457,12 +465,18 @@ describe('delivery settings', () => {
   const open = async (permissions: string[] = ['NOTIFICATION_VIEW', 'ANNOUNCEMENT_VIEW', 'ANNOUNCEMENT_PUBLISH']) => {
     const user = await go(permissions, '/notifications')
     await user.click(await screen.findByRole('tab', { name: 'Delivery settings' }))
+    await screen.findByRole('heading', { name: 'Delivery settings' })
     return user
   }
-  const load = async (user: ReturnType<typeof userEvent.setup>) => {
-    await user.type(await screen.findByLabelText(/^Setting group/), 'email')
+  const loaded = async () => {
+    expect(await screen.findByLabelText(/^SMTP Host/)).toHaveValue('mail.x.com')
+  }
+  const customLoaded = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(screen.getByRole('radio', { name: 'Custom group' }))
+    await user.type(screen.getByLabelText(/^Setting group/), 'EMAIL')
     await user.click(screen.getByRole('button', { name: 'Load settings' }))
-    await screen.findByLabelText('port')
+    await user.click(await screen.findByRole('button', { name: /Show additional settings/ }))
+    expect(await screen.findByLabelText('SMTP_HOST')).toHaveValue('mail.x.com')
   }
   it('is only offered to people who can read notifications and announcements', async () => {
     await go(['NOTIFICATION_SEND'], '/notifications')
@@ -476,53 +490,58 @@ describe('delivery settings', () => {
   })
   it('lets someone without ANNOUNCEMENT_PUBLISH read the settings but not change them or send a test', async () => {
     const user = await open(['NOTIFICATION_VIEW', 'ANNOUNCEMENT_VIEW'])
-    await load(user)
-    expect(screen.getByLabelText('host')).toHaveAttribute('readonly')
+    await loaded()
+    expect(screen.getByLabelText(/^SMTP Host/)).toHaveAttribute('readonly')
+    expect(screen.getByLabelText(/^Password \/ API Token/)).toHaveAttribute('type', 'password')
     expect(screen.queryByRole('button', { name: 'Save settings' })).toBeNull()
-    expect(screen.queryByRole('button', { name: /Add a setting/ })).toBeNull()
-    expect(screen.queryByRole('button', { name: /Send test email/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Add custom key/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Test SMTP Connection/ })).toBeNull()
+    void user
   })
   it('asks for a group before loading anything', async () => {
     const user = await open()
-    await user.click(await screen.findByRole('button', { name: 'Load settings' }))
+    const before = seen.filter((r) => r.url.startsWith('/notifications/settings')).length
+    await user.click(screen.getByRole('radio', { name: 'Custom group' }))
+    await user.click(screen.getByRole('button', { name: 'Load settings' }))
     expect(await screen.findByText('Enter the setting group')).toBeInTheDocument()
-    expect(seen.filter((r) => r.url.startsWith('/notifications/settings'))).toHaveLength(0)
+    expect(seen.filter((r) => r.url.startsWith('/notifications/settings'))).toHaveLength(before)
   })
   it('shows a group, hides secret values, and sends only what was changed', async () => {
     const user = await open()
-    await load(user)
-    expect(screen.getByLabelText('host')).toHaveAttribute('type', 'text')
-    expect(screen.getByLabelText('password')).toHaveAttribute('type', 'password')
+    await loaded()
+    expect(screen.getByLabelText(/^SMTP Host/)).toHaveAttribute('type', 'text')
+    expect(screen.getByLabelText(/^Password \/ API Token/)).toHaveAttribute('type', 'password')
     expect(screen.getByRole('button', { name: 'Save settings' })).toBeDisabled()
-    const port = screen.getByLabelText('port')
+    const port = screen.getByLabelText(/^Port/)
     await user.clear(port); await user.type(port, '587')
     await user.click(screen.getByRole('button', { name: 'Save settings' }))
     await waitFor(() => expect(calls('post', '/notifications/settings')).toHaveLength(1))
-    expect(calls('post', '/notifications/settings')[0].body).toEqual({ settingGroup: 'email', configurations: { port: '587' } })
+    expect(calls('post', '/notifications/settings')[0].body).toEqual({ settingGroup: 'EMAIL', configurations: { SMTP_PORT: '587' } })
   })
   it('adds a new setting', async () => {
     const user = await open()
-    await load(user)
-    await user.click(screen.getByRole('button', { name: /Add a setting/ }))
-    await user.type(screen.getByLabelText('New setting name'), 'from')
+    await customLoaded(user)
+    await user.click(screen.getByRole('button', { name: /Add custom key/ }))
+    await user.type(screen.getByLabelText('New setting name'), 'CUSTOM_FROM')
     await user.type(screen.getByLabelText('New setting value'), 'noreply@x.com')
     await user.click(screen.getByRole('button', { name: 'Save settings' }))
     await waitFor(() => expect(calls('post', '/notifications/settings')).toHaveLength(1))
-    expect(calls('post', '/notifications/settings')[0].body).toEqual({ settingGroup: 'email', configurations: { from: 'noreply@x.com' } })
+    expect(calls('post', '/notifications/settings')[0].body).toEqual({ settingGroup: 'EMAIL', configurations: { CUSTOM_FROM: 'noreply@x.com' } })
   })
   it('refuses a new setting whose name is already listed', async () => {
     const user = await open()
-    await load(user)
-    await user.click(screen.getByRole('button', { name: /Add a setting/ }))
-    await user.type(screen.getByLabelText('New setting name'), 'host')
+    await customLoaded(user)
+    await user.click(screen.getByRole('button', { name: /Add custom key/ }))
+    await user.type(screen.getByLabelText('New setting name'), 'SMTP_HOST')
     await user.type(screen.getByLabelText('New setting value'), 'other.com')
     await user.click(screen.getByRole('button', { name: 'Save settings' }))
-    expect(await screen.findByText('"host" is already listed.')).toBeInTheDocument()
+    expect(await screen.findByText('"SMTP_HOST" is already listed.')).toBeInTheDocument()
     expect(calls('post', '/notifications/settings')).toHaveLength(0)
   })
   it('sends a test email and shows the server\'s answer', async () => {
     const user = await open()
-    await user.click(await screen.findByRole('button', { name: /Send test email/ }))
+    await loaded()
+    await user.click(await screen.findByRole('button', { name: /Test SMTP Connection/ }))
     expect(await screen.findByText('Test email sent to ada@school.edu')).toBeInTheDocument()
     expect(calls('post', '/notifications/test/email')).toHaveLength(1)
   })

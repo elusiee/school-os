@@ -4,6 +4,7 @@ import com.empuci.school_mgt_system.modules.admin.dto.request.PlatformOrganizati
 import com.empuci.school_mgt_system.modules.admin.dto.response.PlatformOrganizationDetailResponse;
 import com.empuci.school_mgt_system.modules.admin.entity.Plan;
 import com.empuci.school_mgt_system.modules.admin.entity.Subscription;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.service.PlanEntitlementService;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import lombok.RequiredArgsConstructor;
@@ -23,6 +24,8 @@ public class PlatformOrganizationManagerService {
 
     @PersistenceContext(unitName = "schoolEntityManagerFactory")
     private final EntityManager schoolEntityManager;
+
+    private final PlanEntitlementService planEntitlementService;
 
     @Transactional(readOnly = true, transactionManager = "adminTransactionManager")
     @SuppressWarnings("unchecked")
@@ -113,6 +116,7 @@ public class PlatformOrganizationManagerService {
                 .startDate(OffsetDateTime.now()).endDate(OffsetDateTime.now().plusMonths(1))
                 .build();
         adminEntityManager.persist(sub);
+        planEntitlementService.evict(newOrgId);
 
         return getOrganization(newOrgId);
     }
@@ -122,6 +126,7 @@ public class PlatformOrganizationManagerService {
         adminEntityManager.createQuery("UPDATE Subscription s SET s.status = :status, s.updatedAt = :now WHERE s.organizationId = :orgId")
                 .setParameter("status", status).setParameter("now", OffsetDateTime.now()).setParameter("orgId", orgId)
                 .executeUpdate();
+        planEntitlementService.evict(orgId);
     }
 
     @Transactional(readOnly = true, transactionManager = "schoolTransactionManager")

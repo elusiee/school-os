@@ -6268,6 +6268,20 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/ChildSummaryResponse'
+  /{schoolSlug}/api/v1/parents/me/children/summary:
+    get:
+      tags:
+        - parent-lifecycle-controller
+      operationId: getMyChildSummariesCrossBranch
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ParentChildSummaryResponse'
   /{schoolSlug}/api/v1/notifications:
     get:
       tags:
@@ -13917,6 +13931,84 @@ components:
           type: string
         classSectionName:
           type: string
+    ParentChildSummaryResponse:
+      type: object
+      properties:
+        studentProfileId:
+          type: string
+          format: uuid
+        firstName:
+          type: string
+        lastName:
+          type: string
+        admissionNumber:
+          type: string
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        classSectionName:
+          type: string
+        relationship:
+          type: string
+        isPrimaryContact:
+          type: boolean
+        classTeacherName:
+          type: string
+        classTeacherPhone:
+          type: string
+        reportStatus:
+          type: string
+        reportTermName:
+          type: string
+        reportSessionName:
+          type: string
+        reportPosition:
+          type: integer
+        reportTotalScore:
+          type: number
+        reportAverageScore:
+          type: number
+        reportGradeLabel:
+          type: string
+        reportTopSubjectName:
+          type: string
+        reportTopSubjectScore:
+          type: number
+        reportTeacherRemark:
+          type: string
+        reportGeneratedAt:
+          type: string
+          format: date-time
+        attendanceFrom:
+          type: string
+          format: date
+        attendanceTo:
+          type: string
+          format: date
+        presentCount:
+          type: integer
+        absentCount:
+          type: integer
+        lateCount:
+          type: integer
+        excusedCount:
+          type: integer
+        attendanceRatePercentage:
+          type: number
+        feeStatus:
+          type: string
+        feeTermName:
+          type: string
+        feeBillCount:
+          type: integer
+        feeTotalAmount:
+          type: number
+        feeAmountPaid:
+          type: number
+        feeBalanceDue:
+          type: number
     InternalNotificationEntity:
       type: object
       properties:

@@ -6,12 +6,10 @@ import { ShieldCheck } from 'lucide-react'
 import { loginSchema, twoFactorCodeSchema, type LoginValues, type TwoFactorCodeValues } from './schemas'
 import { useAuth } from '@/stores/auth'
 import { ApiError, normalizeError } from '@/lib/api/errors'
-import { config } from '@/lib/config'
 import { getRecaptchaToken, isCaptchaFailure } from '@/lib/recaptcha'
 import { Button } from '@/components/ui/button'
 import { Field, Input, PasswordInput } from '@/components/ui/primitives'
 import { Splash } from '@/components/layout/splash'
-import { SchoolLogo } from '@/features/branding/school-logo'
 import { LegalLinks } from '@/features/legal/public-pages'
 
 /** Only follow redirects that stay inside this school. Anything else is ignored. */
@@ -85,11 +83,9 @@ export function AuthLayout({ title, subtitle, children, slug }: { title: string;
       <aside className="relative hidden overflow-hidden bg-[#0b3d3a] p-12 text-white lg:flex lg:flex-col lg:justify-between">
         <div className="absolute -right-24 -top-24 h-96 w-96 rounded-full bg-teal-400/20 blur-3xl" aria-hidden />
         <div className="absolute -bottom-32 -left-20 h-96 w-96 rounded-full bg-emerald-300/10 blur-3xl" aria-hidden />
-        <div className="relative flex items-center gap-2.5">
-          <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-xl bg-white/15">
-            <SchoolLogo slug={slug} className="h-full w-full object-contain" fallback={<svg viewBox="0 0 100 100" className="h-5 w-5"><path d="M50 22 78 74H64L50 46 36 74H22z" fill="white" /></svg>} />
-          </div>
-          <span className="text-lg font-semibold">{config.appName}</span>
+        <div className="relative flex flex-col items-start gap-2">
+          <img src="/brand/school-os-logo-on-dark.svg" alt="School OS" width={400} height={280} className="h-16 w-auto" />
+          <span className="text-xs font-medium uppercase tracking-[0.18em] text-teal-100/80">One Platform, Every School</span>
         </div>
         <div className="relative max-w-md">
           <p className="text-sm font-medium uppercase tracking-widest text-teal-200">{school}</p>
@@ -100,6 +96,10 @@ export function AuthLayout({ title, subtitle, children, slug }: { title: string;
       </aside>
       <main className="flex items-center justify-center p-6 sm:p-10">
         <div className="w-full max-w-sm">
+          <div className="mb-6 lg:hidden">
+            <img src="/brand/school-os-logo-primary.svg" alt="School OS" width={400} height={280} className="h-12 w-auto dark:hidden" />
+            <img src="/brand/school-os-logo-on-dark.svg" alt="School OS" width={400} height={280} className="hidden h-12 w-auto dark:block" />
+          </div>
           <h1 className="text-2xl font-semibold tracking-tight text-ink">{title}</h1>
           <p className="mt-1.5 text-sm text-ink-2">{subtitle}</p>
           <div className="mt-8">{children}</div>
@@ -116,7 +116,7 @@ export function LoginPage({ slug }: { slug: string }) {
   const restore = useAuth((s) => s.restore)
   const twoFactor = useAuth((s) => s.twoFactor)
   const cancelTwoFactor = useAuth((s) => s.cancelTwoFactor)
-  const search = useSearch({ strict: false }) as { redirect?: string }
+  const search = useSearch({ strict: false }) as { redirect?: string; verified?: string; verify?: string }
   const navigate = useNavigate()
   const [formError, setFormError] = useState<string | null>(null)
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<LoginValues>({ resolver: zodResolver(loginSchema), defaultValues: { email: '', password: '' } })
@@ -156,8 +156,15 @@ export function LoginPage({ slug }: { slug: string }) {
     }
   })
 
+  const confirmationBanner = search.verified === '1'
+    ? <div role="status" className="mb-4 rounded-lg border border-ok/30 bg-ok-soft px-3 py-2.5 text-sm text-ok">Your school email is confirmed. You can sign in now.</div>
+    : search.verify === 'expired'
+      ? <div role="alert" className="mb-4 rounded-lg border border-warn/30 bg-warn-soft px-3 py-2.5 text-sm text-warn">That confirmation link is invalid or has expired. Check the email for a newer link or contact your school administrator.</div>
+      : null
+
   return (
     <AuthLayout slug={slug} title="Welcome back" subtitle="Sign in to continue to your school workspace.">
+      {confirmationBanner}
       <form onSubmit={onSubmit} noValidate className="space-y-4">
         {formError && <div role="alert" className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2.5 text-sm text-danger">{formError}</div>}
         <Field id="email" label="Email" required error={errors.email?.message}>
