@@ -11,10 +11,10 @@ Records what was verified while building the School OS handbook and what was not
 - `school-os-frontend/src/app/navigation.ts` — sidebar labels, paths, visibility.
 - `school-os-frontend/src/app/router.tsx` — routes and BUILT map.
 - `school-os-frontend/src/lib/permissions/codes.ts` — 171 permission codes, modules, labels.
-- `school-mgt-system/src/main/resources/db/migration/V22__dynamic_rbac.sql` — roles, grants, scopes.
-- `school-mgt-system/src/main/resources/db/migration/V1__init_schema.sql` — core entities and FKs.
+- `school-os-api/src/main/resources/db/migration/V22__dynamic_rbac.sql` — roles, grants, scopes.
+- `school-os-api/src/main/resources/db/migration/V1__init_schema.sql` — core entities and FKs.
 - `school-os-frontend/src/features/onboarding/onboarding-model.ts` — setup sequence, bundles, labels.
-- `school-mgt-system/src/main/resources/db/migration/V34__*.sql` through `V56__*.sql` — later grants and lifecycle rules.
+- `school-os-api/src/main/resources/db/migration/V34__*.sql` through `V56__*.sql` — later grants and lifecycle rules.
 - `school-os-doc/screenshot-automation/src/scenarios.ts` — screen states mapped to handbook slots.
 - `school-os-doc/screenshot-automation/src/config.ts` — capture output path and viewport settings.
 

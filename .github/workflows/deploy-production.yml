@@ -21,7 +21,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  APP_DIR: /opt/school-mgt-system
+  APP_DIR: /opt/school-os-api
 
 jobs:
   validate-staging-run:
@@ -69,7 +69,7 @@ jobs:
     runs-on: self-hosted
     environment: production
     env:
-      APP_DIR: ${{ vars.OCI_APP_DIR || '/opt/school-mgt-system' }}
+      APP_DIR: ${{ vars.OCI_APP_DIR || '/opt/school-os-api' }}
     permissions:
       actions: read
       contents: read

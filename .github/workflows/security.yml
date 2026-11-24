@@ -16,7 +16,7 @@ jobs:
     runs-on: self-hosted
     defaults:
       run:
-        working-directory: school-mgt-system
+        working-directory: school-os-api
     steps:
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
         with:
@@ -72,8 +72,8 @@ jobs:
       # falls back to gitleaks' built-in ruleset otherwise.
       - name: Scan complete Git history and working tree
         run: |
-          if [ -f school-mgt-system/.gitleaks.toml ]; then
-            gitleaks detect --source . --log-opts="--all" --redact --no-banner --config school-mgt-system/.gitleaks.toml
+          if [ -f school-os-api/.gitleaks.toml ]; then
+            gitleaks detect --source . --log-opts="--all" --redact --no-banner --config school-os-api/.gitleaks.toml
           else
             gitleaks detect --source . --log-opts="--all" --redact --no-banner
           fi
@@ -84,7 +84,7 @@ jobs:
     runs-on: self-hosted
     defaults:
       run:
-        working-directory: school-mgt-system
+        working-directory: school-os-api
     permissions:
       actions: read
       contents: read
@@ -150,7 +150,7 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: semgrep-security-report
-          path: school-mgt-system/semgrep.sarif
+          path: school-os-api/semgrep.sarif
           if-no-files-found: warn
           retention-days: 14
 
@@ -160,7 +160,7 @@ jobs:
     runs-on: self-hosted
     defaults:
       run:
-        working-directory: school-mgt-system
+        working-directory: school-os-api
     steps:
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
 
@@ -175,7 +175,7 @@ jobs:
         uses: actions/cache@9255dc7a253b0ccc959486e2bca901246202afeb # v5.0.1
         with:
           path: ~/.gradle/dependency-check-data
-          key: dependency-check-v13-${{ runner.os }}-${{ hashFiles('school-mgt-system/gradle/libs.versions.toml', 'school-mgt-system/build.gradle.kts') }}
+          key: dependency-check-v13-${{ runner.os }}-${{ hashFiles('school-os-api/gradle/libs.versions.toml', 'school-os-api/build.gradle.kts') }}
           restore-keys: |
             dependency-check-v13-${{ runner.os }}-
 
@@ -198,7 +198,7 @@ jobs:
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: sbom
-          scan-ref: school-mgt-system/build/reports/bom.json
+          scan-ref: school-os-api/build/reports/bom.json
           scanners: vuln
           severity: CRITICAL,HIGH,MEDIUM,LOW
           ignore-unfixed: false
@@ -210,9 +210,9 @@ jobs:
         with:
           name: dependency-security-evidence
           path: |
-            school-mgt-system/build/reports/dependency-check*
-            school-mgt-system/build/reports/bom.json
-            school-mgt-system/build/reports/bom.xml
+            school-os-api/build/reports/dependency-check*
+            school-os-api/build/reports/bom.json
+            school-os-api/build/reports/bom.xml
           if-no-files-found: warn
           retention-days: 14
 
@@ -222,7 +222,7 @@ jobs:
     runs-on: self-hosted
     defaults:
       run:
-        working-directory: school-mgt-system
+        working-directory: school-os-api
     steps:
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
 
@@ -255,8 +255,8 @@ jobs:
         with:
           name: osv-sbom-evidence
           path: |
-            school-mgt-system/build/reports/bom.json
-            school-mgt-system/build/reports/bom.xml
+            school-os-api/build/reports/bom.json
+            school-os-api/build/reports/bom.xml
           if-no-files-found: warn
           retention-days: 14
 
@@ -266,7 +266,7 @@ jobs:
     runs-on: self-hosted
     defaults:
       run:
-        working-directory: school-mgt-system
+        working-directory: school-os-api
     env:
       DB_USERNAME: postgres
       DB_PASSWORD: postgres
@@ -332,7 +332,7 @@ jobs:
     runs-on: self-hosted
     defaults:
       run:
-        working-directory: school-mgt-system
+        working-directory: school-os-api
     permissions:
       contents: read
     steps:
@@ -406,7 +406,7 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: trivy-filesystem-security-report
-          path: school-mgt-system/trivy-fs.sarif
+          path: school-os-api/trivy-fs.sarif
           if-no-files-found: warn
           retention-days: 14
 
@@ -416,7 +416,7 @@ jobs:
     runs-on: self-hosted
     defaults:
       run:
-        working-directory: school-mgt-system
+        working-directory: school-os-api
     steps:
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
 
@@ -518,7 +518,7 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: trivy-image-security-reports
-          path: school-mgt-system/trivy-image-reports/
+          path: school-os-api/trivy-image-reports/
           if-no-files-found: warn
           retention-days: 14
 

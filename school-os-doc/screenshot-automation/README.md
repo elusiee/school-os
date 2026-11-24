@@ -28,7 +28,7 @@ Start the frontend and API before capturing:
 # In school-os-frontend
 npm run dev -- --host localhost
 
-# In school-mgt-system
+# In school-os-api
 $env:RATELIMITER_ENABLED='false'
 $env:RATELIMITER_LIMIT='10000'
 .\gradlew.bat bootRun --no-daemon

@@ -1,0 +1,3 @@
+# Azure deployment bundle contains placeholder env templates, not real credentials.
+# The parent project ignores .env.*.example globally; re-include them here.
+!.env.*.example

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 // The settings are cached per school inside the module, so each test loads a fresh copy.
 async function load(configResult: () => Promise<unknown>) {
   vi.resetModules()
-  vi.doMock('@/lib/api/generated/endpoints/auth-controller/auth-controller', () => ({ getConfig: configResult }))
+  vi.doMock('@/lib/api/mutator', () => ({ apiRequest: configResult }))
   return import('./recaptcha')
 }
 

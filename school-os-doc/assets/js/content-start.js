@@ -347,9 +347,9 @@
     <tr><td><strong>Web application</strong></td><td><code>school-os-frontend</code> &mdash; React, TanStack Router, Vite-style source layout</td><td>Renders every signed-in screen, keeps the active school and branch in the address and workspace state, and calls the API.</td></tr>
     <tr><td><strong>Admin application</strong></td><td><code>school-os-admin-frontend</code></td><td>Separate platform-level interface. It is outside the scope of this school handbook.</td></tr>
     <tr><td><strong>Mobile application</strong></td><td><code>school-os-mobile-app</code></td><td>Family-facing client. This handbook documents the web screens; mobile-only differences are not claimed.</td></tr>
-    <tr><td><strong>API</strong></td><td><code>school-mgt-system</code> &mdash; Spring Boot, Flyway migrations</td><td>Owns authentication, authorization, validation, business rules and persistence. Every permission check that matters happens here.</td></tr>
+    <tr><td><strong>API</strong></td><td><code>school-os-api</code> &mdash; Spring Boot, Flyway migrations</td><td>Owns authentication, authorization, validation, business rules and persistence. Every permission check that matters happens here.</td></tr>
     <tr><td><strong>Database</strong></td><td>PostgreSQL schema in <code>V1__init_schema.sql</code> onward</td><td>Stores organisations, branches, users, students, academic structure, scores, results, finance, communication and audit records.</td></tr>
-    <tr><td><strong>API contract</strong></td><td><code>school-mgt-system-openapi_V17.json</code> / <code>.yaml</code></td><td>Defines the endpoints and payloads the frontend is generated against.</td></tr>
+    <tr><td><strong>API contract</strong></td><td><code>school-os-api-openapi_V17.json</code> / <code>.yaml</code></td><td>Defines the endpoints and payloads the frontend is generated against.</td></tr>
   </tbody>
 </table>
 </div>
@@ -414,11 +414,11 @@
     <tr><td><code>school-os-frontend/src/app/router.tsx</code></td><td>Every route, detail route, public page and which screens are built.</td></tr>
     <tr><td><code>school-os-frontend/src/lib/permissions/codes.ts</code></td><td>The 172-code frontend permission catalogue, module grouping and human labels.</td></tr>
     <tr><td><code>school-os-frontend/src/features/onboarding/onboarding-model.ts</code></td><td>The 15-step setup order, exact button labels, role bundles and completion signals.</td></tr>
-    <tr><td><code>school-mgt-system/src/main/resources/db/migration/V22__dynamic_rbac.sql</code></td><td>Tenant roles, permission seeds and default role grants.</td></tr>
+    <tr><td><code>school-os-api/src/main/resources/db/migration/V22__dynamic_rbac.sql</code></td><td>Tenant roles, permission seeds and default role grants.</td></tr>
     <tr><td><code>V34</code>, <code>V35</code>, <code>V38</code>, <code>V42</code>, <code>V45</code>, <code>V46</code>, <code>V48</code>, <code>V50</code>, <code>V52</code>, <code>V53</code>, <code>V56</code></td><td>Later permission codes and the roles that receive them by default.</td></tr>
     <tr><td><code>V1__init_schema.sql</code></td><td>Core entity relationships and foreign keys.</td></tr>
     <tr><td>Feature pages under <code>src/features/</code></td><td>Screen titles, tabs, fields, actions, statuses, empty states and validation messages.</td></tr>
-    <tr><td><code>school-mgt-system-openapi_V17.json</code> / <code>.yaml</code></td><td>Endpoint and payload names used to confirm behaviour described in the UI.</td></tr>
+    <tr><td><code>school-os-api-openapi_V17.json</code> / <code>.yaml</code></td><td>Endpoint and payload names used to confirm behaviour described in the UI.</td></tr>
   </tbody>
 </table>
 </div>

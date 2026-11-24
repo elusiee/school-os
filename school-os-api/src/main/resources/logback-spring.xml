@@ -1,0 +1,146 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+
+    <!-- Pull in Spring Boot defaults for the color palette, PID, level padding, etc. -->
+    <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
+
+    <property name="LOG_PATH" value="${LOG_PATH:-logs}"/>
+    <property name="APPLICATION_NAME" value="school-os-api"/>
+    <property name="CONSOLE_PATTERN"
+              value="%clr(%d{yyyy-MM-dd HH:mm:ss.SSS}){faint} %clr(${LOG_LEVEL_PATTERN:-%5p}) %clr(${PID:- }){magenta} %clr(---){faint} %clr([%25.25t]){faint} %clr(%-40.40logger{39}){cyan} %clr(:){faint} %m%n${LOG_EXCEPTION_CONVERSION_WORD:-%wEx}"/>
+    <property name="FILE_PATTERN"
+              value="%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level ${PID:- } --- [%25.25t] %-40.40logger{39} : %msg%n%ex"/>
+
+    <!-- ============================================================ -->
+    <!-- Appenders                                                    -->
+    <!-- ============================================================ -->
+
+    <!-- Console: colors for local development -->
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>${CONSOLE_PATTERN}</pattern>
+        </encoder>
+    </appender>
+
+    <!-- Structured JSON for log shipping (Loki / ELK / Datadog) -->
+    <appender name="JSON_FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>${LOG_PATH}/${APPLICATION_NAME}.jsonl</file>
+
+        <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+            <fileNamePattern>${LOG_PATH}/archived/${APPLICATION_NAME}-%d{yyyy-MM-dd}-%i.jsonl.gz</fileNamePattern>
+            <maxFileSize>50MB</maxFileSize>
+            <maxHistory>30</maxHistory>
+            <totalSizeCap>2GB</totalSizeCap>
+        </rollingPolicy>
+
+        <encoder class="net.logstash.logback.encoder.LogstashEncoder">
+            <fieldNames>
+                <timestamp>timestamp</timestamp>
+                <version>[ignore]</version>
+                <message>message</message>
+                <logger>logger</logger>
+                <thread>thread</thread>
+                <level>level</level>
+                <levelValue>[ignore]</levelValue>
+            </fieldNames>
+            <customFields>{"application":"school-os-api"}</customFields>
+        </encoder>
+    </appender>
+
+    <!-- Human-readable text file (grep / tail -f friendly) -->
+    <appender name="TEXT_FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>${LOG_PATH}/${APPLICATION_NAME}.log</file>
+
+        <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+            <fileNamePattern>${LOG_PATH}/archived/${APPLICATION_NAME}-%d{yyyy-MM-dd}-%i.log.gz</fileNamePattern>
+            <maxFileSize>50MB</maxFileSize>
+            <maxHistory>30</maxHistory>
+            <totalSizeCap>2GB</totalSizeCap>
+        </rollingPolicy>
+
+        <encoder>
+            <pattern>${FILE_PATTERN}</pattern>
+        </encoder>
+    </appender>
+
+    <!-- Async wrapper so file I/O doesn't block the request thread -->
+    <appender name="ASYNC_JSON" class="ch.qos.logback.classic.AsyncAppender">
+        <appender-ref ref="JSON_FILE"/>
+        <queueSize>512</queueSize>
+        <discardingThreshold>0</discardingThreshold>
+        <includeCallerData>false</includeCallerData>
+    </appender>
+
+    <appender name="ASYNC_TEXT" class="ch.qos.logback.classic.AsyncAppender">
+        <appender-ref ref="TEXT_FILE"/>
+        <queueSize>512</queueSize>
+        <discardingThreshold>0</discardingThreshold>
+        <includeCallerData>false</includeCallerData>
+    </appender>
+
+    <!-- ============================================================ -->
+    <!-- Profile: dev — verbose console, quieter framework logs        -->
+    <!-- ============================================================ -->
+    <springProfile name="dev">
+        <root level="INFO">
+            <appender-ref ref="CONSOLE"/>
+            <appender-ref ref="ASYNC_TEXT"/>
+            <appender-ref ref="ASYNC_JSON"/>
+        </root>
+
+        <!-- Framework noise reduction -->
+        <logger name="org.hibernate" level="WARN"/>
+        <logger name="org.hibernate.orm.connections" level="OFF"/>
+        <logger name="org.hibernate.orm.jpa" level="WARN"/>
+        <logger name="org.hibernate.orm.deprecation" level="OFF"/>
+        <logger name="org.springframework.security" level="INFO"/>
+        <logger name="org.flywaydb" level="INFO"/>
+
+        <!-- Application packages: DEBUG when you need it -->
+        <logger name="com.empuci.school_mgt_system" level="DEBUG"/>
+    </springProfile>
+
+    <!-- ============================================================ -->
+    <!-- Profile: prod — quieter root, INFO-only app logs              -->
+    <!-- ============================================================ -->
+    <springProfile name="prod">
+        <root level="INFO">
+            <appender-ref ref="CONSOLE"/>
+            <appender-ref ref="ASYNC_TEXT"/>
+            <appender-ref ref="ASYNC_JSON"/>
+        </root>
+
+        <logger name="org.hibernate" level="WARN"/>
+        <logger name="org.springframework" level="WARN"/>
+        <logger name="org.hibernate.orm.connections" level="OFF"/>
+        <logger name="org.hibernate.orm.jpa" level="WARN"/>
+        <logger name="org.hibernate.orm.deprecation" level="OFF"/>
+
+        <logger name="com.empuci.school_mgt_system" level="INFO"/>
+    </springProfile>
+
+    <!-- ============================================================ -->
+    <!-- Profile: test — console only, no file handles opened          -->
+    <!-- ============================================================ -->
+    <springProfile name="test">
+        <root level="WARN">
+            <appender-ref ref="CONSOLE"/>
+        </root>
+        <logger name="com.empuci.school_mgt_system" level="INFO"/>
+    </springProfile>
+
+    <!-- ============================================================ -->
+    <!-- Profile: migrate — CI database migrations                    -->
+    <!-- ============================================================ -->
+    <springProfile name="migrate">
+        <root level="INFO">
+            <appender-ref ref="CONSOLE"/>
+        </root>
+
+        <logger name="org.flywaydb" level="DEBUG"/>
+        <logger name="org.springframework.boot" level="INFO"/>
+        <logger name="org.springframework.jdbc" level="DEBUG"/>
+        <logger name="com.empuci.school_mgt_system" level="DEBUG"/>
+    </springProfile>
+
+</configuration>

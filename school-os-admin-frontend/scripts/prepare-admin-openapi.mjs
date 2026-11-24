@@ -1,5 +1,5 @@
-// Derives openapi/derived-admin.json from ../../school-mgt-system-openapi_V16.json (at project root).
-// Falls back to V15/V14 for backwards compatibility during rollout.
+// Derives openapi/derived-admin.json from ../../school-os-api-openapi_V17.json (at project root).
+// Falls back to V16/V15/V14 for backwards compatibility during rollout.
 // Extracts only platform admin endpoints under /api/v1/admin/** and strips the /api/v1/admin prefix
 // because the Admin API client sets baseURL = `${config.apiBaseUrl}/api/v1/admin`.
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs'
@@ -9,12 +9,14 @@ import { parse } from 'yaml'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const candidates = [
-  resolve(__dirname, '../../school-mgt-system-openapi_V16.json'),
-  resolve(__dirname, '../../school-mgt-system-openapi_V16.yaml'),
-  resolve(__dirname, '../../school-mgt-system-openapi_V15.json'),
-  resolve(__dirname, '../../school-mgt-system-openapi_V15.yaml'),
-  resolve(__dirname, '../../school-mgt-system-openapi_V14.json'),
-  resolve(__dirname, '../../school-mgt-system-openapi_V14.yaml'),
+  resolve(__dirname, '../../school-os-api-openapi_V17.json'),
+  resolve(__dirname, '../../school-os-api-openapi_V17.yaml'),
+  resolve(__dirname, '../../school-os-api-openapi_V16.json'),
+  resolve(__dirname, '../../school-os-api-openapi_V16.yaml'),
+  resolve(__dirname, '../../school-os-api-openapi_V15.json'),
+  resolve(__dirname, '../../school-os-api-openapi_V15.yaml'),
+  resolve(__dirname, '../../school-os-api-openapi_V14.json'),
+  resolve(__dirname, '../../school-os-api-openapi_V14.yaml'),
 ]
 const sourcePath = candidates.find(existsSync)
 if (!sourcePath) {

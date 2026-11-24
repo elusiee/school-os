@@ -1,6 +1,6 @@
 import { config } from '@/lib/config'
 import { ApiError } from '@/lib/api/errors'
-import { getConfig } from '@/lib/api/generated/endpoints/auth-controller/auth-controller'
+import { apiRequest } from '@/lib/api/mutator'
 import { scope } from '@/lib/tenant/scope'
 
 interface Grecaptcha { ready: (cb: () => void) => void; execute: (siteKey: string, opts: { action: string }) => Promise<string> }
@@ -20,7 +20,11 @@ export function loadCaptchaSettings(): Promise<CaptchaSettings> {
   const slug = scope.getSlug() ?? ''
   if (!settings || settingsFor !== slug) {
     settingsFor = slug
-    settings = getConfig()
+    settings = apiRequest<{ recaptchaEnabled?: boolean; recaptchaSiteKey?: string }>({
+      url: '/public/config',
+      method: 'GET',
+      params: slug ? { schoolSlug: slug } : undefined,
+    })
       .then((c) => ({ enabled: !!c.recaptchaEnabled && !!c.recaptchaSiteKey, siteKey: c.recaptchaSiteKey ?? '' }))
       .catch(() => { settings = null; return { enabled: !!config.recaptchaSiteKey, siteKey: config.recaptchaSiteKey } })
   }

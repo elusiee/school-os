@@ -1,0 +1,14 @@
+.git
+.idea
+.gradle
+build/*
+!build/native/
+!build/native/nativeCompile/
+!build/native/nativeCompile/school-os-api
+out
+target
+.env
+.env.*
+!.env.docker.example
+*.log
+docker-compose*.yml

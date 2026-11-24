@@ -1,0 +1,49 @@
+{
+  "properties": [
+    {
+      "name": "app.api.origin-filter.allowed-origins",
+      "type": "java.lang.String",
+      "description": "Exact browser origins accepted by FrontendOriginFilter. Resolved from app.cors.allowed-origins."
+    },
+    {
+      "name": "app.cors.allowed-origins",
+      "type": "java.lang.String",
+      "description": "Comma-separated browser origins allowed by CORS and by the strict origin filter."
+    },
+    {
+      "name": "app.ratelimiter.device.header",
+      "type": "java.lang.String",
+      "description": "HTTP header containing a stable device identifier for device-based rate limiting."
+    },
+    {
+      "name": "app.datasource.school.hikari.data-source-properties.reWriteBatchedInserts",
+      "type": "java.lang.String",
+      "description": "PostgreSQL JDBC driver property enabling rewritten bat inserts for the school datasource."
+    },
+    {
+      "name": "app.datasource.school.hikari.data-source-properties.tcpKeepAlive",
+      "type": "java.lang.String",
+      "description": "PostgreSQL JDBC driver property enabling TCP keepalive for the school datasource."
+    },
+    {
+      "name": "app.datasource.school.hikari.data-source-properties.ApplicationName",
+      "type": "java.lang.String",
+      "description": "PostgreSQL application name reported by the school datasource."
+    },
+    {
+      "name": "app.datasource.admin.hikari.data-source-properties.reWriteBatchedInserts",
+      "type": "java.lang.String",
+      "description": "PostgreSQL JDBC driver property enabling rewritten bat inserts for the admin datasource."
+    },
+    {
+      "name": "app.datasource.admin.hikari.data-source-properties.tcpKeepAlive",
+      "type": "java.lang.String",
+      "description": "PostgreSQL JDBC driver property enabling TCP keepalive for the admin datasource."
+    },
+    {
+      "name": "app.datasource.admin.hikari.data-source-properties.ApplicationName",
+      "type": "java.lang.String",
+      "description": "PostgreSQL application name reported by the admin datasource."
+    }
+  ]
+}

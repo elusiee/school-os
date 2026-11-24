@@ -6,7 +6,7 @@ import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
-const migrationsDir = resolve(__dirname, '../../school-mgt-system/src/main/resources/db/migration-admin')
+const migrationsDir = resolve(__dirname, '../../school-os-api/src/main/resources/db/migration-admin')
 const targetPath = resolve(__dirname, '../src/lib/permissions/codes.ts')
 
 console.log(`Reading platform migrations from: ${migrationsDir}`)

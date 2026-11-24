@@ -1,0 +1,52 @@
+# Optional overlay for continuous WAL archiving and pgBackRest PITR backups.
+# Use together with docker-compose.yml:
+#   docker compose -f docker-compose.yml -f docker-compose.backup.yml ...
+# No application container image, port, memory or ClamAV setting is changed.
+services:
+  postgres:
+    env_file:
+      - .env.backup-secrets
+    environment:
+      PGBACKREST_CONFIG: /etc/pgbackrest/pgbackrest.conf
+      LD_LIBRARY_PATH: /opt/pgbackrest/lib
+    volumes:
+      # Host-provided directory containing the pgbackrest binary and libraries
+      # extracted from the pinned backup image (see BACKUP_AND_DR.md).
+      - ./backups/pgbackrest-bin:/opt/pgbackrest:ro
+      - ./backups/pgbackrest:/etc/pgbackrest:ro
+      # Same host directory as the pgBackRest sidecar: one physical spool.
+      - ./backups/pgbackrest-spool:/var/lib/postgresql/pgbackrest-spool:rw
+
+  pgbackrest:
+    image: woblerr/pgbackrest:2.60.1@sha256:3c403d2d866a4cce60d6defed0cd8296bd15012aae3f3c2f463bef5f48be0f14
+    container_name: school-mgt-pgbackrest
+    restart: unless-stopped
+    environment:
+      BACKREST_UID: "70"
+      BACKREST_GID: "70"
+      PGBACKREST_CONFIG: /etc/pgbackrest/pgbackrest.conf
+    env_file:
+      - .env.backup-secrets
+    volumes:
+      - school-mgt-database-data:/var/lib/postgresql:ro
+      - ./backups/pgbackrest:/etc/pgbackrest:ro
+      - ./backups/pgbackrest-spool:/var/lib/postgresql/pgbackrest-spool:rw
+    networks:
+      - school-mgt-network
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 256m
+    mem_reservation: 128m
+    # Keep the image's own entrypoint: it applies BACKREST_UID/BACKREST_GID and
+    # drops to the pgbackrest user via gosu before running this command.
+    command: ["/bin/sh", "-c", "trap 'exit 0' TERM; while :; do sleep 3600; done"]
+
+volumes:
+  school-mgt-database-data:
+    external: true
+
+networks:
+  school-mgt-network:
+    external: true

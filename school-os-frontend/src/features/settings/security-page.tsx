@@ -18,7 +18,14 @@ import { useToasts } from '@/stores/toast'
 import { Button } from '@/components/ui/button'
 import { Modal } from '@/components/ui/dialog'
 import { Badge, Card, Field, Input, PasswordInput, Skeleton } from '@/components/ui/primitives'
+import { Switch } from '@/components/ui/controls'
 import { ErrorState, PageHeader } from '@/components/ui/states'
+import {
+  schoolRecaptchaKey,
+  useSchoolRecaptcha,
+  useUpdateSchoolRecaptcha,
+} from '@/lib/api/school-recaptcha'
+import { usePermissions } from '@/lib/permissions/use-permissions'
 
 const disableSchema = z.object({
   password: z.string().min(1, 'Enter your password'),
@@ -358,6 +365,62 @@ function ChangePasswordDialog({
   )
 }
 
+function RecaptchaSection() {
+  const { has } = usePermissions()
+  const canEdit = has('SCHOOL_SETTINGS_UPDATE')
+  const settings = useSchoolRecaptcha()
+  const update = useUpdateSchoolRecaptcha()
+  const queryClient = useQueryClient()
+  const toast = useToasts((s) => s.push)
+
+  const toggle = async (enabled: boolean) => {
+    try {
+      await update.mutateAsync(enabled)
+      await queryClient.invalidateQueries({ queryKey: schoolRecaptchaKey })
+      toast(enabled ? 'reCAPTCHA is on for this school.' : 'reCAPTCHA is off for this school.', 'ok')
+    } catch (e) {
+      toast(normalizeError(e).message, 'danger')
+    }
+  }
+
+  if (settings.isLoading) {
+    return <Card className="mt-4 p-5 sm:p-6"><Skeleton className="h-20 w-full" /></Card>
+  }
+  if (settings.isError) {
+    return <Card className="mt-4 p-5 sm:p-6"><ErrorState error={settings.error} onRetry={() => void settings.refetch()} /></Card>
+  }
+
+  const platformEnabled = !!settings.data?.platformEnabled
+  const schoolEnabled = !!settings.data?.schoolEnabled
+
+  return (
+    <Card className="mt-4 p-5 sm:p-6">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h2 className="font-semibold text-ink">reCAPTCHA</h2>
+          <p className="mt-1 max-w-2xl text-sm text-ink-2">
+            {platformEnabled
+              ? 'The platform allows reCAPTCHA. You can choose whether this school asks visitors to complete it.'
+              : 'The platform administrator has turned reCAPTCHA off. School-level settings are locked until the platform enables it.'}
+          </p>
+        </div>
+        <Switch
+          label="reCAPTCHA for this school"
+          checked={schoolEnabled}
+          disabled={!platformEnabled || !canEdit || update.isPending}
+          onCheckedChange={(v) => void toggle(v)}
+        />
+      </div>
+      {!platformEnabled && (
+        <p className="mt-3 text-xs text-ink-3">Controlled by the platform administrator.</p>
+      )}
+      {platformEnabled && !canEdit && (
+        <p className="mt-3 text-xs text-ink-3">You can view this setting but cannot change it.</p>
+      )}
+    </Card>
+  )
+}
+
 export function SecurityPage() {
   const query = useQuery({ queryKey: twoFactorStatusKey, queryFn: getTwoFactorStatus, retry: false })
   const queryClient = useQueryClient()
@@ -396,6 +459,7 @@ export function SecurityPage() {
   return (
     <>
       <PageHeader title="Security" description="How you sign in, and how you get back in if you lose your phone." />
+      <RecaptchaSection />
 
       {unavailable ? (
         <Card className="p-6">

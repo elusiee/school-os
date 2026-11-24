@@ -1,0 +1,20 @@
+# Install as /etc/sudoers.d/99-school-os-deploy with mode 0440, root:root.
+#
+# The deploy account may invoke ONLY the root-owned wrapper with a single
+# immutable GHCR image reference. The wrapper itself is the final validator;
+# this sudoers rule keeps arbitrary commands/scripts/arguments out of reach.
+#
+# IMPORTANT (sudo argument matching): sudoers joins all command-line arguments
+# into ONE string and shell-style wildcards match white space. The previous
+# pattern:
+#   /usr/local/sbin/school-os-deploy ghcr.io/elusiee/school-os@sha256:*
+# also matched invocations with EXTRA arguments after the digest. An anchored
+# POSIX extended regular expression (sudo >= 1.9.10, standard on Ubuntu 24.04)
+# matches exactly one well-formed digest and nothing else. azure-host-setup.sh
+# verifies the installed sudo version before installing this file.
+#
+# No SETENV, no NOPASSWD for anything else, no docker group membership.
+
+Cmnd_Alias SCHOOL_OS_DEPLOY = /usr/local/sbin/school-os-deploy ^ghcr\.io/elusiee/school-os@sha256:[0-9a-f]{64}$
+
+deploy ALL=(root) NOPASSWD: SCHOOL_OS_DEPLOY
