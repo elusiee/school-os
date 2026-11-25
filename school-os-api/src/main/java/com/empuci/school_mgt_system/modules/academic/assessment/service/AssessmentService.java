@@ -31,7 +31,7 @@ import com.empuci.school_mgt_system.modules.academic.scheduling.dto.response.Sch
 import com.empuci.school_mgt_system.modules.academic.scheduling.service.ScheduleAccessService;
 import com.empuci.school_mgt_system.modules.academic.entity.ClassSection;
 import com.empuci.school_mgt_system.modules.audit.service.AuditService;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -41,7 +41,6 @@ import java.util.List;
 import java.util.UUID;
 
 @Service
-@RequiredArgsConstructor
 public class AssessmentService {
 
     private final AssessmentRepository assessmentRepository;
@@ -55,13 +54,63 @@ public class AssessmentService {
     private final AssessmentValidationService validationService;
     private final ScheduleAccessService access;
     private final AuditService audit;
+    private final AssessmentAccessService accessControl;
+
+    @Autowired
+    public AssessmentService(AssessmentRepository assessmentRepository,
+                             AssessmentVersionRepository versionRepository,
+                             AssessmentSessionRepository sessionRepository,
+                             AssessmentClassSectionRepository classSectionRepository,
+                             AssessmentSessionClassRepository sessionClassRepository,
+                             AssessmentCandidateRepository candidateRepository,
+                             AssessmentInvigilatorRepository invigilatorRepository,
+                             AssessmentChangeRepository changeRepository,
+                             AssessmentValidationService validationService,
+                             ScheduleAccessService access,
+                             AuditService audit,
+                             AssessmentAccessService accessControl) {
+        this.assessmentRepository = assessmentRepository;
+        this.versionRepository = versionRepository;
+        this.sessionRepository = sessionRepository;
+        this.classSectionRepository = classSectionRepository;
+        this.sessionClassRepository = sessionClassRepository;
+        this.candidateRepository = candidateRepository;
+        this.invigilatorRepository = invigilatorRepository;
+        this.changeRepository = changeRepository;
+        this.validationService = validationService;
+        this.access = access;
+        this.audit = audit;
+        this.accessControl = accessControl;
+    }
+
+    /** Kept source-compatible for the pre-scope unit tests; no resource fence is applied. */
+    public AssessmentService(AssessmentRepository assessmentRepository,
+                             AssessmentVersionRepository versionRepository,
+                             AssessmentSessionRepository sessionRepository,
+                             AssessmentClassSectionRepository classSectionRepository,
+                             AssessmentSessionClassRepository sessionClassRepository,
+                             AssessmentCandidateRepository candidateRepository,
+                             AssessmentInvigilatorRepository invigilatorRepository,
+                             AssessmentChangeRepository changeRepository,
+                             AssessmentValidationService validationService,
+                             ScheduleAccessService access,
+                             AuditService audit) {
+        this(assessmentRepository, versionRepository, sessionRepository, classSectionRepository,
+                sessionClassRepository, candidateRepository, invigilatorRepository, changeRepository,
+                validationService, access, audit,
+                new AssessmentAccessService(null, null, access, assessmentRepository,
+                        classSectionRepository, sessionClassRepository));
+    }
 
     @Transactional(readOnly = true)
     public List<AssessmentSummaryResponse> list(UUID academicSessionId, UUID termId,
                                                 boolean activeOnly) {
+        AssessmentAccessService.SectionScope scope =
+                accessControl.scope(AssessmentAccessService.VIEW_PERMISSION);
         return assessmentRepository.searchByBranch(access.branchId(), academicSessionId, termId,
                         activeOnly)
                 .stream()
+                .filter(assessment -> accessControl.isVisible(assessment, scope))
                 .map(assessment -> toSummary(assessment,
                         versionRepository.findByAssessmentIdOrderByVersionNumberDesc(assessment.getId()),
                         classSectionRepository.findByAssessmentId(assessment.getId())))
@@ -212,7 +261,7 @@ public class AssessmentService {
         requireAssessment(assessmentId);
         AssessmentVersion version = versionRepository.findByIdAndAssessmentId(versionId, assessmentId)
                 .orElseThrow(() -> new ResourceNotFoundException("Assessment version not found."));
-        return versionDetail(version);
+        return versionDetail(version, accessControl.scope(AssessmentAccessService.VIEW_PERMISSION));
     }
 
     @Transactional
@@ -279,8 +328,8 @@ public class AssessmentService {
     }
 
     Assessment requireAssessment(UUID assessmentId) {
-        return assessmentRepository.findByIdAndBranchId(assessmentId, access.branchId())
-                .orElseThrow(() -> new ResourceNotFoundException("Assessment not found on this branch."));
+        return accessControl.requireVisibleAssessment(
+                assessmentId, AssessmentAccessService.VIEW_PERMISSION);
     }
 
     AssessmentVersion requireCurrentVersion(Assessment assessment) {
@@ -289,10 +338,17 @@ public class AssessmentService {
     }
 
     Assessment lockAssessment(UUID assessmentId) {
-        return assessmentRepository.findForUpdate(assessmentId)
-                .filter(assessment -> assessment.getOrganization().getId().equals(access.organizationId())
-                        && assessment.getBranch().getId().equals(access.branchId()))
+        Assessment assessment = assessmentRepository.findForUpdate(assessmentId)
+                .filter(value -> value.getOrganization().getId().equals(access.organizationId())
+                        && value.getBranch().getId().equals(access.branchId()))
                 .orElseThrow(() -> new ResourceNotFoundException("Assessment not found on this branch."));
+        // Mutating endpoints (update, versions, publish, sessions, candidates, invigilators)
+        // all go through this lock, so apply the section fence here as well as on reads.
+        accessControl.requireVisibleAssessment(assessment, accessControl.scopeAny(
+                AssessmentAccessService.VIEW_PERMISSION, "ASSESSMENT_UPDATE", "ASSESSMENT_PUBLISH",
+                AssessmentAccessService.CANDIDATE_PERMISSION,
+                AssessmentAccessService.INVIGILATOR_PERMISSION));
+        return assessment;
     }
 
     AssessmentVersion workingVersion(Assessment assessment) {
@@ -489,12 +545,18 @@ public class AssessmentService {
     }
 
     AssessmentVersionDetailResponse versionDetail(AssessmentVersion version) {
+        return versionDetail(version, null);
+    }
+
+    AssessmentVersionDetailResponse versionDetail(
+            AssessmentVersion version, AssessmentAccessService.SectionScope scope) {
         List<AssessmentSession> sessions =
                 sessionRepository.findDetailedByVersionId(version.getId());
         return new AssessmentVersionDetailResponse(
                 toVersionResponse(version),
                 sessions.stream()
-                        .map(session -> AssessmentSessionService.toResponse(session))
+                        .filter(session -> scope == null || accessControl.isVisibleSession(session, scope))
+                        .map(session -> AssessmentSessionService.toResponse(session, scope))
                         .toList());
     }
 }

@@ -213,6 +213,16 @@ public class AssetService {
         return read(loadVisible(assetId, user));
     }
 
+    /**
+     * Reads a file whose access has already been decided by the calling feature (for example an
+     * assignment attachment checked against its roster or parent relationship). The caller is
+     * responsible for that authorization; this method only handles private storage and headers.
+     */
+    @Transactional(readOnly = true)
+    public AssetContent contentOf(Asset asset) {
+        return read(asset);
+    }
+
     @Transactional
     public void delete(UUID assetId) {
         AuthenticatedUser user = securityHelper.getAuthenticatedUser();

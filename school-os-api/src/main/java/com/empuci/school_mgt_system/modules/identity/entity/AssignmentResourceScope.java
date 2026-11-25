@@ -44,4 +44,9 @@ public class AssignmentResourceScope {
 
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
+
+    /** MANUAL = granted by a school admin; DERIVED = created from a teaching assignment. */
+    @Column(name = "source", nullable = false, length = 20)
+    @Builder.Default
+    private String source = "MANUAL";
 }

@@ -134,6 +134,8 @@ public class WebConfig implements WebMvcConfigurer {
                         "/**/api/" + apiVersion + "/branches",
                         "/**/api/" + apiVersion + "/parents/me/children",
                         "/**/api/" + apiVersion + "/parents/me/children/**",
+                        "/**/api/" + apiVersion + "/parents/me/assignments",
+                        "/**/api/" + apiVersion + "/parents/me/assignments/**",
                         "/api/" + apiVersion + "/public/legal/**",
                         "/**/api/" + apiVersion + "/public/timetable",
                         "/**/api/" + apiVersion + "/public/assessments",

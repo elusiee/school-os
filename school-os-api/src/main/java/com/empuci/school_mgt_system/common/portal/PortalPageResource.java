@@ -49,7 +49,10 @@ public enum PortalPageResource {
     NOTIFICATIONS("/notifications"),
 
     /** School public and broadcast announcements (/{slug}/communication/news) */
-    NEWS("/communication/news");
+    NEWS("/communication/news"),
+
+    /** Teacher and parent assignment screens (/{slug}/assignments) */
+    ASSIGNMENTS("/assignments");
 
     private final String pathTemplate;
 

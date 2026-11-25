@@ -17,6 +17,7 @@ import com.empuci.school_mgt_system.modules.organization.entity.Organization;
 import com.empuci.school_mgt_system.modules.organization.repository.BranchRepository;
 import com.empuci.school_mgt_system.modules.organization.repository.OrganizationRepository;
 import com.empuci.school_mgt_system.common.service.AuthorizationService;
+import com.empuci.school_mgt_system.common.service.TeacherScopeService;
 import com.empuci.school_mgt_system.modules.identity.entity.ResourceType;
 import com.empuci.school_mgt_system.security.SecurityContextHelper;
 import com.empuci.school_mgt_system.security.TenantContext;
@@ -26,6 +27,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 @Service
@@ -41,6 +43,7 @@ public class ClassroomStructureService {
     private final BranchRepository branchRepository;
     private final AcademicSessionRepository academicSessionRepository;
     private final AuthorizationService authorizationService;
+    private final TeacherScopeService teacherScopeService;
     private final SecurityContextHelper securityHelper;
     private final AuditService audit;
 
@@ -52,7 +55,7 @@ public class ClassroomStructureService {
     public List<ClassesResponse> listClasses(boolean includeArchived) {
         return classesRepository.findByOrganizationIdOrderBySequenceAsc(TenantContext.getOrganizationId())
                 .stream()
-                .filter(c -> isListed(c.getIsActive(), includeArchived, "CLASS_VIEW", "CLASS_UPDATE", ResourceType.CLASS, c.getId(), true))
+                .filter(c -> isListed(c.getIsActive(), includeArchived, "CLASS_VIEW", "CLASS_UPDATE", ResourceType.CLASS, c.getId()))
                 .map(ClassroomStructureService::toClassesResponse)
                 .toList();
     }
@@ -100,7 +103,7 @@ public class ClassroomStructureService {
     public List<SubjectResponse> listSubjects(boolean includeArchived) {
         return subjectRepository.findByOrganizationId(TenantContext.getOrganizationId())
                 .stream()
-                .filter(s -> isListed(s.getIsActive(), includeArchived, "SUBJECT_VIEW", "SUBJECT_UPDATE", ResourceType.SUBJECT, s.getId(), true))
+                .filter(s -> isListed(s.getIsActive(), includeArchived, "SUBJECT_VIEW", "SUBJECT_UPDATE", ResourceType.SUBJECT, s.getId()))
                 .map(ClassroomStructureService::toSubjectResponse)
                 .toList();
     }
@@ -155,7 +158,7 @@ public class ClassroomStructureService {
     public List<ClassSectionResponse> listSections(boolean includeArchived) {
         return classSectionRepository.findByBranchId(BranchContext.getBranchId())
                 .stream()
-                .filter(s -> isListed(s.getIsActive(), includeArchived, "CLASS_SECTION_VIEW", "CLASS_SECTION_UPDATE", ResourceType.CLASS_SECTION, s.getId(), false))
+                .filter(s -> isListed(s.getIsActive(), includeArchived, "CLASS_SECTION_VIEW", "CLASS_SECTION_UPDATE", ResourceType.CLASS_SECTION, s.getId()))
                 .map(this::toSectionResponse)
                 .toList();
     }
@@ -188,7 +191,14 @@ public class ClassroomStructureService {
                 .capacity(request.capacity() != null ? request.capacity() : 40)
                 .isActive(true)
                 .build();
-        return toSectionResponse(classSectionRepository.save(section));
+        ClassSection saved = classSectionRepository.save(section);
+
+        // Keep the new homeroom teacher's derived scopes in sync. This only adds rows; a teacher
+        // removed from a section keeps any existing scope rows (they may be manual grants).
+        if (classTeacher != null && classTeacher.getId() != null) {
+            teacherScopeService.syncScopes(classTeacher.getId(), TenantContext.getOrganizationId(), activeBranchId);
+        }
+        return toSectionResponse(saved);
     }
 
     @Transactional
@@ -196,12 +206,24 @@ public class ClassroomStructureService {
         ClassSection section = classSectionRepository.findByIdAndBranchId(sectionId, BranchContext.getBranchId())
                 .orElseThrow(() -> new RuntimeException("Class section arm not found on this branch"));
         requireResourceAccess("CLASS_SECTION_UPDATE", ResourceType.CLASS_SECTION, sectionId);
+        UUID previousTeacherId = section.getClassTeacher() == null ? null : section.getClassTeacher().getId();
+        User classTeacher = null;
         if (request.name() != null) section.setName(request.name());
-        if (request.classTeacherId() != null) section.setClassTeacher(userRepository.findByOrganizationIdAndId(TenantContext.getOrganizationId(), request.classTeacherId())
-                .orElseThrow(() -> new RuntimeException("Class teacher reference not found")));
+        if (request.classTeacherId() != null) {
+            classTeacher = userRepository.findByOrganizationIdAndId(TenantContext.getOrganizationId(), request.classTeacherId())
+                    .orElseThrow(() -> new RuntimeException("Class teacher reference not found"));
+            section.setClassTeacher(classTeacher);
+        }
         if (request.capacity() != null) section.setCapacity(request.capacity());
         rejectActivationChange(request.isActive(), section.getIsActive());
-        return toSectionResponse(classSectionRepository.save(section));
+        ClassSection saved = classSectionRepository.save(section);
+
+        if (classTeacher != null && classTeacher.getId() != null
+                && !Objects.equals(previousTeacherId, classTeacher.getId())) {
+            teacherScopeService.syncScopes(classTeacher.getId(), TenantContext.getOrganizationId(),
+                    BranchContext.getBranchId());
+        }
+        return toSectionResponse(saved);
     }
 
     private ClassSectionResponse toSectionResponse(ClassSection section) {
@@ -267,10 +289,25 @@ public class ClassroomStructureService {
                                 .orElseThrow(() -> new RuntimeException("Subject reference not found")))
                         .build());
 
+        UUID previousTeacherId = css.getTeacher() == null ? null : css.getTeacher().getId();
         css.setTeacher(request.teacherId() != null ? userRepository.findByOrganizationIdAndId(TenantContext.getOrganizationId(), request.teacherId())
                 .orElseThrow(() -> new RuntimeException("Teacher reference not found")) : null);
 
         ClassSectionSubject classSectionSubject = cssRepository.save(css);
+
+        // Re-derive for both teachers on a reassignment/removal. syncScopes only adds rows that
+        // are still derivable; existing rows (including manual ones) are intentionally preserved.
+        if (!Objects.equals(previousTeacherId, assignedTeacherId(css))) {
+            if (previousTeacherId != null) {
+                teacherScopeService.syncScopes(previousTeacherId, TenantContext.getOrganizationId(),
+                        BranchContext.getBranchId());
+            }
+            UUID newTeacherId = assignedTeacherId(css);
+            if (newTeacherId != null) {
+                teacherScopeService.syncScopes(newTeacherId, TenantContext.getOrganizationId(),
+                        BranchContext.getBranchId());
+            }
+        }
 
         UUID teacherId = classSectionSubject.getTeacher() != null
                 ? classSectionSubject.getTeacher().getId()
@@ -367,12 +404,14 @@ public class ClassroomStructureService {
     }
 
     /**
-     * Active records follow the normal view rule. Archived ones appear only when asked for, and only to
-     * people who could manage (and so reactivate) that same record, which keeps resource-scoped access intact.
+     * Active records follow the strict resource-access rule. Archived ones appear only when asked for,
+     * and only to people who could manage (and so reactivate) that same record. Class and subject
+     * reference data are no longer treated as branch-wide for section-scoped teachers: a teacher
+     * only sees the classes/subjects covered by their resource scopes.
      */
     private boolean isListed(Boolean active, boolean includeArchived, String viewPermission, String managePermission,
-                             ResourceType type, UUID id, boolean catalog) {
-        boolean canView = catalog ? hasCatalogAccess(viewPermission, type, id) : hasResourceAccess(viewPermission, type, id);
+                             ResourceType type, UUID id) {
+        boolean canView = hasResourceAccess(viewPermission, type, id);
         if (!canView) {
             return false;
         }
@@ -396,6 +435,10 @@ public class ClassroomStructureService {
                 : "Use the archive action to archive this record.");
     }
 
+    private UUID assignedTeacherId(ClassSectionSubject css) {
+        return css.getTeacher() == null ? null : css.getTeacher().getId();
+    }
+
     private User actor() {
         UUID userId = securityHelper.getAuthenticatedUserId();
         return userRepository.findById(userId)
@@ -408,13 +451,6 @@ public class ClassroomStructureService {
         UUID userId = securityHelper.getAuthenticatedUserId();
         UUID organizationId = TenantContext.getOrganizationId();
         return userId != null && organizationId != null && authorizationService.hasResourceAccess(
-                userId, organizationId, BranchContext.getBranchId(), permissionCode, resourceType, resourceId);
-    }
-
-    private boolean hasCatalogAccess(String permissionCode, ResourceType resourceType, UUID resourceId) {
-        UUID userId = securityHelper.getAuthenticatedUserId();
-        UUID organizationId = TenantContext.getOrganizationId();
-        return userId != null && organizationId != null && authorizationService.hasCatalogAccess(
                 userId, organizationId, BranchContext.getBranchId(), permissionCode, resourceType, resourceId);
     }
 

@@ -297,5 +297,19 @@
  "POST /auth/2fa/setup": "setupTwoFactor",
  "POST /auth/2fa/confirm": "confirmTwoFactor",
  "POST /auth/2fa/recovery-codes": "regenerateTwoFactorRecoveryCodes",
- "POST /auth/2fa/disable": "disableTwoFactor"
+ "POST /auth/2fa/disable": "disableTwoFactor",
+ "GET /assignments": "listAssignments",
+ "POST /assignments": "createAssignment",
+ "GET /assignments/reports/overview": "getAssignmentOverview",
+ "GET /assignments/{id}": "getAssignment",
+ "PUT /assignments/{id}": "updateAssignment",
+ "POST /assignments/{id}/publish": "publishAssignment",
+ "POST /assignments/{id}/archive": "archiveAssignment",
+ "GET /assignments/{id}/roster": "getAssignmentRoster",
+ "GET /assignments/{id}/stats": "getAssignmentStats",
+ "PATCH /assignments/{id}/tracking/{studentId}": "recordAssignmentCompletion",
+ "GET /assignments/{id}/attachments/{assetId}/content": "downloadAssignmentAttachment",
+ "GET /parents/me/assignments": "listParentAssignments",
+ "GET /parents/me/assignments/{assignmentId}": "getParentAssignment",
+ "GET /parents/me/assignments/{assignmentId}/attachments/{assetId}/content": "downloadParentAssignmentAttachment"
 }

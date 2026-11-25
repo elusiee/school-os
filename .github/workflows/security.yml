@@ -2,10 +2,22 @@ name: Security gates
 
 on:
   workflow_call:
+    inputs:
+      # JSON array of runner labels, e.g. ["self-hosted","Linux","ARM64"].
+      # Local reusable-workflow calls in deploy.yml pass the repository variable.
+      security_runner_labels:
+        description: JSON array of runner labels for all security jobs
+        required: false
+        type: string
     secrets:
       NVD_API_KEY:
         required: true
   workflow_dispatch:
+    inputs:
+      security_runner_labels:
+        description: JSON array of runner labels, e.g. ["self-hosted","Linux","ARM64"]
+        required: false
+        type: string
   pull_request:
 
 permissions:
@@ -13,7 +25,7 @@ permissions:
 
 jobs:
   repository-validation:
-    runs-on: self-hosted
+    runs-on: ${{ fromJSON(inputs.security_runner_labels || vars.SECURITY_RUNNER_LABELS || '["self-hosted","Linux","ARM64"]') }}
     defaults:
       run:
         working-directory: school-os-api
@@ -24,47 +36,80 @@ jobs:
 
       - uses: gradle/actions/wrapper-validation@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
 
-      # These files contain server-side configuration and are intentionally
-      # not committed. Empty placeholders allow Compose validation to run.
-      - name: Prepare validation-only environment files
+      # Real Azure env files are root-owned on the host and intentionally not
+      # committed. Validate against the committed .example templates instead of
+      # creating empty placeholders that could hide a missing configuration.
+      - name: Verify Azure configuration templates and referenced scripts
         run: |
-          touch \
-            deploy/oci/.env.database \
-            deploy/oci/.env.migration \
-            deploy/oci/.env.runtime \
-            deploy/oci/.env.monitoring \
-            deploy/oci/.env.admin
+          set -Eeuo pipefail
 
-      - name: Validate deployment configuration
+          for name in database migration runtime admin monitoring deploy backup-secrets; do
+            test -s "deploy/azure/.env.${name}.example" || {
+              echo "::error::Missing committed Azure template .env.${name}.example"
+              exit 1
+            }
+            if [ -e "deploy/azure/.env.${name}" ]; then
+              echo "::error::A real Azure env file is present in the repository: .env.${name}"
+              exit 1
+            fi
+          done
+
+          for script in \
+            deploy/azure/deploy.sh \
+            deploy/azure/rollback.sh \
+            deploy/azure/prepare-host.sh \
+            deploy/azure/school-os-deploy-wrapper.sh \
+            deploy/azure/azure-host-setup.sh \
+            deploy/azure/postgres-init/00-create-databases.sh \
+            deploy/azure/postgres-init/10-provision-roles.sh; do
+            test -s "$script" || { echo "::error::Missing Azure script: $script"; exit 1; }
+          done
+
+          while IFS= read -r -d '' script; do
+            bash -n "$script"
+          done < <(find deploy/azure -type f -name '*.sh' -print0)
+
+      - name: Validate Azure Compose files with committed templates
         run: |
-          IMAGE_REF=ghcr.io/example/school-os@sha256:0000000000000000000000000000000000000000000000000000000000000000 \
+          set -Eeuo pipefail
+
+          base=deploy/azure/docker-compose.validation.yml
+          backup=deploy/azure/docker-compose.backup.validation.yml
+          trap 'rm -f "$base" "$backup"' EXIT
+
+          # Point env_file entries at the committed templates. No empty or secret
+          # files are created; real host configuration stays administrator-owned.
+          sed -E 's#^([[:space:]]*- )\.env\.([a-z-]+)([[:space:]]*)$#\1.env.\2.example\3#' \
+            deploy/azure/docker-compose.yml > "$base"
+          sed -E 's#^([[:space:]]*- )\.env\.([a-z-]+)([[:space:]]*)$#\1.env.\2.example\3#' \
+            deploy/azure/docker-compose.backup.yml > "$backup"
+
+          IMAGE_REF=ghcr.io/elusiee/school-os@sha256:0000000000000000000000000000000000000000000000000000000000000000 \
+          DB_ADMIN_PASSWORD=validation-only \
           REDIS_PASSWORD=validation-only \
           GRAFANA_ADMIN_USER=validation-only \
           GRAFANA_ADMIN_PASSWORD=validation-only \
-            docker compose -f deploy/oci/docker-compose.yml config --quiet
-
-          for script in \
-            deploy/oci/deploy.sh \
-            deploy/oci/rollback.sh \
-            deploy/oci/prepare-host.sh \
-            deploy/oci/backup-postgres.sh; do
-            bash -n "$script"
-          done
+            docker compose -f "$base" -f "$backup" \
+              --project-directory deploy/azure config --quiet
 
   secret-scan:
     needs: repository-validation
-    runs-on: self-hosted
+    runs-on: ${{ fromJSON(inputs.security_runner_labels || vars.SECURITY_RUNNER_LABELS || '["self-hosted","Linux","ARM64"]') }}
     steps:
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
         with:
           fetch-depth: 0
 
-      - name: Install Gitleaks
+      - name: Install Gitleaks for the selected runner architecture
         run: |
           version=8.28.0
+          case "$(uname -m)" in
+            arm64|aarch64) arch=arm64 ;;
+            x86_64|amd64) arch=amd64 ;;
+            *) echo "::error::Unsupported runner architecture: $(uname -m)"; exit 1 ;;
+          esac
           mkdir -p "$RUNNER_TEMP/bin"
-          # FIXED: changed linux_x64 to linux_arm64
-          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${version}/gitleaks_${version}_linux_arm64.tar.gz" \
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${version}/gitleaks_${version}_linux_${arch}.tar.gz" \
             | tar -xz -C "$RUNNER_TEMP/bin" gitleaks
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
 
@@ -81,7 +126,7 @@ jobs:
   sast:
     needs: repository-validation
     if: github.actor != 'dependabot[bot]'
-    runs-on: self-hosted
+    runs-on: ${{ fromJSON(inputs.security_runner_labels || vars.SECURITY_RUNNER_LABELS || '["self-hosted","Linux","ARM64"]') }}
     defaults:
       run:
         working-directory: school-os-api
@@ -90,11 +135,6 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
-
-      - name: Clean up runner disk space
-        run: |
-          docker system prune -af
-          rm -rf ~/actions-runner/_work/*/_temp/* || true
 
       - name: Initialize CodeQL
         uses: github/codeql-action/init@1fc58d04a4d4374f921bdac573c3811c240f9c26 # v4
@@ -157,7 +197,7 @@ jobs:
   dependency-scan:
     needs: repository-validation
     if: github.actor != 'dependabot[bot]'
-    runs-on: self-hosted
+    runs-on: ${{ fromJSON(inputs.security_runner_labels || vars.SECURITY_RUNNER_LABELS || '["self-hosted","Linux","ARM64"]') }}
     defaults:
       run:
         working-directory: school-os-api
@@ -219,7 +259,7 @@ jobs:
   osv-scan:
     needs: repository-validation
     if: github.actor != 'dependabot[bot]'
-    runs-on: self-hosted
+    runs-on: ${{ fromJSON(inputs.security_runner_labels || vars.SECURITY_RUNNER_LABELS || '["self-hosted","Linux","ARM64"]') }}
     defaults:
       run:
         working-directory: school-os-api
@@ -263,7 +303,7 @@ jobs:
   tests:
     needs: repository-validation
     if: github.actor != 'dependabot[bot]'
-    runs-on: self-hosted
+    runs-on: ${{ fromJSON(inputs.security_runner_labels || vars.SECURITY_RUNNER_LABELS || '["self-hosted","Linux","ARM64"]') }}
     defaults:
       run:
         working-directory: school-os-api
@@ -277,7 +317,7 @@ jobs:
       JWT_SECRET_KEY: development-default-not-a-real-secret-override-via-env-var-it-can-be-anything-we-so-desire
     services:
       postgres:
-        # Aligned with docker-compose.yml / container-scan image tag.
+        # Aligned with deploy/azure/docker-compose.yml and the container scan.
         image: postgres:18-alpine3.23
         env:
           POSTGRES_USER: postgres
@@ -293,11 +333,6 @@ jobs:
           --health-start-period 20s
     steps:
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
-
-      - name: Clean up runner disk space
-        run: |
-          docker system prune -af
-          rm -rf ~/actions-runner/_work/*/_temp/* || true
 
       - uses: actions/setup-java@f2beeb24e141e01a676f977032f5a29d81c9e27e # v5.1.0
         with:
@@ -329,7 +364,7 @@ jobs:
   infrastructure-scan:
     needs: repository-validation
     if: github.actor != 'dependabot[bot]'
-    runs-on: self-hosted
+    runs-on: ${{ fromJSON(inputs.security_runner_labels || vars.SECURITY_RUNNER_LABELS || '["self-hosted","Linux","ARM64"]') }}
     defaults:
       run:
         working-directory: school-os-api
@@ -413,21 +448,16 @@ jobs:
   container-scan:
     needs: repository-validation
     if: github.actor != 'dependabot[bot]'
-    runs-on: self-hosted
+    runs-on: ${{ fromJSON(inputs.security_runner_labels || vars.SECURITY_RUNNER_LABELS || '["self-hosted","Linux","ARM64"]') }}
     defaults:
       run:
         working-directory: school-os-api
     steps:
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
 
-      - name: Clean up runner disk space
-        run: |
-          docker system prune -af
-          rm -rf ~/actions-runner/_work/*/_temp/* || true
-
-      # Tags MUST match docker-compose.yml exactly.
+      # Tags MUST match deploy/azure/docker-compose.yml exactly.
       # If you bump an image in compose, bump it here too.
-      - name: Pull production images
+      - name: Pull stack images
         run: |
           docker pull postgres:18-alpine3.23
           docker pull redis:7.4-alpine
@@ -439,7 +469,7 @@ jobs:
       # Blocking gate: only fixable CRITICAL/HIGH findings fail the job.
       # The loop accumulates failures so one CI run shows every bad image,
       # not just the first one. Table output prints findings inline.
-      - name: Scan every production image (blocking)
+      - name: Scan every stack image (blocking)
         run: |
           IGNORE_ARGS=()
           if [ -f .trivyignore ]; then
@@ -522,7 +552,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
-      - name: Scan Docker Compose configuration
+      - name: Scan Azure staging Compose configuration
         run: |
           IGNORE_ARGS=()
           if [ -f .trivyignore ]; then
@@ -536,10 +566,11 @@ jobs:
             --severity CRITICAL,HIGH \
             --format table \
             "${IGNORE_ARGS[@]}" \
-            /src/deploy/oci/docker-compose.yml
+            /src/deploy/azure/docker-compose.yml
 
   security-gate:
     needs:
+      - repository-validation
       - secret-scan
       - sast
       - dependency-scan
@@ -547,7 +578,38 @@ jobs:
       - tests
       - infrastructure-scan
       - container-scan
-    runs-on: self-hosted
+    runs-on: ${{ fromJSON(inputs.security_runner_labels || vars.SECURITY_RUNNER_LABELS || '["self-hosted","Linux","ARM64"]') }}
+    # Run after the dependencies finish even when one fails or is cancelled.
+    if: always()
     steps:
+      - name: Fail on failed, cancelled or unexpectedly skipped security jobs
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+          GITHUB_ACTOR: ${{ github.actor }}
+        run: |
+          set -Eeuo pipefail
+
+          # These are the only jobs excluded on dependabot runs by their own
+          # `if: github.actor != 'dependabot[bot]'` conditions.
+          allowed_skipped='["sast","dependency-scan","osv-scan","tests","infrastructure-scan","container-scan"]'
+
+          if ! printf '%s' "$NEEDS_JSON" | jq -e --arg actor "$GITHUB_ACTOR" --argjson allowed "$allowed_skipped" '
+            (if $actor == "dependabot[bot]" then $allowed else [] end) as $permitted
+            | to_entries
+            | all(.[];
+                . as $entry
+                | $entry.value.result == "success"
+                  or ($entry.value.result == "skipped" and ($permitted | index($entry.key) != null))
+              )
+          ' >/dev/null; then
+            echo "::error::A mandatory security job failed, was cancelled, or was unexpectedly skipped."
+            printf '%s' "$NEEDS_JSON" | jq -r '
+              to_entries
+              | map(select(.value.result != "success"))
+              | .[] | "\(.key): \(.value.result)"
+            '
+            exit 1
+          fi
+
       - name: Mandatory security jobs completed
         run: echo "All mandatory pre-build security gates completed successfully."

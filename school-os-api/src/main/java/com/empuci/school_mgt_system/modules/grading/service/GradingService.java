@@ -616,6 +616,19 @@ public class GradingService {
                 .orElseThrow(() -> new RuntimeException("Target student profile missing"));
         if (student.getCurrentClassSection() != null) {
             requireResourceAccess("SCORE_UPDATE", ResourceType.CLASS_SECTION, student.getCurrentClassSection().getId());
+        } else {
+            // No current section means no resource to verify: fail closed for scoped callers.
+            UUID userId = securityHelper.getAuthenticatedUserId();
+            UUID orgId = TenantContext.getOrganizationId();
+            boolean orgWide = userId != null && orgId != null && authorizationService.hasOrganizationPermission(
+                    userId, orgId, branchId, "SCORE_UPDATE");
+            boolean unrestricted = userId != null && orgId != null && authorizationService
+                    .getAccessibleResourceIds(userId, orgId, branchId, "SCORE_UPDATE", ResourceType.CLASS_SECTION)
+                    .unrestricted();
+            if (!orgWide && !unrestricted) {
+                throw new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.NOT_FOUND, "Grading resource not found");
+            }
         }
 
         if (student.getBranch() == null || !student.getBranch().getId().equals(branchId)) {
@@ -764,11 +777,12 @@ public class GradingService {
                 userId, orgId, BranchContext.getBranchId(), permissionCode, resourceType, resourceId);
     }
 
+    /**
+     * Assessment configuration is resource-scoped like any other classroom data. The former
+     * catalog exception let a section-scoped teacher read every config in the branch.
+     */
     private boolean hasCatalogAccess(String permissionCode, ResourceType resourceType, UUID resourceId) {
-        UUID userId = securityHelper.getAuthenticatedUserId();
-        UUID orgId = TenantContext.getOrganizationId();
-        return userId != null && orgId != null && authorizationService.hasCatalogAccess(
-                userId, orgId, BranchContext.getBranchId(), permissionCode, resourceType, resourceId);
+        return hasResourceAccess(permissionCode, resourceType, resourceId);
     }
 
     private void requireCatalogAccess(String permissionCode, ResourceType resourceType, UUID resourceId) {

@@ -373,19 +373,15 @@ public class AuthorizationService {
     }
 
     /**
-     * Reference data (subjects, classes, assessment setup) is not student data. A user whose assignment is
-     * scoped by class section may use it branch-wide. Explicit scopes of the requested type are still honoured.
+     * @deprecated Reference data is no longer a branch-wide fallback: a resource-scoped assignment
+     * limits classes/subjects/assessment setup just like student data. This method is kept as a
+     * thin alias so legacy callers keep the strict answer until they migrate to
+     * {@link #hasResourceAccess(UUID, UUID, UUID, String, ResourceType, UUID)}.
      */
+    @Deprecated(since = "V61")
     public boolean hasCatalogAccess(UUID userId, UUID organizationId, UUID branchId,
                                     String permissionCode, ResourceType resourceType, UUID resourceId) {
-        if (hasResourceAccess(userId, organizationId, branchId, permissionCode, resourceType, resourceId)) {
-            return true;
-        }
-        if (userId == null || organizationId == null || resourceId == null) {
-            return false;
-        }
-        return assignmentRepository.hasSectionScopedAccessWithoutTypeScope(
-                userId, organizationId, branchId, permissionCode, resourceType);
+        return hasResourceAccess(userId, organizationId, branchId, permissionCode, resourceType, resourceId);
     }
 
 //    public ScopeType getUserScopeType(

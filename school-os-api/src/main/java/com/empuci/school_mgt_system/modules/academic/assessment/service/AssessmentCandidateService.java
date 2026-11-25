@@ -46,6 +46,7 @@ public class AssessmentCandidateService {
     private final AssessmentValidationService validationService;
     private final ScheduleAccessService access;
     private final AuditService audit;
+    private final AssessmentAccessService accessControl;
 
     @Transactional(readOnly = true)
     public List<AssessmentCandidateResponse> list(UUID assessmentId, UUID sessionId) {
@@ -54,7 +55,11 @@ public class AssessmentCandidateService {
                 .findFirstByAssessmentIdOrderByVersionNumberDesc(assessment.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("This assessment has no versions."));
         AssessmentSession session = requireSession(sessionId, version.getId());
-        return candidateRepository.findDetailedBySessionId(session.getId()).stream()
+        accessControl.requireVisibleSession(session, AssessmentAccessService.CANDIDATE_PERMISSION);
+        return accessControl.visibleCandidates(
+                        candidateRepository.findDetailedBySessionId(session.getId()),
+                        AssessmentAccessService.CANDIDATE_PERMISSION)
+                .stream()
                 .map(AssessmentCandidateService::toResponse).toList();
     }
 
@@ -64,6 +69,7 @@ public class AssessmentCandidateService {
         Assessment assessment = assessmentService.lockAssessment(assessmentId);
         AssessmentVersion version = assessmentService.workingVersion(assessment);
         AssessmentSession session = requireSession(sessionId, version.getId());
+        accessControl.requireVisibleSession(session, AssessmentAccessService.CANDIDATE_PERMISSION);
 
         if (request.classSectionIds() != null) {
             replaceClasses(session, request.classSectionIds());
@@ -144,7 +150,10 @@ public class AssessmentCandidateService {
         validationService.assertValid(assessment, version);
         audit.record(access.currentActor(), "ALLOCATE_CANDIDATES", "ASSESSMENT_SESSION", sessionId,
                 included + " candidates allocated to " + assessment.getName() + ".");
-        return candidateRepository.findDetailedBySessionId(sessionId).stream()
+        return accessControl.visibleCandidates(
+                        candidateRepository.findDetailedBySessionId(sessionId),
+                        AssessmentAccessService.CANDIDATE_PERMISSION)
+                .stream()
                 .map(AssessmentCandidateService::toResponse).toList();
     }
 
@@ -156,6 +165,7 @@ public class AssessmentCandidateService {
         AssessmentCandidate candidate = candidateRepository.findById(candidateId)
                 .filter(value -> value.getSession().getId().equals(session.getId()))
                 .orElseThrow(() -> new ResourceNotFoundException("Candidate allocation not found."));
+        accessControl.requireVisibleCandidate(candidate, AssessmentAccessService.CANDIDATE_PERMISSION);
         if (candidate.getSource() == CandidateSource.INDIVIDUAL) {
             candidateRepository.delete(candidate);
         } else {

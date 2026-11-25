@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html xmlns:th="http://thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>New Assignment Published</title>
+    <style>
+        body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; background: #f8fafc; margin: 0; padding: 0; }
+        .wrapper { padding: 40px 0; }
+        .container { max-width: 600px; margin: 0 auto; background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden; }
+        .header { background: #1e3a8a; color: #fff; padding: 28px; text-align: center; }
+        .header h1 { margin: 0; font-size: 22px; }
+        .content { padding: 28px; color: #334155; line-height: 1.6; }
+        .card { background: #f1f5f9; border-radius: 6px; padding: 16px; margin: 20px 0; }
+        .cta { text-align: center; margin: 28px 0 8px; }
+        .btn { background: #1e3a8a; color: #fff !important; padding: 12px 28px; border-radius: 6px; text-decoration: none; font-weight: 600; }
+        .footer { background: #f1f5f9; color: #64748b; font-size: 13px; padding: 20px; text-align: center; }
+    </style>
+</head>
+<body>
+<div class="wrapper">
+    <div class="container">
+        <div class="header"><h1>New Assignment Published</h1></div>
+        <div class="content">
+            <p>Dear parent,</p>
+            <p>A new assignment has been published for <strong th:text="${studentName}">your child</strong>.</p>
+            <div class="card">
+                <p><strong th:text="${assignmentTitle}">Assignment title</strong></p>
+                <p>Type: <span th:text="${assignmentType}">HOMEWORK</span></p>
+                <p>Due date: <span th:text="${dueDate}">No due date</span></p>
+            </div>
+            <p>Please log in to the parent portal to view the instructions and your child's completion record.</p>
+            <div class="cta">
+                <a class="btn" th:href="${assignmentsUrl}" href="#">View assignments</a>
+            </div>
+        </div>
+        <div class="footer">
+            <p th:text="${schoolName}">School</p>
+            <p>This is an official school notification.</p>
+        </div>
+    </div>
+</div>
+</body>
+</html>

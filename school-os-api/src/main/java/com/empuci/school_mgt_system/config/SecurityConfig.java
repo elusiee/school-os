@@ -113,6 +113,17 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/{schoolSlug}/api/v1/grading/scores/*/submit").hasAuthority("SCORE_SUBMIT")
                         .requestMatchers("/{schoolSlug}/api/v1/grading/scores/**").hasAuthority("SCORE_VIEW")
 
+                        // 4a. ASSIGNMENTS: teacher tracking and school-wide creation are separate capabilities
+                        .requestMatchers(HttpMethod.GET, "/{schoolSlug}/api/v1/assignments/*/roster").hasAuthority("ASSIGNMENT_TRACK")
+                        .requestMatchers(HttpMethod.GET, "/{schoolSlug}/api/v1/assignments/*/stats").hasAuthority("ASSIGNMENT_TRACK")
+                        .requestMatchers(HttpMethod.PATCH, "/{schoolSlug}/api/v1/assignments/*/tracking/*").hasAnyAuthority("ASSIGNMENT_TRACK", "ASSIGNMENT_SCORE")
+                        .requestMatchers(HttpMethod.GET, "/{schoolSlug}/api/v1/assignments/reports/overview").hasAuthority("ASSIGNMENT_VIEW_REPORTS")
+                        .requestMatchers(HttpMethod.POST, "/{schoolSlug}/api/v1/assignments/*/publish").hasAuthority("ASSIGNMENT_PUBLISH")
+                        .requestMatchers(HttpMethod.POST, "/{schoolSlug}/api/v1/assignments/*/archive").hasAuthority("ASSIGNMENT_ARCHIVE")
+                        .requestMatchers(HttpMethod.POST, "/{schoolSlug}/api/v1/assignments").hasAuthority("ASSIGNMENT_CREATE")
+                        .requestMatchers(HttpMethod.PUT, "/{schoolSlug}/api/v1/assignments/*").hasAuthority("ASSIGNMENT_UPDATE")
+                        .requestMatchers(HttpMethod.GET, "/{schoolSlug}/api/v1/assignments/**").hasAuthority("ASSIGNMENT_VIEW")
+
                         // 4b. PARENT-STUDENT RELATIONSHIP MANAGEMENT (Staff-managed connection links)
                         .requestMatchers(HttpMethod.POST, "/{schoolSlug}/api/v1/parents/map-student").hasAuthority("PARENT_CREATE")
                         .requestMatchers(HttpMethod.DELETE, "/{schoolSlug}/api/v1/parents/{parentId}/students/{studentId}").hasAuthority("PARENT_UPDATE")
@@ -129,6 +140,9 @@ public class SecurityConfig {
                         // would reintroduce branch filtering and break cross-branch parent access.
                         .requestMatchers("/{schoolSlug}/api/v1/parents/me/children").authenticated()
                         .requestMatchers("/{schoolSlug}/api/v1/parents/me/children/**").authenticated()
+                        // Relationship checks happen in ParentAssignmentService.
+                        .requestMatchers("/{schoolSlug}/api/v1/parents/me/assignments").authenticated()
+                        .requestMatchers("/{schoolSlug}/api/v1/parents/me/assignments/**").authenticated()
 
                         // 7. GLOBAL READ-ONLY OR MIXED CAPABILITIES (FIXED PATHS WITHOUT /api/v1 PREFIX)
                         // A parent opens their own child's profile and history without STUDENT_VIEW. These two only let the request

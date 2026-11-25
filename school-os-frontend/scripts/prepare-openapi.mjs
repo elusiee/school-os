@@ -635,6 +635,109 @@ const PENDING = [
       return true
     },
   },
+  {
+    name: 'Assignment Management & Tracking (staff roster tracking and parent visibility)',
+    apply(schemas, paths) {
+      if (paths['/assignments']?.get) return false
+      const ok = (schema) => ({ description: 'OK', content: { 'application/json': { schema } } })
+      const jsonBody = (schema) => ({ required: true, content: { 'application/json': { schema } } })
+      const p = (name, where = 'query', required = false) => ({ name, in: where, required, schema: where === 'path' ? { type: 'string', format: 'uuid' } : { type: 'string' } })
+      const uuid = (name, where = 'query', required = false) => ({ name, in: where, required, schema: { type: 'string', format: 'uuid' } })
+      const T = 'assignments-controller'
+      const arr = (name) => ({ type: 'array', items: ref(name) })
+
+      Object.assign(schemas, {
+        AssignmentSummaryResponse: { type: 'object', properties: {
+          id: { type: 'string', format: 'uuid' }, title: { type: 'string' }, assignmentType: { type: 'string' }, audience: { type: 'string' },
+          status: { type: 'string' }, subjectName: { type: 'string', nullable: true }, branchName: { type: 'string', nullable: true },
+          createdByName: { type: 'string', nullable: true }, assignedDate: { type: 'string', format: 'date' }, dueDate: { type: 'string', format: 'date', nullable: true },
+          allottedMarks: { type: 'number', nullable: true }, recipientCount: { type: 'integer' }, submittedCount: { type: 'integer' },
+          publishedAt: { type: 'string', format: 'date-time', nullable: true }, createdAt: { type: 'string', format: 'date-time' } } },
+        AssignmentTargetResponse: { type: 'object', properties: {
+          id: { type: 'string', format: 'uuid' }, targetType: { type: 'string' }, targetId: { type: 'string', format: 'uuid' }, targetLabel: { type: 'string' } } },
+        AssignmentAttachmentResponse: { type: 'object', properties: {
+          assetId: { type: 'string', format: 'uuid' }, fileName: { type: 'string' }, contentType: { type: 'string' }, sizeBytes: { type: 'integer', format: 'int64' } } },
+        AssignmentDetailResponse: { type: 'object', properties: {
+          id: { type: 'string', format: 'uuid' }, title: { type: 'string' }, description: { type: 'string', nullable: true },
+          assignmentType: { type: 'string' }, audience: { type: 'string' }, status: { type: 'string' },
+          academicSessionId: { type: 'string', format: 'uuid' }, academicSessionName: { type: 'string' },
+          subjectId: { type: 'string', format: 'uuid', nullable: true }, subjectName: { type: 'string', nullable: true },
+          branchId: { type: 'string', format: 'uuid', nullable: true }, branchName: { type: 'string', nullable: true },
+          createdByName: { type: 'string', nullable: true }, assignedDate: { type: 'string', format: 'date' },
+          dueDate: { type: 'string', format: 'date', nullable: true }, allottedMarks: { type: 'number', nullable: true },
+          publishedAt: { type: 'string', format: 'date-time', nullable: true }, recipientCount: { type: 'integer' },
+          targets: arr('AssignmentTargetResponse'), attachments: arr('AssignmentAttachmentResponse') } },
+        AssignmentRosterEntryResponse: { type: 'object', properties: {
+          studentProfileId: { type: 'string', format: 'uuid' }, admissionNumber: { type: 'string', nullable: true },
+          firstName: { type: 'string' }, lastName: { type: 'string' }, classSectionName: { type: 'string', nullable: true },
+          status: { type: 'string' }, awardedScore: { type: 'number', nullable: true }, feedback: { type: 'string', nullable: true },
+          recordedBy: { type: 'string', format: 'uuid', nullable: true }, recordedByName: { type: 'string', nullable: true },
+          recordedAt: { type: 'string', format: 'date-time', nullable: true } } },
+        AssignmentStatsResponse: { type: 'object', properties: {
+          total: { type: 'integer', format: 'int64' }, submitted: { type: 'integer', format: 'int64' }, pending: { type: 'integer', format: 'int64' },
+          completionPercentage: { type: 'integer' }, averageAwardedScore: { type: 'number', nullable: true } } },
+        AssignmentOverviewResponse: { type: 'object', properties: {
+          total: { type: 'integer', format: 'int64' }, drafts: { type: 'integer', format: 'int64' }, published: { type: 'integer', format: 'int64' },
+          archived: { type: 'integer', format: 'int64' }, recipients: { type: 'integer', format: 'int64' },
+          submitted: { type: 'integer', format: 'int64' }, pending: { type: 'integer', format: 'int64' } } },
+        ParentAssignmentResponse: { type: 'object', properties: {
+          id: { type: 'string', format: 'uuid' }, title: { type: 'string' }, description: { type: 'string', nullable: true },
+          assignmentType: { type: 'string' }, subjectName: { type: 'string', nullable: true }, issuerName: { type: 'string', nullable: true },
+          assignedDate: { type: 'string', format: 'date' }, dueDate: { type: 'string', format: 'date', nullable: true },
+          allottedMarks: { type: 'number', nullable: true }, status: { type: 'string' }, completionStatus: { type: 'string' },
+          awardedScore: { type: 'number', nullable: true }, feedback: { type: 'string', nullable: true },
+          recordedAt: { type: 'string', format: 'date-time', nullable: true }, studentProfileId: { type: 'string', format: 'uuid' },
+          attachments: arr('AssignmentAttachmentResponse') } },
+        CreateAssignmentRequest: { type: 'object', required: ['title', 'assignmentType', 'audience', 'academicSessionId', 'assignedDate'], properties: {
+          title: { type: 'string' }, description: { type: 'string', nullable: true }, assignmentType: { type: 'string', enum: ['HOMEWORK', 'CLASSWORK', 'PROJECT', 'HOLIDAY_PROJECT', 'RESEARCH', 'REVISION', 'OTHER'] },
+          audience: { type: 'string', enum: ['SCHOOL', 'BRANCH', 'CLASS', 'CLASS_SECTION', 'SUBJECT', 'CLASS_SECTIONS', 'STUDENTS'] },
+          branchId: { type: 'string', format: 'uuid', nullable: true }, classId: { type: 'string', format: 'uuid', nullable: true },
+          classSectionIds: { type: 'array', items: { type: 'string', format: 'uuid' } }, subjectId: { type: 'string', format: 'uuid', nullable: true },
+          studentIds: { type: 'array', items: { type: 'string', format: 'uuid' } }, academicSessionId: { type: 'string', format: 'uuid' },
+          assignedDate: { type: 'string', format: 'date' }, dueDate: { type: 'string', format: 'date', nullable: true },
+          allottedMarks: { type: 'number', nullable: true }, attachmentAssetIds: { type: 'array', items: { type: 'string', format: 'uuid' } } } },
+        RecordCompletionRequest: { type: 'object', required: ['status'], properties: {
+          status: { type: 'string', enum: ['PENDING', 'SUBMITTED'] }, awardedScore: { type: 'number', nullable: true }, feedback: { type: 'string', nullable: true } } },
+      })
+      schemas.UpdateAssignmentRequest = schemas.CreateAssignmentRequest
+
+      const id = uuid('id', 'path', true)
+      const studentId = uuid('studentId', 'path', true)
+      const assetId = uuid('assetId', 'path', true)
+      const childParam = uuid('childStudentProfileId', 'query', true)
+      paths['/assignments'] = {
+        get: { tags: [T], operationId: 'listAssignments', parameters: [
+          { name: 'page', in: 'query', schema: { type: 'integer', default: 0 } }, { name: 'size', in: 'query', schema: { type: 'integer', default: 20 } },
+          p('status'), p('type'), p('audience'), uuid('academicSessionId'), p('search'), { name: 'includeArchived', in: 'query', schema: { type: 'boolean', default: false } } ],
+          responses: { 200: ok(ref('AssignmentSummaryResponse')) } },
+        post: { tags: [T], operationId: 'createAssignment', requestBody: jsonBody(ref('CreateAssignmentRequest')),
+          responses: { 201: ok(ref('AssignmentDetailResponse')) } },
+      }
+      paths['/assignments/reports/overview'] = { get: { tags: [T], operationId: 'getAssignmentOverview', responses: { 200: ok(ref('AssignmentOverviewResponse')) } } }
+      paths['/assignments/{id}'] = {
+        get: { tags: [T], operationId: 'getAssignment', parameters: [id], responses: { 200: ok(ref('AssignmentDetailResponse')) } },
+        put: { tags: [T], operationId: 'updateAssignment', parameters: [id], requestBody: jsonBody(ref('UpdateAssignmentRequest')),
+          responses: { 200: ok(ref('AssignmentDetailResponse')) } },
+      }
+      paths['/assignments/{id}/publish'] = { post: { tags: [T], operationId: 'publishAssignment', parameters: [id], responses: { 200: ok(ref('AssignmentDetailResponse')) } } }
+      paths['/assignments/{id}/archive'] = { post: { tags: [T], operationId: 'archiveAssignment', parameters: [id], responses: { 204: { description: 'Archived' } } } }
+      paths['/assignments/{id}/roster'] = { get: { tags: [T], operationId: 'getAssignmentRoster', parameters: [id,
+          { name: 'page', in: 'query', schema: { type: 'integer', default: 0 } }, { name: 'size', in: 'query', schema: { type: 'integer', default: 50 } },
+          p('status'), p('search')], responses: { 200: ok(ref('AssignmentRosterEntryResponse')) } } }
+      paths['/assignments/{id}/stats'] = { get: { tags: [T], operationId: 'getAssignmentStats', parameters: [id], responses: { 200: ok(ref('AssignmentStatsResponse')) } } }
+      paths['/assignments/{id}/tracking/{studentId}'] = { patch: { tags: [T], operationId: 'recordAssignmentCompletion', parameters: [id, studentId],
+          requestBody: jsonBody(ref('RecordCompletionRequest')), responses: { 200: ok(ref('AssignmentRosterEntryResponse')) } } }
+      paths['/assignments/{id}/attachments/{assetId}/content'] = { get: { tags: [T], operationId: 'downloadAssignmentAttachment', parameters: [id, assetId],
+          responses: { 200: { description: 'File bytes', content: { 'application/octet-stream': { schema: { type: 'string', format: 'binary' } } } } } } }
+      paths['/parents/me/assignments'] = { get: { tags: ['parent-assignment-controller'], operationId: 'listParentAssignments', parameters: [childParam],
+          responses: { 200: ok(arr('ParentAssignmentResponse')) } } }
+      paths['/parents/me/assignments/{assignmentId}'] = { get: { tags: ['parent-assignment-controller'], operationId: 'getParentAssignment', parameters: [childParam, uuid('assignmentId', 'path', true)],
+          responses: { 200: ok(ref('ParentAssignmentResponse')) } } }
+      paths['/parents/me/assignments/{assignmentId}/attachments/{assetId}/content'] = { get: { tags: ['parent-assignment-controller'], operationId: 'downloadParentAssignmentAttachment', parameters: [childParam, uuid('assignmentId', 'path', true), assetId],
+          responses: { 200: { description: 'File bytes', content: { 'application/octet-stream': { schema: { type: 'string', format: 'binary' } } } } } } }
+      return true
+    },
+  },
 ]
 for (const change of PENDING) console.log(`${change.apply(spec.components.schemas, spec.paths) ? 'applied pending contract change' : 'already in contract, skipped'}: ${change.name}`)
 // Springdoc de-duplicates operation names by numbering them (update, update_1, update_2 ...) in code order, so adding one

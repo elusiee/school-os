@@ -11,4 +11,6 @@ public interface ClassSectionRepository extends BranchScopedRepository<ClassSect
     java.util.List<ClassSection> findByBranchId(UUID branchId);
     java.util.Optional<ClassSection> findByIdAndBranchId(UUID id, UUID branchId);
     java.util.List<ClassSection> findByClassTeacherId(UUID classTeacherId);
+    java.util.List<ClassSection> findByClassesId(UUID classId);
+    java.util.Optional<ClassSection> findByIdAndOrganizationId(UUID id, UUID organizationId);
 }

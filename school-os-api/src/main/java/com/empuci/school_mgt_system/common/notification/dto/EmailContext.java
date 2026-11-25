@@ -18,6 +18,7 @@ public enum EmailContext {
     STUDENT_SUSPENSION("student-suspension", "Student Suspension Notice"),
     STUDENT_EXPULSION("student-expulsion", "Student Expulsion Notification"),
     PARENT_MEETING_INVITATION("parent-meeting-invitation", "Invitation to Parent-Teacher Meeting"),
+    ASSIGNMENT_PUBLISHED("assignment-published", "New Assignment Published"),
     PARENT_STUDENT_LINKED("parent-student-linked", "New Student Connected to Your Profile"),
     PARENT_STUDENT_UNLINKED("parent-student-unlinked", "Student Disconnected from Your Profile"),
     SCHOOL_EVENT_ANNOUNCEMENT("school-event-announcement", "Upcoming School Event Notification"),

@@ -47,6 +47,7 @@ export const NAV: NavGroup[] = [
       { label: 'Staff', path: '/staff', icon: UserCog, rule: any('STAFF_VIEW') },
       { label: 'My children', path: '/children', icon: Baby, rule: any('PARENT_PORTAL_VIEW'), audience: 'parent', purpose: 'The children linked to your account, across every campus of this school.' },
       { label: 'Child schedule', path: '/child-schedule', icon: CalendarClock, rule: any('TIMETABLE_VIEW', 'ASSESSMENT_SCHEDULE_VIEW'), audience: 'parent', purpose: 'Published timetable and assessment dates for one linked child.' },
+      { label: 'Assignments', path: '/child-assignments', icon: BookOpen, audience: 'parent', purpose: 'Assignments, marks and feedback for each linked child.' },
     ],
   },
   {
@@ -70,6 +71,7 @@ export const NAV: NavGroup[] = [
       { label: 'My schedule', path: '/my-schedule', icon: CalendarClock, rule: any('TIMETABLE_VIEW', 'ASSESSMENT_SCHEDULE_VIEW'), audience: 'staff' },
       { label: 'Attendance', path: '/attendance', icon: ClipboardCheck, rule: any('ATTENDANCE_VIEW'), purpose: 'Record daily and subject attendance, review reports.' },
       { label: 'Scores & grading', path: '/grading', icon: Layers, rule: any('ASSESSMENT_VIEW', 'SCORE_VIEW', 'GRADE_SCALE_VIEW'), purpose: 'Assessment weights, score entry and uploads.' },
+      { label: 'Assignments', path: '/assignments', icon: ClipboardList, rule: any('ASSIGNMENT_VIEW', 'ASSIGNMENT_CREATE', 'ASSIGNMENT_TRACK', 'ASSIGNMENT_VIEW_REPORTS'), audience: 'staff', purpose: 'Create assignments, track student completion and record marks and feedback.' },
       { label: 'Report cards', path: '/report-cards', icon: FileText, rule: any('RESULT_VIEW', 'RESULT_GENERATE') },
     ],
   },

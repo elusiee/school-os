@@ -89,6 +89,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             String requestPath = request.getRequestURI();
             boolean branchContextExempt = requestPath.contains("/api/v1/auth/")
                     || requestPath.contains("/parents/me/children")
+                    || requestPath.contains("/parents/me/assignments")
                     || requestPath.contains("/finance/webhooks/")
                     || requestPath.contains("/calendar-events")
                     || requestPath.contains("/test/test-logs")

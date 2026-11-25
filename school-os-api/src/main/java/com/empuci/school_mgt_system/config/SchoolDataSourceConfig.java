@@ -25,6 +25,7 @@ import com.zaxxer.hikari.HikariDataSource;
 @EnableTransactionManagement
 @EntityScan(basePackages = {
         "com.empuci.school_mgt_system.modules.identity.entity",
+        "com.empuci.school_mgt_system.modules.assignment.entity",
         "com.empuci.school_mgt_system.modules.academic.entity",
         "com.empuci.school_mgt_system.modules.academic.timetable.entity",
         "com.empuci.school_mgt_system.modules.academic.assessment.entity",
@@ -48,6 +49,7 @@ import com.zaxxer.hikari.HikariDataSource;
 @EnableJpaRepositories(
         basePackages = {
                 "com.empuci.school_mgt_system.modules.identity.repository",
+                "com.empuci.school_mgt_system.modules.assignment.repository",
                 "com.empuci.school_mgt_system.modules.academic.repository",
                 "com.empuci.school_mgt_system.modules.academic.timetable.repository",
                 "com.empuci.school_mgt_system.modules.academic.assessment.repository",
@@ -75,6 +77,7 @@ public class SchoolDataSourceConfig {
 
     private static final String[] SCHOOL_ENTITY_PACKAGES = {
             "com.empuci.school_mgt_system.modules.identity.entity",
+            "com.empuci.school_mgt_system.modules.assignment.entity",
             "com.empuci.school_mgt_system.modules.academic.entity",
             "com.empuci.school_mgt_system.modules.academic.timetable.entity",
             "com.empuci.school_mgt_system.modules.academic.assessment.entity",

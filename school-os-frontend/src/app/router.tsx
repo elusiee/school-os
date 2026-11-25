@@ -49,6 +49,9 @@ import { AssessmentCalendarPage } from '@/features/academics/scheduling/assessme
 import { SchedulePublicSettingsPage } from '@/features/academics/scheduling/schedule-public-settings-page'
 import { MySchedulePage } from '@/features/academics/scheduling/my-schedule-page'
 import { ChildSchedulePage } from '@/features/academics/scheduling/children-schedule-page'
+import { AssignmentsPage } from '@/features/assignments/assignments-page'
+import { AssignmentDetailPage } from '@/features/assignments/assignment-detail-page'
+import { ChildAssignmentsPage } from '@/features/assignments/child-assignments-page'
 import { MyChildrenPage } from '@/features/parents/my-children-page'
 import { PublicAssessmentsPage, PublicTimetablePage } from '@/features/academics/scheduling/public-schedule-pages'
 import { LegalPage } from '@/features/legal/legal-page'
@@ -152,6 +155,7 @@ const BUILT: Record<string, ComponentType> = {
   '/academics/assessments': AssessmentsPage, '/academics/assessment-calendar': AssessmentCalendarPage,
   '/academics/schedule-public-settings': SchedulePublicSettingsPage,
   '/my-schedule': MySchedulePage, '/children': MyChildrenPage, '/child-schedule': ChildSchedulePage,
+  '/assignments': AssignmentsPage, '/child-assignments': ChildAssignmentsPage,
   '/report-cards': ReportCardsPage, '/attendance': AttendancePage, '/grading': GradingPage,
   '/finance/fees': FeesPage, '/finance/bills': BillsPage, '/finance/payments': PaymentsPage, '/finance/reports': FinancialReportsPage,
   '/communication/news': NewsPage, '/communication/broadcasts': BroadcastsPage, '/communication/messages': MessagesPage, '/forms': FormsPage, '/admin/custom-fields': CustomFieldsSettingsPage, '/notifications': NotificationsPage,
@@ -191,6 +195,13 @@ const assessmentDetailRoute = createRoute({
   component: () => <RouteGuard item={assessmentsItem}><AssessmentDetailPage /></RouteGuard>,
 })
 
+const assignmentsItem = ALL_ITEMS.find((i) => i.path === '/assignments')!
+const assignmentDetailRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: 'assignments/$assignmentId',
+  component: () => <RouteGuard item={assignmentsItem}><AssignmentDetailPage /></RouteGuard>,
+})
+
 const usersItem = ALL_ITEMS.find((i) => i.path === '/admin/users')!
 const userDetailRoute = createRoute({
   getParentRoute: () => appRoute,
@@ -216,7 +227,7 @@ const formResponsesRoute = createRoute({ getParentRoute: () => appRoute, path: '
 const routeTree = root.addChildren([
   indexRoute,
   registerRoute, impersonateRoute, rootPoliciesRoute, rootPolicyRoute, rootPrivacyRoute,
-  schoolRoute.addChildren([loginRoute, forgotRoute, resetRoute, policiesRoute, policyRoute, privacyRoute, publicTimetableRoute, publicAssessmentsRoute, appRoute.addChildren([dashboardRoute, studentDetailRoute, userDetailRoute, ticketDetailRoute, timetableDetailRoute, assessmentDetailRoute, formBuilderRoute, formFillRoute, formResponsesRoute, ...itemRoutes])]),
+  schoolRoute.addChildren([loginRoute, forgotRoute, resetRoute, policiesRoute, policyRoute, privacyRoute, publicTimetableRoute, publicAssessmentsRoute, appRoute.addChildren([dashboardRoute, studentDetailRoute, userDetailRoute, ticketDetailRoute, timetableDetailRoute, assessmentDetailRoute, assignmentDetailRoute, formBuilderRoute, formFillRoute, formResponsesRoute, ...itemRoutes])]),
 ])
 
 export const router = createRouter({ routeTree, defaultPreload: 'intent', scrollRestoration: true })

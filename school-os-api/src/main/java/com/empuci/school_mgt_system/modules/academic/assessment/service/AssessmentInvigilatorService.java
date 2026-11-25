@@ -30,12 +30,14 @@ public class AssessmentInvigilatorService {
     private final AssessmentValidationService validationService;
     private final ScheduleAccessService access;
     private final AuditService audit;
+    private final AssessmentAccessService accessControl;
 
     @Transactional(readOnly = true)
     public List<AssessmentInvigilatorResponse> list(UUID assessmentId, UUID sessionId) {
         Assessment assessment = assessmentService.requireAssessment(assessmentId);
         AssessmentVersion version = assessmentService.requireCurrentVersion(assessment);
         AssessmentSession session = requireSession(sessionId, version.getId());
+        accessControl.requireVisibleSession(session, AssessmentAccessService.INVIGILATOR_PERMISSION);
         return invigilatorRepository.findBySessionId(session.getId()).stream()
                 .map(AssessmentSessionService::toInvigilatorResponse).toList();
     }
@@ -46,6 +48,7 @@ public class AssessmentInvigilatorService {
         Assessment assessment = assessmentService.lockAssessment(assessmentId);
         AssessmentVersion version = assessmentService.workingVersion(assessment);
         AssessmentSession session = requireSession(sessionId, version.getId());
+        accessControl.requireVisibleSession(session, AssessmentAccessService.INVIGILATOR_PERMISSION);
         var user = access.staff(request.userId());
         if (Boolean.FALSE.equals(user.getIsActive())) {
             throw new ConflictException("Inactive staff members cannot be assigned as invigilators.");
@@ -81,6 +84,7 @@ public class AssessmentInvigilatorService {
         Assessment assessment = assessmentService.lockAssessment(assessmentId);
         AssessmentVersion version = assessmentService.workingVersion(assessment);
         AssessmentSession session = requireSession(sessionId, version.getId());
+        accessControl.requireVisibleSession(session, AssessmentAccessService.INVIGILATOR_PERMISSION);
         AssessmentInvigilator invigilator = invigilatorRepository
                 .findByIdAndSessionId(invigilatorId, session.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Invigilator assignment not found."));

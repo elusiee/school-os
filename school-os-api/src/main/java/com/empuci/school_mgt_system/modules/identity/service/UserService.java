@@ -7,6 +7,7 @@ import com.empuci.school_mgt_system.common.notification.dto.EmailContext;
 import com.empuci.school_mgt_system.common.notification.model.NotificationModel;
 import com.empuci.school_mgt_system.common.portal.PortalUrlBuilder;
 import com.empuci.school_mgt_system.common.service.AuthorizationService;
+import com.empuci.school_mgt_system.common.service.TeacherScopeService;
 import com.empuci.school_mgt_system.modules.identity.dto.request.RoleAssignRequest;
 import com.empuci.school_mgt_system.modules.identity.dto.request.ResourceScopeRequest;
 import com.empuci.school_mgt_system.modules.identity.dto.request.UserCreateRequest;
@@ -90,6 +91,7 @@ public class UserService {
     private final NotificationService notificationService;
     private final InternalNotificationRepository internalNotificationRepository;
     private final AuthorizationService authorizationService;
+    private final TeacherScopeService teacherScopeService;
     private final PortalUrlBuilder portalUrlBuilder;
     private final PlanEntitlementService planEntitlementService;
 
@@ -376,6 +378,13 @@ public class UserService {
                 organizationId,
                 branch
         );
+
+        // A branch teacher's scopes are derived from the sections/subjects they actually teach.
+        // This is additive: explicit scopes saved above are preserved, and an ORGANIZATION-scoped
+        // assignment stays unrestricted org-wide.
+        if (savedAssignment.getScopeType() == ScopeType.BRANCH && branch != null) {
+            teacherScopeService.syncScopes(userId, organizationId, branch.getId());
+        }
 
         // 9. First-assignment onboarding
         if (isFirstRoleEverAssigned) {

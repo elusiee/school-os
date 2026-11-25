@@ -5,6 +5,7 @@ import com.empuci.school_mgt_system.common.service.AuthorizationService;
 import com.empuci.school_mgt_system.common.service.ParentPortalAccessService;
 import com.empuci.school_mgt_system.modules.academic.dto.response.AttendanceRecordResponse;
 import com.empuci.school_mgt_system.modules.academic.dto.response.MissedAttendanceResponse;
+import com.empuci.school_mgt_system.modules.identity.entity.ResourceAccess;
 import com.empuci.school_mgt_system.modules.identity.entity.ResourceType;
 import com.empuci.school_mgt_system.common.notification.InternalNotificationRepository;
 import com.empuci.school_mgt_system.common.notification.NotificationService;
@@ -43,6 +44,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -585,20 +587,47 @@ public class AttendanceService {
                     ));
         }
 
-        if (!parentPortalUser
-                && student.getCurrentClassSection() != null
-                && userId != null
-                && organizationId != null
-                && authorizationService.hasPermission(
-                userId,
-                organizationId,
-                BranchContext.getBranchId(),
-                "ATTENDANCE_VIEW"
-        )) {
-            requireResourceAccess(
-                    "ATTENDANCE_VIEW",
-                    student.getCurrentClassSection().getId()
-            );
+        UUID sectionId = student.getCurrentClassSection() == null
+                ? null : student.getCurrentClassSection().getId();
+        Predicate<AttendanceRecord> historyFilter = record -> true;
+
+        if (!parentPortalUser && userId != null && organizationId != null) {
+            UUID branchId = BranchContext.getBranchId();
+            ResourceAccess sectionAccess = access(authorizationService.getAccessibleResourceIds(
+                    userId, organizationId, branchId, "ATTENDANCE_VIEW", ResourceType.CLASS_SECTION));
+            ResourceAccess studentAccess = access(authorizationService.getAccessibleResourceIds(
+                    userId, organizationId, branchId, "ATTENDANCE_VIEW", ResourceType.STUDENT));
+
+            boolean unrestricted = sectionAccess.unrestricted() || studentAccess.unrestricted();
+            // Keep the legacy behaviour for callers with no ATTENDANCE_VIEW grant at all; callers
+            // with any VIEW grant (restricted or unrestricted) are checked below.
+            boolean hasViewGrant = unrestricted
+                    || !sectionAccess.resourceIds().isEmpty()
+                    || !studentAccess.resourceIds().isEmpty()
+                    || authorizationService.hasPermission(userId, organizationId, branchId, "ATTENDANCE_VIEW");
+            boolean studentGranted = studentAccess.resourceIds().contains(studentId);
+            boolean sectionGranted = sectionId != null && (sectionAccess.resourceIds().contains(sectionId)
+                    || authorizationService.hasResourceAccess(userId, organizationId, branchId,
+                            "ATTENDANCE_VIEW", ResourceType.CLASS_SECTION, sectionId));
+
+            if (hasViewGrant && !unrestricted && !studentGranted && !sectionGranted) {
+                // A student without a current section must not be readable by a resource-scoped caller.
+                throw new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.NOT_FOUND,
+                        "Student record profile not found on this branch campus");
+            }
+
+            // Section-scoped callers only see historical rows belonging to one of their sections;
+            // their current-section students remain readable, including their own history.
+            if (!unrestricted && !studentGranted) {
+                historyFilter = record -> {
+                    UUID recordSectionId = record.getClassSection() == null
+                            ? null : record.getClassSection().getId();
+                    return recordSectionId != null && (sectionAccess.resourceIds().contains(recordSectionId)
+                            || authorizationService.hasResourceAccess(userId, organizationId, branchId,
+                                    "ATTENDANCE_VIEW", ResourceType.CLASS_SECTION, recordSectionId));
+                };
+            }
         }
 
         LocalDate startDate = from != null
@@ -614,7 +643,7 @@ public class AttendanceService {
                         studentId,
                         startDate,
                         endDate
-                );
+                ).stream().filter(historyFilter).toList();
 
         long present = logs.stream()
                 .filter(r -> r.getStatus() == AttendanceStatus.PRESENT)
@@ -639,7 +668,7 @@ public class AttendanceService {
                         student.getAdmissionNumber(),
                         record.getDate(),
                         record.getStatus(),
-                        record.getClassSection().getId(),
+                        record.getClassSection() == null ? null : record.getClassSection().getId(),
                         record.getSubject() != null
                                 ? record.getSubject().getId()
                                 : null
@@ -741,6 +770,11 @@ public class AttendanceService {
                 records.stream().map(r -> new AttendanceReportResponse.AttendanceLine(
                         r.getId(), r.getStudentProfile().getId(), r.getDate(), r.getStatus(),
                         r.getSubject() == null ? null : r.getSubject().getId())).toList());
+    }
+
+    /** Null-safe wrapper: a missing authorization result means no resource access (fail closed). */
+    private static ResourceAccess access(ResourceAccess access) {
+        return access == null ? new ResourceAccess(false, Set.of()) : access;
     }
 
     private boolean isResourceAccessible(String permissionCode, UUID sectionId) {

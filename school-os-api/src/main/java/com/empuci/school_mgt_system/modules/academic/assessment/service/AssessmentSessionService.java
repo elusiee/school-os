@@ -7,6 +7,7 @@ import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.Ass
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentSessionResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.ClassSectionRefResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.Assessment;
+import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentCandidate;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentInvigilator;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentSession;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentSessionClass;
@@ -35,6 +36,7 @@ public class AssessmentSessionService {
     private final AssessmentValidationService validationService;
     private final ScheduleAccessService access;
     private final AuditService audit;
+    private final AssessmentAccessService accessControl;
 
     @Transactional(readOnly = true)
     public List<AssessmentSessionResponse> list(UUID assessmentId, UUID versionId) {
@@ -43,13 +45,17 @@ public class AssessmentSessionService {
                 ? defaultVersion(assessment)
                 : versionRepository.findByIdAndAssessmentId(versionId, assessmentId)
                 .orElseThrow(() -> new ResourceNotFoundException("Assessment version not found."));
+        AssessmentAccessService.SectionScope scope =
+                accessControl.scope(AssessmentAccessService.VIEW_PERMISSION);
         return sessionRepository.findDetailedByVersionId(version.getId()).stream()
-                .map(AssessmentSessionService::toResponse).toList();
+                .filter(session -> accessControl.isVisibleSession(session, scope))
+                .map(session -> toResponse(session, scope)).toList();
     }
 
     @Transactional
     public AssessmentSessionResponse create(UUID assessmentId, AssessmentSessionRequest request) {
         Assessment assessment = assessmentService.lockAssessment(assessmentId);
+        requireTargetSections(request.classSectionIds());
         AssessmentVersion version = assessmentService.workingVersion(assessment);
         AssessmentSession session = build(version, request);
         session = sessionRepository.save(session);
@@ -63,6 +69,9 @@ public class AssessmentSessionService {
     public List<AssessmentSessionResponse> bulkCreate(UUID assessmentId,
                                                       BulkAssessmentSessionsRequest request) {
         Assessment assessment = assessmentService.lockAssessment(assessmentId);
+        for (AssessmentSessionRequest sessionRequest : request.sessions()) {
+            requireTargetSections(sessionRequest.classSectionIds());
+        }
         AssessmentVersion version = assessmentService.workingVersion(assessment);
         List<AssessmentSession> saved = new ArrayList<>();
         for (AssessmentSessionRequest sessionRequest : request.sessions()) {
@@ -85,6 +94,7 @@ public class AssessmentSessionService {
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Assessment session not found in the current draft."));
 
+        requireTargetSections(request.classSectionIds());
         session.setSubject(access.subject(request.subjectId()));
         session.setAssessmentDate(request.assessmentDate());
         session.setStartTime(request.startTime());
@@ -115,6 +125,17 @@ public class AssessmentSessionService {
     private AssessmentVersion defaultVersion(Assessment assessment) {
         return versionRepository.findFirstByAssessmentIdOrderByVersionNumberDesc(assessment.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("This assessment has no versions."));
+    }
+
+    /** Client-supplied section ids must be inside the caller's own resource scope. */
+    private void requireTargetSections(java.util.List<UUID> sectionIds) {
+        if (sectionIds == null || sectionIds.isEmpty()) return;
+        AssessmentAccessService.SectionScope scope = accessControl.scopeAny("ASSESSMENT_UPDATE");
+        for (UUID sectionId : sectionIds) {
+            if (!scope.allows(sectionId)) {
+                throw new ResourceNotFoundException("Class section not found on this branch.");
+            }
+        }
     }
 
     private AssessmentSession build(AssessmentVersion version, AssessmentSessionRequest request) {
@@ -172,14 +193,21 @@ public class AssessmentSessionService {
     }
 
     public static AssessmentSessionResponse toResponse(AssessmentSession session) {
+        return toResponse(session, null);
+    }
+
+    /** A non-null scope hides section references and candidate counts from other sections. */
+    public static AssessmentSessionResponse toResponse(
+            AssessmentSession session, AssessmentAccessService.SectionScope scope) {
         AssessmentVersion version = session.getVersion();
         Assessment assessment = version == null ? null : version.getAssessment();
-        long candidates = session.getCandidates() == null ? 0
-                : session.getCandidates().stream()
+        var visibleCandidates = AssessmentAccessService.filterCandidates(session.getCandidates(), scope);
+        long candidates = visibleCandidates.stream()
                 .filter(candidate -> Boolean.TRUE.equals(candidate.getIncluded())).count();
         List<ClassSectionRefResponse> classes = session.getClassSections() == null
                 ? List.of()
                 : session.getClassSections().stream()
+                .filter(link -> scope == null || scope.allows(link.getClassSection().getId()))
                 .map(link -> new ClassSectionRefResponse(
                         link.getClassSection().getId(), link.getClassSection().getName()))
                 .toList();

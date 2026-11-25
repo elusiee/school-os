@@ -66,6 +66,12 @@ public interface StudentProfileRepository extends BranchScopedRepository<Student
     List<StudentProfile> findByCurrentClassSectionIdAndEnrollmentStatus(
             UUID sectionId, EnrollmentStatus enrollmentStatus);
 
+    List<StudentProfile> findByOrganizationIdAndEnrollmentStatus(
+            UUID organizationId, EnrollmentStatus enrollmentStatus);
+
+    List<StudentProfile> findByBranchIdAndEnrollmentStatus(
+            UUID branchId, EnrollmentStatus enrollmentStatus);
+
     List<StudentProfile> findByCurrentClassSectionIdInAndEnrollmentStatus(
             Collection<UUID> sectionIds, EnrollmentStatus enrollmentStatus);
 
