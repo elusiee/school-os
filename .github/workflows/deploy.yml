@@ -9,6 +9,10 @@ name: Build, stage and verify ARM64 image
 # deploy-production.yml, which reads the immutable digest from that run's
 # immutable-image-metadata artifact. Production never rebuilds and never reruns
 # this security pipeline.
+#
+# Server monitoring on Azure staging is provided by Beszel (Hub + Agent).
+# The former Prometheus / Grafana / Node Exporter stack has been removed from
+# all Compose configurations and from this pipeline.
 on:
   push:
     branches: [main]
@@ -51,9 +55,6 @@ jobs:
     runs-on: ${{ fromJSON(vars.BUILD_RUNNER_LABELS || '["self-hosted","Linux","ARM64"]') }}
     permissions:
       contents: read
-      packages: write
-    outputs:
-      image_ref: ${{ steps.digest.outputs.image_ref }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
@@ -72,12 +73,34 @@ jobs:
         id: image
         run: echo "name=ghcr.io/$(echo "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
 
-      - name: Log in to GHCR
-        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+      - name: Normalize GHCR owner namespace
+        id: ghcr
+        run: echo "owner=ghcr.io/$(echo "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
+
+      # All derived images are built locally for linux/arm64 on the self-hosted
+      # runner. They are verified and scanned WITHOUT .trivyignore. Nothing is
+      # published here: the scanned images are exported as archives for the
+      # publish job. Beszel is an upstream image on the host, not a derived
+      # image, so it has no build step here.
+      - name: Build ARM64 PostgreSQL image locally
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          context: school-os-api
+          file: school-os-api/docker/hardened/postgres/Dockerfile
+          platforms: linux/arm64
+          push: false
+          load: true
+          tags: ${{ steps.ghcr.outputs.owner }}/school-os-postgres:sha-${{ github.sha }}
+
+      - name: Build ARM64 ClamAV image locally
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: school-os-api
+          file: school-os-api/docker/hardened/clamav/Dockerfile
+          platforms: linux/arm64
+          push: false
+          load: true
+          tags: ${{ steps.ghcr.outputs.owner }}/school-os-clamav:sha-${{ github.sha }}
 
       - name: Generate image metadata
         id: meta
@@ -86,140 +109,266 @@ jobs:
           images: ${{ steps.image.outputs.name }}
           tags: type=sha,format=long
 
-      - name: Build and publish immutable ARM64 image
-        id: build_image
+      - name: Build immutable ARM64 application image locally
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: school-os-api
           file: school-os-api/docker/backend/Dockerfile
           platforms: linux/arm64
-          push: true
+          push: false
+          load: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
 
-      - name: Verify published image architecture and digest
+      - name: Verify architecture and scan all ARM64 images
         env:
-          IMAGE_REF: ${{ steps.image.outputs.name }}@${{ steps.build_image.outputs.digest }}
+          POSTGRES_TAG: ${{ steps.ghcr.outputs.owner }}/school-os-postgres:sha-${{ github.sha }}
+          CLAMAV_TAG: ${{ steps.ghcr.outputs.owner }}/school-os-clamav:sha-${{ github.sha }}
+          APP_TAG: ${{ steps.image.outputs.name }}:sha-${{ github.sha }}
         run: |
-          test -n "$IMAGE_REF"
+          set -Eeuo pipefail
 
-          inspect_ok=false
+          : > image-ids.txt
+          for entry in \
+            "POSTGRES:$POSTGRES_TAG" \
+            "CLAMAV:$CLAMAV_TAG" \
+            "APP:$APP_TAG"; do
+            key="${entry%%:*}"
+            tag="${entry#*:}"
 
-          for attempt in $(seq 1 10); do
-            echo "::group::Attempt $attempt: inspecting $IMAGE_REF"
-
-            if ! inspect_output=$(docker buildx imagetools inspect "$IMAGE_REF" 2>&1); then
-              printf '%s\n' "$inspect_output"
-              echo "::endgroup::"
-
-              if [ "$attempt" -lt 10 ]; then
-                echo "Inspect failed; retrying in 3s..."
-                sleep 3
-                continue
-              fi
-
-              echo "::error::Could not inspect $IMAGE_REF after 10 attempts"
+            arch="$(docker image inspect "$tag" --format '{{.Architecture}}')"
+            if [ "$arch" != "arm64" ]; then
+              echo "::error::$tag is architecture '$arch', expected arm64"
               exit 1
             fi
 
-            printf '%s\n' "$inspect_output"
+            image_id="$(docker image inspect "$tag" --format '{{.Id}}')"
+            [[ "$image_id" =~ ^sha256:[0-9a-f]{64}$ ]] || {
+              echo "::error::Could not determine local image id for $tag"
+              exit 1
+            }
+            echo "${key}=${image_id}" >> image-ids.txt
 
-            if printf '%s\n' "$inspect_output" | grep -q 'linux/arm64'; then
-              echo "::endgroup::"
-              echo "Image manifest contains linux/arm64"
-              inspect_ok=true
-              break
-            fi
-
-            image_config_arch="$(
-              docker buildx imagetools inspect "$IMAGE_REF" --format '{{json .Image}}' 2>/dev/null \
-                | jq -r '.architecture // empty' 2>/dev/null || true
-            )"
-
-            if [ -n "$image_config_arch" ]; then
-              echo "::endgroup::"
-
-              if [ "$image_config_arch" = "arm64" ]; then
-                echo "Image config architecture is '$image_config_arch' (single-arch manifest)"
-                inspect_ok=true
-                break
-              else
-                echo "::error::Image architecture is '$image_config_arch', expected arm64"
-                exit 1
-              fi
-            fi
-
+            echo "::group::Trivy (no .trivyignore): $tag"
+            docker run --rm \
+              -v /var/run/docker.sock:/var/run/docker.sock \
+              aquasec/trivy:0.76.1 \
+              image --exit-code 1 --severity CRITICAL,HIGH --ignore-unfixed \
+              --format table "$tag"
             echo "::endgroup::"
+          done
 
-            if [ "$attempt" -lt 10 ]; then
-              echo "::warning::Could not determine image architecture on attempt $attempt; retrying in 3s..."
-              sleep 3
+          test "$(wc -l < image-ids.txt)" -eq 3
+
+      - name: Export scanned images as archives
+        env:
+          POSTGRES_TAG: ${{ steps.ghcr.outputs.owner }}/school-os-postgres:sha-${{ github.sha }}
+          CLAMAV_TAG: ${{ steps.ghcr.outputs.owner }}/school-os-clamav:sha-${{ github.sha }}
+          APP_TAG: ${{ steps.image.outputs.name }}:sha-${{ github.sha }}
+        run: |
+          set -Eeuo pipefail
+          mkdir -p image-archives
+          for entry in \
+            "POSTGRES:$POSTGRES_TAG" \
+            "CLAMAV:$CLAMAV_TAG" \
+            "APP:$APP_TAG"; do
+            key="${entry%%:*}"
+            tag="${entry#*:}"
+            docker save "$tag" -o "image-archives/${key}.tar"
+            test -s "image-archives/${key}.tar"
+          done
+
+      - name: Upload scanned image archives
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: scanned-image-archives
+          path: |
+            image-archives/**
+            image-ids.txt
+          if-no-files-found: error
+
+  release-gate:
+    needs: [pre-deployment-security, build]
+    if: always()
+    runs-on: ${{ fromJSON(vars.BUILD_RUNNER_LABELS || '["self-hosted","Linux","ARM64"]') }}
+    steps:
+      - name: Fail unless every mandatory gate passed
+        env:
+          PREBUILD_RESULT: ${{ needs.pre-deployment-security.result }}
+          BUILD_RESULT: ${{ needs.build.result }}
+        run: |
+          set -Eeuo pipefail
+
+          failed=0
+          for check in "pre-deployment-security:$PREBUILD_RESULT" \
+                       "derived-image-build-and-scan:$BUILD_RESULT"; do
+            name="${check%%:*}"
+            result="${check#*:}"
+            if [ "$result" != "success" ]; then
+              echo "::error::Mandatory gate '$name' result is '$result'"
+              failed=1
+            else
+              echo "Gate '$name': success"
             fi
           done
 
-          if [ "$inspect_ok" != "true" ]; then
-            echo "::error::Could not verify image architecture for $IMAGE_REF after 10 attempts"
+          if [ "$failed" -ne 0 ]; then
+            echo "::error::Combined release gate failed; no images will be published."
             exit 1
           fi
 
-          printf '%s\n' "$IMAGE_REF" > image-ref.txt
+  publish:
+    needs: release-gate
+    if: always() && !cancelled() && needs.release-gate.result == 'success'
+    runs-on: ${{ fromJSON(vars.BUILD_RUNNER_LABELS || '["self-hosted","Linux","ARM64"]') }}
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image_ref: ${{ steps.publish_digest.outputs.image_ref }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
 
-      - name: Scan exact published image
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+      - name: Normalize image references
+        id: refs
+        env:
+          GHCR_OWNER: ${{ github.repository_owner }}
+          GHCR_REPO: ${{ github.repository }}
+        run: |
+          set -Eeuo pipefail
+          owner="ghcr.io/$(printf '%s' "$GHCR_OWNER" | tr '[:upper:]' '[:lower:]')"
+          repo="ghcr.io/$(printf '%s' "$GHCR_REPO" | tr '[:upper:]' '[:lower:]')"
+          {
+            echo "owner=$owner"
+            echo "repo=$repo"
+            echo "postgres_tag=${owner}/school-os-postgres:sha-${{ github.sha }}"
+            echo "clamav_tag=${owner}/school-os-clamav:sha-${{ github.sha }}"
+            echo "app_tag=${repo}:sha-${{ github.sha }}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Log in to GHCR
+        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
         with:
-          image-ref: ${{ steps.image.outputs.name }}@${{ steps.build_image.outputs.digest }}
-          scanners: vuln,secret
-          format: table
-          severity: CRITICAL,HIGH
-          ignore-unfixed: true
-          exit-code: '1'
-          trivyignores: school-os-api/.trivyignore
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Download scanned image archives
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: scanned-image-archives
+          path: scanned-images
+
+      - name: Load, verify and publish exact scanned images
+        env:
+          POSTGRES_TAG: ${{ steps.refs.outputs.postgres_tag }}
+          CLAMAV_TAG: ${{ steps.refs.outputs.clamav_tag }}
+          APP_TAG: ${{ steps.refs.outputs.app_tag }}
+        run: |
+          set -Eeuo pipefail
+
+          ids_file=scanned-images/image-ids.txt
+          test -s "$ids_file"
+          : > custom-image-refs.env
+
+          for entry in \
+            "POSTGRES:$POSTGRES_TAG" \
+            "CLAMAV:$CLAMAV_TAG" \
+            "APP:$APP_TAG"; do
+            key="${entry%%:*}"
+            tag="${entry#*:}"
+
+            docker load -i "scanned-images/image-archives/${key}.tar" >/dev/null
+
+            expected="$(grep "^${key}=" "$ids_file" | cut -d= -f2)"
+            actual="$(docker image inspect "$tag" --format '{{.Id}}')"
+            if [ -z "$expected" ] || [ "$expected" != "$actual" ]; then
+              echo "::error::$key image id changed after load: expected '$expected', got '$actual'"
+              exit 1
+            fi
+
+            push_log="$(docker push "$tag" 2>&1)"
+            digest="$(printf '%s\n' "$push_log" \
+              | grep -oE 'digest: sha256:[0-9a-f]{64}' \
+              | tail -n 1 | awk '{print $2}')"
+            if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+              echo "::error::Could not determine pushed digest for $tag"
+              exit 1
+            fi
+
+            repo="${tag%%:*}"
+            immutable="${repo}@${digest}"
+            echo "::notice::Published scanned image $immutable"
+
+            case "$key" in
+              POSTGRES) echo "POSTGRES_IMAGE_REF=$immutable" >> custom-image-refs.env ;;
+              CLAMAV)   echo "CLAMAV_IMAGE_REF=$immutable" >> custom-image-refs.env ;;
+              APP)      printf '%s\n' "$immutable" > image-ref.txt ;;
+            esac
+          done
+
+          test -s image-ref.txt
+          test -s custom-image-refs.env
+
+      - name: Render digest-pinned Compose files for deployment
+        run: |
+          set -Eeuo pipefail
+
+          . ./custom-image-refs.env
+          test -n "$POSTGRES_IMAGE_REF"
+          test -n "$CLAMAV_IMAGE_REF"
+
+          for file in \
+            school-os-api/deploy/azure/docker-compose.yml \
+            school-os-api/deploy/oci/docker-compose.yml; do
+            sed -i 's|${POSTGRES_IMAGE_REF:?POSTGRES_IMAGE_REF must be set}|'"$POSTGRES_IMAGE_REF"'|g' "$file"
+            sed -i 's|${CLAMAV_IMAGE_REF:?CLAMAV_IMAGE_REF must be set}|'"$CLAMAV_IMAGE_REF"'|g' "$file"
+            if grep -Eq '\$\{(POSTGRES|CLAMAV)_IMAGE_REF:\?' "$file"; then
+              echo "::error::Unresolved custom image variable in $file"
+              exit 1
+            fi
+          done
 
       - name: Publish immutable image metadata
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: immutable-image-metadata
-          path: image-ref.txt
+          path: |
+            image-ref.txt
+            custom-image-refs.env
           if-no-files-found: error
 
       # Azure files are staging reference material only: the Azure host already
       # has its root-owned Compose files, env files, wrapper and sudoers rule.
-      # The OCI paths and monitoring files are retained unchanged because the
-      # unchanged deploy-production.yml validates and uploads them from this
-      # artifact during manual promotion. Nothing here is uploaded to the host.
+      # The OCI paths are retained unchanged because the unchanged
+      # deploy-production.yml validates and uploads them from this artifact
+      # during manual promotion. Nothing here is uploaded to the host.
       - name: Publish Azure and legacy production deployment bundle
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: immutable-deployment-bundle
           path: |
             school-os-api/deploy/azure/docker-compose.yml
-            school-os-api/deploy/azure/monitoring/**
-            school-os-api/deploy/azure/postgres-init/**
             school-os-api/deploy/oci/docker-compose.yml
             school-os-api/deploy/oci/deploy.sh
             school-os-api/deploy/oci/rollback.sh
             school-os-api/deploy/oci/prepare-host.sh
             school-os-api/deploy/oci/backup-postgres.sh
             school-os-api/deploy/oci/postgres-init/**
-            school-os-api/docker/prometheus/prometheus.yml
-            school-os-api/docker/grafana/provisioning/**
-            school-os-api/docker/grafana/dashboards/**
           if-no-files-found: error
 
       - name: Expose immutable digest for manual production promotion
-        id: digest
-        env:
-          IMAGE_NAME: ${{ steps.image.outputs.name }}
-          IMAGE_DIGEST: ${{ steps.build_image.outputs.digest }}
+        id: publish_digest
         run: |
           set -Eeuo pipefail
-          IMAGE_REF="${IMAGE_NAME}@${IMAGE_DIGEST}"
+          IMAGE_REF="$(cat image-ref.txt)"
           [[ "$IMAGE_REF" =~ ^ghcr\.io/.+@sha256:[0-9a-f]{64}$ ]]
           echo "image_ref=$IMAGE_REF" >> "$GITHUB_OUTPUT"
           echo "IMMUTABLE_IMAGE_REF=$IMAGE_REF" | tee -a "$GITHUB_STEP_SUMMARY"
 
   deploy-staging:
-    needs: [pre-deployment-security, build]
+    needs: [release-gate, publish]
     # Azure staging is a deliberate manual release. Pushes to main may run the
     # security and build jobs but never deploy. The repository gate defaults to
     # disabled until the Tailscale-connected runner and SSH credentials exist.
@@ -230,8 +379,8 @@ jobs:
       github.ref == 'refs/heads/main' &&
       inputs.confirm_main == 'DEPLOY_MAIN' &&
       vars.AZURE_STAGING_DEPLOY_ENABLED == 'true' &&
-      needs.pre-deployment-security.result == 'success' &&
-      needs.build.result == 'success'
+      needs.release-gate.result == 'success' &&
+      needs.publish.result == 'success'
     # Must NOT select the OCI self-hosted runner. Set AZURE_DEPLOY_RUNNER_LABELS
     # to the labels of a runner with already-verified Tailscale connectivity.
     runs-on: ${{ fromJSON(vars.AZURE_DEPLOY_RUNNER_LABELS || '["ubuntu-latest"]') }}
@@ -239,27 +388,27 @@ jobs:
     permissions:
       contents: read
     steps:
-      - name: Validate the build-produced immutable image reference
+      - name: Validate the published immutable image reference
         env:
-          FROM_BUILD: ${{ needs.build.outputs.image_ref }}
+          FROM_PUBLISH: ${{ needs.publish.outputs.image_ref }}
         run: |
           set -Eeuo pipefail
 
-          test -n "$FROM_BUILD"
+          test -n "$FROM_PUBLISH"
 
-          if [[ ! "$FROM_BUILD" =~ ^ghcr\.io/.+@sha256:[0-9a-f]{64}$ ]]; then
+          if [[ ! "$FROM_PUBLISH" =~ ^ghcr\.io/.+@sha256:[0-9a-f]{64}$ ]]; then
             echo "::error::IMAGE_REF does not match ghcr.io/<repo>@sha256:<64-hex>."
             exit 1
           fi
 
           # The Azure wrapper accepts exactly this repository and a lowercase digest.
-          if [[ ! "$FROM_BUILD" =~ ^ghcr\.io/elusiee/school-os@sha256:[0-9a-f]{64}$ ]]; then
+          if [[ ! "$FROM_PUBLISH" =~ ^ghcr\.io/elusiee/school-os@sha256:[0-9a-f]{64}$ ]]; then
             echo "::error::Azure staging accepts only ghcr.io/elusiee/school-os@sha256:<64 lowercase hex>."
             exit 1
           fi
 
-          echo "IMAGE_REF=$FROM_BUILD" >> "$GITHUB_ENV"
-          echo "Deploying build-verified image: $FROM_BUILD"
+          echo "IMAGE_REF=$FROM_PUBLISH" >> "$GITHUB_ENV"
+          echo "Deploying published scanned image: $FROM_PUBLISH"
 
       # Key setup and deployment are one step so the EXIT trap always removes
       # the temporary private key, including on SSH or wrapper failure.

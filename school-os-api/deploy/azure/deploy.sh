@@ -126,6 +126,37 @@ valid_image_ref "$IMAGE_REF" \
 
 docker info >/dev/null 2>&1 || die "Docker daemon is not ready"
 
+# Docker resolves a host-IP port binding when the container starts. If the
+# Tailscale address is not assigned yet (for example during reboot before
+# tailscaled is up), `docker compose up` fails with "cannot assign requested
+# address". Check the interface and address BEFORE creating any Docker resource,
+# and fail closed with an actionable message. `restart: unless-stopped` retries
+# the Hub after reboot; an administrator must ensure Tailscale starts first.
+require_tailscale_binding() {
+  local expected='100.113.111.23' escaped link addr flags_file flags
+  command -v ip >/dev/null 2>&1 \
+    || die "ip (iproute2) is required to verify the Tailscale binding"
+  escaped="${expected//./\\.}"
+  grep -Eq "\"${escaped}:8090:8090\"" "$COMPOSE_FILE" \
+    || die "Beszel Hub is not bound to the approved Tailscale address $expected:8090"
+  link="$(ip -o link show dev tailscale0 2>/dev/null || true)"
+  [[ -n "$link" ]] || die "Tailscale interface tailscale0 not found; start Tailscale before deployment"
+  # The textual "state UP" is not authoritative. Linux exposes the interface
+  # flags as a hex bitmask; IFF_UP is bit 0 (0x1). Fail closed if the flag file
+  # is missing, malformed or the UP bit is clear.
+  flags_file='/sys/class/net/tailscale0/flags'
+  [[ -r "$flags_file" ]] || die "cannot read Linux interface flags: $flags_file"
+  flags="$(<"$flags_file")"
+  [[ "$flags" =~ ^0x[0-9a-fA-F]+$ ]] \
+    || die "malformed Linux interface flags for tailscale0: $flags"
+  (( (flags & 1) == 1 )) \
+    || die "Tailscale interface tailscale0 does not have the Linux IFF_UP flag"
+  addr="$(ip -4 -o addr show dev tailscale0 scope global 2>/dev/null || true)"
+  grep -Eq "(^|[[:space:]])${escaped}/[0-9]+" <<<"$addr" \
+    || die "Tailscale interface tailscale0 does not have $expected"
+}
+require_tailscale_binding
+
 secure_env_file "$APP_DIR/.env.admin"
 grep -Eq '^PLATFORM_ADMIN_EMAIL=.+$' "$APP_DIR/.env.admin" \
   || die "PLATFORM_ADMIN_EMAIL is missing or empty in .env.admin"
@@ -150,8 +181,11 @@ flock -n 9 || { echo "Another deployment or rollback is already running" >&2; ex
 docker network inspect school-mgt-network >/dev/null 2>&1 \
   || docker network create school-mgt-network || die "cannot create Docker network"
 
+# Retain the old Prometheus/Grafana volumes on existing hosts for rollback.
+# Their data is never deleted; the services simply no longer use them.
 for v in school-mgt-database-data school-mgt-backend-data school-mgt-redis-data \
-         school-mgt-clamav-data school-mgt-prometheus-data school-mgt-grafana-data; do
+         school-mgt-clamav-data school-mgt-prometheus-data school-mgt-grafana-data \
+         school-mgt-beszel-data school-mgt-beszel-agent-data; do
   docker volume create "$v" >/dev/null || die "cannot create Docker volume $v"
 done
 
@@ -235,21 +269,21 @@ declare -A SERVICE_HEALTH_POLLS=(
   [school-mgt-database]=90
   [school-mgt-redis]=90
   [school-mgt-clamav]=900
-  [school-mgt-prometheus]=90
-  [school-mgt-node-exporter]=90
-  [school-mgt-grafana]=180
+  [school-mgt-beszel-hub]=90
+  [school-mgt-beszel-agent]=90
 )
 
+# The socket proxy has no healthcheck; it starts before the agent that uses it.
 IMAGE_REF="$IMAGE_REF" compose up -d \
-  postgres redis clamav prometheus node-exporter grafana || die "cannot start infrastructure services"
+  postgres redis clamav beszel-socket-proxy beszel-hub beszel-agent \
+  || die "cannot start infrastructure services"
 
 for service in \
   school-mgt-database \
   school-mgt-redis \
   school-mgt-clamav \
-  school-mgt-prometheus \
-  school-mgt-node-exporter \
-  school-mgt-grafana; do
+  school-mgt-beszel-hub \
+  school-mgt-beszel-agent; do
 
   max_polls="${SERVICE_HEALTH_POLLS[$service]:-120}"
   health=""

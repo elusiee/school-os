@@ -27,6 +27,9 @@ jobs:
   validate-staging-run:
     if: github.ref == 'refs/heads/main'
     runs-on: self-hosted
+    outputs:
+      # Only the validated, exact run ID may be used for artifact downloads.
+      staging_run_id: ${{ steps.run.outputs.run_id }}
     steps:
       - name: Verify successful staging workflow run
         id: run
@@ -64,6 +67,37 @@ jobs:
               return;
             }
 
+            // A successful overall run is NOT sufficient. Push-triggered runs
+            // intentionally skip `deploy-staging`, so the job itself must be
+            // verified in this exact run. Pages are followed so a job beyond the
+            // first 100 cannot silently escape the check. Any missing, skipped,
+            // failed, cancelled or still-running staging job fails closed.
+            const jobs = await github.paginate(
+              github.rest.actions.listJobsForWorkflowRun,
+              {
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                run_id: runId,
+                per_page: 100
+              }
+            );
+
+            const stagingJob = jobs.find(job => job.name === 'deploy-staging');
+            if (!stagingJob) {
+              core.setFailed(`Selected run ${runId} has no deploy-staging job.`);
+              return;
+            }
+            if (stagingJob.status !== 'completed' || stagingJob.conclusion !== 'success') {
+              core.setFailed(
+                `Selected run ${runId} deploy-staging status=${stagingJob.status} ` +
+                `conclusion=${stagingJob.conclusion}; only a successfully completed ` +
+                'staging deployment can be promoted.'
+              );
+              return;
+            }
+
+            core.setOutput('run_id', String(runId));
+
   production:
     needs: validate-staging-run
     runs-on: self-hosted
@@ -87,7 +121,7 @@ jobs:
           name: immutable-image-metadata
           path: image-metadata
           github-token: ${{ github.token }}
-          run-id: ${{ inputs.staging_run_id }}
+          run-id: ${{ needs.validate-staging-run.outputs.staging_run_id }}
 
       - name: Download staging deployment bundle
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
@@ -95,7 +129,7 @@ jobs:
           name: immutable-deployment-bundle
           path: bundle
           github-token: ${{ github.token }}
-          run-id: ${{ inputs.staging_run_id }}
+          run-id: ${{ needs.validate-staging-run.outputs.staging_run_id }}
 
       - name: Validate immutable image reference
         run: |
@@ -137,10 +171,6 @@ jobs:
             bundle/deploy/oci/backup-postgres.sh
             bundle/deploy/oci/postgres-init/00-create-databases.sh
             bundle/deploy/oci/postgres-init/10-provision-roles.sh
-            bundle/docker/prometheus/prometheus.yml
-            bundle/docker/grafana/provisioning/dashboards/dashboards.yml
-            bundle/docker/grafana/provisioning/datasources/prometheus.yml
-            bundle/docker/grafana/dashboards/school-management-overview.json
           )
 
           echo "Validating immutable deployment bundle..."
@@ -153,7 +183,7 @@ jobs:
             echo "Verified: $file"
           done
 
-          echo "All 11 deployment files verified."
+          echo "All 7 deployment files verified."
 
           ssh_opts=(
             -i "$HOME/.ssh/production_key"
@@ -171,7 +201,7 @@ jobs:
           }
 
           # Create destination directories only after local validation passes.
-          ssh_cmd "umask 022 && mkdir -p '$APP_DIR/postgres-init' '$APP_DIR/monitoring/grafana/provisioning' '$APP_DIR/monitoring/grafana/dashboards'"
+          ssh_cmd "umask 022 && mkdir -p '$APP_DIR/postgres-init'"
 
           # Upload deployment scripts and Compose configuration.
           scp_cmd \
@@ -185,18 +215,6 @@ jobs:
           # Upload PostgreSQL initialization scripts.
           scp_cmd bundle/deploy/oci/postgres-init/* \
             deploy@empuci.duckdns.org:"$APP_DIR/postgres-init/"
-
-          # Upload Prometheus configuration.
-          scp_cmd bundle/docker/prometheus/prometheus.yml \
-            deploy@empuci.duckdns.org:"$APP_DIR/monitoring/prometheus.yml"
-
-          # Upload Grafana provisioning configuration.
-          scp_cmd -r bundle/docker/grafana/provisioning/* \
-            deploy@empuci.duckdns.org:"$APP_DIR/monitoring/grafana/provisioning/"
-
-          # Upload Grafana dashboards.
-          scp_cmd -r bundle/docker/grafana/dashboards/* \
-            deploy@empuci.duckdns.org:"$APP_DIR/monitoring/grafana/dashboards/"
 
           # Set executable permissions on deployment scripts.
           ssh_cmd "chmod 700 '$APP_DIR/deploy.sh' '$APP_DIR/rollback.sh' '$APP_DIR/prepare-host.sh' '$APP_DIR/backup-postgres.sh'"
@@ -225,7 +243,6 @@ jobs:
             ssh_cmd "cd '$APP_DIR' && IMAGE_REF='$IMAGE_REF' docker compose --env-file .env.deploy --env-file .env.database --env-file .env.runtime --env-file .env.monitoring -f docker-compose.yml ps" || true
             echo "::endgroup::"
             for service in school-mgt-database school-mgt-redis school-mgt-clamav \
-                          school-mgt-prometheus school-mgt-grafana school-mgt-node-exporter \
                           school-mgt-migrate school-mgt-backend; do
               echo "::group::docker logs $service (last 100)"
               ssh_cmd "docker logs --tail=100 '$service' 2>&1" || true

@@ -65,9 +65,17 @@ Anchors are mandatory and no whitespace class is present, so extra arguments can
 
 ### Host setup and preparation
 
-`azure-host-setup.sh` validates all required sources, both PostgreSQL initialization scripts (`00-create-databases.sh`, `10-provision-roles.sh`), the administrator account/group membership, the sudoers source, shell syntax of the deployment scripts, the sudo version, and the full-tree symlink preflight **before** account, permission or filesystem changes. It never overwrites existing environment files or monitoring content; missing monitoring files are installed and all monitoring ownership/modes are normalised. It does **not** install the backup layer (see `BACKUP_AND_DR.md`); that is a separate administrator action.
+`azure-host-setup.sh` validates all required sources, both PostgreSQL initialization scripts (`00-create-databases.sh`, `10-provision-roles.sh`), the administrator account/group membership, the sudoers source, shell syntax of the deployment scripts, the sudo version, and the full-tree symlink preflight **before** account, permission or filesystem changes. It never overwrites existing environment files. Beszel configuration lives in `docker-compose.yml` and the host-only `.env.monitoring`; no monitoring configuration files are installed. It does **not** install the backup layer (see `BACKUP_AND_DR.md`); that is a separate administrator action.
 
-`prepare-host.sh` validates the `deploy` and `empuci` accounts/groups, requires `docker info`, checks the existing `school-mgt-database-data` volume **before** creating directories, networks, volumes or environment files, and stops with exit 4 unless `ALLOW_EXISTING_DATABASE_VOLUME=1` is explicitly supplied. An existing database is **not** automatically safe. It creates the network and six external volumes idempotently, preserves environment-file content, requires those files to be regular files, and confirms all Compose configuration directories exist. It never starts application containers.
+`prepare-host.sh` validates the `deploy` and `empuci` accounts/groups, requires `docker info`, checks the existing `school-mgt-database-data` volume **before** creating directories, networks, volumes or environment files, and stops with exit 4 unless `ALLOW_EXISTING_DATABASE_VOLUME=1` is explicitly supplied. An existing database is **not** automatically safe. It creates the network and eight external volumes idempotently: database, backend, Redis, ClamAV, the two legacy Prometheus/Grafana volumes (rollback only), and the two Beszel volumes. It preserves environment-file content, requires those files to be regular files, and confirms all Compose configuration directories exist. It never starts application containers.
+
+### Beszel / Tailscale startup ordering
+
+`deploy.sh` now checks, before creating any Docker resource, that the Tailscale interface `tailscale0` exists, that its Linux interface flag bitmask (`/sys/class/net/tailscale0/flags`) has `IFF_UP` (bit `0x1`) set, and that it holds `100.113.111.23/32`; it also verifies that Compose still binds the Hub only to `100.113.111.23:8090`. A missing interface or address fails the deployment immediately with an actionable message. This matters because Docker resolves a host-IP port binding when the container **starts**: without the address the Hub container fails with `cannot assign requested address`. After a reboot, `restart: unless-stopped` retries the Hub, but it can restart-loop until Tailscale is up. The administrator must therefore ensure `tailscaled` starts before Docker recreates the Hub; host systemd ordering is deliberately not changed here. Do not change the binding to `0.0.0.0`.
+
+### Docker socket proxy port 2375
+
+A repository-wide check found no other Azure service or configuration using `127.0.0.1:2375`; the only references are the socket proxy binding and the agent's `DOCKER_HOST` in `docker-compose.yml`. Cockpit and Portainer are not managed in this repository, so their host configuration must be checked by the administrator before enabling the stack. The approved proxy architecture is unchanged.
 
 ### Unified lock model
 
@@ -175,7 +183,7 @@ Source: Docker Hub v2 API for `library:alpine` tag `3` (`https://hub.docker.com/
 - Confirmation that `empuci` exists with the intended group on the VM.
 - CI SSH authentication as `deploy`.
 - Backup retention/off-site policy; see `BACKUP_AND_DR.md` for the proposed schedule and Azure lifecycle settings.
-- Existing Docker volume/network names and host-mounted node-exporter configuration.
+- Existing Docker volume/network names; Beszel Hub is bound only to the Tailscale address `100.113.111.23:8090`. Old Prometheus/Grafana volumes remain for rollback.
 - Production remains on OCI.
 - Outcome of the sudoers grant audit on the real host.
 - Backup-specific Azure resources, managed identity, GPG recovery keys and offline drives (see `BACKUP_AND_DR.md`).

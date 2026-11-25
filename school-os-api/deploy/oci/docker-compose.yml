@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: postgres:18-alpine3.23
+    image: ${POSTGRES_IMAGE_REF:?POSTGRES_IMAGE_REF must be set}
     container_name: school-mgt-database
     restart: unless-stopped
     user: "postgres"
@@ -72,7 +72,7 @@ services:
     mem_reservation: 128m
 
   clamav:
-    image: clamav/clamav-debian:stable
+    image: ${CLAMAV_IMAGE_REF:?CLAMAV_IMAGE_REF must be set}
     container_name: school-mgt-clamav
     restart: unless-stopped
     volumes:
@@ -174,88 +174,8 @@ services:
     mem_limit: ${APP_MEMORY_LIMIT:-768m}
     mem_reservation: ${APP_MEMORY_RESERVATION:-384m}
 
-  prometheus:
-    image: prom/prometheus:v3.16.0
-    container_name: school-mgt-prometheus
-    restart: unless-stopped
-    command:
-      - --config.file=/etc/prometheus/prometheus.yml
-      - --storage.tsdb.path=/prometheus
-      - --storage.tsdb.retention.time=15d
-      - --web.enable-lifecycle
-    volumes:
-      - school-mgt-prometheus-data:/prometheus
-      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
-    networks:
-      - school-mgt-network
-    security_opt:
-      - no-new-privileges:true
-    cap_drop:
-      - ALL
-    healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:9090/-/ready >/dev/null"]
-      interval: 15s
-      timeout: 5s
-      retries: 10
-    mem_limit: 384m
-    mem_reservation: 192m
-
-  grafana:
-    image: grafana/grafana:13.3.0
-    container_name: school-mgt-grafana
-    restart: unless-stopped
-    env_file:
-      - .env.monitoring
-    environment:
-      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:?GRAFANA_ADMIN_USER must be set}
-      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD must be set}
-      GF_USERS_ALLOW_SIGN_UP: "false"
-    volumes:
-      - school-mgt-grafana-data:/var/lib/grafana
-      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
-      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
-    networks:
-      - school-mgt-network
-    depends_on:
-      prometheus:
-        condition: service_healthy
-    security_opt:
-      - no-new-privileges:true
-    cap_drop:
-      - ALL
-    healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:3000/api/health >/dev/null"]
-      interval: 15s
-      timeout: 5s
-      retries: 10
-    ports:
-      - "${GRAFANA_BIND_ADDRESS:-127.0.0.1}:${GRAFANA_HOST_PORT:-3000}:3000"
-    mem_limit: 384m
-    mem_reservation: 192m
-
-  node-exporter:
-    image: prom/node-exporter:v1.12.1
-    container_name: school-mgt-node-exporter
-    restart: unless-stopped
-    command:
-      - --path.rootfs=/host
-    pid: host
-    volumes:
-      - /:/host:ro,rslave
-    networks:
-      - school-mgt-network
-    security_opt:
-      - no-new-privileges:true
-    cap_drop:
-      - ALL
-    healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:9100/metrics >/dev/null"]
-      interval: 15s
-      timeout: 5s
-      retries: 10
-    mem_limit: 96m
-    mem_reservation: 32m
-
+# Production monitoring contains no Prometheus, Grafana or Node Exporter, and
+# no Beszel deployment. Container management/logs remain with Portainer CE.
 volumes:
   school-mgt-database-data:
     external: true
@@ -264,10 +184,6 @@ volumes:
   school-mgt-redis-data:
     external: true
   school-mgt-clamav-data:
-    external: true
-  school-mgt-prometheus-data:
-    external: true
-  school-mgt-grafana-data:
     external: true
 
 networks:

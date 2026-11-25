@@ -9,8 +9,7 @@ command -v docker >/dev/null || { echo "Docker Engine is required" >&2; exit 1; 
 docker compose version >/dev/null || { echo "Docker Compose plugin is required" >&2; exit 1; }
 
 install -d -m 750 "$APP_DIR"
-install -d -m 700 "$APP_DIR/postgres-init" "$APP_DIR/backups" \
-  "$APP_DIR/monitoring/grafana/provisioning" "$APP_DIR/monitoring/grafana/dashboards"
+install -d -m 700 "$APP_DIR/postgres-init" "$APP_DIR/backups"
 
 docker network inspect school-mgt-network >/dev/null 2>&1 ||
   docker network create school-mgt-network >/dev/null
@@ -23,6 +22,7 @@ elif ! docker volume create school-mgt-database-data >/dev/null; then
 fi
 docker volume inspect school-mgt-backend-data >/dev/null 2>&1 ||
   docker volume create school-mgt-backend-data >/dev/null
+# Old Prometheus/Grafana volumes remain for rollback; no Beszel on production.
 for volume in school-mgt-redis-data school-mgt-clamav-data school-mgt-prometheus-data school-mgt-grafana-data; do
   docker volume inspect "$volume" >/dev/null 2>&1 || docker volume create "$volume" >/dev/null
 done

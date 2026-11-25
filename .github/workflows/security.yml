@@ -9,6 +9,10 @@ on:
         description: JSON array of runner labels for all security jobs
         required: false
         type: string
+    # Server monitoring on Azure staging is provided by Beszel. The former
+    # Prometheus / Grafana / Node Exporter stack, including its dedicated
+    # release-gate scan, has been removed from the pipeline. All other
+    # mandatory security gates remain unchanged.
     secrets:
       NVD_API_KEY:
         required: true
@@ -85,10 +89,13 @@ jobs:
             deploy/azure/docker-compose.backup.yml > "$backup"
 
           IMAGE_REF=ghcr.io/elusiee/school-os@sha256:0000000000000000000000000000000000000000000000000000000000000000 \
+          POSTGRES_IMAGE_REF=ghcr.io/elusiee/school-os-postgres@sha256:0000000000000000000000000000000000000000000000000000000000000000 \
+          CLAMAV_IMAGE_REF=ghcr.io/elusiee/school-os-clamav@sha256:0000000000000000000000000000000000000000000000000000000000000000 \
+          BESZEL_HUB_URL=http://100.113.111.23:8090 \
+          BESZEL_AGENT_KEY=ssh-ed25519-validation-only \
+          BESZEL_AGENT_TOKEN=validation-only \
           DB_ADMIN_PASSWORD=validation-only \
           REDIS_PASSWORD=validation-only \
-          GRAFANA_ADMIN_USER=validation-only \
-          GRAFANA_ADMIN_PASSWORD=validation-only \
             docker compose -f "$base" -f "$backup" \
               --project-directory deploy/azure config --quiet
 
@@ -455,16 +462,13 @@ jobs:
     steps:
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
 
-      # Tags MUST match deploy/azure/docker-compose.yml exactly.
-      # If you bump an image in compose, bump it here too.
-      - name: Pull stack images
+      # Upstream baseline scan only. PostgreSQL and ClamAV are hardened derived
+      # images; they are built and scanned by exact digest in the build job of
+      # deploy.yml. The application image is scanned there too. Beszel is
+      # deployed on Azure staging only and is not part of this baseline.
+      - name: Pull upstream stack images
         run: |
-          docker pull postgres:18-alpine3.23
           docker pull redis:7.4-alpine
-          docker pull clamav/clamav-debian:stable
-          docker pull prom/prometheus:v3.16.0
-          docker pull grafana/grafana:13.3.0
-          docker pull prom/node-exporter:v1.12.1
 
       # Blocking gate: only fixable CRITICAL/HIGH findings fail the job.
       # The loop accumulates failures so one CI run shows every bad image,
@@ -478,12 +482,7 @@ jobs:
 
           failed_images=""
           for image in \
-            postgres:18-alpine3.23 \
-            redis:7.4-alpine \
-            clamav/clamav-debian:stable \
-            prom/prometheus:v3.16.0 \
-            grafana/grafana:13.3.0 \
-            prom/node-exporter:v1.12.1; do
+            redis:7.4-alpine; do
 
             echo "::group::Trivy image scan: $image"
 
@@ -522,12 +521,7 @@ jobs:
             IGNORE_ARGS+=("--ignorefile" "/src/.trivyignore")
           fi
           for image in \
-            postgres:18-alpine3.23 \
-            redis:7.4-alpine \
-            clamav/clamav-debian:stable \
-            prom/prometheus:v3.16.0 \
-            grafana/grafana:13.3.0 \
-            prom/node-exporter:v1.12.1; do
+            redis:7.4-alpine; do
 
             name=$(echo "$image" | tr '/:' '__')
             docker run --rm \
@@ -568,6 +562,8 @@ jobs:
             "${IGNORE_ARGS[@]}" \
             /src/deploy/azure/docker-compose.yml
 
+  # Prometheus / Grafana / Node Exporter and their dedicated release-gate scan
+  # were removed. All remaining jobs below are mandatory pre-build gates.
   security-gate:
     needs:
       - repository-validation

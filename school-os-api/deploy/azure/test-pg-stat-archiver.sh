@@ -106,7 +106,7 @@ printf 'BACKUP_ROOT=%s\nPGBACKREST_STANZA=school\nBACKUP_MAX_WAL_AGE_MINUTES=5\n
 printf 'IMAGE_REF=ghcr.io/example/app@sha256:%064d\n' 0 > "$APP/.env.deploy"
 printf 'POSTGRES_USER=postgres\nDB_ADMIN_USERNAME=postgres\nDB_USERNAME=school_app\nINIT_ADMIN_DB_USERNAME=admin_app\n' > "$APP/.env.database"
 printf 'DB_USERNAME=school_app\nDB_PASSWORD=x\nADMIN_DB_USERNAME=admin_app\nADMIN_DB_PASSWORD=y\n' > "$APP/.env.runtime"
-printf 'GRAFANA_ADMIN_USER=admin\nGRAFANA_ADMIN_PASSWORD=x\n' > "$APP/.env.monitoring"
+printf 'BESZEL_HUB_URL=http://100.113.111.23:8090\nBESZEL_AGENT_KEY=ssh-ed25519-test\nBESZEL_AGENT_TOKEN=test\n' > "$APP/.env.monitoring"
 printf '# compose\n' > "$APP/docker-compose.yml"
 printf '# overlay\n' > "$APP/docker-compose.backup.yml"
 set +e

@@ -4,7 +4,7 @@
 # Flyway migrations are forward-only; image rollback does not reverse schema changes.
 services:
   postgres:
-    image: postgres:18-alpine3.23
+    image: ${POSTGRES_IMAGE_REF:?POSTGRES_IMAGE_REF must be set}
     container_name: school-mgt-database
     restart: unless-stopped
     user: "postgres"
@@ -78,7 +78,7 @@ services:
     mem_reservation: 128m
 
   clamav:
-    image: clamav/clamav-debian:stable
+    image: ${CLAMAV_IMAGE_REF:?CLAMAV_IMAGE_REF must be set}
     container_name: school-mgt-clamav
     restart: unless-stopped
     volumes:
@@ -179,87 +179,126 @@ services:
     mem_limit: ${APP_MEMORY_LIMIT:-768m}
     mem_reservation: ${APP_MEMORY_RESERVATION:-384m}
 
-  prometheus:
-    image: prom/prometheus:v3.16.0
-    container_name: school-mgt-prometheus
+  # Beszel Hub. Pinned to the 0.21.2 multi-arch index digest (arm64 child
+  # sha256:24d18f6b1757192170f8e2839c0cc4abf56032fac4d088c0ef7e844cebe85842).
+  # Bound ONLY to the Azure VM's Tailscale address; never 0.0.0.0.
+  beszel-hub:
+    image: henrygd/beszel@sha256:b0be90bd4aee2993fde763032a5098ce4386fba43cfe5031ec017b8d9e8c97a2
+    container_name: school-mgt-beszel-hub
     restart: unless-stopped
-    command:
-      - --config.file=/etc/prometheus/prometheus.yml
-      - --storage.tsdb.path=/prometheus
-      - --storage.tsdb.retention.time=15d
-      - --web.enable-lifecycle
-    volumes:
-      - school-mgt-prometheus-data:/prometheus
-      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
-    networks:
-      - school-mgt-network
-    security_opt:
-      - no-new-privileges:true
-    cap_drop:
-      - ALL
-    healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:9090/-/ready >/dev/null"]
-      interval: 15s
-      timeout: 5s
-      retries: 10
-    mem_limit: 384m
-    mem_reservation: 192m
-
-  grafana:
-    image: grafana/grafana:13.3.0
-    container_name: school-mgt-grafana
-    restart: unless-stopped
-    env_file:
-      - .env.monitoring
     environment:
-      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:?GRAFANA_ADMIN_USER must be set}
-      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD must be set}
-      GF_USERS_ALLOW_SIGN_UP: "false"
+      APP_URL: ${BESZEL_HUB_URL:?BESZEL_HUB_URL must be set}
+      DISABLE_SSH: "true"
+      CONTAINER_DETAILS: "false"
+      CHECK_UPDATES: "false"
     volumes:
-      - school-mgt-grafana-data:/var/lib/grafana
-      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
-      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - school-mgt-beszel-data:/beszel_data
     networks:
       - school-mgt-network
-    depends_on:
-      prometheus:
-        condition: service_healthy
-    security_opt:
-      - no-new-privileges:true
-    cap_drop:
-      - ALL
-    healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:3000/api/health >/dev/null"]
-      interval: 15s
-      timeout: 5s
-      retries: 10
     ports:
-      - "${GRAFANA_BIND_ADDRESS:-127.0.0.1}:${GRAFANA_HOST_PORT:-3000}:3000"
-    mem_limit: 384m
-    mem_reservation: 192m
-
-  node-exporter:
-    image: prom/node-exporter:v1.12.1
-    container_name: school-mgt-node-exporter
-    restart: unless-stopped
-    command:
-      - --path.rootfs=/host
-    pid: host
-    volumes:
-      - /:/host:ro,rslave
-    networks:
-      - school-mgt-network
+      - "100.113.111.23:8090:8090"
+    healthcheck:
+      test: ["CMD", "/beszel", "health", "--url", "http://localhost:8090"]
+      start_period: 10s
+      interval: 120s
+      timeout: 5s
+      retries: 5
     security_opt:
       - no-new-privileges:true
     cap_drop:
       - ALL
-    healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:9100/metrics >/dev/null"]
-      interval: 15s
-      timeout: 5s
-      retries: 10
-    mem_limit: 96m
+    mem_limit: 256m
+    mem_reservation: 128m
+
+  # Filters the Docker API down to the GET endpoints the Beszel agent uses:
+  # /containers/json, /containers/{id}/stats, /info, /version, /_ping.
+  # POST=0 blocks mutating calls. A read-only socket bind alone does NOT make
+  # Docker API access read-only; this proxy is what enforces that restriction.
+  # Never expose port 2375 outside the host loopback.
+  beszel-socket-proxy:
+    image: linuxserver/socket-proxy@sha256:6beb1743581ec3b2ed1a2bafd617e8c7a1d7ae2fe835293e333327618fc2b925
+    container_name: school-mgt-beszel-socket-proxy
+    restart: unless-stopped
+    environment:
+      CONTAINERS: 1
+      INFO: 1
+      VERSION: 1
+      PING: 1
+      POST: 0
+      EVENTS: 0
+      EXEC: 0
+      IMAGES: 0
+      NETWORKS: 0
+      VOLUMES: 0
+      SYSTEM: 0
+      SECRETS: 0
+      CONFIGS: 0
+      BUILD: 0
+      COMMIT: 0
+      AUTH: 0
+      SESSION: 0
+      SWARM: 0
+      SERVICES: 0
+      TASKS: 0
+      NODES: 0
+      PLUGINS: 0
+      DISTRIBUTION: 0
+      ALLOW_LOGS: 0
+      ALLOW_CHANGES: 0
+      ALLOW_EXPORT: 0
+      ALLOW_TOP: 0
+      ALLOW_ARCHIVE: 0
+      ALLOW_START: 0
+      ALLOW_STOP: 0
+      ALLOW_RESTARTS: 0
+      ALLOW_PAUSE: 0
+      ALLOW_UNPAUSE: 0
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    ports:
+      - "127.0.0.1:2375:2375"
+    read_only: true
+    tmpfs:
+      - /run
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 64m
     mem_reservation: 32m
+
+  # Beszel Agent. Pinned to the 0.21.2 multi-arch index digest (arm64 child
+  # sha256:76accc9d2b67b4fee8f6f71898fc023ed603a68d5f2e59e3bbecad38356b1d87).
+  # host networking is required for host NIC stats; the SSH listener is disabled
+  # and the agent connects outbound to the Hub over WebSocket with KEY/TOKEN.
+  beszel-agent:
+    image: henrygd/beszel-agent@sha256:343254226ae57a5cc6f8c23c755b1464730aba2abc7043116a2e222711ec6e1a
+    container_name: school-mgt-beszel-agent
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - school-mgt-beszel-agent-data:/var/lib/beszel-agent
+    environment:
+      KEY: ${BESZEL_AGENT_KEY:?BESZEL_AGENT_KEY must be set}
+      TOKEN: ${BESZEL_AGENT_TOKEN:?BESZEL_AGENT_TOKEN must be set}
+      HUB_URL: ${BESZEL_HUB_URL:?BESZEL_HUB_URL must be set}
+      DOCKER_HOST: tcp://127.0.0.1:2375
+      LISTEN: "127.0.0.1:45876"
+      DISABLE_SSH: "true"
+      DOCKER_IMAGE_CHECK: "false"
+      SKIP_SYSTEMD_LOGS: "true"
+    healthcheck:
+      test: ["CMD", "/agent", "health"]
+      start_period: 10s
+      interval: 120s
+      timeout: 5s
+      retries: 5
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 128m
+    mem_reservation: 64m
 
 volumes:
   school-mgt-database-data:
@@ -270,9 +309,9 @@ volumes:
     external: true
   school-mgt-clamav-data:
     external: true
-  school-mgt-prometheus-data:
+  school-mgt-beszel-data:
     external: true
-  school-mgt-grafana-data:
+  school-mgt-beszel-agent-data:
     external: true
 
 networks:

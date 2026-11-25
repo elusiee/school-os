@@ -30,10 +30,6 @@ preflight_directory_tree() {
   fi
 
   for component in \
-    "$APP_DIR/monitoring" \
-    "$APP_DIR/monitoring/grafana" \
-    "$APP_DIR/monitoring/grafana/provisioning" \
-    "$APP_DIR/monitoring/grafana/dashboards" \
     "$APP_DIR/postgres-init" \
     "$APP_DIR/backups"; do
     if [[ -L "$component" ]]; then die "directory component is a symlink: $component"; fi
@@ -97,10 +93,6 @@ fi
 
 # Compose configuration directories must exist and be real directories.
 for dir in "$APP_DIR" "$APP_DIR/backups" \
-           "$APP_DIR/monitoring" \
-           "$APP_DIR/monitoring/grafana" \
-           "$APP_DIR/monitoring/grafana/provisioning" \
-           "$APP_DIR/monitoring/grafana/dashboards" \
            "$APP_DIR/postgres-init"; do
   [[ -d "$dir" && ! -L "$dir" ]] \
     || die "required Compose configuration directory is missing or a symlink: $dir"
@@ -109,20 +101,21 @@ done
 install -d -o root -g "$ADMIN_GROUP" -m 2750 "$APP_DIR" \
   || die "cannot create $APP_DIR"
 install -d -o root -g "$ADMIN_GROUP" -m 2750 "$APP_DIR/backups" \
-  "$APP_DIR/monitoring/grafana/provisioning" "$APP_DIR/monitoring/grafana/dashboards" \
   || die "cannot create deployment directories"
 # The official postgres entrypoint reads /docker-entrypoint-initdb.d as the
 # container's 'postgres' user, so this directory must stay world-traversable.
 install -d -o root -g "$ADMIN_GROUP" -m 0755 "$APP_DIR/postgres-init" \
   || die "cannot create $APP_DIR/postgres-init"
 
-# Network and six external volumes are created idempotently; nothing is deleted.
+# Network and external volumes are created idempotently; nothing is deleted.
+# The old Prometheus/Grafana volumes remain for rollback only.
 docker network inspect school-mgt-network >/dev/null 2>&1 \
   || docker network create school-mgt-network >/dev/null \
   || die "cannot create Docker network school-mgt-network"
 
 for volume in school-mgt-database-data school-mgt-backend-data school-mgt-redis-data \
-              school-mgt-clamav-data school-mgt-prometheus-data school-mgt-grafana-data; do
+              school-mgt-clamav-data school-mgt-prometheus-data school-mgt-grafana-data \
+              school-mgt-beszel-data school-mgt-beszel-agent-data; do
   if ! docker volume inspect "$volume" >/dev/null 2>&1; then
     docker volume create "$volume" >/dev/null || die "cannot create Docker volume $volume"
   fi

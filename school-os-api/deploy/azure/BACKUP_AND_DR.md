@@ -23,13 +23,14 @@ Four independent recovery layers are implemented or specified:
    to a separate Blob container. Two separate `pg_dump` runs are **not** one
    atomic cross-database snapshot; pgBackRest provides the cluster-consistent
    path.
-3. **Durable uploads and recovery-critical configuration.**
-   `backup-files.sh` briefly stops the backend, takes a consistent tar of the
-   `/app/storage` volume (assets + support attachments + tenant archives when
-   configured) and a tar of Compose/PostgreSQL-init/monitoring/env files, then
-   restarts the backend. Everything is tarred with numeric owner/permissions and
-   encrypted before upload. Plaintext env files are never placed in a cloud or
-   offline archive without encryption.
+3. **Durable uploads, Beszel state and recovery-critical configuration.**
+   `backup-files.sh` briefly stops the backend and the Beszel Hub/Agent, takes
+   consistent tars of the `/app/storage` volume (assets + support attachments +
+   tenant archives when configured), both Beszel volumes, and the
+   Compose/PostgreSQL-init/env files, then restarts everything it stopped.
+   Everything is tarred with numeric owner/permissions and encrypted before
+   upload. Plaintext env files are never placed in a cloud or offline archive
+   without encryption.
 4. **Offline and cloud copies.**
    Verified encrypted sets are uploaded with managed identity. An administrator
    rotates two encrypted external drives weekly using `backup-offline.sh`;
@@ -82,12 +83,12 @@ are implemented as runtime preflight checks plus a dedicated simulated test.
 | `school_admin_db` | same volume | **Critical business data** | pgBackRest PITR + daily logical dump |
 | PostgreSQL globals/roles | same volume | **Critical configuration** | `pg_dumpall --globals-only` + pgBackRest PITR |
 | `/app/storage` (`school-mgt-backend-data`) | assets, support attachments, tenant archives | **Critical business data** | quiesced consistent tar, encrypted |
-| `.env.*`, Compose, `postgres-init/`, monitoring provisioning | host `/opt/school-os` | **Configuration/secrets** | encrypted config tar; secrets encrypted at rest |
+| `.env.*`, Compose, `postgres-init/` | host `/opt/school-os` | **Configuration/secrets** | encrypted config tar; secrets encrypted at rest |
 | Redis (`school-mgt-redis-data`) | AOF with rate-limit counters only | **Rebuildable** | no raw backup; resets in-flight rate limits |
 | ClamAV (`school-mgt-clamav-data`) | signature databases | **Rebuildable** | no backup; re-download on first start |
-| Prometheus (`school-mgt-prometheus-data`) | 15-day TSDB | **Disposable monitoring history** | config backed up, metrics not prioritized |
-| Grafana (`school-mgt-grafana-data`) | users, UI dashboards, alert drift | **Recoverable app state** | configuration provisioned from repo; UI state should be backed up if relied upon (see risk) |
-| node-exporter | read-only host mount | **No persistent state** | none |
+| Beszel Hub (`school-mgt-beszel-data`) | users, metrics history, alerts | **Recoverable app state** | `beszel_hub.tar` in each `backup-files.sh` set, GPG-encrypted and uploaded |
+| Beszel Agent (`school-mgt-beszel-agent-data`) | agent fingerprint | **Recoverable app state** | `beszel_agent.tar` in each `backup-files.sh` set, GPG-encrypted and uploaded |
+| Prometheus / Grafana volumes | legacy monitoring data | **Rollback only** | retained, never deleted; not part of the active stack |
 
 **Role ownership (the scripts and templates agree on this):**
 
@@ -108,15 +109,16 @@ values; backup scripts read the runtime roles from `.env.runtime`.
   backend volume. `backup-files.sh` fails if the configured path resolves outside
   `/app/storage`; the entire volume (including tenant archives) is backed up and
   restored by `backup-restore-files.sh`.
-- Grafana provisioned dashboards are `editable: true`; UI edits stored in the
-  Grafana volume can diverge from the repo. Design decision: the version-controlled
-  provisioning files are authoritative for dashboards and datasources; UI-created
-  edits are **not** treated as authoritative and are not backed up. The Grafana
-  volume can be rebuilt from provisioning plus `.env.monitoring`. If an operator
-  relies on UI-created alerts/users, include that volume in a separate
-  configuration snapshot before declaring it rebuildable. Redis (rate-limit
-  counters), ClamAV signatures and Prometheus 15-day TSDB remain rebuildable /
-  disposable as classified above.
+- Beszel Hub configuration (users, systems, alerts and history) is stored in
+  `school-mgt-beszel-data` and is snapshotted as `beszel_hub.tar` by
+  `backup-files.sh`; the Agent fingerprint in `school-mgt-beszel-agent-data` is
+  snapshotted as `beszel_agent.tar`. Both are checksummed, GPG-encrypted,
+  uploaded and restorable into isolated labelled volumes via
+  `backup-restore-files.sh --target-beszel-hub-volume ...
+  --target-beszel-agent-volume ...`. Losing the Agent fingerprint forces
+  re-registration in the Hub. Legacy Prometheus/Grafana volumes are kept for
+  rollback only and are never backed up as active data. Redis (rate-limit
+  counters) and ClamAV signatures remain rebuildable / disposable as above.
 
 ## 3. Implemented scripts and configuration
 
@@ -130,7 +132,7 @@ values; backup scripts read the runtime roles from `.env.runtime`.
 | `configure-wal-archive.sh` | Enables `archive_mode`, `archive_timeout`, `archive_command`; restarts PostgreSQL; runs `stanza-create` and `check`. |
 | `backup-physical.sh` | `full` or `incr` pgBackRest backup with pre/post `check`. |
 | `backup-postgres.sh` | Independent logical backups of both databases + globals. |
-| `backup-files.sh` | Quiesced uploads/config snapshot. |
+| `backup-files.sh` | Quiesced uploads, Beszel volumes and config snapshot. |
 | `backup-upload.sh` | Managed-identity upload with download+SHA-256 verification. |
 | `backup-verify.sh` | Manifest, checksum, GPG structure and optional decryption verification. |
 | `backup-status.sh` | Timestamped backup status and freshness alerts. |
@@ -303,7 +305,7 @@ Azure automation is created here. Suggested staging schedule:
 | `05 0 * * *` | `backup-physical.sh incr` | Daily incremental physical backup |
 | `05 3 * * 0` | `backup-physical.sh full` | Weekly full physical backup |
 | `30 1 * * *` | `backup-postgres.sh` | Daily logical DB backups + upload |
-| `30 2 * * *` | `backup-files.sh --quiesce` | Daily uploads/config snapshot (brief backend stop) |
+| `30 2 * * *` | `backup-files.sh --quiesce` | Daily uploads/Beszel/config snapshot (brief backend + Beszel stop) |
 | weekly, admin | `backup-offline.sh ...` | Offline drive rotation |
 | monthly, admin | restore drill (section 7) | Measured RPO/RTO |
 
@@ -412,15 +414,36 @@ scripts at production names.
    paths, `..` traversal, symlinks and special files, then extracts uploads into
    an isolated volume and config into an isolated directory with numeric
    ownership preserved.
-4. **VM loss:** provision a new ARM64 VM, restore config, databases (PITR then
+4. **Beszel monitoring state:** use the same `backup-files.sh` set and extend the
+   command with `--target-beszel-hub-volume so-recovery-beszel-hub
+   --target-beszel-agent-volume so-recovery-beszel-agent`. Both targets must be
+   explicitly created and labelled (`so-recovery-`, role `beszel-hub` or
+   `beszel-agent`, `created-by=backup-dr`); the script refuses live volumes and
+   unlabelled targets. It verifies the encrypted-only manifest, decrypts
+   `beszel_hub.tar` and `beszel_agent.tar`, checks every checksum, rejects
+   unsafe tar entries, and extracts into the isolated volumes with numeric
+   ownership. Losing the Agent fingerprint requires re-registering it in the
+   Hub. Never restore into the live `school-mgt-beszel-*` volumes.
+
+   All four recovery targets — uploads volume, configuration directory, Beszel
+   Hub volume and Beszel Agent volume — **must be fresh and empty** before any
+   extraction. The script checks this after all artifacts are verified and
+   fails closed with an actionable message if a target contains files; it never
+   deletes existing data to make room. If a restore fails after partial
+   extraction, do not reuse those targets: remove and recreate the labelled
+   recovery volumes (`docker volume rm so-recovery-...`, then recreate them with
+   the required `so-recovery-`, `created-by=backup-dr` and role labels) and
+   delete/recreate the isolated configuration directory. Then re-run the restore
+   from a verified set. Never empty a target by deleting files inside it.
+5. **VM loss:** provision a new ARM64 VM, restore config, databases (PITR then
    logical cross-check), uploads, then deploy the pinned image via the existing
    wrapper workflow.
-5. **Cloud object corruption/deletion:** use soft-delete/versioned objects and
+6. **Cloud object corruption/deletion:** use soft-delete/versioned objects and
    `--repo-target-time`; restore from an offline drive if cloud copies are
    unusable.
-6. **Compromised deploy/app credentials:** rotate credentials, restore from a
+7. **Compromised deploy/app credentials:** rotate credentials, restore from a
    verified backup taken before compromise, and re-verify tenant isolation.
-7. **Offline-drive-only recovery:** mount the drive read-only, verify with
+8. **Offline-drive-only recovery:** mount the drive read-only, verify with
    `backup-verify.sh`, decrypt with separately stored recovery keys, restore.
 
 **Validation queries/checks after restore:**
@@ -479,7 +502,7 @@ Alerts contain only timestamps/status, never school data or secrets.
 
 The staging VM has 2 vCPUs / 4 GiB RAM; the pgBackRest sidecar is capped at
 256 MiB (128 MiB reservation) and ClamAV memory is untouched (`4g`/`3g`).
-`backup-files.sh` stops the backend briefly, so it must not overlap with
+`backup-files.sh` stops the backend and Beszel services briefly, so it must not overlap with
 deployment. Cost cannot be estimated without measured database size, daily WAL
 volume and upload transfer; measure these on staging before choosing Blob tier,
 redundancy and lifecycle rules. Avoid duplicate copies beyond the required

@@ -34,7 +34,7 @@ grep -qF -- "$expected" <<< "$postgres_block" \
   || bad "postgres service PGPASSWORD declaration missing or changed"
 
 # Existing service settings must not have been displaced by the fix.
-for setting in 'image: postgres:18-alpine3.23' 'container_name: school-mgt-database' \
+for setting in 'container_name: school-mgt-database' \
                'user: "postgres"' '- .env.database' \
                '- school-mgt-database-data:/var/lib/postgresql' \
                '- ./postgres-init:/docker-entrypoint-initdb.d:ro' \
@@ -43,6 +43,10 @@ for setting in 'image: postgres:18-alpine3.23' 'container_name: school-mgt-datab
   grep -qF -- "$setting" <<< "$postgres_block" \
     || bad "postgres service lost setting: $setting"
 done
+
+grep -qE 'image: (\$\{POSTGRES_IMAGE_REF|ghcr\.io/[^ ]+/school-os-postgres@sha256:)' <<< "$postgres_block" \
+  && ok "postgres service uses the hardened image reference" \
+  || bad "postgres service image is not the hardened image"
 ok "existing postgres service settings preserved"
 
 # --- 2. Missing/empty DB_ADMIN_PASSWORD must be rejected
@@ -73,8 +77,6 @@ APP_BIND_ADDRESS=127.0.0.1
 APP_HOST_PORT=8080
 MANAGEMENT_BIND_ADDRESS=127.0.0.1
 MANAGEMENT_HOST_PORT=9090
-GRAFANA_BIND_ADDRESS=127.0.0.1
-GRAFANA_HOST_PORT=3000
 APP_MEMORY_LIMIT=768m
 APP_MEMORY_RESERVATION=384m
 POSTGRES_MEMORY_LIMIT=512m

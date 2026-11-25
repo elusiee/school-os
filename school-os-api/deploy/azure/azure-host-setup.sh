@@ -7,10 +7,11 @@
 # It does NOT create Docker credentials, configure GitHub secrets, or deploy.
 #
 # Re-run safety: existing SSH configuration, SSH keys, the deploy account home,
-# environment files, backups, monitoring content and deployment state files are
-# never deleted or overwritten. Root-owned deployment scripts, the wrapper and
-# the sudoers rule are refreshed on every run; monitoring files are installed
-# only when missing, then their ownership/mode is normalised.
+# environment files, backups and deployment state files are never deleted or
+# overwritten. Root-owned deployment scripts, the wrapper and the sudoers rule
+# are refreshed on every run. Beszel configuration lives in docker-compose.yml
+# and the host-only .env.monitoring file; there are no monitoring files installed
+# by this script.
 set -Eeuo pipefail
 
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
@@ -67,10 +68,6 @@ preflight_directory_tree() {
   fi
 
   for component in \
-    "$APP_DIR/monitoring" \
-    "$APP_DIR/monitoring/grafana" \
-    "$APP_DIR/monitoring/grafana/provisioning" \
-    "$APP_DIR/monitoring/grafana/dashboards" \
     "$APP_DIR/postgres-init" \
     "$APP_DIR/backups"; do
     if [[ -L "$component" ]]; then die "directory component is a symlink: $component"; fi
@@ -175,19 +172,12 @@ id -nG "$ADMIN_USER" 2>/dev/null | grep -qw "$ADMIN_USER" \
 required_sources=(
   "$WRAPPER_SRC" "$SUDOERS_SRC" docker-compose.yml .env.admin.example
   deploy.sh rollback.sh prepare-host.sh
-  monitoring/prometheus.yml
-  monitoring/grafana/provisioning/dashboards/dashboards.yml
-  monitoring/grafana/provisioning/datasources/prometheus.yml
-  monitoring/grafana/dashboards/school-management-overview.json
   "${PG_INIT_SCRIPTS[@]}"
 )
 for source_file in "${required_sources[@]}"; do
   assert_regular_file "$source_file" "required source file"
 done
-for source_dir in monitoring monitoring/grafana monitoring/grafana/provisioning \
-                  monitoring/grafana/provisioning/dashboards \
-                  monitoring/grafana/provisioning/datasources \
-                  monitoring/grafana/dashboards postgres-init; do
+for source_dir in postgres-init; do
   [[ -d "$source_dir" && ! -L "$source_dir" ]] \
     || die "required source directory is missing or a symlink: $source_dir"
 done
@@ -221,10 +211,6 @@ audit_existing_sudoers
 # ---------------------------------------------------------------------------
 assert_dir_or_absent "$APP_DIR" "deployment directory"
 for dir in "$APP_DIR/backups" \
-           "$APP_DIR/monitoring" \
-           "$APP_DIR/monitoring/grafana" \
-           "$APP_DIR/monitoring/grafana/provisioning" \
-           "$APP_DIR/monitoring/grafana/dashboards" \
            "$APP_DIR/postgres-init"; do
   assert_dir_or_absent "$dir" "deployment subdirectory"
 done
@@ -232,8 +218,6 @@ install -d -o root -g "$ADMIN_USER" -m 2750 "$APP_DIR" \
   || die "cannot create $APP_DIR"
 install -d -o root -g "$ADMIN_USER" -m 2750 \
   "$APP_DIR/backups" \
-  "$APP_DIR/monitoring/grafana/provisioning" \
-  "$APP_DIR/monitoring/grafana/dashboards" \
   || die "cannot create deployment subdirectories"
 
 # Privileged shell scripts: root-owned, executable by root and the human admin.
@@ -260,38 +244,8 @@ for source_file in "${PG_INIT_SCRIPTS[@]}"; do
     || die "cannot install required postgres init script $source_file"
 done
 
-# Monitoring configuration: install only missing files so administrator edits
-# survive a re-run. Ownership/modes are normalised; content is never overwritten.
-install_monitoring_file() {
-  local src="$1" dst="$2"
-  [[ -f "$src" ]] || die "missing monitoring source: $src"
-  assert_regular_file "$src" "monitoring source"
-  if [[ -L "$dst" ]]; then die "monitoring destination is a symlink: $dst"; fi
-  if [[ -e "$dst" ]]; then
-    assert_regular_file "$dst" "existing monitoring file"
-    echo "PRESERVE: keeping existing $dst" >&2
-  else
-    install -o root -g "$ADMIN_USER" -m 0640 "$src" "$dst" \
-      || die "cannot install monitoring file $src"
-    echo "INSTALL: created $dst" >&2
-  fi
-}
-
-install_monitoring_file monitoring/prometheus.yml "$APP_DIR/monitoring/prometheus.yml"
-while IFS= read -r -d '' src; do
-  relative="${src#monitoring/grafana/}"
-  destination="$APP_DIR/monitoring/grafana/$relative"
-  parent_dir="$(dirname "$destination")"
-  assert_dir_or_absent "$parent_dir" "monitoring directory"
-  install -d -o root -g "$ADMIN_USER" -m 2750 "$parent_dir" \
-    || die "cannot create monitoring directory $parent_dir"
-  install_monitoring_file "$src" "$destination"
-done < <(find monitoring/grafana -type f -print0)
-
-find "$APP_DIR/monitoring" -type d -exec chown root:"$ADMIN_USER" {} + \
-  -exec chmod 2750 {} + || die "cannot normalise monitoring directories"
-find "$APP_DIR/monitoring" -type f -exec chown root:"$ADMIN_USER" {} + \
-  -exec chmod 0640 {} + || die "cannot normalise monitoring files"
+# Beszel configuration lives entirely in docker-compose.yml and the host-only
+# .env.monitoring file; there are no monitoring config files to install.
 
 # Environment files are data, never shell code. Existing content is preserved.
 for file in .env.database .env.migration .env.runtime .env.deploy .env.monitoring .env.admin; do
@@ -355,4 +309,4 @@ echo "  2. Confirm root already has private GHCR pull credentials; do not add a 
 echo "  3. Run $APP_DIR/prepare-host.sh as root to create Docker volumes/network."
 echo "  4. Review the sudoers audit output above; any unexpected grant requires administrator sign-off."
 echo "  5. GitHub Actions may only invoke: sudo -n $WRAPPER_DST <pinned-image-ref>."
-echo "Existing monitoring files were preserved; new ones were installed from this bundle."
+echo "Beszel configuration is in docker-compose.yml and root-owned .env.monitoring."

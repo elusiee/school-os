@@ -25,6 +25,7 @@ for database in school_db school_admin_db; do
   echo "Created $output"
 done
 
+# Old Prometheus/Grafana volumes are retained for rollback; no Beszel on production.
 for volume in school-mgt-backend-data school-mgt-redis-data school-mgt-clamav-data school-mgt-prometheus-data school-mgt-grafana-data; do
   output="$BACKUP_DIR/${volume}-${timestamp}.tar.gz"
   docker run --rm \

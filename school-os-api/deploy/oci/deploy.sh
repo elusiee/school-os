@@ -5,6 +5,8 @@ set -Eeuo pipefail
 docker network inspect school-mgt-network >/dev/null 2>&1 \
   || docker network create school-mgt-network
 
+# Retain the old Prometheus/Grafana volumes on existing hosts for rollback.
+# Their data is never deleted; production no longer runs those services.
 for v in school-mgt-database-data school-mgt-backend-data school-mgt-redis-data \
          school-mgt-clamav-data school-mgt-prometheus-data school-mgt-grafana-data; do
   docker volume create "$v" >/dev/null
@@ -120,21 +122,16 @@ declare -A SERVICE_HEALTH_POLLS=(
   [school-mgt-database]=90
   [school-mgt-redis]=90
   [school-mgt-clamav]=900
-  [school-mgt-prometheus]=90
-  [school-mgt-node-exporter]=90
-  [school-mgt-grafana]=180
 )
 
+# Production has no Prometheus, Grafana, Node Exporter or Beszel deployment.
 IMAGE_REF="$IMAGE_REF" compose up -d \
-  postgres redis clamav prometheus node-exporter grafana
+  postgres redis clamav
 
 for service in \
   school-mgt-database \
   school-mgt-redis \
-  school-mgt-clamav \
-  school-mgt-prometheus \
-  school-mgt-node-exporter \
-  school-mgt-grafana; do
+  school-mgt-clamav; do
 
   max_polls="${SERVICE_HEALTH_POLLS[$service]:-120}"
   health=""

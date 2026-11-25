@@ -29,7 +29,6 @@ extra["jackson-2-bom.version"] = "2.22.3"
 extra["netty.version"] = "4.2.18.Final"
 
 dependencies {
-    implementation("org.webjars.npm:dompurify:3.4.17")
     implementation("tools.jackson.core:jackson-core:3.1.7")
     implementation("tools.jackson.core:jackson-databind:3.1.7")
     implementation("com.github.ben-manes.caffeine:caffeine")
@@ -46,7 +45,9 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-mail")
     implementation("org.springframework.boot:spring-boot-starter-thymeleaf")
     implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.1.1")
-//    implementation("org.webjars:swagger-ui:5.34.1")
+    // 5.34.1 is the first Swagger UI WebJar bundling DOMPurify 3.4.17, which
+    // fixes the DOMPurify CVEs previously listed in dependency-check-suppressions.xml.
+    implementation("org.webjars:swagger-ui:5.34.1")
     implementation("net.logstash.logback:logstash-logback-encoder:7.4")
     implementation("com.twilio.sdk:twilio:13.0.2")
     implementation("org.jsoup:jsoup:1.23.2")
