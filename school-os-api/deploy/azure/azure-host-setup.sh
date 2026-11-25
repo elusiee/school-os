@@ -174,7 +174,7 @@ id -nG "$ADMIN_USER" 2>/dev/null | grep -qw "$ADMIN_USER" \
 # Validate every required source file and directory before any changes.
 required_sources=(
   "$WRAPPER_SRC" "$SUDOERS_SRC" docker-compose.yml .env.admin.example
-  deploy.sh rollback.sh prepare-host.sh backup-postgres.sh
+  deploy.sh rollback.sh prepare-host.sh
   monitoring/prometheus.yml
   monitoring/grafana/provisioning/dashboards/dashboards.yml
   monitoring/grafana/provisioning/datasources/prometheus.yml
@@ -191,7 +191,7 @@ for source_dir in monitoring monitoring/grafana monitoring/grafana/provisioning 
   [[ -d "$source_dir" && ! -L "$source_dir" ]] \
     || die "required source directory is missing or a symlink: $source_dir"
 done
-for script in "$WRAPPER_SRC" deploy.sh rollback.sh prepare-host.sh backup-postgres.sh \
+for script in "$WRAPPER_SRC" deploy.sh rollback.sh prepare-host.sh \
               "${PG_INIT_SCRIPTS[@]}"; do
   bash -n "$script" || die "shell syntax validation failed for $script"
 done
@@ -237,7 +237,7 @@ install -d -o root -g "$ADMIN_USER" -m 2750 \
   || die "cannot create deployment subdirectories"
 
 # Privileged shell scripts: root-owned, executable by root and the human admin.
-for file in deploy.sh rollback.sh prepare-host.sh backup-postgres.sh; do
+for file in deploy.sh rollback.sh prepare-host.sh; do
   if [[ -L "$APP_DIR/$file" ]]; then die "install destination is a symlink: $APP_DIR/$file"; fi
   install -o root -g "$ADMIN_USER" -m 0750 "$file" "$APP_DIR/$file" \
     || die "cannot install $file"
@@ -348,7 +348,9 @@ visudo -cf "$SUDOERS_DST" >/dev/null || die "installed sudoers file failed visud
 
 echo "Azure host preparation complete."
 echo "Next steps (as '$ADMIN_USER' or root):"
-echo "  1. Populate $APP_DIR/.env.* with real values; keep them root:$ADMIN_USER 0660."
+echo "  1. Populate deployment .env.* files with real values; keep them root:$ADMIN_USER 0660."
+echo "     The backup layer is NOT installed here; install it separately as documented"
+echo "     in BACKUP_AND_DR.md. Its .env.backup and .env.backup-secrets are root:root 0600."
 echo "  2. Confirm root already has private GHCR pull credentials; do not add a deploy login."
 echo "  3. Run $APP_DIR/prepare-host.sh as root to create Docker volumes/network."
 echo "  4. Review the sudoers audit output above; any unexpected grant requires administrator sign-off."

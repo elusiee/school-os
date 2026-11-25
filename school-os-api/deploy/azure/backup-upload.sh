@@ -17,11 +17,17 @@ SET_DIR="${BACKUP_SET_DIR:-}"
 backup_require_root
 backup_require_commands az grep awk wc head cut mktemp cp mv sha256sum sleep
 
-if [[ "${BACKUP_SKIP_LOCK:-0}" != "1" ]]; then
-  backup_lock "${BACKUP_LOCK:-/run/school-os-deploy.lock}" "backup upload"
+# A parent backup script sets BACKUP_SKIP_LOCK=1 in the environment so the lock
+# is not acquired twice. An explicit environment value wins over the file.
+skip_lock="${BACKUP_SKIP_LOCK:-$(backup_bool_setting "$BACKUP_ENV" BACKUP_SKIP_LOCK 0)}"
+case "$skip_lock" in 0|1) ;; *) backup_die "BACKUP_SKIP_LOCK must be 0 or 1" ;; esac
+if [[ "$skip_lock" != "1" ]]; then
+  lock_file="${BACKUP_LOCK:-$(backup_setting "$BACKUP_ENV" BACKUP_LOCK /run/school-os-deploy.lock)}"
+  [[ "$lock_file" == /* ]] || backup_die "BACKUP_LOCK must be an absolute path: '$lock_file'"
+  backup_lock "$lock_file" "backup upload"
 fi
 
-[[ -f "$BACKUP_ENV" && ! -L "$BACKUP_ENV" ]] || backup_die "backup env file is missing or a symlink: $BACKUP_ENV"
+backup_require_root_only_file "$BACKUP_ENV"
 [[ -d "$SET_DIR" && ! -L "$SET_DIR" ]] || backup_die "backup set directory is missing or a symlink: $SET_DIR"
 manifest="$SET_DIR/manifest.txt"
 VERIFY_ENCRYPTED_ONLY=1 backup_verify_manifest "$manifest"
@@ -29,24 +35,21 @@ VERIFY_ENCRYPTED_ONLY=1 backup_verify_manifest "$manifest"
 ACCOUNT="$(backup_require_env "$BACKUP_ENV" BACKUP_AZURE_STORAGE_ACCOUNT 'backup config')"
 CONTAINER="$(backup_require_env "$BACKUP_ENV" BACKUP_AZURE_CONTAINER 'backup config')"
 PREFIX="$(backup_require_env "$BACKUP_ENV" BACKUP_AZURE_PREFIX 'backup config')"
-MI_CLIENT_ID="$(backup_optional_env "$BACKUP_ENV" BACKUP_AZURE_MANAGED_IDENTITY_CLIENT_ID 'backup config')"
 
 backup_id="$(grep -E '^BACKUP_ID=' "$manifest" | head -n 1 | cut -d= -f2-)"
 [[ -n "$backup_id" ]] || backup_die "manifest has no BACKUP_ID"
+BACKUP_KIND="$(grep -E '^BACKUP_KIND=' "$manifest" | head -n 1 | cut -d= -f2-)"
+case "$BACKUP_KIND" in
+  logical) STATUS_KIND=upload-logical ;;
+  files)   STATUS_KIND=upload-files ;;
+  *) backup_die "unsupported BACKUP_KIND in manifest: '$BACKUP_KIND'" ;;
+esac
 
-# Authenticate with the VM managed identity. No account keys or SAS tokens.
-if ! az account show >/dev/null 2>&1; then
-  if [[ -n "$MI_CLIENT_ID" ]]; then
-    az login --identity --client-id "$MI_CLIENT_ID" >/dev/null \
-      || backup_die "az login --identity failed for client $MI_CLIENT_ID"
-  else
-    az login --identity >/dev/null || backup_die "az login --identity failed"
-  fi
-fi
+# Establish and VERIFY the intended managed identity. Never trust a pre-existing
+# `az account show` as proof that the correct identity is active.
+backup_azure_login "$BACKUP_ENV"
 
-MAX_RETRIES="${BACKUP_UPLOAD_RETRIES:-3}"
-[[ "$MAX_RETRIES" =~ ^[0-9]+$ ]] && (( MAX_RETRIES >= 1 && MAX_RETRIES <= 10 )) \
-  || backup_die "BACKUP_UPLOAD_RETRIES must be an integer between 1 and 10"
+MAX_RETRIES="$(backup_int_setting "$BACKUP_ENV" BACKUP_UPLOAD_RETRIES 3 1 10)"
 
 upload_one() {
   local file="$1" blob="$2" attempt verify_file rc
@@ -78,12 +81,12 @@ for name in $encrypted; do
   esac
   file="$SET_DIR/$name"
   [[ -f "$file" && ! -L "$file" ]] || backup_die "encrypted artifact is missing or a symlink: $file"
-  upload_one "$file" "$PREFIX/logical/$backup_id/$name"
+  upload_one "$file" "$PREFIX/$BACKUP_KIND/$backup_id/$name"
 done
 
 # Manifest is small and non-secret; upload it last as the completeness marker.
-upload_one "$manifest" "$PREFIX/logical/$backup_id/manifest.txt"
+upload_one "$manifest" "$PREFIX/$BACKUP_KIND/$backup_id/manifest.txt"
 
-"$AZURE_DIR/backup-status.sh" update upload "$backup_id" "$SET_DIR" \
-  || backup_die "cannot record upload status"
+"$AZURE_DIR/backup-status.sh" update "$STATUS_KIND" "$backup_id" "$SET_DIR" \
+  || backup_die "cannot record $BACKUP_KIND upload status"
 backup_log "upload verified for backup set $backup_id"

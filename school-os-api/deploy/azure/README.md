@@ -65,7 +65,7 @@ Anchors are mandatory and no whitespace class is present, so extra arguments can
 
 ### Host setup and preparation
 
-`azure-host-setup.sh` validates all required sources, both PostgreSQL initialization scripts (`00-create-databases.sh`, `10-provision-roles.sh`), the administrator account/group membership, the sudoers source, shell syntax of every script, the sudo version, and the full-tree symlink preflight **before** account, permission or filesystem changes. It never overwrites existing environment files or monitoring content; missing monitoring files are installed and all monitoring ownership/modes are normalised.
+`azure-host-setup.sh` validates all required sources, both PostgreSQL initialization scripts (`00-create-databases.sh`, `10-provision-roles.sh`), the administrator account/group membership, the sudoers source, shell syntax of the deployment scripts, the sudo version, and the full-tree symlink preflight **before** account, permission or filesystem changes. It never overwrites existing environment files or monitoring content; missing monitoring files are installed and all monitoring ownership/modes are normalised. It does **not** install the backup layer (see `BACKUP_AND_DR.md`); that is a separate administrator action.
 
 `prepare-host.sh` validates the `deploy` and `empuci` accounts/groups, requires `docker info`, checks the existing `school-mgt-database-data` volume **before** creating directories, networks, volumes or environment files, and stops with exit 4 unless `ALLOW_EXISTING_DATABASE_VOLUME=1` is explicitly supplied. An existing database is **not** automatically safe. It creates the network and six external volumes idempotently, preserves environment-file content, requires those files to be regular files, and confirms all Compose configuration directories exist. It never starts application containers.
 
@@ -85,12 +85,19 @@ Installed by `azure-host-setup.sh` (paths under `/opt/school-os` unless noted):
 | --- | --- | --- | --- |
 | `/` , `/opt` | `root:root` | `0755` | no `deploy` write access to path components |
 | `/opt/school-os` | `root:empuci` | `2750` | setgid shared admin dir; `deploy` cannot enter |
-| `deploy.sh`, `rollback.sh`, `prepare-host.sh`, `backup-postgres.sh` | `root:empuci` | `0750` | executable by root/admin |
+| `deploy.sh`, `rollback.sh`, `prepare-host.sh` | `root:empuci` | `0750` | executable by root/admin; backup scripts are installed separately |
 | `docker-compose.yml`, `.env.admin.example` | `root:empuci` | `0640` | non-executable data files |
 | `.env.database`, `.env.migration`, `.env.runtime`, `.env.deploy`, `.env.monitoring`, `.env.admin` | `root:empuci` | `0660` | administrator maintains; `deploy` has no access; content never overwritten |
 | `postgres-init/` | `root:empuci` | `0755` | required by the postgres entrypoint |
 | `postgres-init/*.sh` | `root:empuci` | `0644` | readable by the container's `postgres` user; no literal credentials |
-| `backups/` | `root:empuci` | `0750` | `deploy` cannot list backups |
+| `backups/` | `root:empuci` | `2750` | `deploy` cannot list backups; created empty until the backup layer is installed |
+
+Backup env files are installed separately and are `root:root 0600`:
+
+| Path | Owner:group | Mode |
+| --- | --- | --- |
+| `.env.backup` | `root:root` | `0600` |
+| `.env.backup-secrets` | `root:root` | `0600` |
 | `monitoring/**` | `root:empuci` | `2750` dirs / `0640` files | admin-controlled; content preserved on re-run |
 | `/usr/local/sbin/school-os-deploy` | `root:root` | `0750` | root-owned wrapper |
 | `/etc/sudoers.d/99-school-os-deploy` | `root:root` | `0440` | validated before atomic installation |

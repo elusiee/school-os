@@ -12,28 +12,28 @@ APP_DIR="${APP_DIR:-/opt/school-os}"
 COMPOSE_FILE="$APP_DIR/docker-compose.yml"
 OVERLAY_FILE="$APP_DIR/docker-compose.backup.yml"
 BACKUP_ENV="$APP_DIR/.env.backup"
-BACKUP_ROOT="$(backup_env_value "$BACKUP_ENV" BACKUP_ROOT 2>/dev/null || true)"
-[[ -n "$BACKUP_ROOT" ]] || BACKUP_ROOT=/opt/school-os/backups
-STATUS_FILE="$BACKUP_ROOT/backup-status.txt"
+BACKUP_ROOT="$(backup_require_env "$BACKUP_ENV" BACKUP_ROOT 'backup config')"
 WAL_STATUS_FILE="$BACKUP_ROOT/wal-status.txt"
-MAX_AGE_MIN="${BACKUP_MAX_WAL_AGE_MINUTES:-5}"
-ALERT_AGE_MIN="${BACKUP_WAL_ALERT_MINUTES:-4}"
+# Thresholds are plain data read with the safe parser, never shell-sourced.
+MAX_AGE_MIN="$(backup_int_setting "$BACKUP_ENV" BACKUP_MAX_WAL_AGE_MINUTES 5 1 1440)"
+ALERT_AGE_MIN="$(backup_int_setting "$BACKUP_ENV" BACKUP_WAL_ALERT_MINUTES 4 1 1439)"
+(( ALERT_AGE_MIN < MAX_AGE_MIN )) \
+  || backup_die "BACKUP_WAL_ALERT_MINUTES must be below BACKUP_MAX_WAL_AGE_MINUTES"
 
 backup_require_commands docker grep awk tr date wc
+backup_require_deploy_env_files "$APP_DIR"
 for f in "$COMPOSE_FILE" "$OVERLAY_FILE" "$BACKUP_ENV"; do
   [[ -f "$f" && ! -L "$f" ]] || backup_die "required file missing or symlink: $f"
 done
-[[ "$MAX_AGE_MIN" =~ ^[0-9]+$ ]] && (( MAX_AGE_MIN > 0 )) || backup_die "BACKUP_MAX_WAL_AGE_MINUTES must be positive"
-[[ "$ALERT_AGE_MIN" =~ ^[0-9]+$ ]] && (( ALERT_AGE_MIN > 0 && ALERT_AGE_MIN < MAX_AGE_MIN )) \
-  || backup_die "BACKUP_WAL_ALERT_MINUTES must be positive and below BACKUP_MAX_WAL_AGE_MINUTES"
 
-compose() {
-  docker compose --env-file "$BACKUP_ENV" \
-    -f "$COMPOSE_FILE" -f "$OVERLAY_FILE" "$@"
-}
+DB_ADMIN_USER="$(backup_db_admin_user "$APP_DIR")"
+DB_ADMIN_DATABASE="$(backup_db_admin_database "$APP_DIR")"
+
+# Same four env files as deployment, plus the backup overlay.
+compose() { backup_compose "$APP_DIR" 1 "$@"; }
 
 source_available=0
-stats="$(compose exec -T postgres psql -At -F '|' -U postgres -d postgres \
+stats="$(compose exec -T postgres psql -At -F '|' -U "$DB_ADMIN_USER" -d "$DB_ADMIN_DATABASE" \
   -c "SELECT coalesce(last_archived_wal,''), coalesce(last_archived_time::text,'epoch'), coalesce(last_failed_wal,''), coalesce(last_failed_time::text,'epoch'), failed_count, archived_count FROM pg_stat_archiver" 2>&1)" \
   && source_available=1 || true
 if [[ "$source_available" -ne 1 ]]; then
@@ -54,7 +54,7 @@ failed_epoch=0
 if [[ "$last_failed_time" != "epoch" ]]; then
   failed_epoch="$(date -u -d "$last_failed_time" +%s 2>/dev/null || printf 0)"
 fi
-wal_dir="$(compose exec -T postgres psql -At -U postgres -d postgres -c 'SHOW data_directory' | tr -d '\r\n')"
+wal_dir="$(compose exec -T postgres psql -At -U "$DB_ADMIN_USER" -d "$DB_ADMIN_DATABASE" -c 'SHOW data_directory' | tr -d '\r\n')"
 backlog="$(compose exec -T postgres sh -c "ls -1 '$wal_dir/pg_wal/archive_status'/*.ready 2>/dev/null | wc -l" 2>/dev/null | tr -d '\r\n')"
 [[ "$backlog" =~ ^[0-9]+$ ]] || backlog=0
 

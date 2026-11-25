@@ -18,17 +18,18 @@ TYPE="$1"
 
 backup_require_root
 backup_require_commands docker
+backup_require_deploy_env_files "$APP_DIR"
 for f in "$COMPOSE_FILE" "$OVERLAY_FILE" "$BACKUP_ENV"; do
   [[ -f "$f" && ! -L "$f" ]] || backup_die "required file is missing or a symlink: $f"
 done
 STANZA="$(backup_require_env "$BACKUP_ENV" PGBACKREST_STANZA 'backup config')"
+LOCK_FILE="$(backup_setting "$BACKUP_ENV" BACKUP_LOCK /run/school-os-deploy.lock)"
+BACKUP_ROOT="$(backup_require_env "$BACKUP_ENV" BACKUP_ROOT 'backup config')"
 
-backup_lock "${BACKUP_LOCK:-/run/school-os-deploy.lock}" "physical backup"
+backup_lock "$LOCK_FILE" "physical backup"
 
-compose() {
-  docker compose --env-file "$BACKUP_ENV" \
-    -f "$COMPOSE_FILE" -f "$OVERLAY_FILE" "$@"
-}
+# Same four env files as deployment, plus the backup overlay.
+compose() { backup_compose "$APP_DIR" 1 "$@"; }
 
 if ! compose exec -T pgbackrest pgbackrest --stanza="$STANZA" check; then
   backup_die "pgBackRest check failed; refusing to run backup while WAL archiving is broken"
@@ -40,7 +41,7 @@ if ! compose exec -T pgbackrest pgbackrest --stanza="$STANZA" check; then
   backup_die "post-backup pgBackRest check failed"
 fi
 
-"$AZURE_DIR/backup-status.sh" update physical "pgbackrest-$TYPE" "$APP_DIR/backups/pgbackrest" \
+"$AZURE_DIR/backup-status.sh" update physical "pgbackrest-$TYPE" "$BACKUP_ROOT/pgbackrest" \
   || backup_die "cannot record physical backup status"
 "$AZURE_DIR/backup-wal-status.sh" update || backup_die "cannot record actual WAL archive status"
 backup_log "pgBackRest $TYPE backup complete for stanza $STANZA"

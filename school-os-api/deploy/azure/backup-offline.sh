@@ -11,19 +11,26 @@ APP_DIR="${APP_DIR:-/opt/school-os}"
 BACKUP_ENV="$APP_DIR/.env.backup"
 BACKUP_ROOT="$(backup_require_env "$BACKUP_ENV" BACKUP_ROOT 'backup config')"
 DRIVE_MOUNT="$(backup_require_env "$BACKUP_ENV" BACKUP_OFFLINE_MOUNT_POINT 'backup config')"
-[[ $# -ge 1 ]] || { echo "usage: backup-offline.sh verify|copy|eject [set-dir]" >&2; exit 2; }
+[[ $# -ge 1 ]] || { echo "usage: backup-offline.sh verify|copy|eject [set-dir|backup-id] [logical|files]" >&2; exit 2; }
 ACTION="$1"
 SET_DIR="${2:-}"
+DOWNLOAD_KIND="${3:-logical}"
+case "$DOWNLOAD_KIND" in
+  logical|files) ;;
+  *) echo "invalid backup kind: $DOWNLOAD_KIND" >&2; exit 2 ;;
+esac
 
 backup_require_root
 backup_require_commands mountpoint cp grep date umount az df findmnt lsblk du awk
 [[ -x "$AZURE_DIR/backup-verify.sh" && -x "$AZURE_DIR/backup-status.sh" ]] \
   || backup_die "verification/status scripts are missing or not executable"
+backup_require_root_only_file "$BACKUP_ENV"
 
 # An external drive must be an actually mounted filesystem on a real block
-# device, never the VM root filesystem or an ordinary directory.
+# device, never the VM root disk or an ordinary directory. LUKS2/VeraCrypt
+# crypt mapper devices are supported by resolving to their physical ancestry.
 verify_drive_mount() {
-  local info source fstype root_source dev_type available required
+  local info source fstype dev_type physical root_disk available required
   mountpoint -q "$DRIVE_MOUNT" \
     || backup_die "external drive is not mounted at $DRIVE_MOUNT"
   info="$(findmnt -no SOURCE,FSTYPE "$DRIVE_MOUNT" 2>/dev/null)" \
@@ -32,16 +39,23 @@ verify_drive_mount() {
   fstype="${info##* }"
   [[ "$source" == /dev/* ]] \
     || backup_die "external drive source is not a block device: '$source'"
-  root_source="$(findmnt -no SOURCE / 2>/dev/null || true)"
-  [[ -n "$root_source" && "$source" != "$root_source" ]] \
-    || backup_die "refusing VM root filesystem as external drive: $source"
   case "$fstype" in
     ext4|xfs|btrfs|vfat|exfat|ntfs|ntfs3|f2fs) ;;
     *) backup_die "unsupported external drive filesystem: '$fstype'" ;;
   esac
   dev_type="$(lsblk -no TYPE "$source" 2>/dev/null | tr -d '\r\n')"
-  [[ "$dev_type" == "part" || "$dev_type" == "disk" ]] \
-    || backup_die "external drive source is not a disk/partition: '$source' ($dev_type)"
+  case "$dev_type" in
+    part|disk|crypt) ;;
+    *) backup_die "external drive source is not a disk/partition/crypt device: '$source' ($dev_type)" ;;
+  esac
+  physical="$(backup_physical_disk_of "$source")"
+  root_disk="$(backup_root_disk)" \
+    || backup_die "cannot determine the VM root disk"
+  [[ -n "$physical" && "$physical" != "$root_disk" ]] \
+    || backup_die "refusing VM root disk or its descendant as external drive: '$source' -> '$physical'"
+  if [[ "$dev_type" == "crypt" ]]; then
+    backup_log "verified encrypted mapper '$source' on physical disk '$physical'"
+  fi
   available="$(df -k -P "$DRIVE_MOUNT" | awk 'NR==2 {print $4}')"
   required="$(du -sk "$SET_DIR" | awk '{print $1}')"
   [[ "$available" =~ ^[0-9]+$ && "$required" =~ ^[0-9]+$ ]] \
@@ -66,14 +80,12 @@ case "$ACTION" in
       ACCOUNT="$(backup_require_env "$BACKUP_ENV" BACKUP_AZURE_STORAGE_ACCOUNT 'backup config')"
       CONTAINER="$(backup_require_env "$BACKUP_ENV" BACKUP_AZURE_CONTAINER 'backup config')"
       PREFIX="$(backup_require_env "$BACKUP_ENV" BACKUP_AZURE_PREFIX 'backup config')"
-      if ! az account show >/dev/null 2>&1; then
-        az login --identity >/dev/null || backup_die "az login --identity failed"
-      fi
+      backup_azure_login "$BACKUP_ENV"
       SET_DIR="$BACKUP_ROOT/.offline-download.$backup_id"
       mkdir -p "$SET_DIR" || backup_die "cannot create download directory"
       chmod 0700 "$SET_DIR" || backup_die "cannot secure download directory"
       az storage blob download --auth-mode login --account-name "$ACCOUNT" \
-        --container-name "$CONTAINER" --name "$PREFIX/logical/$backup_id/manifest.txt" \
+        --container-name "$CONTAINER" --name "$PREFIX/$DOWNLOAD_KIND/$backup_id/manifest.txt" \
         --file "$SET_DIR/manifest.txt" >/dev/null \
         || backup_die "cannot download manifest for $backup_id"
       encrypted="$(grep -E '^ENCRYPTED_FILES=' "$SET_DIR/manifest.txt" | head -n 1 | cut -d= -f2-)"
@@ -81,7 +93,7 @@ case "$ACTION" in
       for name in $encrypted; do
         case "$name" in *[!A-Za-z0-9._-]*) backup_die "unsafe artifact name: $name" ;; esac
         az storage blob download --auth-mode login --account-name "$ACCOUNT" \
-          --container-name "$CONTAINER" --name "$PREFIX/logical/$backup_id/$name" \
+          --container-name "$CONTAINER" --name "$PREFIX/$DOWNLOAD_KIND/$backup_id/$name" \
           --file "$SET_DIR/$name" >/dev/null \
           || backup_die "cannot download encrypted artifact $name"
       done

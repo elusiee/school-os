@@ -9,12 +9,14 @@ AZURE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=backup-lib.sh
 source "$AZURE_DIR/backup-lib.sh"
 
+APP_DIR="${APP_DIR:-/opt/school-os}"
 SET_DIR=""
 TARGET_CONTAINER=""
 SOURCE_DB=""
 GPG_HOME=""
 TARGET_PREFIX="so_recovery_"
-TARGET_ADMIN_ROLE="postgres"
+DB_ADMIN_USER=""
+DB_ADMIN_DATABASE="postgres"
 DO_GLOBALS=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -23,12 +25,30 @@ while [[ $# -gt 0 ]]; do
     --source-db) SOURCE_DB="$2"; shift 2 ;;
     --gpg-home) GPG_HOME="$2"; shift 2 ;;
     --target-prefix) TARGET_PREFIX="$2"; shift 2 ;;
+    --db-admin) DB_ADMIN_USER="$2"; shift 2 ;;
+    --db-admin-db) DB_ADMIN_DATABASE="$2"; shift 2 ;;
     --globals) DO_GLOBALS=1; shift ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
 done
 [[ -n "$SET_DIR" && -n "$TARGET_CONTAINER" && -n "$SOURCE_DB" && -n "$GPG_HOME" ]] \
-  || { echo "usage: backup-restore.sh --set DIR --target-container so-recovery-<name> --source-db school_db|school_admin_db|all|globals --gpg-home DIR [--target-prefix so_recovery_]" >&2; exit 2; }
+  || { echo "usage: backup-restore.sh --set DIR --target-container so-recovery-<name> --source-db school_db|school_admin_db|all|globals --gpg-home DIR [--target-prefix so_recovery_] [--db-admin NAME]" >&2; exit 2; }
+
+# The target cluster's bootstrap superuser may be named something other than
+# "postgres". Read the configured administrator from .env.database unless the
+# caller supplies --db-admin (for an isolated target with a different name).
+if [[ -z "$DB_ADMIN_USER" ]]; then
+  if [[ -f "$APP_DIR/.env.database" && ! -L "$APP_DIR/.env.database" ]]; then
+    DB_ADMIN_USER="$(backup_db_admin_user "$APP_DIR")"
+    DB_ADMIN_DATABASE="$(backup_db_admin_database "$APP_DIR")"
+  else
+    backup_die "cannot determine the target administrator; pass --db-admin NAME"
+  fi
+fi
+[[ "$DB_ADMIN_USER" =~ ^[A-Za-z0-9_]+$ ]] \
+  || backup_die "invalid database administrator name: '$DB_ADMIN_USER'"
+[[ "$DB_ADMIN_DATABASE" =~ ^[A-Za-z0-9_]+$ ]] \
+  || backup_die "invalid maintenance database name: '$DB_ADMIN_DATABASE'"
 
 backup_recovery_name_ok "$TARGET_CONTAINER" \
   || { echo "recovery target container must match so-recovery-<name>" >&2; exit 2; }
@@ -41,6 +61,7 @@ esac
 backup_require_root
 backup_require_commands docker gpg grep cut mktemp rm sha256sum
 backup_validate_recovery_container "$TARGET_CONTAINER" logical-db
+backup_validate_recovery_container_isolation "$TARGET_CONTAINER"
 [[ -d "$SET_DIR" && ! -L "$SET_DIR" ]] || backup_die "set directory missing or symlink"
 [[ -d "$GPG_HOME" && ! -L "$GPG_HOME" ]] || backup_die "recovery keyring missing or symlink"
 manifest="$SET_DIR/manifest.txt"
@@ -103,14 +124,14 @@ restore_globals() {
   local plain filtered
   plain="$(decrypt_artifact "$SET_DIR/globals.sql.gpg" globals)"
   verify_globals "$plain"
-  # The target cluster already has its bootstrap superuser (normally postgres).
-  # Recreating it would abort an otherwise valid globals restore.
+  # The target cluster already has its bootstrap superuser (which may be named
+  # anything). Recreating it would abort an otherwise valid globals restore.
   filtered="$plaintext_dir/globals-filtered.sql"
-  awk -v skip="$TARGET_ADMIN_ROLE" \
+  awk -v skip="$DB_ADMIN_USER" \
       '$0 ~ ("^(CREATE|ALTER) ROLE " skip "(;| |$)") { next } { print }' \
       "$plain" > "$filtered" || backup_die "cannot filter globals backup"
   chmod 0600 "$filtered" || backup_die "cannot protect filtered globals"
-  docker exec -i "$TARGET_CONTAINER" psql -v ON_ERROR_STOP=1 -U postgres -d postgres < "$filtered" \
+  docker exec -i "$TARGET_CONTAINER" psql -v ON_ERROR_STOP=1 -U "$DB_ADMIN_USER" -d "$DB_ADMIN_DATABASE" < "$filtered" \
     || backup_die "globals restore failed (roles and grants must be restored first)"
   secure_remove "$plain" "$filtered"
 }
@@ -119,16 +140,16 @@ restore_database() {
   local source="$1" target="$2" plain exists
   [[ "$target" =~ ^so_recovery_[a-z0-9_]+$ ]] \
     || backup_die "target database must match ^so_recovery_[a-z0-9_]+$: $target"
-  exists="$(docker exec -i "$TARGET_CONTAINER" psql -At -U postgres -d postgres \
+  exists="$(docker exec -i "$TARGET_CONTAINER" psql -At -U "$DB_ADMIN_USER" -d "$DB_ADMIN_DATABASE" \
     -c "SELECT 1 FROM pg_database WHERE datname = '$target'" | tr -d '\r\n')"
   if [[ "$exists" != "1" ]]; then
-    docker exec -i "$TARGET_CONTAINER" psql -v ON_ERROR_STOP=1 -U postgres -d postgres \
+    docker exec -i "$TARGET_CONTAINER" psql -v ON_ERROR_STOP=1 -U "$DB_ADMIN_USER" -d "$DB_ADMIN_DATABASE" \
       -c "CREATE DATABASE $target" >/dev/null || backup_die "cannot create isolated target database $target"
   fi
   plain="$(decrypt_artifact "$SET_DIR/${source}.dump.gpg" "$source")"
   verify_dump "$plain" "$source"
   docker exec -i "$TARGET_CONTAINER" pg_restore --clean --if-exists --no-owner \
-    --username postgres --dbname "$target" < "$plain" \
+    --username "$DB_ADMIN_USER" --dbname "$target" < "$plain" \
     || backup_die "pg_restore into $target failed"
   secure_remove "$plain"
 }

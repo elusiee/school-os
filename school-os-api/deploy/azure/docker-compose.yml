@@ -12,6 +12,9 @@ services:
       - .env.database
     environment:
       POSTGRES_DB: school_db
+      # Inherited by psql/pg_dump/pg_dumpall invoked with `docker compose exec`.
+      # Do not rely on initdb's implicit local `trust` default.
+      PGPASSWORD: ${DB_ADMIN_PASSWORD:?DB_ADMIN_PASSWORD is required}
     volumes:
       - school-mgt-database-data:/var/lib/postgresql
       - ./postgres-init:/docker-entrypoint-initdb.d:ro

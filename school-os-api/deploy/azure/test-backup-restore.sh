@@ -83,8 +83,10 @@ if [[ "$args" == *".Labels"* ]]; then
   esac
   exit 0
 fi
+if [[ "$args" == *"NetworkSettings.Networks"* ]]; then printf 'so-recovery-net\n'; exit 0; fi
+if [[ "$args" == *"PortBindings"* ]]; then printf 'null\n'; exit 0; fi
 if [[ "$args" == *"range .Mounts"* ]]; then
-  printf 'so-recovery-db:/var/lib/postgresql/18/docker\n'
+  printf 'volume:so-recovery-db:/var/lib/postgresql/18/docker\n'
   exit 0
 fi
 if [[ "$1" == "container" && "$2" == "inspect" ]] || [[ "$1" == "volume" && "$2" == "inspect" ]]; then
@@ -109,7 +111,7 @@ chmod +x "$BIN"/*
 set +e
 PATH="$BIN:$PATH" TEST_PGPORT="$DST_PORT" bash "$HERE/backup-restore.sh" \
   --set "$set" --gpg-home "$GNUPGHOME" --target-container so-recovery-logical \
-  --source-db all --target-prefix so_recovery_ > "$TMP/restore.log" 2>&1
+  --source-db all --target-prefix so_recovery_ --db-admin postgres > "$TMP/restore.log" 2>&1
 rc=$?
 set -e
 if [[ $rc -ne 0 ]]; then echo "FAIL restore rc=$rc"; cat "$TMP/restore.log"; exit 1; fi

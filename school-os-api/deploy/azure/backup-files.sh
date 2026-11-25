@@ -10,10 +10,12 @@ source "$AZURE_DIR/backup-lib.sh"
 
 APP_DIR="${APP_DIR:-/opt/school-os}"
 COMPOSE_FILE="$APP_DIR/docker-compose.yml"
+OVERLAY_FILE="$APP_DIR/docker-compose.backup.yml"
 BACKUP_ENV="$APP_DIR/.env.backup"
 BACKUP_ROOT="$(backup_require_env "$BACKUP_ENV" BACKUP_ROOT 'backup config')"
 GPG_RECIPIENT="$(backup_require_env "$BACKUP_ENV" BACKUP_GPG_RECIPIENT 'backup config')"
-PINNED_ALPINE='alpine@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf'
+LOCK_FILE="$(backup_setting "$BACKUP_ENV" BACKUP_LOCK /run/school-os-deploy.lock)"
+PINNED_ALPINE="$BACKUP_PINNED_ALPINE"
 
 [[ $# -eq 1 && "$1" == "--quiesce" ]] || {
   echo "usage: backup-files.sh --quiesce  (stops/restarts backend briefly for a consistent snapshot)" >&2
@@ -22,8 +24,14 @@ PINNED_ALPINE='alpine@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d22
 
 backup_require_root
 backup_require_commands docker tar grep mktemp cp mv chmod chown gpg
-[[ -f "$COMPOSE_FILE" && ! -L "$COMPOSE_FILE" ]] || backup_die "compose file missing or symlink"
+backup_require_deploy_env_files "$APP_DIR"
+for f in "$COMPOSE_FILE" "$OVERLAY_FILE" "$BACKUP_ENV"; do
+  [[ -f "$f" && ! -L "$f" ]] || backup_die "required file missing or symlink: $f"
+done
 [[ -x "$AZURE_DIR/backup-upload.sh" ]] || backup_die "backup-upload.sh missing or not executable"
+
+# Same four env files as deployment, plus the backup overlay.
+compose() { backup_compose "$APP_DIR" 1 "$@"; }
 
 # Tenant deletion archives must live inside the persistent backend volume.
 deletion_dir="$(backup_optional_env "$APP_DIR/.env.runtime" APP_DELETION_ARCHIVE_DIRECTORY 'runtime config')"
@@ -31,7 +39,7 @@ deletion_dir="$(backup_optional_env "$APP_DIR/.env.runtime" APP_DELETION_ARCHIVE
 [[ "$deletion_dir" == /app/storage/* ]] \
   || backup_die "APP_DELETION_ARCHIVE_DIRECTORY '$deletion_dir' resolves outside the persistent /app/storage volume"
 
-backup_lock "${BACKUP_LOCK:-/run/school-os-deploy.lock}" "files backup"
+backup_lock "$LOCK_FILE" "files backup"
 backup_id="$(backup_random_id)"
 work_dir="$BACKUP_ROOT/.files-work.$backup_id"
 final_dir="$BACKUP_ROOT/$backup_id"
@@ -41,12 +49,12 @@ chmod 0700 "$work_dir" || backup_die "cannot secure work directory"
 backend_running=0
 restore_backend() {
   [[ "$backend_running" == "1" ]] || return 0
-  if docker compose -f "$COMPOSE_FILE" --env-file "$APP_DIR/.env.deploy" start backend >/dev/null 2>&1; then
+  if compose start backend >/dev/null 2>&1; then
     backend_running=0
     return 0
   fi
   echo "backup: CRITICAL - backend restart failed after files snapshot" >&2
-  BACKUP_ENV="$BACKUP_ENV" "$AZURE_DIR/backup-status.sh" update logical \
+  BACKUP_ENV="$BACKUP_ENV" "$AZURE_DIR/backup-status.sh" update files \
     "files-restart-failed-$backup_id" "$final_dir" >/dev/null 2>&1 || true
   return 1
 }
@@ -63,7 +71,7 @@ trap 'handle_exit; exit 143' TERM
 
 if [[ "$(docker inspect --format '{{.State.Status}}' school-mgt-backend 2>/dev/null || true)" == "running" ]]; then
   backend_running=1
-  docker compose -f "$COMPOSE_FILE" --env-file "$APP_DIR/.env.deploy" stop backend >/dev/null \
+  compose stop backend >/dev/null \
     || backup_die "cannot stop backend for consistent snapshot"
 fi
 
@@ -127,6 +135,9 @@ backup_manifest_add "$manifest" BACKUP_STATUS complete
 backup_verify_manifest "$manifest"
 
 mkdir -p "$final_dir" || backup_die "cannot create $final_dir"
+# Match the group used by backup_atomic_publish so the uploader/verifier can
+# traverse the published set; no world access is granted.
+chown root:empuci "$final_dir" || backup_die "cannot chown $final_dir"
 chmod 0750 "$final_dir" || backup_die "cannot chmod $final_dir"
 for file in "$manifest" "${encrypted[@]/#/$work_dir/}"; do
   backup_atomic_publish "$file" "$final_dir/$(basename "$file")" empuci 0640
@@ -134,7 +145,7 @@ done
 
 APP_DIR="$APP_DIR" BACKUP_ENV="$BACKUP_ENV" BACKUP_SET_DIR="$final_dir" BACKUP_SKIP_LOCK=1 \
   "$AZURE_DIR/backup-upload.sh" || backup_die "upload failed for files backup $backup_id"
-"$AZURE_DIR/backup-status.sh" update logical "files-$backup_id" "$final_dir" \
+"$AZURE_DIR/backup-status.sh" update files "files-$backup_id" "$final_dir" \
   || backup_die "cannot record files backup status"
 rm -rf "$work_dir"
 backup_log "files and configuration backup complete: $backup_id"

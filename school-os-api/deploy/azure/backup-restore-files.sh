@@ -8,7 +8,7 @@ AZURE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$AZURE_DIR/backup-lib.sh"
 
 SET_DIR=""; GPG_HOME=""; TARGET_VOLUME=""; TARGET_CONFIG_DIR=""
-PINNED_ALPINE='alpine@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf'
+PINNED_ALPINE="$BACKUP_PINNED_ALPINE"
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --set) SET_DIR="$2"; shift 2 ;;
@@ -23,10 +23,7 @@ done
 
 backup_recovery_name_ok "$TARGET_VOLUME" \
   || { echo "recovery target volume must match so-recovery-<name>" >&2; exit 2; }
-[[ "$(basename "$TARGET_CONFIG_DIR")" == so-recovery-* ]] \
-  || { echo "recovery config directory must be named so-recovery-<name>" >&2; exit 2; }
-[[ "$TARGET_CONFIG_DIR" != /opt/school-os && "$TARGET_CONFIG_DIR" != /opt/school-os/* ]] \
-  || { echo "refusing to restore configuration into /opt/school-os" >&2; exit 2; }
+backup_validate_config_target "$TARGET_CONFIG_DIR"
 [[ -d "$SET_DIR" && ! -L "$SET_DIR" ]] || backup_die "set directory missing or symlink"
 [[ -d "$GPG_HOME" && ! -L "$GPG_HOME" ]] || backup_die "recovery keyring missing or symlink"
 

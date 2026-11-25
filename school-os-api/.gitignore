@@ -144,3 +144,14 @@ tools/
 !deploy/oci/.env.admin.example
 
 2FA-TASK.txt
+
+# Azure deployment secrets and runtime configuration
+deploy/azure/.env
+deploy/azure/.env.*
+!deploy/azure/.env.*.example
+!deploy/azure/backup.env.example
+
+# Backup credentials and private key material
+deploy/azure/*.key
+deploy/azure/*.pem
+deploy/azure/*.secret

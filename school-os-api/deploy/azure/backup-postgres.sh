@@ -27,19 +27,28 @@ backup_require_commands docker grep sed awk wc head cp mv mkdir chmod chown mkte
 [[ -x "$AZURE_DIR/backup-upload.sh" ]] || backup_die "backup-upload.sh is missing or not executable"
 [[ -x "$AZURE_DIR/backup-status.sh" ]] || backup_die "backup-status.sh is missing or not executable"
 
-backup_lock "${BACKUP_LOCK:-/run/school-os-deploy.lock}" "logical backup"
-
+backup_require_deploy_env_files "$APP_DIR"
 BACKUP_ROOT="$(backup_require_env "$BACKUP_ENV" BACKUP_ROOT 'backup config')"
 GPG_RECIPIENT="$(backup_require_env "$BACKUP_ENV" BACKUP_GPG_RECIPIENT 'backup config')"
-DB_ADMIN_USERNAME="$(backup_require_env "$DATABASE_ENV" DB_ADMIN_USERNAME 'database config')"
-DB_ADMIN_PASSWORD="$(backup_require_env "$DATABASE_ENV" DB_ADMIN_PASSWORD 'database config')"
-DB_MIGRATION_USERNAME="$(backup_require_env "$DATABASE_ENV" DB_MIGRATION_USERNAME 'database config')"
-DB_RUNTIME_USERNAME="$(backup_require_env "$DATABASE_ENV" DB_USERNAME 'database config')"
-[[ -n "$DB_ADMIN_PASSWORD" ]] || backup_die "DB_ADMIN_PASSWORD is empty"
+# Read and validate the lock path BEFORE acquiring it (set -u would otherwise
+# abort this script while LOCK_FILE is still unset).
+LOCK_FILE="$(backup_setting "$BACKUP_ENV" BACKUP_LOCK /run/school-os-deploy.lock)"
+[[ "$LOCK_FILE" == /* ]] || backup_die "BACKUP_LOCK must be an absolute path: '$LOCK_FILE'"
 
-compose() {
-  docker compose --env-file "$DATABASE_ENV" -f "$COMPOSE_FILE" "$@"
-}
+backup_lock "$LOCK_FILE" "logical backup"
+DB_ADMIN_USERNAME="$(backup_db_admin_user "$APP_DIR")"
+DB_ADMIN_PASSWORD="$(backup_db_admin_password "$APP_DIR")"
+DB_MIGRATION_USERNAME="$(backup_require_env "$DATABASE_ENV" DB_MIGRATION_USERNAME 'database config')"
+DB_SCHOOL_USERNAME="$(backup_require_env "$DATABASE_ENV" DB_USERNAME 'database config')"
+# ADMIN_DB_USERNAME is the application runtime role for school_admin_db and is
+# owned by .env.runtime, not by the initialization env file.
+DB_ADMIN_DB_USERNAME="$(backup_admin_db_runtime_user "$APP_DIR")"
+[[ -n "$DB_ADMIN_PASSWORD" ]] || backup_die "DB_ADMIN_PASSWORD is empty"
+[[ "$DB_SCHOOL_USERNAME" != "$DB_ADMIN_DB_USERNAME" ]] \
+  || backup_die "school_db and school_admin_db must use distinct runtime roles"
+
+# Use exactly the same env files and base Compose file as deployment.
+compose() { backup_compose "$APP_DIR" 0 "$@"; }
 
 container_status="$(docker inspect --format '{{.State.Status}}' "$BACKUP_CONTAINER" 2>/dev/null || true)"
 [[ "$container_status" == "running" ]] \
@@ -57,7 +66,7 @@ IFS='|' read -r admin_super admin_login <<< "$admin_privileges"
 [[ "$admin_login" == "t" ]] || backup_die "DB_ADMIN_USERNAME cannot log in"
 [[ "$admin_super" == "t" ]] \
   || backup_die "DB_ADMIN_USERNAME is not a superuser; pg_dumpall --globals-only requires superuser privileges"
-for role in "$DB_MIGRATION_USERNAME" "$DB_RUNTIME_USERNAME"; do
+for role in "$DB_MIGRATION_USERNAME" "$DB_SCHOOL_USERNAME" "$DB_ADMIN_DB_USERNAME"; do
   [[ "$role" =~ ^[A-Za-z0-9_]+$ ]] || backup_die "invalid role name in configuration: $role"
   role_exists="$(compose exec -T "$BACKUP_CONTAINER" psql -At -U "$DB_ADMIN_USERNAME" -d postgres \
     -c "SELECT 1 FROM pg_roles WHERE rolname = '$role'" | tr -d '\r\n')"
@@ -116,7 +125,7 @@ if ! compose exec -T "$BACKUP_CONTAINER" pg_dumpall --globals-only \
   backup_die "pg_dumpall --globals-only failed"
 fi
 [[ -s "$globals" ]] || backup_die "empty globals backup"
-for role in "$DB_ADMIN_USERNAME" "$DB_MIGRATION_USERNAME" "$DB_RUNTIME_USERNAME"; do
+for role in "$DB_ADMIN_USERNAME" "$DB_MIGRATION_USERNAME" "$DB_SCHOOL_USERNAME" "$DB_ADMIN_DB_USERNAME"; do
   grep -Eq "CREATE ROLE ${role};" "$globals" \
     || backup_die "globals backup does not contain expected role: $role"
 done
@@ -137,6 +146,9 @@ done
 backup_manifest_add "$manifest" ENCRYPTED_FILES "${encrypted[*]}"
 
 mkdir -p "$final_dir" || backup_die "cannot create final backup directory $final_dir"
+# Published files are root:empuci 0640; the directory must be traversable by
+# the same group for the uploader/verifier, while remaining closed to others.
+chown root:empuci "$final_dir" || backup_die "cannot chown final backup directory"
 chmod 0750 "$final_dir" || backup_die "cannot secure final backup directory"
 for file in "$manifest" "${encrypted[@]/#/$work_dir/}"; do
   backup_atomic_publish "$file" "$final_dir/$(basename "$file")" empuci 0640

@@ -30,12 +30,16 @@ pgbin="$(docker exec "$TMP_CONTAINER" sh -c 'command -v pgbackrest' 2>/dev/null 
 [[ -n "$pgbin" ]] || backup_die "pgbackrest binary not found in pinned image"
 
 mkdir -p "$BIN_DIR" || backup_die "cannot create $BIN_DIR"
-chmod 0750 "$BIN_DIR" || backup_die "cannot chmod $BIN_DIR"
-chown root:empuci "$BIN_DIR" || backup_die "cannot chown $BIN_DIR"
+# The PostgreSQL archive process runs as UID/GID 70. Directories must be
+# traversable and the binary readable/executable by 70; root keeps ownership
+# so UID 70 cannot replace the binary.
+chmod 0755 "$BIN_DIR" || backup_die "cannot chmod $BIN_DIR"
+chown root:root "$BIN_DIR" || backup_die "cannot chown $BIN_DIR"
 
 docker cp "$TMP_CONTAINER:$pgbin" "$BIN_DIR/pgbackrest" >/dev/null \
   || backup_die "cannot copy pgbackrest binary"
-chmod 0750 "$BIN_DIR/pgbackrest" || backup_die "cannot chmod extracted binary"
+chmod 0755 "$BIN_DIR/pgbackrest" || backup_die "cannot chmod extracted binary"
+chown root:root "$BIN_DIR/pgbackrest" || backup_die "cannot chown extracted binary"
 
 # Copy every dynamic dependency referenced by ldd into a matching lib tree.
 while IFS= read -r line; do
@@ -48,8 +52,12 @@ while IFS= read -r line; do
   [[ -f "$lib" ]] || continue
   target="$BIN_DIR/lib/$(basename "$lib")"
   mkdir -p "$(dirname "$target")" || backup_die "cannot create lib directory"
+  chmod 0755 "$(dirname "$target")" || backup_die "cannot chmod lib directory"
+  chown root:root "$(dirname "$target")" || backup_die "cannot chown lib directory"
   docker cp "$TMP_CONTAINER:$lib" "$target" >/dev/null \
     || backup_die "cannot copy shared library $lib"
+  chmod 0755 "$target" || backup_die "cannot chmod shared library $lib"
+  chown root:root "$target" || backup_die "cannot chown shared library $lib"
 done < <(docker exec "$TMP_CONTAINER" sh -c "ldd '$pgbin' 2>/dev/null || true")
 
 [[ -x "$BIN_DIR/pgbackrest" ]] || backup_die "extracted pgbackrest is not executable"

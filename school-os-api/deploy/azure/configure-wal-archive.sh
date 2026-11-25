@@ -16,25 +16,28 @@ EXPECTED_PGDATA=/var/lib/postgresql/18/docker
 ARCHIVE_BIN=/opt/pgbackrest/pgbackrest
 ARCHIVE_LIB=/opt/pgbackrest/lib
 BACKREST_CONFIG=/etc/pgbackrest/pgbackrest.conf
-SPOOL_HOST="$APP_DIR/backups/pgbackrest-spool"
+BACKUP_ROOT="$(backup_require_env "$BACKUP_ENV" BACKUP_ROOT 'backup config')"
+SPOOL_HOST="$BACKUP_ROOT/pgbackrest-spool"
 SPOOL_CONTAINER=/var/lib/postgresql/pgbackrest-spool
 
 backup_require_root
 backup_require_commands docker grep tr stat chown chmod touch rm
+backup_require_deploy_env_files "$APP_DIR"
 
-for f in "$COMPOSE_FILE" "$OVERLAY_FILE" "$BACKUP_ENV" "$APP_DIR/backups/pgbackrest/pgbackrest.conf"; do
+DB_ADMIN_USER="$(backup_db_admin_user "$APP_DIR")"
+DB_ADMIN_DATABASE="$(backup_db_admin_database "$APP_DIR")"
+
+for f in "$COMPOSE_FILE" "$OVERLAY_FILE" "$BACKUP_ENV" "$BACKUP_ROOT/pgbackrest/pgbackrest.conf"; do
   [[ -f "$f" && ! -L "$f" ]] || backup_die "required file is missing or a symlink: $f"
 done
 [[ -d "$SPOOL_HOST" && ! -L "$SPOOL_HOST" ]] || backup_die "spool directory is missing or a symlink: $SPOOL_HOST"
 
 STANZA="$(backup_require_env "$BACKUP_ENV" PGBACKREST_STANZA 'backup config')"
-[[ -x "$APP_DIR/backups/pgbackrest-bin/pgbackrest" ]] \
+[[ -x "$BACKUP_ROOT/pgbackrest-bin/pgbackrest" ]] \
   || backup_die "pgBackRest binary missing; run backup-extract-bin.sh first"
 
-compose() {
-  docker compose --env-file "$BACKUP_ENV" \
-    -f "$COMPOSE_FILE" -f "$OVERLAY_FILE" "$@"
-}
+# Same four env files as deployment, plus the backup overlay.
+compose() { backup_compose "$APP_DIR" 1 "$@"; }
 
 container_status="$(docker inspect --format '{{.State.Status}}' school-mgt-database 2>/dev/null || true)"
 [[ "$container_status" == "running" ]] || backup_die "PostgreSQL container is not running"
@@ -109,12 +112,12 @@ config_check="$(compose exec -T pgbackrest sh -c 'printf "%s" "$PGBACKREST_CONFI
   || backup_die "sidecar cannot read its configuration: $config_check"
 [[ "$config_check" == *"$BACKREST_CONFIG OK" ]] \
   || backup_die "sidecar is using an unexpected config path: '$config_check'"
-grep -q "^pg1-path=$EXPECTED_PGDATA$" "$APP_DIR/backups/pgbackrest/pgbackrest.conf" \
+grep -q "^pg1-path=$EXPECTED_PGDATA$" "$BACKUP_ROOT/pgbackrest/pgbackrest.conf" \
   || backup_die "generated pgBackRest configuration has wrong pg1-path"
 
 archive_command="$ARCHIVE_BIN --stanza=$STANZA --config=$BACKREST_CONFIG archive-push %p"
 backup_log "setting archive_mode=on, archive_timeout=60 and archive_command for stanza $STANZA"
-if ! compose exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres -d postgres \
+if ! compose exec -T postgres psql -v ON_ERROR_STOP=1 -U "$DB_ADMIN_USER" -d "$DB_ADMIN_DATABASE" \
      -c "ALTER SYSTEM SET archive_mode = on" \
      -c "ALTER SYSTEM SET archive_timeout = 60" \
      -c "ALTER SYSTEM SET archive_command = '$archive_command'"; then
@@ -125,7 +128,7 @@ backup_log "restarting PostgreSQL so archive_mode takes effect (brief outage)"
 compose restart postgres || backup_die "PostgreSQL restart failed"
 
 # C. Verify actual PostgreSQL 18 settings and WAL directory after restart.
-settings="$(compose exec -T postgres psql -At -U postgres -d postgres \
+settings="$(compose exec -T postgres psql -At -U "$DB_ADMIN_USER" -d "$DB_ADMIN_DATABASE" \
   -c "SHOW archive_mode" -c "SHOW archive_timeout" -c "SHOW archive_command" \
       -c "SELECT current_setting('data_directory')" -c "SELECT count(*) FROM pg_ls_waldir()" 2>&1)" \
   || backup_die "cannot read PostgreSQL archive settings after restart"
@@ -144,13 +147,13 @@ if ! compose exec -T pgbackrest pgbackrest --stanza="$STANZA" check; then
 fi
 
 # Force a real WAL segment and prove an actual segment reached the archive.
-before_wal="$(compose exec -T postgres psql -At -U postgres -d postgres \
+before_wal="$(compose exec -T postgres psql -At -U "$DB_ADMIN_USER" -d "$DB_ADMIN_DATABASE" \
   -c "SELECT last_archived_wal FROM pg_stat_archiver" | tr -d '\r\n')"
-compose exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres -d postgres -c 'SELECT pg_switch_wal()' >/dev/null \
+compose exec -T postgres psql -v ON_ERROR_STOP=1 -U "$DB_ADMIN_USER" -d "$DB_ADMIN_DATABASE" -c 'SELECT pg_switch_wal()' >/dev/null \
   || backup_die "cannot force WAL switch"
 archived=""
 for attempt in $(seq 1 30); do
-  archived="$(compose exec -T postgres psql -At -U postgres -d postgres \
+  archived="$(compose exec -T postgres psql -At -U "$DB_ADMIN_USER" -d "$DB_ADMIN_DATABASE" \
     -c "SELECT last_archived_wal FROM pg_stat_archiver" | tr -d '\r\n')"
   [[ -n "$archived" && "$archived" != "$before_wal" ]] && break
   sleep 2
@@ -160,7 +163,8 @@ done
 compose exec -T pgbackrest pgbackrest --stanza="$STANZA" check >/dev/null \
   || backup_die "pgBackRest check failed after WAL archive"
 
-"$AZURE_DIR/backup-status.sh" update physical manual "$APP_DIR/backups/pgbackrest" \
-  || backup_die "cannot record physical backup configuration status"
+# Do NOT record a physical backup here. stanza-create/check only configures
+# archiving; a physical backup is recorded solely by backup-physical.sh after
+# a real pgBackRest backup succeeds.
 "$AZURE_DIR/backup-wal-status.sh" update || backup_die "cannot record actual WAL archive status"
 backup_log "WAL archiving configured and a real WAL segment was archived: $archived"

@@ -89,9 +89,20 @@ are implemented as runtime preflight checks plus a dedicated simulated test.
 | Grafana (`school-mgt-grafana-data`) | users, UI dashboards, alert drift | **Recoverable app state** | configuration provisioned from repo; UI state should be backed up if relied upon (see risk) |
 | node-exporter | read-only host mount | **No persistent state** | none |
 
-**Ambiguities that must be verified on the host:**
-- `DB_ADMIN_USERNAME` is not created by `postgres-init/10-provision-roles.sh`; it
-  must equal `POSTGRES_USER` or be pre-created manually.
+**Role ownership (the scripts and templates agree on this):**
+
+| Variable | Owner file | Role created by initialization | Privileges |
+| --- | --- | --- | --- |
+| `POSTGRES_USER` / `POSTGRES_PASSWORD` | `.env.database` | bootstrap superuser | full cluster admin |
+| `DB_ADMIN_USERNAME` / `DB_ADMIN_PASSWORD` | `.env.database` | NOT created by init; must equal `POSTGRES_USER` or be pre-created | superuser, login; used only for `pg_dump`/`pg_dumpall` backup administration and restore |
+| `DB_MIGRATION_USERNAME` / `DB_MIGRATION_PASSWORD` | `.env.database` (mirrored in `.env.migration`) | created by `10-provision-roles.sh` in both databases | `LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE`; owns `public` schema |
+| `DB_USERNAME` / `DB_PASSWORD` | `.env.runtime` (init mirror in `.env.database`) | created by `10-provision-roles.sh` in `school_db` | restricted DML role, no superuser |
+| `ADMIN_DB_USERNAME` / `ADMIN_DB_PASSWORD` | `.env.runtime` (init-only `INIT_ADMIN_DB_*` mirror in `.env.database`) | created by `10-provision-roles.sh` in `school_admin_db` | restricted DML role, no superuser; distinct from `DB_USERNAME` and `DB_ADMIN_USERNAME` |
+
+Initialization sees only `.env.database`. The `INIT_*` mirrors let the init
+script create the application roles from `.env.runtime` values without giving
+the PostgreSQL container the runtime file. They must be set to the same
+values; backup scripts read the runtime roles from `.env.runtime`.
 - RESOLVED: `APP_DELETION_ARCHIVE_DIRECTORY` is now set both in Compose and in
   `.env.runtime.example` to `/app/storage/tenant-archives`, inside the persistent
   backend volume. `backup-files.sh` fails if the configured path resolves outside
@@ -170,10 +181,59 @@ No resources were provisioned here. An administrator must:
    `az login --identity` and `az storage blob upload --auth-mode login` work.
    No storage account keys or SAS tokens are placed in application config.
 5. Populate `/opt/school-os/.env.backup` from `backup.env.example` and
-   `/opt/school-os/.env.backup-secrets` from its template (`chmod 0600`,
-   `root:root`). Generate the cipher pass with `openssl rand -base64 48`.
+   `/opt/school-os/.env.backup-secrets` from its template. Both files MUST be
+   `root:root 0600`; the scripts validate owner and mode and refuse group or
+   world access. Generate the cipher pass with `openssl rand -base64 48`.
 6. Provision a GPG **recipient public key** for backup encryption on the host;
    keep the private recovery key offline, separately from the drives.
+
+### Installing the backup layer (separate administrator step)
+
+`azure-host-setup.sh` installs only the deployment layer; it does not install
+any backup script. The backup layer must be installed by the administrator
+after the provisioning above. Every shell script that is invoked directly MUST
+be installed with the executable bit set; scripts sourced as libraries are not
+executed and are installed read-only.
+
+```sh
+# On the staging host, from the reviewed bundle directory:
+for f in backup-*.sh configure-wal-archive.sh test-*.sh; do
+  [[ "$f" == backup-lib.sh ]] && continue
+  install -o root -g empuci -m 0750 "$f" "/opt/school-os/$f" || exit 1
+done
+install -o root -g empuci -m 0640 backup-lib.sh /opt/school-os/backup-lib.sh || exit 1
+for f in backup.env.example .env.backup-secrets.example; do
+  install -o root -g empuci -m 0640 "$f" "/opt/school-os/$f" || exit 1
+done
+install -o root -g empuci -m 0640 docker-compose.backup.yml \
+  /opt/school-os/docker-compose.backup.yml || exit 1
+# Populated env files are root:root 0600 (see item 5 above); do not install
+# templates over an existing populated file.
+for f in /opt/school-os/backup-*.sh /opt/school-os/configure-wal-archive.sh; do
+  [[ -x "$f" ]] || { echo "backup script is not executable: $f" >&2; exit 1; }
+done
+```
+
+Install `backup-lib.sh` with `0640` and **do not** give it the executable bit: it
+is sourced by the other scripts. All installed scripts must be regular files,
+not symlinks; validate them with `bash -n` before enabling any schedule.
+
+### pgBackRest cipher passphrase escrow and recovery
+
+`PGBACKREST_REPO1_CIPHER_PASS` encrypts the pgBackRest repository at rest and
+cannot be changed after stanza creation. Treat it as the repository's second
+recovery key:
+
+- Generate it on a trusted machine; never place it in Git, in a backup archive,
+  in application config, or in a CI secret shared with the deployment workflow.
+- Escrow a sealed copy in an independent secret store (separate from the Blob
+  account, from the VM, and from the offline drives), with at least two named
+  custodians and a documented retrieval approval.
+- Record the stanza name, repository path and passphrase location in the DR
+  runbook. After total VM loss, a new host must recover this passphrase FIRST,
+  then install the pinned pgBackRest binary/config and restore from the Blob
+  repository. Without it the physical backups and WAL are unrecoverable.
+- `backup-configure.sh` rejects short passphrases and any `REPLACE_*` value.
 
 ### Retention proposal (not applied in Azure)
 
@@ -268,6 +328,10 @@ last successful WAL archive is older than `BACKUP_MAX_WAL_AGE_MINUTES`.
   secret store from the drives.
 - No plaintext `.env.*` file is uploaded or copied to an offline drive; the
   config tar is encrypted first.
+- Published backup sets are directories owned `root:empuci` with mode `0750`;
+  encrypted artifacts and their manifest are `root:empuci 0640`. This lets the
+  administrator/uploader verify published sets without world access. `.env.backup`
+  and `.env.backup-secrets` remain `root:root 0600` and are never published.
 
 ### Administrator manual drive procedure
 
@@ -303,8 +367,11 @@ must be created deliberately and carry labels:
 
 The scripts validate these labels, refuse existing unlabelled targets, refuse
 live application volumes, and verify the target's real mount configuration before
-writing. Recovery volumes/containers are never silently created by the scripts;
-an administrator must provision them explicitly.
+writing. EVERY volume mounted in a recovery container must be a positively
+labelled recovery volume: arbitrarily named or unlabelled volumes are rejected,
+as are bind mounts, production networks and published ports. Recovery
+volumes/containers are never silently created by the scripts; an administrator
+must provision them explicitly.
 
 Example volume creation (run by administrator on the staging host):
 
@@ -322,15 +389,23 @@ Always restore into an **isolated, labelled** recovery target. Never point these
 scripts at production names.
 
 1. **Logical databases and globals:** `backup-restore.sh --set <set>
-   --gpg-home <keyring> --target-container <isolated-pg> --source-db all
-   --target-suffix _restore`. It verifies the encrypted-only set, decrypts to a
-   protected temp directory, verifies every plaintext checksum and dump format,
-   restores globals first (skipping the target bootstrap superuser), then both
-   databases into `school_db_restore` and `school_admin_db_restore`.
+   --gpg-home <keyring> --target-container so-recovery-<name>
+   --source-db all [--target-prefix so_recovery_] [--db-admin <name>]`.
+   It verifies the encrypted-only set, decrypts to a protected temp directory,
+   verifies every plaintext checksum and dump format, restores globals first
+   (skipping the target bootstrap superuser), then both databases into
+   `so_recovery_school_db` and `so_recovery_school_admin_db`.
+   `--target-suffix` is NOT supported; the container name must start with
+   `so-recovery-` and carry the required recovery labels.
 2. **PITR:** `backup-pitr.sh --target-volume <isolated-volume> --target-time
-   '2026-11-24 03:00:00+00'`. It refuses the production volume. Start a
-   disposable PostgreSQL container on that volume; pgBackRest writes
-   `restore_command` into `postgresql.auto.conf` and creates `recovery.signal`.
+   '2026-11-24T03:00:00Z'`. A full ISO-8601 timestamp with an explicit
+   timezone is required. It refuses the production volume and FAILS CLOSED
+   if the production PostgreSQL container is running on the same host: the
+   WAL spool and repository identity are shared with production, so a labelled
+   target volume alone is not sufficient isolation. Run PITR on a separate
+   recovery host/VM. Start a disposable PostgreSQL container on that volume;
+   pgBackRest writes `restore_command` into `postgresql.auto.conf` and creates
+   `recovery.signal`.
 3. **Uploads/config:** `backup-restore-files.sh --set <set> --gpg-home <keyring>
    --target-volume <isolated-volume> --target-config-dir <isolated-dir>`. It
    verifies manifest/checksums, decrypts to protected storage, rejects absolute
@@ -426,25 +501,30 @@ three locations (cloud, local verified, offline).
 The following layers are explicitly distinguished. Passing an earlier layer does
 not claim a later one:
 
-1. **Local logical restore tests (real local PostgreSQL 18):** `test-backup-restore.sh`
-   restores both databases and global roles from an encrypted-only set into a
-   disposable local cluster.
-2. **PostgreSQL archive-command handoff tests (real local PostgreSQL, stubbed
-   pgBackRest command):** `test-wal-archive.sh` and `test-pg-stat-archiver.sh`
-   prove PostgreSQL can invoke an archive command and record real
-   `pg_stat_archiver` state (success, failure, recovery, stale and unavailable).
-3. **Mocked safety tests (no real Docker, Azure or devices):**
-   `test-pgbackrest-permissions.sh` (simulated identity/permission preflight),
-   `test-recovery-targets.sh` (naming, labels, live-volume and mount refusal),
-   `test-offline-drive.sh` (mounted block device, root-FS refusal, free space),
-   `test-backup-wal-status.sh` (WAL status semantics). The `--real` mode of
-   `test-pgbackrest-permissions.sh` is for the administrator on the staging host
-   and applies real archive settings plus a PostgreSQL restart.
-4. **Real pgBackRest repository backup/restore/PITR:** NOT PERFORMED. Requires the
-   pinned binary, Azure Blob repository and an isolated PostgreSQL 18 target.
-5. **Real Azure managed-identity and Blob Storage tests:** NOT PERFORMED.
-6. **Full isolated disaster-recovery rehearsal with measured RPO/RTO:** NOT
-   PERFORMED.
+1. **Static/source-level validation:** `bash -n`, YAML parsing of both Compose
+   files with the complete env-file set, `git diff --check`, and the static
+   assertions in `test-backup-corrections.sh` (role ownership, safe settings,
+   identity verification, passphrase placeholders, status categories).
+2. **Local PostgreSQL logical backup and restore tests (REAL local PostgreSQL 18,
+   no Docker/Azure):** `test-backup-restore.sh` restores both databases and
+   global roles from an encrypted-only published layout into a disposable local
+   cluster; `test-wal-archive.sh` and `test-pg-stat-archiver.sh` prove archive
+   command handoff and real `pg_stat_archiver` bookkeeping with a local stub
+   command standing in for pgBackRest.
+3. **Mocked or simulated tests (no real Docker, Azure or devices):**
+   `test-pgbackrest-permissions.sh` (simulated preflight),
+   `test-recovery-targets.sh` (naming, labels, arbitrary/unlabelled and live
+   volume refusal, network/ports), `test-offline-drive.sh` (mounted device,
+   crypt mapper ancestry, root-disk refusal), `test-backup-wal-status.sh` and
+   `test-backup-monitor.sh` (WAL status and repeated-monitor semantics).
+4. **Actual Docker/container tests:** NOT PERFORMED locally (Docker is
+   unavailable). `test-pgbackrest-permissions.sh --real` is provided for the
+   administrator and applies real archive settings plus a PostgreSQL restart.
+5. **Actual pgBackRest repository backup/restore/PITR:** NOT PERFORMED. Requires
+   the pinned binary, Azure Blob repository and an isolated PostgreSQL 18 host.
+6. **Actual Azure managed-identity and Blob Storage tests:** NOT PERFORMED.
+7. **Full isolated disaster-recovery rehearsal with measured RPO/RTO:** NOT
+   PERFORMED. RPO 5 minutes and RTO 4 hours remain targets, not guarantees.
 
 - **Locally validated:** yes - syntax, static security checks, env parsing,
   lock, manifest/checksum, GPG round-trip, mocked encryption/upload, mocked

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Backup status record and freshness checks. Contains no secrets or school data.
+# Database logical backups and files/configuration backups are SEPARATE kinds.
 set -Eeuo pipefail
 
 AZURE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -8,23 +9,26 @@ source "$AZURE_DIR/backup-lib.sh"
 
 APP_DIR="${APP_DIR:-/opt/school-os}"
 BACKUP_ENV="${BACKUP_ENV:-$APP_DIR/.env.backup}"
-BACKUP_ROOT="$(backup_env_value "$BACKUP_ENV" BACKUP_ROOT 2>/dev/null || true)"
-[[ -n "$BACKUP_ROOT" ]] || BACKUP_ROOT=/opt/school-os/backups
+BACKUP_ROOT="$(backup_require_env "$BACKUP_ENV" BACKUP_ROOT 'backup config')"
 STATUS_FILE="$BACKUP_ROOT/backup-status.txt"
 
 usage() {
-  echo "usage: backup-status.sh update <physical|wal|logical|upload|offline> <id> [set-dir]" >&2
+  echo "usage: backup-status.sh update <physical|wal|logical|files|upload-logical|upload-files|offline> <id> [set-dir] [epoch]" >&2
   echo "       backup-status.sh check" >&2
   exit 2
 }
 
 now_epoch() { date -u +%s; }
-to_epoch() { date -u -d "$1" +%s 2>/dev/null || printf '0'; }
 
 update_status() {
   local kind="$1" id="$2" dir="${3:-}" epoch_arg="${4:-}" tmp epoch
-  case "$kind" in physical|wal|logical|upload|offline) ;; *) usage ;; esac
+  case "$kind" in physical|wal|logical|files|upload-logical|upload-files|offline) ;; *) usage ;; esac
   [[ -n "$id" ]] || usage
+  # The WAL record MUST use the real pg_stat_archiver timestamp. Never let a
+  # failed/absent argument silently become the current monitoring time.
+  if [[ "$kind" == "wal" && ! "$epoch_arg" =~ ^[0-9]+$ ]]; then
+    backup_die "WAL status update requires the actual archive epoch"
+  fi
   mkdir -p "$BACKUP_ROOT" || backup_die "cannot create $BACKUP_ROOT"
   tmp="$(mktemp "$BACKUP_ROOT/.status.tmp.XXXXXX")" || backup_die "cannot create status temp file"
   if [[ -f "$STATUS_FILE" ]]; then cp "$STATUS_FILE" "$tmp"; else : > "$tmp"; fi
@@ -45,18 +49,20 @@ update_status() {
 
 check_status() {
   [[ -f "$STATUS_FILE" && ! -L "$STATUS_FILE" ]] || backup_die "no backup status file at $STATUS_FILE"
-  local kind key epoch age max failures=0
-  for kind in physical wal logical upload; do
+  local kind key epoch age max max_seconds failures=0
+  for kind in physical wal logical files upload-logical upload-files; do
     key="last_${kind}_epoch"
     epoch="$(grep -E "^${key}=" "$STATUS_FILE" | head -n 1 | cut -d= -f2-)"
     [[ "$epoch" =~ ^[0-9]+$ ]] || { echo "MISSING $kind backup timestamp" >&2; failures=$((failures+1)); continue; }
     age=$(( $(now_epoch) - epoch ))
     (( age >= 0 )) || { echo "invalid future timestamp for $kind" >&2; failures=$((failures+1)); continue; }
     case "$kind" in
-      physical) max="${BACKUP_MAX_PHYSICAL_AGE_HOURS:-26}" ;;
-      wal) max="${BACKUP_MAX_WAL_AGE_MINUTES:-10}" ;;
-      logical) max="${BACKUP_MAX_LOGICAL_AGE_HOURS:-26}" ;;
-      upload) max="${BACKUP_MAX_UPLOAD_AGE_HOURS:-26}" ;;
+      physical) max="$(backup_int_setting "$BACKUP_ENV" BACKUP_MAX_PHYSICAL_AGE_HOURS 26 1 720)" ;;
+      wal)      max="$(backup_int_setting "$BACKUP_ENV" BACKUP_MAX_WAL_AGE_MINUTES 5 1 1440)" ;;
+      logical)  max="$(backup_int_setting "$BACKUP_ENV" BACKUP_MAX_LOGICAL_AGE_HOURS 26 1 720)" ;;
+      files)    max="$(backup_int_setting "$BACKUP_ENV" BACKUP_MAX_FILES_AGE_HOURS 26 1 720)" ;;
+      upload-logical) max="$(backup_int_setting "$BACKUP_ENV" BACKUP_MAX_UPLOAD_AGE_HOURS 26 1 720)" ;;
+      upload-files)   max="$(backup_int_setting "$BACKUP_ENV" BACKUP_MAX_UPLOAD_AGE_HOURS 26 1 720)" ;;
     esac
     if [[ "$kind" == "wal" ]]; then
       max_seconds=$(( max * 60 ))

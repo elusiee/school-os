@@ -11,38 +11,48 @@ source "$AZURE_DIR/backup-lib.sh"
 APP_DIR="${APP_DIR:-/opt/school-os}"
 BACKUP_ENV="$APP_DIR/.env.backup"
 SECRETS_ENV="$APP_DIR/.env.backup-secrets"
+# The official PostgreSQL 18 image and the backup overlay both use 70:70.
+PG_RUNTIME_UID=70
+PG_RUNTIME_GID=70
 
 backup_require_root
-for f in "$BACKUP_ENV" "$SECRETS_ENV"; do
-  [[ -f "$f" && ! -L "$f" ]] || backup_die "required file is missing or a symlink: $f"
-  mode="$(stat -c '%a' "$f")"
-  (( (8#$mode & 077) == 0 )) || backup_die "backup secret/config file is accessible beyond root: $f ($mode)"
-done
+backup_require_deploy_env_files "$APP_DIR"
+# Both backup env files are root-only. Docker injects their values into
+# containers; do NOT loosen host permissions so UID 70 can read them.
+backup_require_root_only_file "$BACKUP_ENV"
+backup_require_root_only_file "$SECRETS_ENV"
 
 STANZA="$(backup_require_env "$BACKUP_ENV" PGBACKREST_STANZA 'backup config')"
 ACCOUNT="$(backup_require_env "$BACKUP_ENV" PGBACKREST_REPO_AZURE_ACCOUNT 'backup config')"
 CONTAINER="$(backup_require_env "$BACKUP_ENV" PGBACKREST_REPO_AZURE_CONTAINER 'backup config')"
 PREFIX="$(backup_require_env "$BACKUP_ENV" BACKUP_AZURE_PREFIX 'backup config')"
-FULL_DAYS="$(backup_require_env "$BACKUP_ENV" BACKUP_RETAIN_FULL_DAYS 'backup config')"
-DIFF_COUNT="$(backup_require_env "$BACKUP_ENV" BACKUP_RETAIN_DIFF 'backup config')"
+FULL_DAYS="$(backup_int_setting "$BACKUP_ENV" BACKUP_RETAIN_FULL_DAYS 84 1 3650)"
+DIFF_COUNT="$(backup_int_setting "$BACKUP_ENV" BACKUP_RETAIN_DIFF 14 1 365)"
 CIPHER_PASS="$(backup_require_env "$SECRETS_ENV" PGBACKREST_REPO1_CIPHER_PASS 'backup secrets')"
 [[ "${#CIPHER_PASS}" -ge 32 ]] || backup_die "PGBACKREST_REPO1_CIPHER_PASS must be at least 32 characters"
-for value in "$STANZA" "$ACCOUNT" "$CONTAINER" "$PREFIX"; do
-  [[ "$value" != REPLACE_* ]] || backup_die "backup configuration still contains placeholders"
+case "$CIPHER_PASS" in
+  REPLACE_*|*REPLACE_WITH_*) backup_die "PGBACKREST_REPO1_CIPHER_PASS is still a placeholder" ;;
+esac
+DB_ADMIN_USER="$(backup_db_admin_user "$APP_DIR")"
+for value in "$STANZA" "$ACCOUNT" "$CONTAINER" "$PREFIX" "$DB_ADMIN_USER"; do
+  case "$value" in
+    REPLACE_*|*REPLACE_WITH_*) backup_die "backup configuration still contains placeholders: $value" ;;
+  esac
   [[ "$value" =~ ^[A-Za-z0-9._/-]+$ ]] || backup_die "invalid backup configuration value: $value"
-done
-for value in "$FULL_DAYS" "$DIFF_COUNT"; do
-  [[ "$value" =~ ^[0-9]+$ ]] && (( value > 0 )) || backup_die "retention values must be positive integers"
 done
 
 BACKUP_ROOT="$(backup_require_env "$BACKUP_ENV" BACKUP_ROOT 'backup config')"
 CONFIG_DIR="$BACKUP_ROOT/pgbackrest"
 SPOOL_DIR="$BACKUP_ROOT/pgbackrest-spool"
 mkdir -p "$CONFIG_DIR" "$SPOOL_DIR" || backup_die "cannot create pgBackRest directories"
-chmod 0750 "$CONFIG_DIR" || backup_die "cannot chmod pgBackRest config directory"
-chown root:empuci "$CONFIG_DIR" || backup_die "cannot chown pgBackRest config directory"
+# The configuration contains no secrets: it must be readable by the sidecar
+# and by the PostgreSQL archive process running as UID/GID 70.
+chmod 0755 "$CONFIG_DIR" || backup_die "cannot chmod pgBackRest config directory"
+chown root:root "$CONFIG_DIR" || backup_die "cannot chown pgBackRest config directory"
+# The spool is writable only by the runtime identity.
+chown "$PG_RUNTIME_UID:$PG_RUNTIME_GID" "$SPOOL_DIR" \
+  || backup_die "cannot chown pgBackRest spool directory to $PG_RUNTIME_UID:$PG_RUNTIME_GID"
 chmod 0700 "$SPOOL_DIR" || backup_die "cannot chmod pgBackRest spool directory"
-chown root:empuci "$SPOOL_DIR" || backup_die "cannot chown pgBackRest spool directory"
 
 config_tmp="$(mktemp "$CONFIG_DIR/.pgbackrest.conf.tmp.XXXXXX")" || backup_die "cannot create config temp file"
 if ! {
@@ -62,12 +72,12 @@ if ! {
   printf '\n[%s]\n' "$STANZA"
   # PostgreSQL 18 official image sets PGDATA=/var/lib/postgresql/18/docker.
   printf 'pg1-path=/var/lib/postgresql/18/docker\n'
-  printf 'pg1-user=postgres\n'
+  printf 'pg1-user=%s\n' "$DB_ADMIN_USER"
 } > "$config_tmp"; then
   rm -f "$config_tmp"; backup_die "cannot write pgBackRest configuration"
 fi
-chmod 0640 "$config_tmp" || { rm -f "$config_tmp"; backup_die "cannot chmod pgBackRest configuration"; }
-chown root:empuci "$config_tmp" || { rm -f "$config_tmp"; backup_die "cannot chown pgBackRest configuration"; }
+chmod 0644 "$config_tmp" || { rm -f "$config_tmp"; backup_die "cannot chmod pgBackRest configuration"; }
+chown root:root "$config_tmp" || { rm -f "$config_tmp"; backup_die "cannot chown pgBackRest configuration"; }
 mv -f "$config_tmp" "$CONFIG_DIR/pgbackrest.conf" || backup_die "cannot publish pgBackRest configuration"
 
 backup_log "pgBackRest configuration generated for stanza $STANZA"
