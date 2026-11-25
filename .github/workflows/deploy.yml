@@ -16,11 +16,14 @@ name: Build, stage and verify ARM64 image
 on:
   push:
     branches: [main]
+  # A successful push to main deploys to staging automatically. Manual dispatch
+  # remains only for re-promoting the immutable digest of an earlier successful
+  # run, without rebuilding it.
   workflow_dispatch:
     inputs:
-      confirm_main:
-        description: Type DEPLOY_MAIN to authorize a manual main-branch staging release
-        required: true
+      staging_run_id:
+        description: Optional successful deploy.yml run ID whose immutable digest should be promoted to staging
+        required: false
         type: string
 
 permissions:
@@ -32,9 +35,11 @@ concurrency:
 
 jobs:
   pre-deployment-security:
+    # In "promote existing run" mode the selected run already passed every
+    # mandatory gate, so no fresh build/security pipeline is needed.
     if: |
       github.event_name == 'push' ||
-      (github.ref == 'refs/heads/main' && inputs.confirm_main == 'DEPLOY_MAIN')
+      (github.event_name == 'workflow_dispatch' && inputs.staging_run_id == '')
     uses: ./.github/workflows/security.yml
     with:
       # JSON array of runner labels, e.g. ["self-hosted","Linux","ARM64"].
@@ -46,11 +51,63 @@ jobs:
       contents: read
       security-events: write
 
+  # Resolve the immutable digest of an already successful run when the operator
+  # supplies staging_run_id. The artifact is downloaded from THAT run, not the
+  # current one, and the digest is validated before deployment.
+  resolve-staging-image:
+    if: github.event_name == 'workflow_dispatch' && inputs.staging_run_id != ''
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      image_ref: ${{ steps.read_metadata.outputs.image_ref }}
+    steps:
+      - name: Verify the selected run is an eligible successful main-branch run
+        id: verify_run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STAGING_RUN_ID: ${{ inputs.staging_run_id }}
+        run: |
+          set -Eeuo pipefail
+          [[ "$STAGING_RUN_ID" =~ ^[0-9]+$ ]] \
+            || { echo "::error::staging_run_id must be a positive integer"; exit 1; }
+
+          run="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${STAGING_RUN_ID}")"
+          repo="$(printf '%s' "$run" | jq -r '.repository.full_name')"
+          path="$(printf '%s' "$run" | jq -r '.path')"
+          branch="$(printf '%s' "$run" | jq -r '.head_branch')"
+          status="$(printf '%s' "$run" | jq -r '.status')"
+          conclusion="$(printf '%s' "$run" | jq -r '.conclusion')"
+          [[ "$repo" == "$GITHUB_REPOSITORY" && "$path" == ".github/workflows/deploy.yml" \
+             && "$branch" == "main" && "$status" == "completed" && "$conclusion" == "success" ]] \
+            || { echo "::error::Selected run is not a successful main-branch deploy.yml run"; exit 1; }
+
+      - name: Download immutable metadata from the selected run
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: immutable-image-metadata
+          path: staging-metadata
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.staging_run_id }}
+
+      - name: Read and validate the published immutable digest
+        id: read_metadata
+        run: |
+          set -Eeuo pipefail
+          ref="$(cat staging-metadata/image-ref.txt)"
+          [[ "$ref" =~ ^ghcr\.io/elusiee/school-os@sha256:[0-9a-f]{64}$ ]] \
+            || { echo "::error::Selected run has no valid immutable application digest"; exit 1; }
+          echo "image_ref=$ref" >> "$GITHUB_OUTPUT"
+          echo "Promoting immutable digest from run ${{ inputs.staging_run_id }}: $ref" \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+
   build:
     needs: pre-deployment-security
     if: |
       always() &&
       !cancelled() &&
+      (github.event_name == 'push' || inputs.staging_run_id == '') &&
       needs.pre-deployment-security.result == 'success'
     runs-on: ${{ fromJSON(vars.BUILD_RUNNER_LABELS || '["self-hosted","Linux","ARM64"]') }}
     permissions:
@@ -189,7 +246,7 @@ jobs:
 
   release-gate:
     needs: [pre-deployment-security, build]
-    if: always()
+    if: always() && (github.event_name == 'push' || inputs.staging_run_id == '')
     runs-on: ${{ fromJSON(vars.BUILD_RUNNER_LABELS || '["self-hosted","Linux","ARM64"]') }}
     steps:
       - name: Fail unless every mandatory gate passed
@@ -368,19 +425,22 @@ jobs:
           echo "IMMUTABLE_IMAGE_REF=$IMAGE_REF" | tee -a "$GITHUB_STEP_SUMMARY"
 
   deploy-staging:
-    needs: [release-gate, publish]
-    # Azure staging is a deliberate manual release. Pushes to main may run the
-    # security and build jobs but never deploy. The repository gate defaults to
-    # disabled until the Tailscale-connected runner and SSH credentials exist.
+    needs: [resolve-staging-image, release-gate, publish]
+    # Every successful push to main deploys to staging automatically using the
+    # digest published by that same run. Manual dispatch is only for re-promoting
+    # the exact immutable digest of an earlier successful run without rebuilding.
+    # AZURE_STAGING_DEPLOY_ENABLED=false is the explicit emergency off switch;
+    # an unset variable does not silently skip deployment.
     if: |
       always() &&
       !cancelled() &&
-      github.event_name == 'workflow_dispatch' &&
       github.ref == 'refs/heads/main' &&
-      inputs.confirm_main == 'DEPLOY_MAIN' &&
-      vars.AZURE_STAGING_DEPLOY_ENABLED == 'true' &&
-      needs.release-gate.result == 'success' &&
-      needs.publish.result == 'success'
+      vars.AZURE_STAGING_DEPLOY_ENABLED != 'false' &&
+      (
+        (github.event_name == 'push' && needs.release-gate.result == 'success' && needs.publish.result == 'success') ||
+        (github.event_name == 'workflow_dispatch' && inputs.staging_run_id != '' && needs.resolve-staging-image.result == 'success') ||
+        (github.event_name == 'workflow_dispatch' && inputs.staging_run_id == '' && needs.release-gate.result == 'success' && needs.publish.result == 'success')
+      )
     # Must NOT select the OCI self-hosted runner. Set AZURE_DEPLOY_RUNNER_LABELS
     # to the labels of a runner with already-verified Tailscale connectivity.
     runs-on: ${{ fromJSON(vars.AZURE_DEPLOY_RUNNER_LABELS || '["ubuntu-latest"]') }}
@@ -388,27 +448,29 @@ jobs:
     permissions:
       contents: read
     steps:
-      - name: Validate the published immutable image reference
+      - name: Validate the immutable image reference to deploy
         env:
           FROM_PUBLISH: ${{ needs.publish.outputs.image_ref }}
+          FROM_RESOLVED: ${{ needs.resolve-staging-image.outputs.image_ref }}
         run: |
           set -Eeuo pipefail
 
-          test -n "$FROM_PUBLISH"
+          IMAGE_REF="${FROM_RESOLVED:-$FROM_PUBLISH}"
+          test -n "$IMAGE_REF"
 
-          if [[ ! "$FROM_PUBLISH" =~ ^ghcr\.io/.+@sha256:[0-9a-f]{64}$ ]]; then
+          if [[ ! "$IMAGE_REF" =~ ^ghcr\.io/.+@sha256:[0-9a-f]{64}$ ]]; then
             echo "::error::IMAGE_REF does not match ghcr.io/<repo>@sha256:<64-hex>."
             exit 1
           fi
 
           # The Azure wrapper accepts exactly this repository and a lowercase digest.
-          if [[ ! "$FROM_PUBLISH" =~ ^ghcr\.io/elusiee/school-os@sha256:[0-9a-f]{64}$ ]]; then
+          if [[ ! "$IMAGE_REF" =~ ^ghcr\.io/elusiee/school-os@sha256:[0-9a-f]{64}$ ]]; then
             echo "::error::Azure staging accepts only ghcr.io/elusiee/school-os@sha256:<64 lowercase hex>."
             exit 1
           fi
 
-          echo "IMAGE_REF=$FROM_PUBLISH" >> "$GITHUB_ENV"
-          echo "Deploying published scanned image: $FROM_PUBLISH"
+          echo "IMAGE_REF=$IMAGE_REF" >> "$GITHUB_ENV"
+          echo "Deploying published scanned image: $IMAGE_REF"
 
       # Key setup and deployment are one step so the EXIT trap always removes
       # the temporary private key, including on SSH or wrapper failure.
