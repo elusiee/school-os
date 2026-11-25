@@ -498,6 +498,20 @@ jobs:
           printf '%s\n' "$AZURE_STAGING_KNOWN_HOSTS" > "$known_hosts_file"
           chmod 600 "$known_hosts_file"
 
+          # The pinned key may be recorded under a DNS name while this job
+          # connects to the Tailscale IP from AZURE_STAGING_HOST. Add an alias
+          # for the exact target using the SAME pinned key material; no new key
+          # is accepted and StrictHostKeyChecking stays enabled.
+          first_key="$(grep -vE '^[[:space:]]*(#|$)' "$known_hosts_file" | head -n 1 || true)"
+          if [[ -n "$first_key" ]]; then
+            key_type="$(printf '%s\n' "$first_key" | awk '{print $2}')"
+            key_value="$(printf '%s\n' "$first_key" | awk '{print $3}')"
+            if [[ -n "$key_type" && -n "$key_value" ]] \
+               && ! grep -qF "$AZURE_STAGING_HOST " "$known_hosts_file"; then
+              printf '%s %s %s\n' "$AZURE_STAGING_HOST" "$key_type" "$key_value" >> "$known_hosts_file"
+            fi
+          fi
+
           ssh -i "$key_file" \
             -o IdentitiesOnly=yes \
             -o BatchMode=yes \
