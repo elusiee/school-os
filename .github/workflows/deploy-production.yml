@@ -8,7 +8,7 @@ on:
         required: true
         type: string
       confirm_production:
-        description: Type DEPLOY_PRODUCTION to authorize production promotion
+        description: Type DEPLOY_MAIN to authorize production promotion (DEPLOY_PRODUCTION also accepted)
         required: true
         type: string
 
@@ -39,8 +39,9 @@ jobs:
           CONFIRM_PRODUCTION: ${{ inputs.confirm_production }}
         with:
           script: |
-            if (process.env.CONFIRM_PRODUCTION !== 'DEPLOY_PRODUCTION') {
-              core.setFailed('confirm_production must equal DEPLOY_PRODUCTION.');
+            const confirmation = process.env.CONFIRM_PRODUCTION;
+            if (confirmation !== 'DEPLOY_MAIN' && confirmation !== 'DEPLOY_PRODUCTION') {
+              core.setFailed('confirm_production must equal DEPLOY_MAIN (DEPLOY_PRODUCTION is also accepted).');
               return;
             }
 
