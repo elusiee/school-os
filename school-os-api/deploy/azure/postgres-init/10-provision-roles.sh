@@ -10,25 +10,28 @@ provision() {
   runtime_user="$2"
   runtime_password="$3"
 
+  # Migration role comes from the shared template so fresh and existing
+  # volumes are reconciled with exactly the same SQL.
+  psql --username "$POSTGRES_USER" --dbname "$database" \
+    --set=ON_ERROR_STOP=1 \
+    --set=db="$database" \
+    --set=migration_user="$DB_MIGRATION_USERNAME" \
+    --set=migration_password="$DB_MIGRATION_PASSWORD" \
+    --file /docker-entrypoint-initdb.d/migration-role.sql.tmpl
+
   psql --username "$POSTGRES_USER" --dbname "$database" \
     --set=ON_ERROR_STOP=1 \
     --set=database="$database" \
     --set=migration_user="$DB_MIGRATION_USERNAME" \
-    --set=migration_password="$DB_MIGRATION_PASSWORD" \
     --set=runtime_user="$runtime_user" \
     --set=runtime_password="$runtime_password" <<'SQL'
-SELECT format('CREATE ROLE %I LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE', :'migration_user')
-WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = :'migration_user') \gexec
 SELECT format('CREATE ROLE %I LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE', :'runtime_user')
 WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = :'runtime_user') \gexec
-ALTER ROLE :"migration_user" WITH LOGIN PASSWORD :'migration_password'
-  NOSUPERUSER NOCREATEDB NOCREATEROLE;
 ALTER ROLE :"runtime_user" WITH LOGIN PASSWORD :'runtime_password'
   NOSUPERUSER NOCREATEDB NOCREATEROLE;
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
-GRANT CONNECT ON DATABASE :"database" TO :"migration_user", :"runtime_user";
-ALTER SCHEMA public OWNER TO :"migration_user";
+GRANT CONNECT ON DATABASE :"database" TO :"runtime_user";
 GRANT USAGE ON SCHEMA public TO :"runtime_user";
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO :"runtime_user";
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO :"runtime_user";

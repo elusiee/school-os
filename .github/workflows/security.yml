@@ -63,9 +63,11 @@ jobs:
             deploy/azure/rollback.sh \
             deploy/azure/prepare-host.sh \
             deploy/azure/school-os-deploy-wrapper.sh \
+            deploy/azure/school-os-install-compose.sh \
             deploy/azure/azure-host-setup.sh \
             deploy/azure/postgres-init/00-create-databases.sh \
-            deploy/azure/postgres-init/10-provision-roles.sh; do
+            deploy/azure/postgres-init/10-provision-roles.sh \
+            deploy/azure/postgres-init/migration-role.sql.tmpl; do
             test -s "$script" || { echo "::error::Missing Azure script: $script"; exit 1; }
           done
 

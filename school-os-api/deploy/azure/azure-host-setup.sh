@@ -27,6 +27,7 @@ readonly COMPOSE_SPOOL_DIR="/home/$DEPLOY_USER/.school-os-compose"
 readonly SUDOERS_SRC=sudoers-deploy
 readonly SUDOERS_DST=/etc/sudoers.d/99-school-os-deploy
 readonly PG_INIT_SCRIPTS=("postgres-init/00-create-databases.sh" "postgres-init/10-provision-roles.sh")
+readonly PG_INIT_TEMPLATES=("postgres-init/migration-role.sql.tmpl")
 
 die() {
   echo "azure-host-setup: $*" >&2
@@ -138,7 +139,7 @@ audit_existing_sudoers() {
 # ---------------------------------------------------------------------------
 [[ "$(id -u)" -eq 0 ]] || die "run this script as root"
 
-for tool in find getfacl install mktemp sort awk sed head sha256sum; do
+for tool in find getfacl install mktemp sort awk sed head sha256sum tar; do
   command -v "$tool" >/dev/null 2>&1 || die "required tool is missing: $tool"
 done
 command -v bash >/dev/null 2>&1 || die "bash is required"
@@ -176,6 +177,7 @@ required_sources=(
   "$WRAPPER_SRC" "$COMPOSE_INSTALLER_SRC" "$SUDOERS_SRC" docker-compose.yml .env.admin.example
   deploy.sh rollback.sh prepare-host.sh
   "${PG_INIT_SCRIPTS[@]}"
+  "${PG_INIT_TEMPLATES[@]}"
 )
 for source_file in "${required_sources[@]}"; do
   assert_regular_file "$source_file" "required source file"
@@ -245,6 +247,14 @@ for source_file in "${PG_INIT_SCRIPTS[@]}"; do
   if [[ -L "$destination" ]]; then die "install destination is a symlink: $destination"; fi
   install -o root -g "$ADMIN_USER" -m 0644 "$source_file" "$destination" \
     || die "cannot install required postgres init script $source_file"
+done
+# SQL template shared by the init script and deploy.sh; not executed directly
+# by the postgres entrypoint because its extension is .tmpl.
+for source_file in "${PG_INIT_TEMPLATES[@]}"; do
+  destination="$APP_DIR/postgres-init/$(basename "$source_file")"
+  if [[ -L "$destination" ]]; then die "install destination is a symlink: $destination"; fi
+  install -o root -g "$ADMIN_USER" -m 0644 "$source_file" "$destination" \
+    || die "cannot install required postgres init template $source_file"
 done
 
 # Beszel configuration lives entirely in docker-compose.yml and the host-only

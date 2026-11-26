@@ -16,9 +16,11 @@
 # No SETENV, no NOPASSWD for anything else, no docker group membership.
 
 Cmnd_Alias SCHOOL_OS_DEPLOY = /usr/local/sbin/school-os-deploy ^ghcr\.io/elusiee/school-os@sha256:[0-9a-f]{64}$
-# Second narrow privilege: install ONLY a Compose file whose name and contents
-# match the single lowercase-hex SHA-256 argument. No path, no image reference,
-# no extra arguments, no Docker access. The wrapper itself is unchanged.
+# Second narrow privilege: install ONLY the checksummed Azure deployment bundle
+# whose name and contents match the single lowercase-hex SHA-256 argument. The
+# installer validates a manifest and installs only fixed root-owned paths. No
+# path, no image reference, no extra arguments, no Docker access. The wrapper
+# itself is unchanged.
 Cmnd_Alias SCHOOL_OS_INSTALL_COMPOSE = /usr/local/sbin/school-os-install-compose ^[0-9a-f]{64}$
 
 deploy ALL=(root) NOPASSWD: SCHOOL_OS_DEPLOY, SCHOOL_OS_INSTALL_COMPOSE

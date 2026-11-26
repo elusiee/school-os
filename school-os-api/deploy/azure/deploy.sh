@@ -308,6 +308,48 @@ for service in \
   fi
 done
 
+# Existing PostgreSQL volumes never re-run docker-entrypoint-initdb.d, so the
+# migration role can be missing or stale. Reconcile it with the SAME SQL used by
+# 10-provision-roles.sh before Flyway is allowed to start. Values are read as
+# data from root-owned env files; nothing is sourced or printed.
+reconcile_migration_role() {
+  local template="$APP_DIR/postgres-init/migration-role.sql.tmpl"
+  local admin_user admin_password migration_user migration_password db exists
+
+  require_file "$template"
+
+  admin_user="$(env_file_value "$APP_DIR/.env.database" POSTGRES_USER)"
+  admin_password="$(env_file_value "$APP_DIR/.env.database" POSTGRES_PASSWORD)"
+  migration_user="$(env_file_value "$APP_DIR/.env.database" DB_MIGRATION_USERNAME)"
+  migration_password="$(env_file_value "$APP_DIR/.env.database" DB_MIGRATION_PASSWORD)"
+
+  [[ -n "$admin_user" ]] || die "POSTGRES_USER is missing in .env.database"
+  [[ -n "$admin_password" ]] || die "POSTGRES_PASSWORD is missing in .env.database"
+  [[ -n "$migration_user" ]] || die "DB_MIGRATION_USERNAME is missing in .env.database"
+  [[ -n "$migration_password" ]] || die "DB_MIGRATION_PASSWORD is missing in .env.database"
+
+  for db in school_db school_admin_db; do
+    exists="$(docker exec -i -e PGPASSWORD="$admin_password" school-mgt-database \
+      psql -U "$admin_user" -d postgres -At <<SQL
+SELECT 1 FROM pg_database WHERE datname = '$db';
+SQL
+)"
+    [[ "$exists" == "1" ]] \
+      || die "database $db does not exist; refusing to run migrations with a partial role reconciliation"
+
+    docker exec -i -e PGPASSWORD="$admin_password" school-mgt-database \
+      psql -U "$admin_user" -d "$db" -v ON_ERROR_STOP=1 \
+        --set=migration_user="$migration_user" \
+        --set=migration_password="$migration_password" \
+        --set=db="$db" \
+        -f - < "$template" \
+      || die "migration role reconciliation failed for $db"
+  done
+
+  echo "Migration role reconciled for school_db and school_admin_db" >&2
+}
+reconcile_migration_role
+
 IMAGE_REF="$IMAGE_REF" compose pull migrate backend || die "cannot pull application images"
 
 # Run Flyway migrations using the dedicated migration role.

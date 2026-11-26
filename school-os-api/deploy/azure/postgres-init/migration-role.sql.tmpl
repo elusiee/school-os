@@ -1,0 +1,11 @@
+-- Migration-role reconciliation. Single source of truth shared by:
+--   * postgres-init/10-provision-roles.sh (fresh data directories)
+--   * deploy.sh (existing data directories, after PostgreSQL becomes healthy)
+-- Variables are supplied with psql --set=... ; never interpolated by a shell.
+-- :db is the database whose public schema the migration role must own.
+SELECT format('CREATE ROLE %I LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE', :'migration_user')
+WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = :'migration_user') \gexec
+ALTER ROLE :"migration_user" WITH LOGIN PASSWORD :'migration_password'
+  NOSUPERUSER NOCREATEDB NOCREATEROLE;
+GRANT CONNECT ON DATABASE :"db" TO :"migration_user";
+ALTER SCHEMA public OWNER TO :"migration_user";
