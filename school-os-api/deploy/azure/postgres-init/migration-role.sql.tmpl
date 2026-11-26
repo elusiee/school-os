@@ -9,3 +9,7 @@ ALTER ROLE :"migration_user" WITH LOGIN PASSWORD :'migration_password'
   NOSUPERUSER NOCREATEDB NOCREATEROLE;
 GRANT CONNECT ON DATABASE :"db" TO :"migration_user";
 ALTER SCHEMA public OWNER TO :"migration_user";
+-- Flyway V1 scripts use these extensions. On a fresh volume they are installed
+-- here before Flyway; on an existing volume this reconciles a legacy database.
+CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
