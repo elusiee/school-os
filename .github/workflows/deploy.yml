@@ -84,7 +84,7 @@ jobs:
             || { echo "::error::Selected run is not a successful main-branch deploy.yml run"; exit 1; }
 
       - name: Download immutable metadata from the selected run
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: immutable-image-metadata
           path: staging-metadata
@@ -312,7 +312,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Download scanned image archives
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: scanned-image-archives
           path: scanned-images
@@ -515,7 +515,7 @@ jobs:
       # workflow_dispatch promotion uses the validated staging_run_id instead of
       # the current run. Nothing is rebuilt or recomputed here.
       - name: Download immutable metadata from the source run
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: immutable-image-metadata
           path: deploy-metadata
@@ -523,7 +523,7 @@ jobs:
           run-id: ${{ inputs.staging_run_id || github.run_id }}
 
       - name: Download the Azure deployment bundle from the source run
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: azure-deploy-bundle
           path: deploy-bundle
