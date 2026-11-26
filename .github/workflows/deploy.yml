@@ -496,7 +496,7 @@ jobs:
         run: |
           set -Eeuo pipefail
 
-          compose_file="deploy-bundle/school-os-api/deploy/azure/docker-compose.yml"
+          compose_file="deploy-bundle/azure/docker-compose.yml"
           test -s "$compose_file"
           test -s deploy-metadata/custom-image-refs.env
           test -s deploy-metadata/image-ref.txt
@@ -585,7 +585,7 @@ jobs:
             "mkdir -p \"$spool_dir\" && chmod 0700 \"$spool_dir\" && rm -f \"$spool_dir\"/*.yml"
 
           scp "${ssh_opts[@]}" \
-            deploy-bundle/school-os-api/deploy/azure/docker-compose.yml \
+            deploy-bundle/azure/docker-compose.yml \
             "${remote}:${spool_dir}/${COMPOSE_SHA256}.yml"
 
           ssh "${ssh_opts[@]}" "$remote" \
