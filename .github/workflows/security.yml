@@ -68,7 +68,8 @@ jobs:
             deploy/azure/postgres-init/00-create-databases.sh \
             deploy/azure/postgres-init/10-provision-roles.sh \
             deploy/azure/postgres-init/admin-database.sql.tmpl \
-            deploy/azure/postgres-init/migration-role.sql.tmpl; do
+            deploy/azure/postgres-init/migration-role.sql.tmpl \
+            deploy/azure/postgres-init/runtime-role.sql.tmpl; do
             test -s "$script" || { echo "::error::Missing Azure script: $script"; exit 1; }
           done
 

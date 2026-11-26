@@ -1,0 +1,18 @@
+-- Least-privileged application runtime role. Single source of truth shared by:
+--   * postgres-init/10-provision-roles.sh (fresh data directories)
+--   * deploy.sh (existing data directories, after PostgreSQL becomes healthy)
+-- Variables are supplied with psql --set=... ; never interpolated by a shell.
+-- :db is the database to grant CONNECT on; :migration_user owns public and
+-- creates objects, so default privileges are granted on its behalf only.
+SELECT format('CREATE ROLE %I LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE', :'runtime_user')
+WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = :'runtime_user') \gexec
+ALTER ROLE :"runtime_user" WITH LOGIN PASSWORD :'runtime_password'
+  NOSUPERUSER NOCREATEDB NOCREATEROLE;
+GRANT CONNECT ON DATABASE :"db" TO :"runtime_user";
+GRANT USAGE ON SCHEMA public TO :"runtime_user";
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO :"runtime_user";
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO :"runtime_user";
+ALTER DEFAULT PRIVILEGES FOR ROLE :"migration_user" IN SCHEMA public
+  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO :"runtime_user";
+ALTER DEFAULT PRIVILEGES FOR ROLE :"migration_user" IN SCHEMA public
+  GRANT USAGE, SELECT ON SEQUENCES TO :"runtime_user";

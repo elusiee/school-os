@@ -64,6 +64,7 @@ postgres-init/00-create-databases.sh
 postgres-init/10-provision-roles.sh
 postgres-init/admin-database.sql.tmpl
 postgres-init/migration-role.sql.tmpl
+postgres-init/runtime-role.sql.tmpl
 EOF
 )"
 actual_members="$(cd "$work" && find . -type f -printf '%P\n' | sort)" \
@@ -78,6 +79,7 @@ postgres-init/00-create-databases.sh
 postgres-init/10-provision-roles.sh
 postgres-init/admin-database.sql.tmpl
 postgres-init/migration-role.sql.tmpl
+postgres-init/runtime-role.sql.tmpl
 EOF
 )"
 manifest_paths="$(awk '{print $2}' "$work/manifest.sha256" | sort)" \
@@ -95,7 +97,7 @@ grep -Eq '^[[:space:]]*image:[[:space:]]*ghcr\.io/[^[:space:]]+/school-os-postgr
   || die "rendered Compose file has no pinned PostgreSQL digest"
 grep -Eq '^[[:space:]]*image:[[:space:]]*ghcr\.io/[^[:space:]]+/school-os-clamav@sha256:[0-9a-f]{64}[[:space:]]*$' "$compose" \
   || die "rendered Compose file has no pinned ClamAV digest"
-for template in admin-database.sql.tmpl migration-role.sql.tmpl; do
+for template in admin-database.sql.tmpl migration-role.sql.tmpl runtime-role.sql.tmpl; do
   [[ -f "$work/postgres-init/$template" && ! -L "$work/postgres-init/$template" ]] \
     || die "postgres template is missing: $template"
 done
@@ -133,6 +135,8 @@ prepare_install "$work/postgres-init/admin-database.sql.tmpl" \
   "$APP_DIR/postgres-init/admin-database.sql.tmpl" 0644
 prepare_install "$work/postgres-init/migration-role.sql.tmpl" \
   "$APP_DIR/postgres-init/migration-role.sql.tmpl" 0644
+prepare_install "$work/postgres-init/runtime-role.sql.tmpl" \
+  "$APP_DIR/postgres-init/runtime-role.sql.tmpl" 0644
 
 for index in "${!temps[@]}"; do
   mv -f "${temps[$index]}" "${targets[$index]}" \

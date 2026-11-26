@@ -19,25 +19,15 @@ provision() {
     --set=migration_password="$DB_MIGRATION_PASSWORD" \
     --file /docker-entrypoint-initdb.d/migration-role.sql.tmpl
 
+  # Runtime role uses its own shared template with exactly the same privileges
+  # on fresh and existing volumes.
   psql --username "$POSTGRES_USER" --dbname "$database" \
     --set=ON_ERROR_STOP=1 \
-    --set=database="$database" \
+    --set=db="$database" \
     --set=migration_user="$DB_MIGRATION_USERNAME" \
     --set=runtime_user="$runtime_user" \
-    --set=runtime_password="$runtime_password" <<'SQL'
-SELECT format('CREATE ROLE %I LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE', :'runtime_user')
-WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = :'runtime_user') \gexec
-ALTER ROLE :"runtime_user" WITH LOGIN PASSWORD :'runtime_password'
-  NOSUPERUSER NOCREATEDB NOCREATEROLE;
-GRANT CONNECT ON DATABASE :"database" TO :"runtime_user";
-GRANT USAGE ON SCHEMA public TO :"runtime_user";
-GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO :"runtime_user";
-GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO :"runtime_user";
-ALTER DEFAULT PRIVILEGES FOR ROLE :"migration_user" IN SCHEMA public
-  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO :"runtime_user";
-ALTER DEFAULT PRIVILEGES FOR ROLE :"migration_user" IN SCHEMA public
-  GRANT USAGE, SELECT ON SEQUENCES TO :"runtime_user";
-SQL
+    --set=runtime_password="$runtime_password" \
+    --file /docker-entrypoint-initdb.d/runtime-role.sql.tmpl
 }
 
 # school_db runtime role: DB_USERNAME / DB_PASSWORD (mirrors .env.runtime).
