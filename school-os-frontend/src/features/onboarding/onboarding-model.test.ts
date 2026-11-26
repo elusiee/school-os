@@ -43,13 +43,13 @@ describe('the guide content', () => {
       expect(s.why.length).toBeGreaterThan(20)
       expect(s.how.length).toBeGreaterThanOrEqual(2)
     }
-    for (const id of ['session', 'terms', 'classes', 'sections', 'subjects', 'role', 'staff', 'grades', 'students'] as StepId[]) expect(STEP_BY_ID[id].optional).not.toBe(true)
+    for (const id of ['branch', 'session', 'terms', 'classes', 'sections', 'subjects', 'role', 'staff', 'grades', 'students'] as StepId[]) expect(STEP_BY_ID[id].optional).not.toBe(true)
   })
-  it('goes in the order a school is really set up', () => {
-    expect(STEPS.slice(0, 9).map((s) => s.id)).toEqual(['session', 'terms', 'classes', 'sections', 'subjects', 'role', 'staff', 'assign', 'verify'])
+  it('starts with a branch, then organization details, then the school year', () => {
+    expect(STEPS.slice(0, 9).map((s) => s.id)).toEqual(['branch', 'organization', 'session', 'terms', 'classes', 'sections', 'subjects', 'role', 'staff'])
   })
   it('cannot be finished by detection alone for steps that have no list to look at', () => {
-    for (const id of ['verify', 'curriculum', 'assessments', 'fees', 'identity'] as StepId[]) expect(STEP_BY_ID[id].manual).toBe(true)
+    for (const id of ['organization', 'verify', 'curriculum', 'assessments', 'fees', 'calendar', 'timetable', 'attendance', 'reportCards', 'news'] as StepId[]) expect(STEP_BY_ID[id].manual).toBe(true)
   })
 })
 
@@ -73,27 +73,27 @@ describe('progress', () => {
   const base = { allows: holding(EVERYTHING), signals: {}, manualDone: [] as string[], skipped: [] as string[] }
   it('starts at the first step with nothing done', () => {
     const p = evaluate(base)
-    expect(p.current?.step.id).toBe('session')
+    expect(p.current?.step.id).toBe('branch')
     expect(p.done).toBe(0)
     expect(p.percent).toBe(0)
     expect(p.complete).toBe(false)
     expect(p.eligible).toBe(true)
   })
   it('moves on when the data shows a step is done', () => {
-    const p = evaluate({ ...base, signals: { session: true } })
+    const p = evaluate({ ...base, signals: { branch: true, session: true } })
     expect(p.current?.step.id).toBe('terms')
     expect(p.items.find((i) => i.step.id === 'session')).toMatchObject({ state: 'done', auto: true })
   })
   it('treats a step whose data is unknown as still to do', () => {
-    expect(evaluate({ ...base, signals: { session: undefined } }).current?.step.id).toBe('session')
+    expect(evaluate({ ...base, signals: { branch: true, session: undefined } }).current?.step.id).toBe('session')
   })
   it('counts a step marked by the person, and says it was not seen in the data', () => {
-    const p = evaluate({ ...base, signals: { session: true, terms: true, classes: true, sections: true, subjects: true, role: true, staff: true, assign: true }, manualDone: ['curriculum'] })
+    const p = evaluate({ ...base, signals: { branch: true, session: true, terms: true, classes: true, sections: true, subjects: true, role: true, staff: true, assign: true }, manualDone: ['curriculum'] })
     expect(p.items.find((i) => i.step.id === 'curriculum')).toMatchObject({ state: 'done', auto: false })
     expect(p.current?.step.id).toBe('grades')
   })
   it('leaves skipped steps out of the way and out of the total', () => {
-    const a = evaluate(base), b = evaluate({ ...base, skipped: ['session'] })
+    const a = evaluate({ ...base, signals: { branch: true } }), b = evaluate({ ...base, signals: { branch: true }, skipped: ['session'] })
     expect(b.current?.step.id).toBe('terms')
     expect(b.total).toBe(a.total - 1)
     expect(b.items.find((i) => i.step.id === 'session')?.state).toBe('skipped')
@@ -109,7 +109,7 @@ describe('progress', () => {
     expect(q.total).toBe(required.length + 1)
   })
   it('puts a required step before an optional one when choosing what is next', () => {
-    const p = evaluate({ ...base, signals: { session: true, terms: true, classes: true, sections: true, subjects: true, role: true, staff: true, assign: true } })
+    const p = evaluate({ ...base, signals: { branch: true, session: true, terms: true, classes: true, sections: true, subjects: true, role: true, staff: true, assign: true } })
     expect(p.current?.step.optional).not.toBe(true)
     expect(p.current?.step.id).toBe('curriculum')
   })
@@ -128,8 +128,10 @@ describe('progress', () => {
     expect(sections.waitingFor.map((s) => s.id)).toEqual(['session'])
   })
   it('passes a note along only while the step is still to do', () => {
-    expect(evaluate({ ...base, notes: { session: 'hello' } }).items[0].note).toBe('hello')
-    expect(evaluate({ ...base, signals: { session: true }, notes: { session: 'hello' } }).items[0].note).toBeUndefined()
+    const noteOn = evaluate({ ...base, notes: { session: 'hello' } }).items.find((i) => i.step.id === 'session')!
+    expect(noteOn.note).toBe('hello')
+    const noteOff = evaluate({ ...base, signals: { session: true }, notes: { session: 'hello' } }).items.find((i) => i.step.id === 'session')!
+    expect(noteOff.note).toBeUndefined()
   })
 })
 
@@ -145,7 +147,7 @@ describe('finding the next step', () => {
     expect(nextOpen(none, 'session')).toBeNull()
   })
   it('counts "step n of m" over the steps this person can do', () => {
-    expect(position(items, 'terms')).toEqual({ n: 2, of: STEPS.filter((s) => !s.optional).length })
+    expect(position(items, 'terms')).toEqual({ n: 3, of: STEPS.filter((s) => !s.optional).length })
   })
 })
 

@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { usePermissions } from '@/lib/permissions/use-permissions'
 import { useAuth } from '@/stores/auth'
+import { useBranches } from '@/app/workspace'
 import { useListSessions, useListTerms } from '@/lib/api/generated/endpoints/academic-controller/academic-controller'
 import { useListClasses, useListSections, useListSubjects } from '@/lib/api/generated/endpoints/classroom-structure-controller/classroom-structure-controller'
 import { useListRole } from '@/lib/api/generated/endpoints/role-controller/role-controller'
@@ -27,6 +28,9 @@ export function useGuideProgress(): GuideProgress & { loading: boolean; brandNew
   const { manualDone, skipped } = useGuide()
   const on = isEligible(allows)
   const q = { retry: false } as const
+  // The branch list is already loaded by WorkspaceProvider (bootstrap client),
+  // so this shares that cache instead of asking for the campuses again.
+  const { branches } = useBranches()
 
   const sessions = useListSessions({ includeArchived: false }, { query: { ...q, enabled: on && has('ACADEMIC_SESSION_VIEW') } })
   const session = pickSession(sessions.data)
@@ -45,6 +49,7 @@ export function useGuideProgress(): GuideProgress & { loading: boolean; brandNew
   const staffRows = staff.data?.content
 
   const signals: Signals = {
+    branch: anyRows(branches),
     session: anyRows(sessions.data),
     terms: anyRows(terms.data),
     classes: anyRows(classes.data),
@@ -64,7 +69,7 @@ export function useGuideProgress(): GuideProgress & { loading: boolean; brandNew
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [allows, JSON.stringify(signals), JSON.stringify(notes), manualDone, skipped],
   )
-  /** the lists loaded and there is not a single session: this school has only just been created */
-  const brandNew = sessions.data !== undefined && sessions.data.length === 0
+  /** a school that has just been created has no branch yet: greet its administrator once */
+  const brandNew = branches.length === 0
   return { ...progress, loading, brandNew }
 }

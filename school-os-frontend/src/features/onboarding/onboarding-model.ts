@@ -11,14 +11,15 @@ import type { Rule } from '@/lib/permissions/use-permissions'
  */
 
 export type StepId =
+  | 'branch' | 'organization'
   | 'session' | 'terms'
   | 'classes' | 'sections' | 'subjects'
   | 'role' | 'staff' | 'assign' | 'verify'
   | 'curriculum' | 'grades' | 'assessments'
-  | 'students' | 'fees'
-  | 'identity'
+  | 'students' | 'fees' | 'calendar'
+  | 'timetable' | 'attendance' | 'reportCards' | 'news'
 
-export type GroupId = 'calendar' | 'structure' | 'people' | 'teaching' | 'learners' | 'finish'
+export type GroupId = 'start' | 'calendar' | 'structure' | 'people' | 'teaching' | 'learners' | 'communication' | 'finish'
 
 export interface GuideGroup { id: GroupId; title: string; blurb: string }
 
@@ -51,11 +52,13 @@ export interface GuideStep {
 }
 
 export const GROUPS: GuideGroup[] = [
+  { id: 'start', title: 'Start here', blurb: 'A branch to work in, then your school details. Two quick checks before the rest.' },
   { id: 'calendar', title: 'Your school year', blurb: 'The year and its terms. Almost everything else hangs on these.' },
   { id: 'structure', title: 'Classes and subjects', blurb: 'What your school teaches and where.' },
   { id: 'people', title: 'People and access', blurb: 'Create roles, add staff, and decide who can do what.' },
   { id: 'teaching', title: 'Teaching setup', blurb: 'Who teaches what, and how scores turn into grades.' },
   { id: 'learners', title: 'Students and fees', blurb: 'Bring in your students and set what they pay.' },
+  { id: 'communication', title: 'Talk to your school', blurb: 'News and messages that reach parents and staff.' },
   { id: 'finish', title: 'Make it yours', blurb: 'Your name, logo and look.' },
 ]
 
@@ -81,6 +84,34 @@ export const ROLE_BUNDLES: RoleBundle[] = [
 ]
 
 export const STEPS: GuideStep[] = [
+  {
+    id: 'branch', group: 'start', title: 'Create your first branch',
+    summary: 'One campus where your staff, students and classes live.',
+    why: 'School OS needs a branch before most screens have anywhere to put their data. Create one first, then everything else has a home.',
+    how: [
+      'Open Branches in the Administration menu.',
+      'Click Add branch.',
+      'Give it a name such as Main, and a short code if you use one.',
+      'Click Add branch. It becomes your active branch, shown at the top of the page.',
+    ],
+    tip: 'You can add more campuses later from the same page. One is enough to begin.',
+    path: '/admin/branches', target: 'Add branch',
+    rule: all('BRANCH_VIEW', 'BRANCH_CREATE'),
+  },
+  {
+    id: 'organization', group: 'start', title: 'Check your organization settings', optional: true, manual: true,
+    summary: 'Your school name, logo and regional settings in one place.',
+    why: 'These details appear on report cards and messages, so a few minutes here saves correcting them later.',
+    how: [
+      'Open Organization settings in the Administration menu.',
+      'On School details, check the school name and contact details.',
+      'Open Appearance to choose your colours and see the preview.',
+      'Open Names & documents for the name and logo shown on report cards.',
+    ],
+    tip: 'Nothing here blocks the other steps. Come back whenever you like.',
+    path: '/admin/organization', target: 'School details',
+    rule: { any: ['SCHOOL_VIEW', 'SCHOOL_SETTINGS_VIEW'] },
+  },
   {
     id: 'session', group: 'calendar', title: 'Create your academic session',
     summary: 'The school year, such as 2026/2027.',
@@ -264,16 +295,65 @@ export const STEPS: GuideStep[] = [
     rule: all('FEE_STRUCTURE_VIEW', 'FEE_STRUCTURE_MANAGE'),
   },
   {
-    id: 'identity', group: 'finish', title: 'Add your logo and school details', optional: true, manual: true,
-    summary: 'So the app and report cards carry your name.',
-    why: 'Parents and staff recognise the school at once, and your name and logo appear on report cards.',
+    id: 'calendar', group: 'calendar', title: 'Find the school calendar', optional: true, manual: true,
+    summary: 'Where school events and deadlines are kept.',
+    why: 'Once the year is running, the calendar is the quickest way to see what is coming up across the school.',
     how: [
-      'Open School details to check the school name and contact details.',
-      'Find School logo and upload your logo.',
-      'Look at Appearance to pick your colours.',
+      'Open Calendar from the Academics menu.',
+      'Look at the events for the current session and switch campus with the selector at the top if you have more than one.',
+      'Use the view controls to move between month and list views.',
     ],
-    path: '/admin/organization',
-    rule: { any: ['SCHOOL_VIEW', 'SCHOOL_SETTINGS_VIEW'] },
+    path: '/calendar', after: ['session'],
+    rule: all('CALENDAR_VIEW', 'CALENDAR_CREATE'),
+  },
+  {
+    id: 'timetable', group: 'teaching', title: 'Build a timetable', optional: true, manual: true,
+    summary: 'Weekly lessons for each class section.',
+    why: 'Teachers and students see their week here. A timetable only becomes visible to them once you publish it.',
+    how: [
+      'Open Timetables from the Academics menu.',
+      'Click New timetable and choose the session and term.',
+      'Open the new timetable, add lessons for each section, then publish the version when it looks right.',
+    ],
+    tip: 'Lessons are edited in a draft. Publishing freezes that version; later changes go into a new draft.',
+    path: '/academics/timetables', target: 'New timetable', after: ['terms', 'sections', 'subjects'],
+    rule: all('TIMETABLE_CREATE', 'TIMETABLE_UPDATE', 'TIMETABLE_PUBLISH'),
+  },
+  {
+    id: 'attendance', group: 'teaching', title: 'Mark attendance', optional: true, manual: true,
+    summary: 'The daily register for a class section.',
+    why: 'Attendance is the record parents ask about, and it feeds the reports you generate later.',
+    how: [
+      'Open Attendance from the Teaching menu.',
+      'Choose the class section and the date, then mark anyone who is absent or late.',
+      'Click Save register. Use Mark everyone present first if the whole class was in.',
+    ],
+    path: '/attendance', target: 'Save register', after: ['sections', 'students'],
+    rule: all('ATTENDANCE_VIEW', 'ATTENDANCE_MARK'),
+  },
+  {
+    id: 'reportCards', group: 'teaching', title: 'Find report cards', optional: true, manual: true,
+    summary: 'Generate and download a term report for a student.',
+    why: 'This is where grades become a report parents can read, so it is worth knowing before results are due.',
+    how: [
+      'Open Report cards from the Teaching menu.',
+      'Choose a student and a term, then click Generate class results if needed.',
+      'Download the PDF or print the report from the student card.',
+    ],
+    path: '/report-cards', target: 'Generate class results', after: ['grades', 'assessments', 'students'],
+    rule: all('RESULT_VIEW', 'RESULT_GENERATE'),
+  },
+  {
+    id: 'news', group: 'communication', title: 'Post school news', optional: true, manual: true,
+    summary: 'The news parents and staff see in the mobile app.',
+    why: 'One post reaches the whole school, so it is the fastest way to tell everyone about an event or a change.',
+    how: [
+      'Open News from the Communication menu.',
+      'Click New post, write the message and choose who should see it.',
+      'Save it as a draft first if you want to check it, then publish when ready.',
+    ],
+    path: '/communication/news', target: 'New post',
+    rule: all('ANNOUNCEMENT_VIEW', 'ANNOUNCEMENT_CREATE'),
   },
 ]
 

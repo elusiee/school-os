@@ -1,10 +1,11 @@
 package com.empuci.school_mgt_system;
 
+import com.empuci.school_mgt_system.common.BootstrapDiagnostics;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.WebApplicationType;
-import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
+import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.data.redis.repository.configuration.EnableRedisRepositories;
 import org.springframework.data.web.config.EnableSpringDataWebSupport;
 import org.springframework.scheduling.annotation.EnableAsync;
@@ -25,15 +26,27 @@ public class SchoolMgtSystemApplication {
     public static void main(String[] args) {
         SpringApplication application = new SpringApplication(SchoolMgtSystemApplication.class);
         boolean oneShotCommand = isOneShotCommand(args);
+        boolean shortLived = isMigrationProfile() || oneShotCommand;
 
-        if (isMigrationProfile() || oneShotCommand) {
+        if (shortLived) {
             application.setWebApplicationType(WebApplicationType.NONE);
         }
 
-        ConfigurableApplicationContext context = application.run(args);
-        if (isMigrationProfile() || oneShotCommand) {
-            int exitCode = SpringApplication.exit(context);
-            System.exit(exitCode);
+        BootstrapDiagnostics.logJvmMemory();
+
+        ConfigurableApplicationContext context = null;
+        try {
+            context = application.run(args);
+            if (shortLived) {
+                int exitCode = SpringApplication.exit(context);
+                // Async file appenders must be flushed before System.exit so a
+                // non-zero one-shot exit is fully visible in CI container logs.
+                BootstrapDiagnostics.flushLogs();
+                System.exit(exitCode);
+            }
+        } catch (RuntimeException | Error failure) {
+            BootstrapDiagnostics.flushLogs();
+            throw failure;
         }
     }
 

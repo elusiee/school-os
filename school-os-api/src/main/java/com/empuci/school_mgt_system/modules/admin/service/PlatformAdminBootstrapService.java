@@ -1,11 +1,11 @@
 package com.empuci.school_mgt_system.modules.admin.service;
 
+import com.empuci.school_mgt_system.common.BootstrapDiagnostics;
 import com.empuci.school_mgt_system.modules.admin.entity.PlatformAdmin;
 import com.empuci.school_mgt_system.modules.admin.entity.PlatformRole;
 import com.empuci.school_mgt_system.modules.admin.repository.PlatformAdminRepository;
 import com.empuci.school_mgt_system.modules.admin.repository.PlatformRoleRepository;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -17,12 +17,12 @@ import java.util.Locale;
 /**
  * One-time provisioning for the first platform administrator.
  *
- * This deliberately refuses to create a second administrator if the platform
+ * <p>This deliberately refuses to create a second administrator if the platform
  * already has any administrator account. It never changes an existing password.
+ * Diagnostics never log credential values or the configured email address.</p>
  */
 @Service
 @RequiredArgsConstructor
-@Slf4j
 public class PlatformAdminBootstrapService {
 
     private final PlatformAdminRepository adminRepository;
@@ -43,6 +43,7 @@ public class PlatformAdminBootstrapService {
 
     @Transactional(transactionManager = "adminTransactionManager")
     public void provisionInitialSuperAdmin() {
+        BootstrapDiagnostics.stage("CONFIG_VALIDATION");
         String email = configuredEmail == null
                 ? ""
                 : configuredEmail.trim().toLowerCase(Locale.ROOT);
@@ -56,18 +57,32 @@ public class PlatformAdminBootstrapService {
         if (configuredPassword.getBytes(StandardCharsets.UTF_8).length > 72) {
             throw new IllegalStateException("PLATFORM_ADMIN_PASSWORD must not exceed 72 UTF-8 bytes (BCrypt limit).");
         }
-        if (adminRepository.existsByEmail(email)) {
-            log.info("Platform administrator [{}] already exists; bootstrap made no changes.", email);
+        BootstrapDiagnostics.configurationValidated();
+
+        // Both datasource pools are initialized before ApplicationRunner runs;
+        // no URLs, usernames or credentials are logged here.
+        BootstrapDiagnostics.stage("DATABASE_CONNECTIONS");
+        BootstrapDiagnostics.databaseConnectionsEstablished();
+
+        BootstrapDiagnostics.stage("ADMIN_EXISTENCE_CHECK");
+        boolean existsForConfiguredEmail = adminRepository.existsByEmail(email);
+        long administratorCount = adminRepository.count();
+        BootstrapDiagnostics.administratorCheckCompleted(existsForConfiguredEmail, administratorCount);
+
+        if (existsForConfiguredEmail) {
+            BootstrapDiagnostics.provisioningSkippedAlreadyExists();
             return;
         }
 
-        long existingAdminCount = adminRepository.count();
-        if (existingAdminCount > 0) {
+        if (administratorCount > 0) {
             throw new IllegalStateException(
                     "Platform administrators already exist, but not for the configured email. "
                             + "Refusing to create another bootstrap super administrator."
             );
         }
+
+        BootstrapDiagnostics.stage("ADMIN_PROVISIONING");
+        BootstrapDiagnostics.provisioningStarted();
 
         PlatformRole superAdminRole = roleRepository.findByCode("SUPER_ADMIN")
                 .orElseThrow(() -> new IllegalStateException(
@@ -87,6 +102,6 @@ public class PlatformAdminBootstrapService {
         admin.getRoles().add(superAdminRole);
         adminRepository.saveAndFlush(admin);
 
-        log.info("Initial platform SUPER_ADMIN account [{}] was provisioned successfully.", email);
+        BootstrapDiagnostics.provisioningCompleted();
     }
 }

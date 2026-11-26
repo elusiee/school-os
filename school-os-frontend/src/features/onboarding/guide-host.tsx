@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Modal } from '@/components/ui/dialog'
 import { MenuItem } from '@/components/ui/dropdown'
 import { cn } from '@/lib/utils'
-import { GROUPS, nextOpen, type GuideItem } from './onboarding-model'
+import { GROUPS, nextOpen, type GuideItem, type GuideStep } from './onboarding-model'
 import { useGuide } from './onboarding-store'
 import { useGuideEligible, useGuideProgress } from './use-guide-progress'
 import { StateBadge, StepActions, StepBody, groupTitle } from './step-detail'
@@ -95,18 +95,18 @@ function Panel({ progress, slug }: { progress: ReturnType<typeof useGuideProgres
   )
 }
 
-function Welcome({ slug, first }: { slug: string; first: string }) {
+function Welcome({ slug, first }: { slug: string; first: GuideStep }) {
   const { welcomeOpen, closeWelcome, setPanel, focus } = useGuide()
   const navigate = useNavigate()
   return (
     <Modal open={welcomeOpen} onOpenChange={(o) => { if (!o) closeWelcome() }} title="Your school is ready. Let's set it up together"
-      description="A short guided tour of the few things to do first. It takes about fifteen minutes and you can stop and come back any time."
+      description="A short guided tour of the few things to do first. You can stop any time and come back."
       footer={<>
         <Button variant="secondary" onClick={closeWelcome}>Not now</Button>
-        <Button onClick={() => { closeWelcome(); focus('session'); setPanel(true); navigate({ to: `/${slug}${first}` as never }) }}>Start the guide</Button>
+        <Button onClick={() => { closeWelcome(); focus(first.id); setPanel(true); navigate({ to: `/${slug}${first.path}` as never }) }}>Start the guide</Button>
       </>}>
       <ol className="space-y-3 text-sm">
-        {GROUPS.filter((g) => g.id !== 'finish').map((g, i) => (
+        {GROUPS.filter((g) => g.id !== 'finish').slice(0, 5).map((g, i) => (
           <li key={g.id} className="flex gap-3">
             <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-soft text-xs font-semibold text-brand" aria-hidden>{i + 1}</span>
             <span><span className="font-medium text-ink">{g.title}.</span> <span className="text-ink-2">{g.blurb}</span></span>
@@ -148,7 +148,7 @@ function GuideInner({ slug }: { slug: string }) {
   const { hidden, welcomed, panelOpen, setPanel, openWelcome, welcomeOpen, closeWelcome } = useGuide()
   const pathname = useRouterState({ select: (s) => s.location.pathname })
   const onDashboard = pathname === `/${slug}` || pathname === `/${slug}/`
-  const first = progress.items.find((i) => i.step.id === 'session')
+  const first = progress.items.find((i) => i.step.id === 'branch' && i.state !== 'unavailable') ?? progress.current ?? progress.items[0]
 
   // A school with no session yet is a brand new school: greet its administrator once, on the dashboard.
   useEffect(() => {
@@ -169,7 +169,7 @@ function GuideInner({ slug }: { slug: string }) {
         {progress.complete ? 'Setup complete' : 'Setup guide'}
         {!progress.complete && progress.total > 0 && <span className="rounded-full bg-white/20 px-2 text-xs tabular-nums">{progress.done}/{progress.total}</span>}
       </button>
-      <Welcome slug={slug} first={first?.step.path ?? '/academics/sessions'} />
+      {first && <Welcome slug={slug} first={first.step} />}
     </>
   )
 }

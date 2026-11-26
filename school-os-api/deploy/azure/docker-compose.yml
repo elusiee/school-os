@@ -133,8 +133,12 @@ services:
     cap_drop:
       - ALL
     restart: "no"
-    mem_limit: 512m
-    mem_reservation: 256m
+    # Matches the migrate/backend budget: this one-shot loads both persistence
+    # units and runs the bootstrap transaction. The image uses
+    # -XX:MaxRAMPercentage=75 and ExitOnOutOfMemoryError, so a 512m limit gives
+    # only ~384m heap and can terminate after startup without a Spring error.
+    mem_limit: 768m
+    mem_reservation: 384m
 
   backend:
     image: ${IMAGE_REF:?IMAGE_REF must be set}

@@ -125,7 +125,7 @@ function backend() {
       case 'get /reports/jobs/j1/print': return ok(new Blob(['%PDF-1.4'], { type: 'application/pdf' }))
       case 'get /reports/jobs/j1/export': return ok(new Blob(['a,b'], { type: 'text/csv' }))
       case 'get /audit/logs': return ok(page(cfg.params?.action === 'NOPE' ? [] : auditRows))
-      case 'get /branches': return ok([{ id: 'b1', name: 'Main Campus', isDefault: true, address: '1 School Rd', timezone: 'Africa/Lagos' }, { id: 'b2', name: 'Annex Campus' }])
+      case 'get /branches': return ok(guideNewSchool ? [] : [{ id: 'b1', name: 'Main Campus', isDefault: true, address: '1 School Rd', timezone: 'Africa/Lagos' }, { id: 'b2', name: 'Annex Campus' }])
       case 'get /organizations/me': return ok({ id: 'o1', name: 'Greenfield Academy', slug: SLUG, brandingConfig: {} })
       case 'get /users/branch': return ok(page([user1]))
       case 'get /users': return ok(page([user1]))
@@ -1404,6 +1404,7 @@ describe('screens follow the permission matrix', () => {
 describe('first-time setup guide', () => {
   // Everything needed for the eight core steps (session to giving a role).
   const SETUP = [
+    'BRANCH_VIEW', 'BRANCH_CREATE',
     'ACADEMIC_SESSION_VIEW', 'ACADEMIC_SESSION_CREATE', 'TERM_VIEW', 'TERM_CREATE', 'CLASS_VIEW', 'CLASS_CREATE', 'CLASS_SECTION_VIEW', 'CLASS_SECTION_CREATE',
     'SUBJECT_VIEW', 'SUBJECT_CREATE', 'ROLE_VIEW', 'ROLE_CREATE', 'STAFF_VIEW', 'STAFF_CREATE', 'STAFF_ASSIGN_ROLE',
   ]
@@ -1427,9 +1428,9 @@ describe('first-time setup guide', () => {
     const user = await go(SETUP, '/')
     await user.click(await screen.findByRole('button', { name: 'Start the guide' }))
     const panel = await screen.findByRole('complementary', { name: 'Setup guide' })
-    expect(await within(panel).findByRole('heading', { name: 'Create your academic session' })).toBeInTheDocument()
-    expect(within(panel).getByText(/Click New session/)).toBeInTheDocument()
-    await waitFor(() => expect(window.location.pathname).toContain('/academics/sessions'))
+    expect(await within(panel).findByRole('heading', { name: 'Create your first branch' })).toBeInTheDocument()
+    expect(within(panel).getAllByText(/Click Add branch/).length).toBeGreaterThan(0)
+    await waitFor(() => expect(window.location.pathname).toContain('/admin/branches'))
   })
   it('does not greet again after "Not now"', async () => {
     guideNewSchool = true
@@ -1449,10 +1450,10 @@ describe('first-time setup guide', () => {
     const user = await go(SETUP, '/')
     await user.click(await screen.findByRole('button', { name: 'Not now' }))
     const panel = await openPanel(user)
-    expect(await within(panel).findByText('6 of 8 steps done')).toBeInTheDocument()
-    expect(within(panel).getByRole('progressbar', { name: 'Setup progress' })).toHaveAttribute('aria-valuenow', '75')
-    expect(within(panel).getByRole('heading', { name: 'Create your academic session' })).toBeInTheDocument()
-    expect(within(panel).getByRole('link', { name: /Take me there/ })).toHaveAttribute('href', expect.stringContaining('/academics/sessions'))
+    expect(await within(panel).findByText('6 of 9 steps done')).toBeInTheDocument()
+    expect(within(panel).getByRole('progressbar', { name: 'Setup progress' })).toHaveAttribute('aria-valuenow', '67')
+    expect(within(panel).getByRole('heading', { name: 'Create your first branch' })).toBeInTheDocument()
+    expect(within(panel).getByRole('link', { name: /Take me there/ })).toHaveAttribute('href', expect.stringContaining('/admin/branches'))
   })
   it('says the whole setup is done when the data shows it', async () => {
     await go(SETUP, '/')
@@ -1462,13 +1463,13 @@ describe('first-time setup guide', () => {
     const withFees = [...SETUP, 'FEE_STRUCTURE_VIEW', 'FEE_STRUCTURE_MANAGE']
     const user = await go(withFees, '/')
     const panel = await openPanel(user)
-    expect(await within(panel).findByText('8 of 8 steps done')).toBeInTheDocument()
+    expect(await within(panel).findByText('9 of 9 steps done')).toBeInTheDocument()
   })
   it('counts a fee that exists as a finished step', async () => {
     guideFees = true
     const user = await go([...SETUP, 'FEE_STRUCTURE_VIEW', 'FEE_STRUCTURE_MANAGE'], '/')
     const panel = await openPanel(user)
-    expect(await within(panel).findByText('9 of 9 steps done')).toBeInTheDocument()
+    expect(await within(panel).findByText('10 of 10 steps done')).toBeInTheDocument()
   })
   it('lets someone look at any step in the list', async () => {
     const user = await go(SETUP, '/')
@@ -1484,15 +1485,15 @@ describe('first-time setup guide', () => {
     await user.click(await screen.findByRole('button', { name: 'Not now' }))
     const panel = await openPanel(user)
     await user.click(await within(panel).findByRole('button', { name: 'Skip for now' }))
-    expect(await within(panel).findByRole('heading', { name: 'Add the terms' })).toBeInTheDocument()
-    expect(JSON.parse(localStorage.getItem(STORE_KEY) ?? '{}').skipped).toEqual(['session'])
+    expect(await within(panel).findByRole('heading', { name: 'Create your academic session' })).toBeInTheDocument()
+    expect(JSON.parse(localStorage.getItem(STORE_KEY) ?? '{}').skipped).toEqual(['branch'])
   })
 
   it('shows a hint on the screen of the step and points at its button', async () => {
     guideNewSchool = true
     await go(SETUP, '/academics/sessions')
     const hint = await screen.findByRole('region', { name: 'Setup guide' })
-    expect(within(hint).getByText(/step 1 of 8/)).toBeInTheDocument()
+    expect(within(hint).getByText(/step 2 of 9/)).toBeInTheDocument()
     expect(within(hint).getByRole('heading', { name: 'Create your academic session' })).toBeInTheDocument()
     await waitFor(() => expect(document.querySelector('.guide-pulse')?.textContent).toContain('New session'), { timeout: 3000 })
   })
