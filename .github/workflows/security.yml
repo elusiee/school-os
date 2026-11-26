@@ -170,7 +170,7 @@ jobs:
 
       - name: Save CodeQL report
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: codeql-security-report
           path: ${{ runner.temp }}/codeql-results/
@@ -196,7 +196,7 @@ jobs:
 
       - name: Save Semgrep report
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: semgrep-security-report
           path: school-os-api/semgrep.sarif
@@ -255,7 +255,7 @@ jobs:
 
       - name: Upload dependency and SBOM evidence
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dependency-security-evidence
           path: |
@@ -300,7 +300,7 @@ jobs:
 
       - name: Upload OSV SBOM evidence
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: osv-sbom-evidence
           path: |
@@ -447,7 +447,7 @@ jobs:
 
       - name: Save Trivy filesystem report
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: trivy-filesystem-security-report
           path: school-os-api/trivy-fs.sarif
@@ -541,7 +541,7 @@ jobs:
 
       - name: Upload Trivy image reports
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: trivy-image-security-reports
           path: school-os-api/trivy-image-reports/
