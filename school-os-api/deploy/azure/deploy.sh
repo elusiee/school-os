@@ -314,9 +314,11 @@ done
 # data from root-owned env files; nothing is sourced or printed.
 reconcile_migration_role() {
   local template="$APP_DIR/postgres-init/migration-role.sql.tmpl"
+  local db_template="$APP_DIR/postgres-init/admin-database.sql.tmpl"
   local admin_user admin_password migration_user migration_password db exists
 
   require_file "$template"
+  require_file "$db_template"
 
   admin_user="$(env_file_value "$APP_DIR/.env.database" POSTGRES_USER)"
   admin_password="$(env_file_value "$APP_DIR/.env.database" POSTGRES_PASSWORD)"
@@ -334,8 +336,19 @@ reconcile_migration_role() {
 SELECT 1 FROM pg_database WHERE datname = '$db';
 SQL
 )"
-    [[ "$exists" == "1" ]] \
-      || die "database $db does not exist; refusing to run migrations with a partial role reconciliation"
+    if [[ "$exists" != "1" ]]; then
+      # An existing volume may predate school_admin_db. Create only that missing
+      # empty database with the same SQL used by 00-create-databases.sh; never
+      # touch an existing database or its contents.
+      [[ "$db" == "school_admin_db" ]] \
+        || die "database $db does not exist; refusing to run migrations with a partial reconciliation"
+      docker exec -i -e PGPASSWORD="$admin_password" school-mgt-database \
+        psql -U "$admin_user" -d postgres -v ON_ERROR_STOP=1 \
+          --set=admin_db="$db" \
+          -f - < "$db_template" \
+        || die "cannot create missing database $db"
+      echo "Created missing database $db" >&2
+    fi
 
     docker exec -i -e PGPASSWORD="$admin_password" school-mgt-database \
       psql -U "$admin_user" -d "$db" -v ON_ERROR_STOP=1 \

@@ -399,20 +399,26 @@ jobs:
           mkdir -p "$bundle_dir/postgres-init"
           cp school-os-api/deploy/azure/docker-compose.yml "$bundle_dir/docker-compose.yml"
           cp school-os-api/deploy/azure/deploy.sh "$bundle_dir/deploy.sh"
-          cp school-os-api/deploy/azure/postgres-init/10-provision-roles.sh \
-            "$bundle_dir/postgres-init/10-provision-roles.sh"
-          cp school-os-api/deploy/azure/postgres-init/migration-role.sql.tmpl \
-            "$bundle_dir/postgres-init/migration-role.sql.tmpl"
+          for file in \
+            00-create-databases.sh 10-provision-roles.sh \
+            admin-database.sql.tmpl migration-role.sql.tmpl; do
+            cp "school-os-api/deploy/azure/postgres-init/$file" \
+              "$bundle_dir/postgres-init/$file"
+          done
 
           (
             cd "$bundle_dir"
             sha256sum docker-compose.yml deploy.sh \
+              postgres-init/00-create-databases.sh \
               postgres-init/10-provision-roles.sh \
+              postgres-init/admin-database.sql.tmpl \
               postgres-init/migration-role.sql.tmpl > manifest.sha256
           )
           tar -czf azure-deploy-bundle.tar.gz -C "$bundle_dir" \
             manifest.sha256 docker-compose.yml deploy.sh \
+            postgres-init/00-create-databases.sh \
             postgres-init/10-provision-roles.sh \
+            postgres-init/admin-database.sql.tmpl \
             postgres-init/migration-role.sql.tmpl
 
           printf 'bundle_sha256=%s\n' \
@@ -548,7 +554,9 @@ jobs:
           compose_file="$extract_dir/docker-compose.yml"
           test -s "$compose_file"
           test -s "$extract_dir/deploy.sh"
+          test -s "$extract_dir/postgres-init/00-create-databases.sh"
           test -s "$extract_dir/postgres-init/10-provision-roles.sh"
+          test -s "$extract_dir/postgres-init/admin-database.sql.tmpl"
           test -s "$extract_dir/postgres-init/migration-role.sql.tmpl"
 
           . ./deploy-metadata/custom-image-refs.env

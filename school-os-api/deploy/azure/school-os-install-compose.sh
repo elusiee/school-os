@@ -60,7 +60,9 @@ expected_members="$(cat <<'EOF'
 deploy.sh
 docker-compose.yml
 manifest.sha256
+postgres-init/00-create-databases.sh
 postgres-init/10-provision-roles.sh
+postgres-init/admin-database.sql.tmpl
 postgres-init/migration-role.sql.tmpl
 EOF
 )"
@@ -72,7 +74,9 @@ actual_members="$(cd "$work" && find . -type f -printf '%P\n' | sort)" \
 expected_manifest="$(cat <<'EOF'
 deploy.sh
 docker-compose.yml
+postgres-init/00-create-databases.sh
 postgres-init/10-provision-roles.sh
+postgres-init/admin-database.sql.tmpl
 postgres-init/migration-role.sql.tmpl
 EOF
 )"
@@ -91,8 +95,10 @@ grep -Eq '^[[:space:]]*image:[[:space:]]*ghcr\.io/[^[:space:]]+/school-os-postgr
   || die "rendered Compose file has no pinned PostgreSQL digest"
 grep -Eq '^[[:space:]]*image:[[:space:]]*ghcr\.io/[^[:space:]]+/school-os-clamav@sha256:[0-9a-f]{64}[[:space:]]*$' "$compose" \
   || die "rendered Compose file has no pinned ClamAV digest"
-[[ -f "$work/postgres-init/migration-role.sql.tmpl" && ! -L "$work/postgres-init/migration-role.sql.tmpl" ]] \
-  || die "migration role template is missing"
+for template in admin-database.sql.tmpl migration-role.sql.tmpl; do
+  [[ -f "$work/postgres-init/$template" && ! -L "$work/postgres-init/$template" ]] \
+    || die "postgres template is missing: $template"
+done
 
 [[ -d "$APP_DIR" && ! -L "$APP_DIR" ]] || die "deployment directory is missing or a symlink"
 [[ -d "$APP_DIR/postgres-init" && ! -L "$APP_DIR/postgres-init" ]] \
@@ -119,8 +125,12 @@ prepare_install() {
 
 prepare_install "$compose" "$APP_DIR/docker-compose.yml" 0640
 prepare_install "$work/deploy.sh" "$APP_DIR/deploy.sh" 0750
+prepare_install "$work/postgres-init/00-create-databases.sh" \
+  "$APP_DIR/postgres-init/00-create-databases.sh" 0644
 prepare_install "$work/postgres-init/10-provision-roles.sh" \
   "$APP_DIR/postgres-init/10-provision-roles.sh" 0644
+prepare_install "$work/postgres-init/admin-database.sql.tmpl" \
+  "$APP_DIR/postgres-init/admin-database.sql.tmpl" 0644
 prepare_install "$work/postgres-init/migration-role.sql.tmpl" \
   "$APP_DIR/postgres-init/migration-role.sql.tmpl" 0644
 

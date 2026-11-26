@@ -1,0 +1,6 @@
+-- Idempotent creation of the platform/admin database. Shared by:
+--   * postgres-init/00-create-databases.sh (fresh data directories)
+--   * deploy.sh (existing data directories, before role reconciliation)
+-- Variable :admin_db is supplied with psql --set=... ; never shell-expanded.
+SELECT format('CREATE DATABASE %I', :'admin_db')
+WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = :'admin_db') \gexec

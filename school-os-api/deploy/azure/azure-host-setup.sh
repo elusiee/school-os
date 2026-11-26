@@ -27,7 +27,7 @@ readonly COMPOSE_SPOOL_DIR="/home/$DEPLOY_USER/.school-os-compose"
 readonly SUDOERS_SRC=sudoers-deploy
 readonly SUDOERS_DST=/etc/sudoers.d/99-school-os-deploy
 readonly PG_INIT_SCRIPTS=("postgres-init/00-create-databases.sh" "postgres-init/10-provision-roles.sh")
-readonly PG_INIT_TEMPLATES=("postgres-init/migration-role.sql.tmpl")
+readonly PG_INIT_TEMPLATES=("postgres-init/admin-database.sql.tmpl" "postgres-init/migration-role.sql.tmpl")
 
 die() {
   echo "azure-host-setup: $*" >&2
