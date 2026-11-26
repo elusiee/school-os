@@ -21,6 +21,9 @@ readonly ADMIN_USER=empuci
 readonly DEPLOY_USER=deploy
 readonly WRAPPER_SRC=school-os-deploy-wrapper.sh
 readonly WRAPPER_DST=/usr/local/sbin/school-os-deploy
+readonly COMPOSE_INSTALLER_SRC=school-os-install-compose.sh
+readonly COMPOSE_INSTALLER_DST=/usr/local/sbin/school-os-install-compose
+readonly COMPOSE_SPOOL_DIR="/home/$DEPLOY_USER/.school-os-compose"
 readonly SUDOERS_SRC=sudoers-deploy
 readonly SUDOERS_DST=/etc/sudoers.d/99-school-os-deploy
 readonly PG_INIT_SCRIPTS=("postgres-init/00-create-databases.sh" "postgres-init/10-provision-roles.sh")
@@ -135,7 +138,7 @@ audit_existing_sudoers() {
 # ---------------------------------------------------------------------------
 [[ "$(id -u)" -eq 0 ]] || die "run this script as root"
 
-for tool in find getfacl install mktemp sort awk sed head; do
+for tool in find getfacl install mktemp sort awk sed head sha256sum; do
   command -v "$tool" >/dev/null 2>&1 || die "required tool is missing: $tool"
 done
 command -v bash >/dev/null 2>&1 || die "bash is required"
@@ -170,7 +173,7 @@ id -nG "$ADMIN_USER" 2>/dev/null | grep -qw "$ADMIN_USER" \
 
 # Validate every required source file and directory before any changes.
 required_sources=(
-  "$WRAPPER_SRC" "$SUDOERS_SRC" docker-compose.yml .env.admin.example
+  "$WRAPPER_SRC" "$COMPOSE_INSTALLER_SRC" "$SUDOERS_SRC" docker-compose.yml .env.admin.example
   deploy.sh rollback.sh prepare-host.sh
   "${PG_INIT_SCRIPTS[@]}"
 )
@@ -181,7 +184,7 @@ for source_dir in postgres-init; do
   [[ -d "$source_dir" && ! -L "$source_dir" ]] \
     || die "required source directory is missing or a symlink: $source_dir"
 done
-for script in "$WRAPPER_SRC" deploy.sh rollback.sh prepare-host.sh \
+for script in "$WRAPPER_SRC" "$COMPOSE_INSTALLER_SRC" deploy.sh rollback.sh prepare-host.sh \
               "${PG_INIT_SCRIPTS[@]}"; do
   bash -n "$script" || die "shell syntax validation failed for $script"
 done
@@ -280,13 +283,24 @@ for group_name in "${admin_groups[@]}"; do
   fi
 done
 
-# Root wrapper and sudoers file: install atomically. The sudoers source was
-# already validated with visudo before any account/filesystem change.
-if [[ -L "$WRAPPER_DST" || -L "$SUDOERS_DST" ]]; then
+# Deploy-owned spool for the CI-rendered Compose file. Only the root installer
+# below reads from it; the deploy account still cannot enter /opt/school-os.
+if [[ -L "$COMPOSE_SPOOL_DIR" ]]; then
+  die "refusing to overwrite a symlinked Compose spool directory"
+fi
+install -d -o "$DEPLOY_USER" -g "$(id -gn "$DEPLOY_USER")" -m 0700 "$COMPOSE_SPOOL_DIR" \
+  || die "cannot create the Compose spool directory"
+
+# Root wrapper, Compose installer and sudoers file: install atomically. The
+# sudoers source was already validated with visudo before any account/filesystem
+# change.
+if [[ -L "$WRAPPER_DST" || -L "$COMPOSE_INSTALLER_DST" || -L "$SUDOERS_DST" ]]; then
   die "refusing to overwrite a symlinked deployment destination"
 fi
 install -o root -g root -m 0750 "$WRAPPER_SRC" "$WRAPPER_DST" \
   || die "cannot install the deployment wrapper"
+install -o root -g root -m 0750 "$COMPOSE_INSTALLER_SRC" "$COMPOSE_INSTALLER_DST" \
+  || die "cannot install the Compose installer"
 sudo_tmp="$(mktemp /etc/sudoers.d/.99-school-os-deploy.XXXXXX)" \
   || die "cannot stage the sudoers file"
 if ! install -o root -g root -m 0440 "$SUDOERS_SRC" "$sudo_tmp"; then

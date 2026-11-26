@@ -396,11 +396,11 @@ jobs:
             custom-image-refs.env
           if-no-files-found: error
 
-      # Azure files are staging reference material only: the Azure host already
-      # has its root-owned Compose files, env files, wrapper and sudoers rule.
-      # The OCI paths are retained unchanged because the unchanged
-      # deploy-production.yml validates and uploads them from this artifact
-      # during manual promotion. Nothing here is uploaded to the host.
+      # The Azure Compose file is rendered with this run's published digests and
+      # is retrieved and installed by the deploy-staging job from this artifact.
+      # Live .env* files are never part of this artifact. The OCI paths are
+      # retained unchanged because the unchanged deploy-production.yml validates
+      # and uploads them from this artifact during manual promotion.
       - name: Publish Azure and legacy production deployment bundle
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
@@ -446,6 +446,7 @@ jobs:
     runs-on: ${{ fromJSON(vars.AZURE_DEPLOY_RUNNER_LABELS || '["ubuntu-latest"]') }}
     environment: staging
     permissions:
+      actions: read
       contents: read
     steps:
       - name: Validate the immutable image reference to deploy
@@ -472,8 +473,56 @@ jobs:
           echo "IMAGE_REF=$IMAGE_REF" >> "$GITHUB_ENV"
           echo "Deploying published scanned image: $IMAGE_REF"
 
-      # Key setup and deployment are one step so the EXIT trap always removes
-      # the temporary private key, including on SSH or wrapper failure.
+      # Both artifacts are read from the SAME run that produced the digest above.
+      # workflow_dispatch promotion uses the validated staging_run_id instead of
+      # the current run. Nothing is rebuilt or recomputed here.
+      - name: Download immutable metadata from the source run
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: immutable-image-metadata
+          path: deploy-metadata
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.staging_run_id || github.run_id }}
+
+      - name: Download the rendered deployment bundle from the source run
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: immutable-deployment-bundle
+          path: deploy-bundle
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.staging_run_id || github.run_id }}
+
+      - name: Validate the rendered Azure Compose file against that run's digests
+        run: |
+          set -Eeuo pipefail
+
+          compose_file="deploy-bundle/school-os-api/deploy/azure/docker-compose.yml"
+          test -s "$compose_file"
+          test -s deploy-metadata/custom-image-refs.env
+          test -s deploy-metadata/image-ref.txt
+
+          . ./deploy-metadata/custom-image-refs.env
+          for key in POSTGRES_IMAGE_REF CLAMAV_IMAGE_REF; do
+            value="${!key:-}"
+            [[ "$value" =~ ^ghcr\.io/.+@sha256:[0-9a-f]{64}$ ]] \
+              || { echo "::error::$key is missing from the source run metadata"; exit 1; }
+            grep -Fq "$value" "$compose_file" \
+              || { echo "::error::$key was not rendered into the Azure Compose file"; exit 1; }
+          done
+
+          if grep -Eq '\$\{(POSTGRES|CLAMAV)_IMAGE_REF:\?' "$compose_file"; then
+            echo "::error::Azure Compose file still contains unresolved image placeholders"
+            exit 1
+          fi
+
+          [[ "$(cat deploy-metadata/image-ref.txt)" == "$IMAGE_REF" ]] \
+            || { echo "::error::Source run application digest does not match IMAGE_REF"; exit 1; }
+
+          printf 'COMPOSE_SHA256=%s\n' "$(sha256sum "$compose_file" | awk '{print $1}')" >> "$GITHUB_ENV"
+
+      # Key setup, secure transfer, atomic installation and deployment are one
+      # step so the EXIT trap always removes the temporary private key,
+      # including on SSH, installer or wrapper failure.
       - name: Deploy pinned image through the restricted Azure wrapper
         env:
           AZURE_STAGING_SSH_KEY: ${{ secrets.AZURE_STAGING_SSH_KEY }}
@@ -512,16 +561,39 @@ jobs:
             fi
           fi
 
-          ssh -i "$key_file" \
-            -o IdentitiesOnly=yes \
-            -o BatchMode=yes \
-            -o ConnectTimeout=15 \
-            -o StrictHostKeyChecking=yes \
-            -o UserKnownHostsFile="$known_hosts_file" \
-            "${AZURE_STAGING_SSH_USER}@${AZURE_STAGING_HOST}" \
+          [[ "$AZURE_STAGING_SSH_USER" =~ ^[A-Za-z0-9_.-]+$ ]] \
+            || { echo "::error::AZURE_STAGING_SSH_USER contains unsupported characters"; exit 1; }
+          [[ "$COMPOSE_SHA256" =~ ^[0-9a-f]{64}$ ]] \
+            || { echo "::error::Computed Compose checksum is invalid"; exit 1; }
+
+          ssh_opts=(
+            -i "$key_file"
+            -o IdentitiesOnly=yes
+            -o BatchMode=yes
+            -o ConnectTimeout=15
+            -o StrictHostKeyChecking=yes
+            -o UserKnownHostsFile="$known_hosts_file"
+          )
+          remote="${AZURE_STAGING_SSH_USER}@${AZURE_STAGING_HOST}"
+          spool_dir="/home/${AZURE_STAGING_SSH_USER}/.school-os-compose"
+
+          # The deploy account can only write to its own private spool. The
+          # root-owned installer validates the checksum and atomically installs
+          # the file into /opt/school-os with root:empuci 0640. No .env* file is
+          # touched, no image is rebuilt and no digest is recalculated here.
+          ssh "${ssh_opts[@]}" "$remote" \
+            "mkdir -p \"$spool_dir\" && chmod 0700 \"$spool_dir\" && rm -f \"$spool_dir\"/*.yml"
+
+          scp "${ssh_opts[@]}" \
+            deploy-bundle/school-os-api/deploy/azure/docker-compose.yml \
+            "${remote}:${spool_dir}/${COMPOSE_SHA256}.yml"
+
+          ssh "${ssh_opts[@]}" "$remote" \
+            "sudo -n /usr/local/sbin/school-os-install-compose '$COMPOSE_SHA256'" \
+            && ssh "${ssh_opts[@]}" "$remote" \
             "sudo -n /usr/local/sbin/school-os-deploy '$IMAGE_REF'"
 
-      # deploy.sh runs as root inside the wrapper and blocks on Compose health
-      # checks and image identity. A non-zero SSH exit status fails this job.
-      # The deploy account has no Docker access, so CI performs no remote
-      # Docker inspection and uploads no deployment files.
+      # The Compose installer and the unchanged deployment wrapper both run as
+      # root through narrowly scoped sudo rules. deploy.sh still blocks on
+      # Compose health checks and image identity; a non-zero exit status fails
+      # this job. The deploy account has no Docker access.

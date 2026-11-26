@@ -322,6 +322,35 @@ paths:
             '*/*':
               schema:
                 $ref: '#/components/schemas/PublicSettingsResponse'
+  /{schoolSlug}/api/v1/organizations/recaptcha:
+    get:
+      tags:
+        - organization-controller
+      operationId: getRecaptchaSettings
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/SchoolRecaptchaResponse'
+    put:
+      tags:
+        - organization-controller
+      operationId: updateRecaptchaSettings
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SchoolRecaptchaUpdateRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/SchoolRecaptchaResponse'
   /{schoolSlug}/api/v1/notifications/broadcasts/{broadcastId}:
     get:
       tags:
@@ -776,6 +805,49 @@ paths:
             '*/*':
               schema:
                 $ref: '#/components/schemas/BranchResponse'
+  /{schoolSlug}/api/v1/assignments/{id}:
+    get:
+      tags:
+        - assignment-controller
+      operationId: get_2
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/AssignmentDetailResponse'
+    put:
+      tags:
+        - assignment-controller
+      operationId: update_7
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateAssignmentRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/AssignmentDetailResponse'
   /{schoolSlug}/api/v1/assessments/{assessmentId}/sessions/{sessionId}:
     put:
       tags:
@@ -858,6 +930,35 @@ paths:
             '*/*':
               schema:
                 $ref: '#/components/schemas/PlatformSettingResponse'
+  /api/v1/admin/settings/theme:
+    get:
+      tags:
+        - platform-setting-controller
+      operationId: getTheme
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/PlatformThemeResponse'
+    put:
+      tags:
+        - platform-setting-controller
+      operationId: updateTheme
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlatformThemeRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/PlatformThemeResponse'
   /api/v1/admin/settings/recaptcha:
     get:
       tags:
@@ -874,7 +975,7 @@ paths:
     put:
       tags:
         - platform-setting-controller
-      operationId: update_7
+      operationId: update_8
       requestBody:
         content:
           application/json:
@@ -941,6 +1042,63 @@ paths:
       responses:
         '200':
           description: OK
+  /api/v1/admin/plan-resources/plans/{planId}/{code}:
+    put:
+      tags:
+        - platform-plan-resource-controller
+      operationId: assign
+      parameters:
+        - name: planId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlanResourceValueRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PlanResourceResponse'
+    delete:
+      tags:
+        - platform-plan-resource-controller
+      operationId: remove
+      parameters:
+        - name: planId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PlanResourceResponse'
   /api/v1/admin/legal/versions/{versionId}:
     put:
       tags:
@@ -1727,6 +1885,24 @@ paths:
             '*/*':
               schema:
                 $ref: '#/components/schemas/TicketAttachmentResponse'
+  /{schoolSlug}/api/v1/subscription/checkout:
+    post:
+      tags:
+        - tenant-subscription-controller
+      operationId: checkout
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TenantCheckoutRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/SubscriptionCheckoutResponse'
   /{schoolSlug}/api/v1/students:
     get:
       tags:
@@ -3608,11 +3784,141 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/AttendanceRecordResponse'
+  /{schoolSlug}/api/v1/assignments:
+    get:
+      tags:
+        - assignment-controller
+      operationId: list_10
+      parameters:
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int32
+            default: 0
+        - name: size
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int32
+            default: 20
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - DRAFT
+              - PUBLISHED
+              - ARCHIVED
+        - name: type
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - HOMEWORK
+              - CLASSWORK
+              - PROJECT
+              - HOLIDAY_PROJECT
+              - RESEARCH
+              - REVISION
+              - OTHER
+        - name: audience
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - SCHOOL
+              - BRANCH
+              - CLASS
+              - CLASS_SECTION
+              - SUBJECT
+              - CLASS_SECTIONS
+              - STUDENTS
+        - name: academicSessionId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: includeArchived
+          in: query
+          required: false
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/PagedModelAssignmentSummaryResponse'
+    post:
+      tags:
+        - assignment-controller
+      operationId: create_12
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAssignmentRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/AssignmentDetailResponse'
+  /{schoolSlug}/api/v1/assignments/{id}/publish:
+    post:
+      tags:
+        - assignment-controller
+      operationId: publish_3
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/AssignmentDetailResponse'
+  /{schoolSlug}/api/v1/assignments/{id}/archive:
+    post:
+      tags:
+        - assignment-controller
+      operationId: archive_3
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
   /{schoolSlug}/api/v1/assets:
     get:
       tags:
         - asset-controller
-      operationId: list_10
+      operationId: list_11
       parameters:
         - name: category
           in: query
@@ -3692,7 +3998,7 @@ paths:
     get:
       tags:
         - assessment-controller
-      operationId: list_11
+      operationId: list_12
       parameters:
         - name: academicSessionId
           in: query
@@ -3724,7 +4030,7 @@ paths:
     post:
       tags:
         - assessment-controller
-      operationId: create_12
+      operationId: create_13
       requestBody:
         content:
           application/json:
@@ -3806,7 +4112,7 @@ paths:
     post:
       tags:
         - assessment-controller
-      operationId: publish_3
+      operationId: publish_4
       parameters:
         - name: assessmentId
           in: path
@@ -4459,6 +4765,37 @@ paths:
             '*/*':
               schema:
                 $ref: '#/components/schemas/RequestReceivedResponse'
+  /api/v1/public/billing/webhooks/{providerCode}:
+    post:
+      tags:
+        - subscription-webhook-controller
+      operationId: handle
+      parameters:
+        - name: providerCode
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: x-subscription-signature
+          in: header
+          required: false
+          schema:
+            type: string
+        - name: x-paystack-signature
+          in: header
+          required: false
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: string
+              format: byte
+        required: true
+      responses:
+        '200':
+          description: OK
   /api/v1/auth/register:
     post:
       tags:
@@ -4623,6 +4960,24 @@ paths:
       responses:
         '200':
           description: OK
+  /api/v1/admin/subscription-checkout:
+    post:
+      tags:
+        - platform-subscription-checkout-controller
+      operationId: checkout_1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubscriptionCheckoutRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/SubscriptionCheckoutResponse'
   /api/v1/admin/plans:
     get:
       tags:
@@ -4684,6 +5039,44 @@ paths:
       responses:
         '200':
           description: OK
+  /api/v1/admin/plan-resources:
+    get:
+      tags:
+        - platform-plan-resource-controller
+      operationId: catalog
+      parameters:
+        - name: planId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PlanResourceResponse'
+    post:
+      tags:
+        - platform-plan-resource-controller
+      operationId: create_14
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlanResourceCreateRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/PlanResourceResponse'
   /api/v1/admin/payments/{paymentId}/verify:
     post:
       tags:
@@ -4745,7 +5138,7 @@ paths:
     post:
       tags:
         - platform-organization-manager-controller
-      operationId: create_13
+      operationId: create_15
       requestBody:
         content:
           application/json:
@@ -4986,7 +5379,7 @@ paths:
     post:
       tags:
         - platform-legal-controller
-      operationId: publish_4
+      operationId: publish_5
       parameters:
         - name: versionId
           in: path
@@ -5450,7 +5843,7 @@ paths:
     get:
       tags:
         - timetable-controller
-      operationId: get_2
+      operationId: get_3
       parameters:
         - name: timetableId
           in: path
@@ -5482,7 +5875,7 @@ paths:
     patch:
       tags:
         - timetable-controller
-      operationId: update_8
+      operationId: update_9
       parameters:
         - name: timetableId
           in: path
@@ -5507,7 +5900,7 @@ paths:
     get:
       tags:
         - role-controller
-      operationId: get_3
+      operationId: get_4
       parameters:
         - name: roleId
           in: path
@@ -5539,7 +5932,7 @@ paths:
     patch:
       tags:
         - role-controller
-      operationId: update_9
+      operationId: update_10
       parameters:
         - name: roleId
           in: path
@@ -5779,7 +6172,7 @@ paths:
     patch:
       tags:
         - attendance-controller
-      operationId: update_10
+      operationId: update_11
       parameters:
         - name: recordId
           in: path
@@ -5800,11 +6193,42 @@ paths:
             '*/*':
               schema:
                 $ref: '#/components/schemas/AttendanceLine'
+  /{schoolSlug}/api/v1/assignments/{id}/tracking/{studentId}:
+    patch:
+      tags:
+        - assignment-tracking-controller
+      operationId: record_1
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: studentId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecordCompletionRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/AssignmentRosterEntryResponse'
   /{schoolSlug}/api/v1/assessments/{assessmentId}:
     get:
       tags:
         - assessment-controller
-      operationId: get_4
+      operationId: get_5
       parameters:
         - name: assessmentId
           in: path
@@ -5836,7 +6260,7 @@ paths:
     patch:
       tags:
         - assessment-controller
-      operationId: update_11
+      operationId: update_12
       parameters:
         - name: assessmentId
           in: path
@@ -6123,7 +6547,7 @@ paths:
     patch:
       tags:
         - platform-support-controller
-      operationId: assign
+      operationId: assign_1
       parameters:
         - name: ticketId
           in: path
@@ -6144,6 +6568,36 @@ paths:
             '*/*':
               schema:
                 $ref: '#/components/schemas/TicketDetailResponse'
+  /api/v1/admin/notifications/{notificationId}/read:
+    patch:
+      tags:
+        - admin-notification-controller
+      operationId: markRead
+      parameters:
+        - name: notificationId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+  /api/v1/admin/notifications/read:
+    patch:
+      tags:
+        - admin-notification-controller
+      operationId: markAllRead
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties:
+                  type: integer
+                  format: int32
   /api/v1/admin/legal/data-requests/{requestId}:
     get:
       tags:
@@ -6350,7 +6804,7 @@ paths:
     get:
       tags:
         - support-ticket-controller
-      operationId: get_5
+      operationId: get_6
       parameters:
         - name: ticketId
           in: path
@@ -6391,6 +6845,74 @@ paths:
               schema:
                 type: string
                 format: byte
+  /{schoolSlug}/api/v1/subscription/resources:
+    get:
+      tags:
+        - tenant-subscription-controller
+      operationId: resources
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TenantPlanResourceResponse'
+  /{schoolSlug}/api/v1/subscription/providers:
+    get:
+      tags:
+        - tenant-subscription-controller
+      operationId: providers
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties:
+                  type: string
+  /{schoolSlug}/api/v1/subscription/plans:
+    get:
+      tags:
+        - tenant-subscription-controller
+      operationId: plans
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TenantPlanResponse'
+  /{schoolSlug}/api/v1/subscription/payments:
+    get:
+      tags:
+        - tenant-subscription-controller
+      operationId: payments
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TenantPaymentResponse'
+  /{schoolSlug}/api/v1/subscription/current:
+    get:
+      tags:
+        - tenant-subscription-controller
+      operationId: current
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/TenantSubscriptionResponse'
   /{schoolSlug}/api/v1/students/{studentId}/enrollment-history:
     get:
       tags:
@@ -6429,7 +6951,7 @@ paths:
     get:
       tags:
         - schedule-public-settings-controller
-      operationId: get_6
+      operationId: get_7
       responses:
         '200':
           description: OK
@@ -6467,7 +6989,7 @@ paths:
     get:
       tags:
         - report-job-controller
-      operationId: get_7
+      operationId: get_8
       parameters:
         - name: id
           in: path
@@ -6698,6 +7220,98 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/ChildSummaryResponse'
+  /{schoolSlug}/api/v1/parents/me/children/summary:
+    get:
+      tags:
+        - parent-lifecycle-controller
+      operationId: getMyChildSummariesCrossBranch
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ParentChildSummaryResponse'
+  /{schoolSlug}/api/v1/parents/me/assignments:
+    get:
+      tags:
+        - parent-assignment-controller
+      operationId: list_13
+      parameters:
+        - name: childStudentProfileId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ParentAssignmentResponse'
+  /{schoolSlug}/api/v1/parents/me/assignments/{assignmentId}:
+    get:
+      tags:
+        - parent-assignment-controller
+      operationId: get_9
+      parameters:
+        - name: childStudentProfileId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: assignmentId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ParentAssignmentResponse'
+  /{schoolSlug}/api/v1/parents/me/assignments/{assignmentId}/attachments/{assetId}/content:
+    get:
+      tags:
+        - parent-assignment-controller
+      operationId: attachment
+      parameters:
+        - name: childStudentProfileId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: assignmentId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: assetId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: byte
   /{schoolSlug}/api/v1/organizations/me/exports/{exportId}/download:
     get:
       tags:
@@ -6759,6 +7373,18 @@ paths:
             '*/*':
               schema:
                 $ref: '#/components/schemas/PagedNotificationsResponse'
+  /{schoolSlug}/api/v1/notifications/unread-count:
+    get:
+      tags:
+        - internal-notification-controller
+      operationId: getUnreadCount
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/UnreadNotificationCountResponse'
   /{schoolSlug}/api/v1/notifications/template-variables:
     get:
       tags:
@@ -7128,7 +7754,7 @@ paths:
     get:
       tags:
         - form-submission-controller
-      operationId: get_8
+      operationId: get_10
       parameters:
         - name: formId
           in: path
@@ -7398,6 +8024,25 @@ paths:
             '*/*':
               schema:
                 $ref: '#/components/schemas/BrandingResponse'
+  /{schoolSlug}/api/v1/auth/verify-email:
+    get:
+      tags:
+        - auth-controller
+      operationId: verifyEmail
+      parameters:
+        - name: schoolSlug
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: token
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
   /{schoolSlug}/api/v1/auth/me:
     get:
       tags:
@@ -7629,11 +8274,114 @@ paths:
             '*/*':
               schema:
                 $ref: '#/components/schemas/PagedModelMissedAttendanceResponse'
+  /{schoolSlug}/api/v1/assignments/{id}/stats:
+    get:
+      tags:
+        - assignment-tracking-controller
+      operationId: stats
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/AssignmentStatsResponse'
+  /{schoolSlug}/api/v1/assignments/{id}/roster:
+    get:
+      tags:
+        - assignment-tracking-controller
+      operationId: roster
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int32
+            default: 0
+        - name: size
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int32
+            default: 50
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - PENDING
+              - SUBMITTED
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/PagedModelAssignmentRosterEntryResponse'
+  /{schoolSlug}/api/v1/assignments/{id}/attachments/{assetId}/content:
+    get:
+      tags:
+        - assignment-controller
+      operationId: attachment_1
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: assetId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: byte
+  /{schoolSlug}/api/v1/assignments/reports/overview:
+    get:
+      tags:
+        - assignment-controller
+      operationId: overview
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/AssignmentOverviewResponse'
   /{schoolSlug}/api/v1/assets/{assetId}:
     get:
       tags:
         - asset-controller
-      operationId: get_9
+      operationId: get_11
       parameters:
         - name: assetId
           in: path
@@ -7826,6 +8574,12 @@ paths:
       tags:
         - auth-controller
       operationId: getConfig
+      parameters:
+        - name: schoolSlug
+          in: query
+          required: false
+          schema:
+            type: string
       responses:
         '200':
           description: OK
@@ -7946,7 +8700,7 @@ paths:
     get:
       tags:
         - platform-support-controller
-      operationId: list_12
+      operationId: list_14
       parameters:
         - name: organizationId
           in: query
@@ -8041,7 +8795,7 @@ paths:
     get:
       tags:
         - platform-support-controller
-      operationId: get_10
+      operationId: get_12
       parameters:
         - name: ticketId
           in: path
@@ -8120,6 +8874,20 @@ paths:
             '*/*':
               schema:
                 $ref: '#/components/schemas/PlatformSubscriptionResponse'
+  /api/v1/admin/subscription-checkout/providers:
+    get:
+      tags:
+        - platform-subscription-checkout-controller
+      operationId: providers_1
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties:
+                  type: string
   /api/v1/admin/settings/{key}:
     get:
       tags:
@@ -8300,6 +9068,54 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/TenantArchiveResponse'
+  /api/v1/admin/notifications:
+    get:
+      tags:
+        - admin-notification-controller
+      operationId: list_15
+      parameters:
+        - name: isRead
+          in: query
+          required: false
+          schema:
+            type: boolean
+            default: false
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int32
+            default: 0
+            minimum: 0
+        - name: size
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int32
+            default: 20
+            maximum: 100
+            minimum: 1
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/PagedAdminNotificationsResponse'
+  /api/v1/admin/notifications/unread-count:
+    get:
+      tags:
+        - admin-notification-controller
+      operationId: unreadCount
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/AdminUnreadCountResponse'
   /api/v1/admin/legal/versions/{versionId}/preview:
     get:
       tags:
@@ -9300,6 +10116,20 @@ components:
         updatedAt:
           type: string
           format: date-time
+    SchoolRecaptchaUpdateRequest:
+      type: object
+      properties:
+        recaptchaEnabled:
+          type: boolean
+    SchoolRecaptchaResponse:
+      type: object
+      properties:
+        platformEnabled:
+          type: boolean
+        schoolEnabled:
+          type: boolean
+        active:
+          type: boolean
     AttachmentPayload:
       type: object
       properties:
@@ -9757,12 +10587,17 @@ components:
       properties:
         title:
           type: string
-          minLength: 1
+          maxLength: 255
+          minLength: 0
         body:
           type: string
-          minLength: 1
+          maxLength: 100000
+          minLength: 0
         audienceRole:
           type: string
+          maxLength: 50
+          minLength: 0
+          pattern: ^[A-Za-z0-9_ -]*$
         customVariables:
           type: object
           additionalProperties: {}
@@ -9889,6 +10724,160 @@ components:
           type: string
         organization:
           $ref: '#/components/schemas/Ref'
+    UpdateAssignmentRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          maxLength: 200
+          minLength: 0
+        description:
+          type: string
+          maxLength: 10000
+          minLength: 0
+        assignmentType:
+          type: string
+          enum:
+            - HOMEWORK
+            - CLASSWORK
+            - PROJECT
+            - HOLIDAY_PROJECT
+            - RESEARCH
+            - REVISION
+            - OTHER
+        audience:
+          type: string
+          enum:
+            - SCHOOL
+            - BRANCH
+            - CLASS
+            - CLASS_SECTION
+            - SUBJECT
+            - CLASS_SECTIONS
+            - STUDENTS
+        branchId:
+          type: string
+          format: uuid
+        classId:
+          type: string
+          format: uuid
+        classSectionIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        subjectId:
+          type: string
+          format: uuid
+        studentIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        academicSessionId:
+          type: string
+          format: uuid
+        assignedDate:
+          type: string
+          format: date
+        dueDate:
+          type: string
+          format: date
+        allottedMarks:
+          type: number
+          minimum: 0
+        attachmentAssetIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+      required:
+        - academicSessionId
+        - assignedDate
+        - assignmentType
+        - audience
+        - title
+    AssignmentAttachmentResponse:
+      type: object
+      properties:
+        assetId:
+          type: string
+          format: uuid
+        fileName:
+          type: string
+        contentType:
+          type: string
+        sizeBytes:
+          type: integer
+          format: int64
+    AssignmentDetailResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        description:
+          type: string
+        assignmentType:
+          type: string
+        audience:
+          type: string
+        status:
+          type: string
+        academicSessionId:
+          type: string
+          format: uuid
+        academicSessionName:
+          type: string
+        subjectId:
+          type: string
+          format: uuid
+        subjectName:
+          type: string
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        createdByName:
+          type: string
+        assignedDate:
+          type: string
+          format: date
+        dueDate:
+          type: string
+          format: date
+        allottedMarks:
+          type: number
+        publishedAt:
+          type: string
+          format: date-time
+        recipientCount:
+          type: integer
+          format: int32
+        targets:
+          type: array
+          items:
+            $ref: '#/components/schemas/AssignmentTargetResponse'
+        attachments:
+          type: array
+          items:
+            $ref: '#/components/schemas/AssignmentAttachmentResponse'
+    AssignmentTargetResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        targetType:
+          type: string
+        targetId:
+          type: string
+          format: uuid
+        targetLabel:
+          type: string
     AssessmentSessionRequest:
       type: object
       properties:
@@ -10026,6 +11015,40 @@ components:
         updatedAt:
           type: string
           format: date-time
+    PlatformThemeRequest:
+      type: object
+      properties:
+        productName:
+          type: string
+        primaryColor:
+          type: string
+        accentColor:
+          type: string
+        secondaryColor:
+          type: string
+        backgroundColor:
+          type: string
+        sidebarColor:
+          type: string
+        fontFamily:
+          type: string
+    PlatformThemeResponse:
+      type: object
+      properties:
+        productName:
+          type: string
+        primaryColor:
+          type: string
+        accentColor:
+          type: string
+        secondaryColor:
+          type: string
+        backgroundColor:
+          type: string
+        sidebarColor:
+          type: string
+        fontFamily:
+          type: string
     RecaptchaUpdateRequest:
       type: object
       properties:
@@ -10126,6 +11149,37 @@ components:
         updatedAt:
           type: string
           format: date-time
+    PlanResourceValueRequest:
+      type: object
+      properties:
+        value:
+          type: string
+          maxLength: 80
+          minLength: 0
+      required:
+        - value
+    PlanResourceResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        type:
+          type: string
+        unit:
+          type: string
+        description:
+          type: string
+        defaultValue:
+          type: string
+        active:
+          type: boolean
+        assignedValue:
+          type: string
     UpdateVersionRequest:
       type: object
       properties:
@@ -10690,6 +11744,40 @@ components:
           minLength: 0
       required:
         - message
+    TenantCheckoutRequest:
+      type: object
+      properties:
+        planId:
+          type: string
+          format: uuid
+        durationMonths:
+          type: integer
+          format: int32
+          exclusiveMinimum: 0
+        providerCode:
+          type: string
+        billingEmail:
+          type: string
+      required:
+        - planId
+    SubscriptionCheckoutResponse:
+      type: object
+      properties:
+        paymentId:
+          type: string
+          format: uuid
+        reference:
+          type: string
+        provider:
+          type: string
+        status:
+          type: string
+        checkoutUrl:
+          type: string
+        amount:
+          type: number
+        currency:
+          type: string
     StudentCreateRequest:
       type: object
       properties:
@@ -12233,6 +13321,79 @@ components:
         - classSectionId
         - date
         - records
+    CreateAssignmentRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          maxLength: 200
+          minLength: 0
+        description:
+          type: string
+          maxLength: 10000
+          minLength: 0
+        assignmentType:
+          type: string
+          enum:
+            - HOMEWORK
+            - CLASSWORK
+            - PROJECT
+            - HOLIDAY_PROJECT
+            - RESEARCH
+            - REVISION
+            - OTHER
+        audience:
+          type: string
+          enum:
+            - SCHOOL
+            - BRANCH
+            - CLASS
+            - CLASS_SECTION
+            - SUBJECT
+            - CLASS_SECTIONS
+            - STUDENTS
+        branchId:
+          type: string
+          format: uuid
+        classId:
+          type: string
+          format: uuid
+        classSectionIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        subjectId:
+          type: string
+          format: uuid
+        studentIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        academicSessionId:
+          type: string
+          format: uuid
+        assignedDate:
+          type: string
+          format: date
+        dueDate:
+          type: string
+          format: date
+        allottedMarks:
+          type: number
+          minimum: 0
+        attachmentAssetIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+      required:
+        - academicSessionId
+        - assignedDate
+        - assignmentType
+        - audience
+        - title
     CreateAssessmentRequest:
       type: object
       properties:
@@ -12853,6 +14014,58 @@ components:
           type: boolean
         externalSubscriptionId:
           type: string
+    SubscriptionCheckoutRequest:
+      type: object
+      properties:
+        organizationId:
+          type: string
+          format: uuid
+        planId:
+          type: string
+          format: uuid
+        durationMonths:
+          type: integer
+          format: int32
+          exclusiveMinimum: 0
+        providerCode:
+          type: string
+        billingEmail:
+          type: string
+      required:
+        - organizationId
+        - planId
+    PlanResourceCreateRequest:
+      type: object
+      properties:
+        code:
+          type: string
+          maxLength: 80
+          minLength: 0
+          pattern: '[a-z0-9_]+'
+        name:
+          type: string
+          maxLength: 150
+          minLength: 0
+        type:
+          type: string
+          minLength: 1
+          pattern: LIMIT|FLAG
+        unit:
+          type: string
+          maxLength: 30
+          minLength: 0
+        description:
+          type: string
+          maxLength: 2000
+          minLength: 0
+        defaultValue:
+          type: string
+          maxLength: 80
+          minLength: 0
+      required:
+        - code
+        - name
+        - type
     PlatformPaymentVerifyRequest:
       type: object
       properties:
@@ -13749,6 +14962,51 @@ components:
         subjectId:
           type: string
           format: uuid
+    RecordCompletionRequest:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+            - PENDING
+            - SUBMITTED
+        awardedScore:
+          type: number
+          minimum: 0
+        feedback:
+          type: string
+          maxLength: 4000
+          minLength: 0
+      required:
+        - status
+    AssignmentRosterEntryResponse:
+      type: object
+      properties:
+        studentProfileId:
+          type: string
+          format: uuid
+        admissionNumber:
+          type: string
+        firstName:
+          type: string
+        lastName:
+          type: string
+        classSectionName:
+          type: string
+        status:
+          type: string
+        awardedScore:
+          type: number
+        feedback:
+          type: string
+        recordedBy:
+          type: string
+          format: uuid
+        recordedByName:
+          type: string
+        recordedAt:
+          type: string
+          format: date-time
     UpdateAssessmentRequest:
       type: object
       properties:
@@ -14136,6 +15394,91 @@ components:
         closedAt:
           type: string
           format: date-time
+    TenantPlanResourceResponse:
+      type: object
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        type:
+          type: string
+        limit:
+          type: integer
+          format: int64
+        used:
+          type: integer
+          format: int64
+        remaining:
+          type: integer
+          format: int64
+        allowed:
+          type: boolean
+    TenantPlanResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        code:
+          type: string
+        description:
+          type: string
+        price:
+          type: number
+        currency:
+          type: string
+        billingInterval:
+          type: string
+    TenantPaymentResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        reference:
+          type: string
+        provider:
+          type: string
+        status:
+          type: string
+        amount:
+          type: number
+        currency:
+          type: string
+        checkoutUrl:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        paidAt:
+          type: string
+          format: date-time
+    TenantSubscriptionResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+        planId:
+          type: string
+          format: uuid
+        planName:
+          type: string
+        planCode:
+          type: string
+        startDate:
+          type: string
+          format: date-time
+        endDate:
+          type: string
+          format: date-time
+        active:
+          type: boolean
     StudentSearchCriteria:
       type: object
       properties:
@@ -14548,6 +15891,132 @@ components:
           type: string
         classSectionName:
           type: string
+    ParentChildSummaryResponse:
+      type: object
+      properties:
+        studentProfileId:
+          type: string
+          format: uuid
+        firstName:
+          type: string
+        lastName:
+          type: string
+        admissionNumber:
+          type: string
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        classSectionName:
+          type: string
+        relationship:
+          type: string
+        isPrimaryContact:
+          type: boolean
+        classTeacherName:
+          type: string
+        classTeacherPhone:
+          type: string
+        reportStatus:
+          type: string
+        reportTermName:
+          type: string
+        reportSessionName:
+          type: string
+        reportPosition:
+          type: integer
+          format: int32
+        reportTotalScore:
+          type: number
+        reportAverageScore:
+          type: number
+        reportGradeLabel:
+          type: string
+        reportTopSubjectName:
+          type: string
+        reportTopSubjectScore:
+          type: number
+        reportTeacherRemark:
+          type: string
+        reportGeneratedAt:
+          type: string
+          format: date-time
+        attendanceFrom:
+          type: string
+          format: date
+        attendanceTo:
+          type: string
+          format: date
+        presentCount:
+          type: integer
+          format: int64
+        absentCount:
+          type: integer
+          format: int64
+        lateCount:
+          type: integer
+          format: int64
+        excusedCount:
+          type: integer
+          format: int64
+        attendanceRatePercentage:
+          type: number
+        feeStatus:
+          type: string
+        feeTermName:
+          type: string
+        feeBillCount:
+          type: integer
+          format: int64
+        feeTotalAmount:
+          type: number
+        feeAmountPaid:
+          type: number
+        feeBalanceDue:
+          type: number
+    ParentAssignmentResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        description:
+          type: string
+        assignmentType:
+          type: string
+        subjectName:
+          type: string
+        issuerName:
+          type: string
+        assignedDate:
+          type: string
+          format: date
+        dueDate:
+          type: string
+          format: date
+        allottedMarks:
+          type: number
+        status:
+          type: string
+        completionStatus:
+          type: string
+        awardedScore:
+          type: number
+        feedback:
+          type: string
+        recordedAt:
+          type: string
+          format: date-time
+        studentProfileId:
+          type: string
+          format: uuid
+        attachments:
+          type: array
+          items:
+            $ref: '#/components/schemas/AssignmentAttachmentResponse'
     InternalNotificationEntity:
       type: object
       properties:
@@ -14586,6 +16055,12 @@ components:
         totalPages:
           type: integer
           format: int32
+    UnreadNotificationCountResponse:
+      type: object
+      properties:
+        count:
+          type: integer
+          format: int64
     TemplateVariableCatalogResponse:
       type: object
       properties:
@@ -15282,6 +16757,105 @@ components:
             $ref: '#/components/schemas/MissedAttendanceResponse'
         page:
           $ref: '#/components/schemas/PageMetadata'
+    AssignmentSummaryResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        assignmentType:
+          type: string
+        audience:
+          type: string
+        status:
+          type: string
+        subjectName:
+          type: string
+        branchName:
+          type: string
+        createdByName:
+          type: string
+        assignedDate:
+          type: string
+          format: date
+        dueDate:
+          type: string
+          format: date
+        allottedMarks:
+          type: number
+        recipientCount:
+          type: integer
+          format: int32
+        submittedCount:
+          type: integer
+          format: int32
+        publishedAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+    PagedModelAssignmentSummaryResponse:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/AssignmentSummaryResponse'
+        page:
+          $ref: '#/components/schemas/PageMetadata'
+    AssignmentStatsResponse:
+      type: object
+      properties:
+        total:
+          type: integer
+          format: int64
+        submitted:
+          type: integer
+          format: int64
+        pending:
+          type: integer
+          format: int64
+        completionPercentage:
+          type: integer
+          format: int32
+        averageAwardedScore:
+          type: number
+    PagedModelAssignmentRosterEntryResponse:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/AssignmentRosterEntryResponse'
+        page:
+          $ref: '#/components/schemas/PageMetadata'
+    AssignmentOverviewResponse:
+      type: object
+      properties:
+        total:
+          type: integer
+          format: int64
+        drafts:
+          type: integer
+          format: int64
+        published:
+          type: integer
+          format: int64
+        archived:
+          type: integer
+          format: int64
+        recipients:
+          type: integer
+          format: int64
+        submitted:
+          type: integer
+          format: int64
+        pending:
+          type: integer
+          format: int64
     PagedModelAssetResponse:
       type: object
       properties:
@@ -15390,6 +16964,8 @@ components:
           type: boolean
         recaptchaSiteKey:
           type: string
+        theme:
+          $ref: '#/components/schemas/PlatformThemeResponse'
     PlatformUserDetailResponse:
       type: object
       properties:
@@ -15522,6 +17098,48 @@ components:
           format: date-time
         archive:
           $ref: '#/components/schemas/TenantExportResponse'
+    AdminNotificationResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        message:
+          type: string
+        isRead:
+          type: boolean
+        audienceScope:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    PagedAdminNotificationsResponse:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminNotificationResponse'
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    AdminUnreadCountResponse:
+      type: object
+      properties:
+        count:
+          type: integer
+          format: int64
     PreviewResponse:
       type: object
       properties:
