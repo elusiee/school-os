@@ -1,0 +1,216 @@
+{
+  "slug": "module-assignments",
+  "title": "Assignments",
+  "group": "modules",
+  "order": 36,
+  "summary": "Create work for classes, publish it to a resolved audience, record submitted/pending completion, and add marks and feedback.",
+  "evidence": "Verified in assignments-page.tsx, assignment-detail-page.tsx, assignment-dialog.tsx, child-assignments-page.tsx and V60",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "An assignment is a piece of work issued by a teacher and tracked by a teacher. It starts as a private draft, becomes visible to the chosen audience when published, and can be archived when it is no longer current. Students do not submit through the app: a teacher records completion, marks and feedback manually."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Navigation",
+      "id": "navigation"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Group",
+        "Label",
+        "Address"
+      ],
+      "rows": [
+        [
+          "**Teaching**",
+          "Assignments",
+          "`/{schoolSlug}/assignments`"
+        ],
+        [
+          "**Teaching**",
+          "Assignment detail",
+          "`/{schoolSlug}/assignments/{assignmentId}`"
+        ],
+        [
+          "**People** (parent portal)",
+          "Assignments",
+          "`/{schoolSlug}/child-assignments`"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Access requirements",
+      "id": "access"
+    },
+    {
+      "type": "paragraph",
+      "text": "The staff menu appears with `ASSIGNMENT\\_VIEW`, `ASSIGNMENT\\_CREATE`, `ASSIGNMENT\\_TRACK` or `ASSIGNMENT\\_VIEW\\_REPORTS`. Each action needs its own code:"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Action",
+        "Permission"
+      ],
+      "rows": [
+        [
+          "Save a draft",
+          "`ASSIGNMENT\\_CREATE`; edits to a draft need `ASSIGNMENT\\_UPDATE`"
+        ],
+        [
+          "Publish a draft",
+          "`ASSIGNMENT\\_PUBLISH`"
+        ],
+        [
+          "Read the roster and record completion",
+          "`ASSIGNMENT\\_TRACK`"
+        ],
+        [
+          "Record optional marks and feedback",
+          "`ASSIGNMENT\\_SCORE`"
+        ],
+        [
+          "Archive",
+          "`ASSIGNMENT\\_ARCHIVE`"
+        ],
+        [
+          "See overview cards on the list",
+          "`ASSIGNMENT\\_VIEW\\_REPORTS`"
+        ]
+      ]
+    },
+    {
+      "type": "paragraph",
+      "text": "Resource limits on the role assignment decide which classes, sections, subjects and students the person may use. The parent page needs a linked child; the server derives the list from the guardian links and never accepts a child ID from the page. Parents do not need a staff assignment permission to read their child's work."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Prerequisites",
+      "id": "prerequisites"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "An academic session, the intended audience (branch, class, section, subject or named students) and enrolled students.",
+        "Attachments, if used, must already exist in [Files](#/module-files); the picker searches that library.",
+        "Publishing resolves the audience into a recipient snapshot at that moment. Students enrolled later are not added to an existing assignment."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Understanding the page",
+      "id": "understanding"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "**Statuses** are **Draft**, **Published** and **Archived**. Drafts are private; published work reaches families; archived work stops being current but keeps its completion record.",
+        "**Types** are Homework, Classwork, Project, Holiday project, Research, Revision and Other. Type and audience are independent fields.",
+        "**Audiences** are School, Branch, Class, Class section, Subject, Class sections and Students. The chosen audience decides which target selectors appear.",
+        "**List cards** show the title, status, type, audience, subject or branch, assigned and due dates, and *n of m submitted* once published.",
+        "**Overview cards** (with `ASSIGNMENT\\_VIEW\\_REPORTS`) show Published, Drafts, Students tracked and Submitted with a pending count."
+      ]
+    },
+    {
+      "type": "callout",
+      "tone": "note",
+      "paragraphs": [
+        "**Screenshot pending: Assignments list with draft and published work**Capture the status badges, type and audience badges, and the submitted count on a published card."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Create and publish",
+      "id": "create"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Choose New assignment.**The dialog says drafts are private and should be published when instructions and audience are ready.",
+        "**Fill in Title, Type and Audience.**Then choose the matching targets: branch, class, one or more sections, a subject taught in the chosen section, or individual students. The target selector required for the chosen audience must be filled in.",
+        "**Add Instructions, the Academic session and the Assigned date.**Due date and Allotted marks are optional. Leave marks blank if the work is not scored.",
+        "**Attach files from the library if needed.**Search by file name and pick existing assets; there is no upload control in this dialog.",
+        "**Save the draft.**The save message reminds you to publish when ready. Only a draft can be edited with **Edit draft**.",
+        "**Choose Publish from the row menu.**Publishing resolves the audience into eligible students and makes the work visible to families. Check the audience before this step; the recipient list is then a snapshot."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Track completion",
+      "id": "track"
+    },
+    {
+      "type": "paragraph",
+      "text": "Open a published assignment to see its status, due date, marks, description, attachments and targets. With `ASSIGNMENT\\_TRACK`, the detail page shows a roster filtered by **All**, **Pending** or **Submitted**, with a student search. Each row offers **Mark submitted** and **Mark pending**, an optional Score field and Feedback field, and a **Save marks & feedback** button. Summary cards show Students, Submitted, Pending and Completion percentage."
+    },
+    {
+      "type": "callout",
+      "tone": "note",
+      "paragraphs": [
+        "There is no student submission upload and no parent acknowledgement. A teacher records the status; score and feedback are both independent and optional. With `ASSIGNMENT\\_TRACK` absent, a published assignment opens read-only."
+      ],
+      "title": "Completion is teacher-owned"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Archive",
+      "id": "archive"
+    },
+    {
+      "type": "paragraph",
+      "text": "Use **Archive** from the row menu to stop an assignment being current. The confirmation says it keeps the completion record. An archived assignment cannot be edited or archived again."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What families see",
+      "id": "parent-view"
+    },
+    {
+      "type": "paragraph",
+      "text": "Under **Assignments** in the parent portal, a guardian chooses a child and filters by **All**, **Pending** or **Submitted**. Cards show type, subject, status, assigned and due dates and the issuer. **Details** expands the instructions and any downloadable attachments. The page states that only teachers can change the record."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Limits",
+      "id": "limits"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "One assignment row serves any number of targets; the product does not create a copy per student.",
+        "Later enrollment changes do not rewrite the recipient snapshot made at publish time.",
+        "Archiving keeps history; there is no delete action on this screen.",
+        "No submission upload, student-owned completion or parent receipt is implemented."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Related",
+      "id": "related"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "[My children](#/module-children) · [Files](#/module-files) · [Teaching role guide](#/role-teaching) · [Permission dictionary](#/permissions)"
+      ]
+    }
+  ]
+}

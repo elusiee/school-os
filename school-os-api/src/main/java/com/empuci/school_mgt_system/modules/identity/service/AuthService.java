@@ -1,5 +1,6 @@
 package com.empuci.school_mgt_system.modules.identity.service;
 
+import com.empuci.school_mgt_system.common.exception.EmailNotVerifiedException;
 import com.empuci.school_mgt_system.common.notification.NotificationService;
 import com.empuci.school_mgt_system.common.notification.dto.EmailContext;
 import com.empuci.school_mgt_system.common.notification.model.NotificationModel;
@@ -34,6 +35,7 @@ import org.springframework.http.HttpStatus;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 @Service
@@ -42,6 +44,10 @@ import java.util.stream.Collectors;
 public class AuthService {
 
     private static final int EMAIL_VERIFICATION_EXPIRY_HOURS = 24;
+    private static final int VERIFICATION_RESEND_COOLDOWN_SECONDS = 60;
+
+    /** In-memory per-user cooldown; a restart simply allows one immediate resend. */
+    private final Map<UUID, Instant> verificationResendAt = new ConcurrentHashMap<>();
 
     private final UserRepository userRepository;
     private final RefreshTokenRepository refreshTokenRepository;
@@ -146,24 +152,7 @@ public class AuthService {
         Map<String, Object> emailVariables = buildSchoolRegistrationEmailVariables(
                 theme(), organization, owner, rawVerificationToken);
 
-        // NotificationService is @Async; dispatching only after commit avoids
-        // sending a link for a registration that was later rolled back.
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCommit() {
-                try {
-                    notificationService.sendEmailNotification(new NotificationModel(
-                            registeredOwner.getEmail(),
-                            EmailContext.SCHOOL_REGISTRATION_CONFIRMED,
-                            null,
-                            emailVariables
-                    ), ccEmail);
-                } catch (Exception ex) {
-                    log.error("Failed to dispatch school registration confirmation email for organization {}",
-                            registeredOrganization.getId(), ex);
-                }
-            }
-        });
+        dispatchVerificationEmail(registeredOrganization, registeredOwner, ccEmail, emailVariables);
 
         return new OrganizationRegistrationResponse(
                 organization.getId(),
@@ -202,9 +191,26 @@ public class AuthService {
         return variables;
     }
 
+    /** NotificationService is @Async; dispatch only after commit so rolled-back work sends no email. */
+    private void dispatchVerificationEmail(Organization organization, User owner, String ccEmail,
+                                           Map<String, Object> variables) {
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                try {
+                    notificationService.sendEmailNotification(new NotificationModel(
+                            owner.getEmail(), EmailContext.SCHOOL_REGISTRATION_CONFIRMED, null, variables), ccEmail);
+                } catch (Exception ex) {
+                    log.error("Failed to dispatch school registration confirmation email for organization {}",
+                            organization.getId(), ex);
+                }
+            }
+        });
+    }
+
     /**
-     * Consumes a school registration verification link. Deliberately does not
-     * block login — this only records that the owner confirmed their address.
+     * Consumes a school registration verification link. Login is gated separately
+     * for the account this token was issued to; this only records confirmation.
      */
     @Transactional
     public boolean verifyEmail(String slug, String rawToken) {
@@ -240,6 +246,59 @@ public class AuthService {
         return new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid or expired verification link");
     }
 
+    /**
+     * Only accounts that were issued a school-registration token are gated. Staff
+     * accounts never receive one, so adding a teacher must not lock them out.
+     */
+    private void requireVerifiedEmail(User user) {
+        if (user.getEmailVerifiedAt() == null
+                && emailVerificationTokenRepository.existsByUserId(user.getId())) {
+            throw new EmailNotVerifiedException();
+        }
+    }
+
+    /** Reissues a fresh verification link for a school owner. Silently ignores non-owner accounts. */
+    @Transactional
+    public void resendVerificationEmail(String schoolSlug, LoginRequest request) {
+        Organization organization = organizationRepository.findBySlug(schoolSlug).orElse(null);
+        if (organization == null) return;
+
+        User user = userRepository.findByOrganizationIdAndEmail(organization.getId(), request.email()).orElse(null);
+        if (user == null || user.getEmailVerifiedAt() != null
+                || !passwordEncoder.matches(request.password(), user.getPasswordHash())
+                || !Boolean.TRUE.equals(user.getIsActive())) {
+            return;
+        }
+
+        List<EmailVerificationToken> outstanding =
+                emailVerificationTokenRepository.findByUserIdAndConsumedAtIsNull(user.getId());
+        if (outstanding.isEmpty()) return;
+
+        Instant now = Instant.now();
+        Instant lastSent = verificationResendAt.get(user.getId());
+        if (lastSent != null && lastSent.plusSeconds(VERIFICATION_RESEND_COOLDOWN_SECONDS).isAfter(now)) {
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
+                    "Please wait before requesting another verification email.");
+        }
+
+        for (EmailVerificationToken token : outstanding) {
+            token.setConsumedAt(now);
+        }
+        emailVerificationTokenRepository.saveAll(outstanding);
+
+        String rawToken = UUID.randomUUID() + "-" + UUID.randomUUID();
+        emailVerificationTokenRepository.save(EmailVerificationToken.builder()
+                .tokenHash(jwtService.hashToken(rawToken))
+                .user(user)
+                .organization(organization)
+                .expiresAt(now.plus(Duration.ofHours(EMAIL_VERIFICATION_EXPIRY_HOURS)))
+                .build());
+        verificationResendAt.put(user.getId(), now);
+
+        dispatchVerificationEmail(organization, user, null,
+                buildSchoolRegistrationEmailVariables(theme(), organization, user, rawToken));
+    }
+
     @Transactional
     public Object login(LoginRequest request, String schoolSlug, String userAgent) {
         // 1. Resolve Organization by its URL path slug parameter to get the workspace boundary
@@ -258,6 +317,8 @@ public class AuthService {
         if (!Boolean.TRUE.equals(user.getIsActive())) { // Changed to match primitive or active getter configuration
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Account deactivated by management");
         }
+
+        requireVerifiedEmail(user);
 
         // 4. Accounts with TOTP enabled get an opaque, single-use challenge instead of tokens.
         if (twoFactorAuthService.isEnabled(user.getId(), organization.getId())) {
@@ -290,6 +351,8 @@ public class AuthService {
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN, "Account deactivated by management");
         }
+
+        requireVerifiedEmail(user);
 
         return issueSession(user, organization, userAgent);
     }
@@ -357,6 +420,8 @@ public class AuthService {
         if (!Boolean.TRUE.equals(user.getIsActive())) {
             throw new BadCredentialsException("Access denied: Account deactivated by management");
         }
+
+        requireVerifiedEmail(user);
 
         String newAccessToken = jwtService.generateToken(user, organization);
 

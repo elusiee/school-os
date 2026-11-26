@@ -17,6 +17,7 @@ import {
   Flag,
   Settings,
   Scale,
+  BookOpen,
   Archive,
   type LucideIcon,
 } from 'lucide-react'
@@ -200,6 +201,13 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         icon: Scale,
         rule: any('PLATFORM_LEGAL_VIEW'),
         purpose: 'Terms of service versions, school acceptance records, and DSRs.',
+      },
+      {
+        label: 'Documentation',
+        path: '/docs',
+        icon: BookOpen,
+        rule: any('PLATFORM_DOCS_VIEW'),
+        purpose: 'Edit handbook article JSON files saved directly for every school.',
       },
     ],
   },

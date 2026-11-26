@@ -1,5 +1,7 @@
 /* School OS Handbook — router, navigation, search, TOC, permissions, checklist.
-   Classic script; no build step, no network requests. */
+   Classic script; no build step. Article bodies arrive either from content/*.json
+   via docs-loader.js or from content-bundled.js on file://; both use the same
+   permission data on DOCS, injected before this script runs. */
 (function () {
   'use strict';
 
@@ -1018,8 +1020,10 @@
 
   /* ---------------------------------------------------------- content extras */
 
+  /* Role counts are derived from DOCS.permissionData, injected by docs-loader.js
+     (or content-bundled.js for file://), never from hard-coded numbers. */
   function fillRoleCounts() {
-    $$('[data-role-count]').forEach(function (el) {
+    $$('#content [data-role-count]').forEach(function (el) {
       var role = el.getAttribute('data-role-count');
       if (role === 'SCHOOL_OWNER') { el.textContent = 'All permissions'; return; }
       if (!DOCS.roleCount) return;
@@ -1129,6 +1133,12 @@
     window.addEventListener('hashchange', render);
   }
 
+  function rebuild() {
+    buildSidebar();
+    buildIndex();
+    render();
+  }
+
   function boot() {
     buildSidebar();
     buildIndex();
@@ -1142,6 +1152,8 @@
       });
     });
   }
+
+  window.DOCS_UI = { reload: rebuild };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();

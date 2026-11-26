@@ -1,0 +1,181 @@
+{
+  "slug": "module-bills",
+  "title": "Bills",
+  "group": "modules",
+  "order": 18,
+  "summary": "Generate and inspect student bills for a session and term, built from the compulsory fee catalogue.",
+  "evidence": "Verified in bills-page.tsx and the billing rules",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "A bill is what a student owes for a session and term. Bills are generated from compulsory fees in the catalogue and then behave as fixed records: a later fee edit does not silently rewrite them."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Navigation",
+      "id": "navigation"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Group",
+        "Label",
+        "Address"
+      ],
+      "rows": [
+        [
+          "**Finance**",
+          "Bills",
+          "`/{schoolSlug}/finance/bills`"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Access requirements",
+      "id": "access"
+    },
+    {
+      "type": "paragraph",
+      "text": "The menu requires `FEE\\_VIEW`. Generating bills depends on the finance management permissions used by the page, and viewing payment status requires the payment permissions. Ask an accountant if the Generate action is absent."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Prerequisites",
+      "id": "prerequisites"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "Enrolled students in the session and term.",
+        "At least one compulsory fee in the catalogue for the session.",
+        "The correct term selected. Bills are per session and term."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Understanding the page",
+      "id": "understanding"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "**Filters** narrow bills by student, class or status.",
+        "**Generate bills** applies compulsory fees for the chosen session and term.",
+        "**Rows** show the student, amount, amount paid and balance.",
+        "**Empty state** means no bills exist for the current filters; generate them or widen the filter."
+      ]
+    },
+    {
+      "type": "figure",
+      "src": "assets/screenshots/finance-bills.png",
+      "alt": "Bills for one student showing billed, paid and balance totals with two unpaid fee lines",
+      "caption": "**Bills.** Bills for one demo student showing billed, paid and balance totals with two unpaid fee lines."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Generate bills",
+      "id": "generate"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Choose the session and term.**Bills are term-specific. Generating for the wrong term is the most common finance mistake.",
+        "**Choose Generate bills.**The application collects compulsory fees that apply to each student's class.",
+        "**Read the result.**Students who already hold a fee are not charged it twice. A second run is therefore safe but adds only what is missing or newly eligible.",
+        "**Check a sample of bills.**Open two or three students and confirm the amounts match the catalogue and the class scope."
+      ]
+    },
+    {
+      "type": "callout",
+      "tone": "warning",
+      "paragraphs": [
+        "If you add a fee after generating, the existing bills do not change. Generate again to add the new compulsory fee. If you change an amount, existing bills keep the old amount by design."
+      ],
+      "title": "Bills are a snapshot"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Inspect a bill",
+      "id": "inspect"
+    },
+    {
+      "type": "paragraph",
+      "text": "Open a row to see the fees that make up the bill, the payments allocated to it and the outstanding balance. This is the right place to answer a parent's question about what they are being charged for. Do not reconstruct a bill from memory or from the fee catalogue alone."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Fields and validation",
+      "id": "fields"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Field",
+        "Required",
+        "Notes"
+      ],
+      "rows": [
+        [
+          "Session",
+          "Yes",
+          "Determines which catalogue is used."
+        ],
+        [
+          "Term",
+          "Yes",
+          "Bills belong to a term."
+        ],
+        [
+          "Student",
+          "From enrollment",
+          "Only enrolled students should be billed."
+        ],
+        [
+          "Amount",
+          "Calculated",
+          "Sum of applicable compulsory fees at generation time."
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "States and side effects",
+      "id": "states"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "**Unpaid**, **partly paid** and **paid** are derived from payments, not typed in by hand.",
+        "Payments are recorded on the Payments screen; a bill is never marked paid by editing it.",
+        "Reversing a payment can reopen a balance. Check the bill after any reversal or refund.",
+        "Bill generation is recorded in audit history."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Related",
+      "id": "related"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "[Payments & receipts](#/module-payments) · [Fees](#/module-fees) · [Workflow: billing and collecting fees](#/workflow-fees)"
+      ]
+    }
+  ]
+}

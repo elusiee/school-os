@@ -1,0 +1,149 @@
+{
+  "slug": "module-my-schedule",
+  "title": "My schedule",
+  "group": "modules",
+  "order": 12,
+  "summary": "A personal view of your teaching timetable, the assessment sessions that concern you, and your invigilation duties.",
+  "evidence": "Verified in my-schedule-page.tsx and personal-components.tsx",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "My schedule collects the published schedule that belongs to you. It is the first screen a teacher should open each morning."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Navigation",
+      "id": "navigation"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Group",
+        "Label",
+        "Address"
+      ],
+      "rows": [
+        [
+          "**Teaching**",
+          "My schedule",
+          "`/{schoolSlug}/my-schedule`"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Access requirements",
+      "id": "access"
+    },
+    {
+      "type": "paragraph",
+      "text": "The menu appears with `TIMETABLE\\_VIEW` or `ASSESSMENT\\_SCHEDULE\\_VIEW`. Tabs are shown only when the matching permission is present:"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Tab",
+        "Shown when",
+        "Content"
+      ],
+      "rows": [
+        [
+          "**My timetable**",
+          "`TIMETABLE\\_VIEW`",
+          "Published lessons where you are the teacher."
+        ],
+        [
+          "**My assessments**",
+          "`ASSESSMENT\\_SCHEDULE\\_VIEW`",
+          "Published assessment sessions that concern your classes or subjects."
+        ],
+        [
+          "**Invigilation**",
+          "`ASSESSMENT\\_SCHEDULE\\_VIEW`",
+          "Sessions where you are assigned as an invigilator."
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Prerequisites",
+      "id": "prerequisites"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "A published timetable with lessons assigned to you, or a published assessment schedule with you as teacher or invigilator.",
+        "Draft schedules never appear here."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Understanding the page",
+      "id": "understanding"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "**Tabs** separate lessons from assessments and invigilation.",
+        "**Grouped lists** organise entries by day or date so the next commitment is easy to find.",
+        "**Empty states** name what is missing, such as no lessons published for this term."
+      ]
+    },
+    {
+      "type": "figure",
+      "src": "assets/screenshots/my-schedule.png",
+      "alt": "My schedule with one published lesson and the My timetable, My assessments and Invigilation tabs visible",
+      "caption": "**My schedule.** My schedule with one published lesson and the My timetable, My assessments and Invigilation tabs visible."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "How to use it",
+      "id": "operations"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Check the branch.**Schedules belong to the active branch. Switch branches if your day spans campuses.",
+        "**Open My timetable.**Confirm the rooms and periods for today's lessons.",
+        "**Open Invigilation before examination weeks.**Duties are easy to miss in a separate list.",
+        "**Report a clash to the timetable owner.**Schedules are published centrally; you cannot edit your own grid here."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Limits",
+      "id": "limits"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "This page is read-only.",
+        "It shows only published versions. If a lesson is missing, the timetable may still be in draft or you may not be listed as its teacher.",
+        "It does not show the registers you still need to mark. Use [Attendance](#/module-attendance) for that."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Related",
+      "id": "related"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "[Timetables](#/module-timetables) · [Assessments](#/module-assessments) · [Teaching role guide](#/role-teaching)"
+      ]
+    }
+  ]
+}

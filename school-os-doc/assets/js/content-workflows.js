@@ -10,7 +10,7 @@
     summary: 'The shortest safe path from an empty organisation to a school that can enroll students, take attendance and bill a term.',
     evidence: 'Derived from the onboarding model and verified dependencies',
     body: `
-<p class="lead">Opening a school is a dependency problem, not a data-entry problem. This workflow is the condensed spine; the full 15-step guide with an interactive checklist is <a href="#/setup">Setup order &amp; prerequisites</a>.</p>
+<p class="lead">Opening a school is a dependency problem, not a data-entry problem. This workflow is the condensed spine; the full 21-step guide with an interactive checklist is <a href="#/setup">Setup order &amp; prerequisites</a>.</p>
 
 <h2 id="who">Who runs it</h2>
 <p>The School Owner or a School Administrator with access to academic sessions, classes, roles and settings. A single person can do it, but the decisions should be agreed with the principal and bursar first.</p>
@@ -26,7 +26,9 @@
 
 <h2 id="steps">Steps</h2>
 <ol class="steps">
-  <li><strong>Confirm the organisation and branches.</strong><p>Check the school name and create a branch for each campus in <a href="#/module-access">Branches</a>. Most later records belong to a branch.</p></li>
+  <li><strong>Confirm the school owner's email.</strong><p>Registration sends a confirmation link to the owner's address. Until it is used, sign-in returns <code>EMAIL_NOT_VERIFIED</code> and offers <strong>Resend verification email</strong>. Links expire after 24 hours and resends have a 60-second cooldown. Staff accounts added later are not gated.</p></li>
+  <li><strong>Create the first branch.</strong><p>In <a href="#/module-access">Branches</a>, choose <strong>Add branch</strong>. Give it a name, optionally a code, address and time zone, then save. It becomes the active branch; most later records need one. A plan branch limit may hide the button.</p></li>
+  <li><strong>Check organization settings (optional).</strong><p>In <a href="#/module-settings">Organization settings</a>, review School details, Appearance and Names &amp; documents. These details appear on report cards and documents; nothing here blocks another step.</p></li>
   <li><strong>Create the academic session.</strong><p>In <a href="#/module-sessions">Sessions &amp; terms</a>, choose <strong>New session</strong>, set the dates, then <strong>Make current</strong>.</p></li>
   <li><strong>Add the terms in order.</strong><p>Use <strong>Add term</strong> for each term and set dates inside the session.</p></li>
   <li><strong>Create classes, then sections.</strong><p>In <a href="#/module-classes">Classes &amp; sections</a>, add year groups with a level and order. Then open <strong>Sections</strong> and add at least one section per class for the session.</p></li>
@@ -34,10 +36,10 @@
   <li><strong>Create roles for the jobs.</strong><p>In <a href="#/module-access">Roles &amp; permissions</a>, start from the built-in roles or create narrow custom ones. Avoid granting broad delete or export permissions at the start.</p></li>
   <li><strong>Add staff and assign roles.</strong><p>In <a href="#/module-staff">Staff</a>, add each person, copy the temporary password, then <strong>Assign a role</strong> with a branch or whole-school scope.</p></li>
   <li><strong>Attach subjects and teachers to sections.</strong><p>Use the section menu <strong>Subjects &amp; teachers</strong>. Without this, teachers cannot enter scores for the class.</p></li>
-  <li><strong>Set the grade scale.</strong><p>In <a href="#/module-grading">Scores &amp; grading</a>, cover 0&ndash;100 without gaps.</p></li>
+  <li><strong>Set the grade scale.</strong><p>In <a href="#/module-grading">Scores &amp; grading</a>, cover 0&ndash;100 without gaps. Set up assessments for the term when teaching starts.</p></li>
   <li><strong>Enroll the first students.</strong><p>In <a href="#/module-students">Students</a>, use <strong>Enroll student</strong> for a few records and check the result before a bulk upload.</p></li>
   <li><strong>Add fees and generate bills.</strong><p>In <a href="#/module-fees">Fees</a>, add the term's charges. Then generate bills in <a href="#/module-bills">Bills</a> for the correct term.</p></li>
-  <li><strong>Make it yours.</strong><p>In <a href="#/module-settings">Organization settings</a>, set the logo, contact details, colours and regional formats.</p></li>
+  <li><strong>Finish the optional setup steps when you need them.</strong><p>Review the <a href="#/module-calendar">Calendar</a> for events and closures; build and publish a <a href="#/module-timetables">Timetable</a>; take a register in <a href="#/module-attendance">Attendance</a> with <strong>Mark everyone present</strong> and <strong>Save register</strong>; check <a href="#/module-report-cards">Report cards</a> with <strong>Generate class results</strong>, <strong>Download PDF</strong> or <strong>Print</strong>; and post <a href="#/module-news">News</a> as a draft before publishing. None of these blocks the core setup.</p></li>
 </ol>
 
 <h2 id="verify">Verify before announcing</h2>
@@ -53,10 +55,15 @@
 <table>
   <thead><tr><th>Symptom</th><th>Cause</th><th>Fix</th></tr></thead>
   <tbody>
+    <tr><td>Sign-in says <code>EMAIL_NOT_VERIFIED</code></td><td>Owner has not used the registration confirmation link</td><td>Open the confirmation email or use <strong>Resend verification email</strong>. Staff accounts are not gated.</td></tr>
+    <tr><td><strong>Add branch</strong> is missing</td><td>Plan branch limit reached, or no <code>BRANCH_CREATE</code></td><td>Upgrade the plan or ask the owner to grant the permission.</td></tr>
+    <tr><td>Records have nowhere to go</td><td>No branch was created first</td><td>Create the first branch in Administration &rarr; Branches.</td></tr>
     <tr><td>Enrollment cannot find a section</td><td>No sections for the current session</td><td>Create sections in Classes &amp; sections.</td></tr>
     <tr><td>Teacher sees an empty menu</td><td>Staff record created but no role assigned</td><td>Assign a role from Staff.</td></tr>
     <tr><td>Bills are empty</td><td>No compulsory fees, or wrong term</td><td>Add compulsory fees, select the right term, generate again.</td></tr>
     <tr><td>Score entry is unavailable</td><td>Assessment configuration not locked</td><td>Lock the configuration or class in Assessment setup.</td></tr>
+    <tr><td>An announcement stays Queued or Sending</td><td>The worker has not claimed it, or delivery is still in progress</td><td>Wait for the next poll; check provider configuration and retry only failed deliveries.</td></tr>
+    <tr><td>The floating Setup guide is absent</td><td>Fewer than three non-optional steps available to this person, or the guide was hidden</td><td>Use an administrator account, or reopen it from the account menu.</td></tr>
   </tbody>
 </table>
 </div>
@@ -90,6 +97,9 @@
 
 <h2 id="steps">Steps</h2>
 <ol class="steps">
+  <li><strong>Confirm the owner can sign in.</strong><p>A school registered but not yet confirmed is held at sign-in with <code>EMAIL_NOT_VERIFIED</code>. Use the confirmation link or <strong>Resend verification email</strong>; staff accounts are not gated. This matters if a new owner is taking over the year.</p></li>
+  <li><strong>Confirm the branch structure.</strong><p>Check that each campus has a branch under Administration &rarr; Branches. New records belong to the active branch; if a campus is missing, add one before creating sections.</p></li>
+  <li><strong>Review organization settings (optional).</strong><p>Check School details, Appearance and Names &amp; documents in <a href="#/module-settings">Organization settings</a> so report cards and documents use the right name and logo for the new year.</p></li>
   <li><strong>Create the session.</strong><p>In <a href="#/module-sessions">Sessions &amp; terms</a>, choose <strong>New session</strong> and set the start and end dates.</p></li>
   <li><strong>Add the terms.</strong><p>Three terms is typical. Keep dates inside the session.</p></li>
   <li><strong>Make the new session current.</strong><p>Use <strong>Make current</strong> in the row menu before creating anything that belongs to the year.</p></li>
@@ -99,7 +109,7 @@
   <li><strong>Set up assessments and the grade scale.</strong><p>Confirm the grade scale still covers 0&ndash;100. Create assessment components for the new term when teaching starts.</p></li>
   <li><strong>Enroll or re-enroll students.</strong><p>Each student needs an enrollment for the new session and term. Use the bulk flow for a year group, and check a sample before uploading everyone.</p></li>
   <li><strong>Create the new fee catalogue.</strong><p>Add fees for the new session with the agreed amounts and class scopes.</p></li>
-  <li><strong>Build the timetable.</strong><p>Create a new timetable for the session and term, add lessons to the draft, and publish when reviewed.</p></li>
+  <li><strong>Finish the optional setup steps.</strong><p>Review the <a href="#/module-calendar">Calendar</a> for the new year's events; build and publish the <a href="#/module-timetables">Timetable</a>; take registers in <a href="#/module-attendance">Attendance</a> with <strong>Mark everyone present</strong> and <strong>Save register</strong>; check <a href="#/module-report-cards">Report cards</a> with <strong>Generate class results</strong> and <strong>Download PDF</strong> or <strong>Print</strong>; and post <a href="#/module-news">News</a> as a draft before publishing.</p></li>
 </ol>
 
 <h2 id="after">What happens next</h2>
@@ -114,10 +124,13 @@
 <table>
   <thead><tr><th>Symptom</th><th>Cause</th><th>Fix</th></tr></thead>
   <tbody>
+    <tr><td>Owner sign-in says <code>EMAIL_NOT_VERIFIED</code></td><td>Registration email was never confirmed</td><td>Use the confirmation link or <strong>Resend verification email</strong>; the link expires after 24 hours.</td></tr>
+    <tr><td>New campus has no sections available</td><td>No branch was created for that campus</td><td>Add the branch first, then create sections in it.</td></tr>
     <tr><td>New sections do not appear in enrollment</td><td>They were created for the old session</td><td>Recreate them for the new session.</td></tr>
     <tr><td>Attendance lists are empty</td><td>Students not enrolled in the new session</td><td>Enroll or re-enroll them.</td></tr>
     <tr><td>Bills show last year's amounts</td><td>New fees were not added for the new session</td><td>Add the new catalogue and generate again.</td></tr>
     <tr><td>Teachers see last year's classes</td><td>Curriculum assignments were not repeated</td><td>Attach subjects and teachers to the new sections.</td></tr>
+    <tr><td>Published news or announcements do not reach families</td><td>News is not an email channel, or a broadcast is still queued/failed</td><td>Use Announcements for email/SMS/WhatsApp; check channel configuration and retry only failed deliveries.</td></tr>
   </tbody>
 </table>
 </div>

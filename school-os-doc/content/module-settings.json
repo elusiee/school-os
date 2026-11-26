@@ -1,0 +1,178 @@
+{
+  "slug": "module-settings",
+  "title": "Organization settings",
+  "group": "modules",
+  "order": 31,
+  "summary": "School identity, appearance, document names, regional formats, admissions rules and the danger zone.",
+  "evidence": "Verified in organization-page.tsx: six tabs and their controls",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "Organization settings shape how the school presents itself and how some records are created. Changes here reach documents, the sign-in experience and every branch."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Navigation",
+      "id": "navigation"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Group",
+        "Label",
+        "Address"
+      ],
+      "rows": [
+        [
+          "**Administration**",
+          "Organization settings",
+          "`/{schoolSlug}/admin/organization`"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Access requirements",
+      "id": "access"
+    },
+    {
+      "type": "paragraph",
+      "text": "Viewing **School details** requires `SCHOOL\\_VIEW`; editing it needs `SCHOOL\\_UPDATE`. The other tabs require `SCHOOL\\_SETTINGS\\_VIEW` to see and `SCHOOL\\_SETTINGS\\_UPDATE` to change; branding changes may additionally need `BRANDING\\_MANAGE`. The **Danger zone** tab appears only with `SCHOOL\\_EXPORT` or `SCHOOL\\_DELETE`, which are owner-level codes."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The six tabs",
+      "id": "tabs"
+    },
+    {
+      "type": "paragraph",
+      "text": "The tab strip itself is permission-dependent. A person without `SCHOOL\\_VIEW` sees only the settings tabs, and one without `SCHOOL\\_SETTINGS\\_VIEW` sees only School details (if permitted) and the Danger zone (if permitted). With no qualifying code the page shows a forbidden state. Tabs you can see but not change are read-only, with a note asking a school administrator for updates; controls are disabled or inert rather than hidden."
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Tab",
+        "What it controls"
+      ],
+      "rows": [
+        [
+          "**School details**",
+          "School name, contact details and logo. These appear on documents and in the app shell."
+        ],
+        [
+          "**Appearance**",
+          "Brand colours and visual identity used across the application and family-facing pages."
+        ],
+        [
+          "**Names & documents**",
+          "How people's names are displayed and how documents such as report cards are headed."
+        ],
+        [
+          "**Language & region**",
+          "Language and regional formats used for dates, numbers and currency displays."
+        ],
+        [
+          "**Admissions**",
+          "Admissions behaviour, including whether admission numbers are allocated automatically or entered by hand."
+        ],
+        [
+          "**Danger zone**",
+          "Organisation-level export and deletion. These are irreversible and restricted to the owner."
+        ]
+      ]
+    },
+    {
+      "type": "figure",
+      "src": "assets/screenshots/settings-organization.png",
+      "alt": "Organization settings showing the six tab labels and School details form",
+      "caption": "**Organization settings.** Organization settings with the six tabs and the School details form."
+    },
+    {
+      "type": "figure",
+      "src": "assets/screenshots/settings-danger-zone.png",
+      "alt": "Organization settings Danger zone tab in the school owner context",
+      "caption": "**Danger zone.** Danger zone tab in the school owner context."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Set the school identity",
+      "id": "identity"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Open School details.**",
+        "**Check the school name and contact details.**These appear on family-facing documents. Correct spelling matters more here than anywhere else.",
+        "**Upload the logo.**Use a clear image on a plain background. The logo is also available in [Files](#/module-files) and is marked there as the school logo.",
+        "**Save.**Refresh a printed document to confirm the new identity appears."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Appearance and regional formats",
+      "id": "appearance"
+    },
+    {
+      "type": "paragraph",
+      "text": "Appearance controls brand colours. Language & region controls how dates, numbers and currency are displayed; it does not translate the documentation or change the underlying data. Choose formats that match what families and staff expect, then check one report and one bill."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Admissions rules",
+      "id": "admissions"
+    },
+    {
+      "type": "paragraph",
+      "text": "The Admissions tab decides whether admission numbers are generated by the system or entered manually during enrollment. Change it deliberately: existing students keep their numbers, but new enrollments follow the new rule. Tell the front desk before changing it."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Danger zone",
+      "id": "danger"
+    },
+    {
+      "type": "callout",
+      "tone": "warning",
+      "paragraphs": [
+        "Exporting the school produces a complete copy of organisation data. Deleting the school schedules destruction of that data. Both are owner-level actions. Confirm exports are stored securely, and treat deletion as a last resort with a written decision behind it."
+      ],
+      "title": "Irreversible organisation actions"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Cautions",
+      "id": "cautions"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "Settings apply across branches, not just the active one.",
+        "A logo or colour change propagates to documents that are generated after the change; already printed documents keep their appearance.",
+        "Changes are recorded in audit history."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Related",
+      "id": "related"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "[Files](#/module-files) · [Users, roles & branches](#/module-access) · [Leadership role guide](#/role-leadership)"
+      ]
+    }
+  ]
+}

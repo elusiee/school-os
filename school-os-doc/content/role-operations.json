@@ -1,0 +1,240 @@
+{
+  "slug": "role-operations",
+  "title": "Operations role guide",
+  "group": "access",
+  "order": 4,
+  "summary": "Accountant, front desk, HR manager and librarian: four narrow operational roles and the boundaries between them.",
+  "evidence": "Verified against V22 grants and later migrations",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "Operational roles are intentionally specialised. The accountant owns money, the front desk owns admissions and reception, HR owns people administration, and the librarian owns the library. None of them is a back-door administrator."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Accountant",
+      "id": "accountant"
+    },
+    {
+      "type": "cardGrid",
+      "cards": [
+        {
+          "title": "Accountant **Built-in**",
+          "body": "Fees, payments, receipts and financial reporting. Can view students and parents, manage the fee catalogue, record and update payments, reverse and refund, print receipts and export financial reports.",
+          "kicker": "ACCOUNTANT"
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "What the accountant can do"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "Create and edit fees and fee structures for a session.",
+        "Record cash, bank transfer, card and USSD payments; verify a manual payment.",
+        "Reverse a payment recorded by mistake, or refund money to the payer. Both require an amount and a reason.",
+        "Generate and print receipts, and produce financial reports."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "What the accountant cannot do"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "Delete a fee (`FEE\\_DELETE` is not seeded). Archive it instead; existing bills stay as they are.",
+        "Edit student or parent records, mark attendance, or change academic structure.",
+        "Manage users, roles or branches."
+      ]
+    },
+    {
+      "type": "callout",
+      "tone": "warning",
+      "paragraphs": [
+        "A reversed payment stays in the record with its reason. A refund returns money and is also recorded. Neither action erases history, and both should be explained to the payer."
+      ],
+      "title": "Reversal is not deletion"
+    },
+    {
+      "type": "paragraph",
+      "text": "Full procedure: [Bill and collect fees](#/workflow-fees)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Front desk",
+      "id": "front-desk"
+    },
+    {
+      "type": "cardGrid",
+      "cards": [
+        {
+          "title": "Front desk **Built-in**",
+          "body": "Front-office student, parent and basic school operations. Can create and update students and parents, view staff and classes, view attendance, record payments and print receipts, and create announcements.",
+          "kicker": "FRONT\\_DESK"
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "The admissions desk"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Find or create the family.**Search Students and Parents before creating a duplicate. A parent can be linked to more than one child.",
+        "**Enroll the student.**Choose the session, term and section. If the section is not decided, enroll without it and place the student later.",
+        "**Link the guardian.**Without a linked parent, the family cannot see the child's results, attendance or bills.",
+        "**Take the first payment if asked.**Record it against the student, print the receipt, and explain that the balance appears on the Bills page."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Boundaries"
+    },
+    {
+      "type": "paragraph",
+      "text": "The front desk can see attendance but cannot mark it; can see fees and record payments but cannot manage the fee catalogue; can create announcements but not publish news. Those separations prevent reception from becoming a universal account."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "HR manager",
+      "id": "hr"
+    },
+    {
+      "type": "cardGrid",
+      "cards": [
+        {
+          "title": "HR manager **Built-in**",
+          "body": "Staff and user administration. Can create, update and delete staff, assign roles, view sensitive staff data, manage user accounts, assign and revoke roles, and read audit history.",
+          "kicker": "HR\\_MANAGER"
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Onboarding a staff member"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Create the staff record.**Enter the person's details and a temporary password. Copy the password once; it is not shown again.",
+        "**Assign a role with a scope.**Choose one branch or the whole school. Add resource limits if the job is narrower than a campus.",
+        "**Ask them to change the password.**Then ask them to enable two-factor authentication on first sign-in.",
+        "**Record the decision.**Note which role was given and why. Audit history shows the change, but not the reasoning."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Offboarding"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "Disable the user account rather than only deleting the staff record.",
+        "Remove or revoke role assignments so a re-enabled account does not silently regain access.",
+        "Reassign classes, subjects and class-teacher duties before the last day.",
+        "Check that shared mailboxes or devices are not still signed in."
+      ]
+    },
+    {
+      "type": "callout",
+      "tone": "warning",
+      "paragraphs": [
+        "It can reset passwords, disable users, assign roles and read sensitive staff data. It is not a read-only personnel view. Give it to the person who actually administers staff accounts."
+      ],
+      "title": "HR is a powerful role"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Librarian",
+      "id": "librarian"
+    },
+    {
+      "type": "cardGrid",
+      "cards": [
+        {
+          "title": "Librarian **Built-in**",
+          "body": "Library operations. Can add and edit books, issue and return copies, and view library reports. Can view students and parents to identify borrowers.",
+          "kicker": "LIBRARIAN"
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "The library desk"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "**Add a title** with author, category, ISBN, publication year and number of copies.",
+        "**Issue a copy** to a borrower with a due date. A title with every copy out shows **All copies out**.",
+        "**Return a copy** from the Loans tab. Overdue loans are flagged.",
+        "**Use the Report tab** for titles, copies, on-shelf, out and overdue counts."
+      ]
+    },
+    {
+      "type": "paragraph",
+      "text": "The librarian cannot edit student records, manage fees, mark attendance or publish school-wide news."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Choosing between operations roles",
+      "id": "choosing"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "If the job is…",
+        "Use",
+        "Do not use"
+      ],
+      "rows": [
+        [
+          "Receiving money and printing receipts",
+          "Accountant",
+          "Front desk, unless reception also takes payments"
+        ],
+        [
+          "Admissions and guardian records",
+          "Front desk",
+          "HR manager"
+        ],
+        [
+          "Staff accounts and role assignment",
+          "HR manager",
+          "School administrator as a shortcut"
+        ],
+        [
+          "Books and loans",
+          "Librarian",
+          "Any teaching role"
+        ],
+        [
+          "Setting and tracking classwork",
+          "Teacher or class teacher (V60 subset)",
+          "Accountant or front desk; neither operations role receives assignment codes by default"
+        ]
+      ]
+    }
+  ]
+}

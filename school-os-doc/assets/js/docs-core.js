@@ -1,12 +1,13 @@
 /* School OS Handbook — shared registry and small helpers.
-   Classic script (no modules) so the handbook works from file://. */
+   Classic script (no modules) so the handbook works from file://.
+   Article bodies are rendered from content/*.json by content-renderer.js. */
 (function () {
   'use strict';
 
   var DOCS = window.DOCS = window.DOCS || {};
 
   DOCS.version = '1.0';
-  DOCS.published = '21 November 2026';
+  DOCS.published = '26 November 2026';
   DOCS.appName = (window.SCHOOL_OS_PLATFORM_THEME && window.SCHOOL_OS_PLATFORM_THEME.productName) || 'School OS';
   DOCS.productNote = 'School OS is the product name used by the application, the repository and this handbook.';
 

@@ -482,8 +482,8 @@
     title: 'News',
     group: 'modules',
     order: 22,
-    summary: 'Write, publish and archive school news posts that families can read in the web and mobile apps.',
-    evidence: 'Verified in news-page.tsx and navigation purpose text',
+    summary: 'Write a post for Everyone or a chosen audience, save it as a draft, then publish it; news sends no email or SMS.',
+    evidence: 'Verified in news-page.tsx, its exact field labels and navigation purpose text',
     body: `
 <p class="lead">News is the school's noticeboard. A post starts as a draft, becomes visible when published, and can be archived when it is no longer current. The mobile app shows the same posts under News.</p>
 
@@ -506,9 +506,10 @@
 
 <h2 id="understanding">Understanding the page</h2>
 <ul>
-  <li><strong>List</strong> shows posts with their status and date.</li>
-  <li><strong>Statuses</strong> are Draft, Published and Archived.</li>
-  <li><strong>Actions</strong> depend on permission and status: edit a draft, publish it, archive a published post.</li>
+  <li><strong>List</strong> shows posts with their status and date, with filters <strong>All</strong>, <strong>Drafts</strong>, <strong>Published</strong> and <strong>Archived</strong>.</li>
+  <li><strong>Statuses</strong> are <strong>Draft</strong>, <strong>Published</strong> and <strong>Archived</strong>.</li>
+  <li>The composer asks <strong>Who is it for?</strong> with <strong>Everyone</strong> as the default choice, plus <strong>Title</strong> and <strong>Post</strong>. Save the post as a draft first, review it, then publish.</li>
+  <li><strong>Actions</strong> depend on permission and status: <strong>Edit</strong> a draft, <strong>Publish</strong> it, <strong>Archive</strong> a published post.</li>
   <li><strong>Empty state</strong> distinguishes no posts from no matches.</li>
 </ul>
 
@@ -522,9 +523,10 @@
 <h2 id="operations">Operations</h2>
 <h3 id="write">Write a post</h3>
 <ol class="steps">
-  <li><strong>Choose the new-post action.</strong></li>
-  <li><strong>Add a clear title.</strong><p>The title is what people scan first.</p></li>
-  <li><strong>Write the body.</strong><p>Lead with the action the reader must take, then the detail. Avoid unexplained acronyms.</p></li>
+  <li><strong>Choose New post.</strong></li>
+  <li><strong>Add a clear Title.</strong><p>The title is what people scan first.</p></li>
+  <li><strong>Write the Post.</strong><p>Lead with the action the reader must take, then the detail. Avoid unexplained acronyms.</p></li>
+  <li><strong>Set Who is it for?</strong><p>Leave it as <strong>Everyone</strong> for the whole school, or pick an audience from the list.</p></li>
   <li><strong>Save as a draft.</strong><p>Drafts are not visible to families.</p></li>
   <li><strong>Review, then publish.</strong><p>Publishing makes the post visible in the web and mobile apps. Check names, dates and amounts before publishing.</p></li>
 </ol>
@@ -535,7 +537,7 @@
 <h2 id="cautions">Cautions</h2>
 <ul>
   <li>Publishing is visible immediately to the audience. Proofread before publishing, not after.</li>
-  <li>A news post is not a broadcast: it does not send email or SMS. Use <a href="#/module-announcements">Announcements</a> when the message must reach people who do not open the app.</li>
+  <li>A news post is not a broadcast: it does not send email, SMS or WhatsApp. A published post is read in the web and mobile apps. Use <a href="#/module-announcements">Announcements</a> when the message must reach people who do not open the app.</li>
   <li>Deleting a published post removes it from the record; archiving is usually the better choice.</li>
 </ul>
 
@@ -551,8 +553,8 @@
     title: 'Announcements',
     group: 'modules',
     order: 23,
-    summary: 'Send a message to a chosen audience by email, SMS, WhatsApp or in-app, and track delivery.',
-    evidence: 'Verified in broadcasts-page.tsx and delivery statuses',
+    summary: 'Send a message to a chosen audience by email, SMS, WhatsApp or in the app, and track the background worker’s delivery status.',
+    evidence: 'Verified in broadcasts-page.tsx, broadcast-model.ts, AnnouncementWorker.java and V40',
     body: `
 <p class="lead">An announcement is a broadcast. It is composed once, sent to a defined audience, and tracked per channel. Unlike News, it is designed to reach people who are not looking at the app.</p>
 
@@ -578,9 +580,9 @@
 <ul>
   <li><strong>Composer</strong> chooses audience, channels, subject and body.</li>
   <li><strong>Audience</strong> is the most important field. A broadcast sent to the wrong group cannot be recalled.</li>
-  <li><strong>Channels</strong> are Email, SMS, WhatsApp and In-app, or all available channels together.</li>
-  <li><strong>Status</strong> tracks the broadcast through its life, from draft to completion or failure.</li>
-  <li><strong>Retry</strong> is available for failed deliveries within the retry limit.</li>
+  <li><strong>Channels</strong> are Email, SMS, WhatsApp and <strong>In the app</strong>, or <strong>Every channel</strong>.</li>
+  <li><strong>Status</strong> is shown as a badge with the exact labels below. The list filters are <strong>All</strong>, <strong>Drafts</strong>, <strong>Scheduled</strong>, <strong>Queued</strong>, <strong>Delivered</strong> and <strong>Failed</strong>; the list refreshes on demand with <strong>Refresh</strong>, while an open in-flight broadcast polls every five seconds.</li>
+  <li><strong>Retry</strong> is available for <strong>Failed</strong> and <strong>Partly failed</strong> broadcasts and only retries recipients whose delivery is not yet sent.</li>
 </ul>
 
 <figure>
@@ -589,19 +591,28 @@
 </figure>
 
 <h2 id="statuses">Statuses</h2>
+<p>The badge label on screen differs from the stored code. This table shows both.</p>
 <div class="table-wrap">
 <table>
-  <thead><tr><th>Status</th><th>Meaning</th></tr></thead>
+  <thead><tr><th>Stored code</th><th>UI label</th><th>Meaning</th></tr></thead>
   <tbody>
-    <tr><td><strong>Draft</strong></td><td>Saved, not sent.</td></tr>
-    <tr><td><strong>Scheduled</strong></td><td>Will be sent at the chosen time.</td></tr>
-    <tr><td><strong>Pending</strong></td><td>Queued, not yet processing.</td></tr>
-    <tr><td><strong>Processing</strong></td><td>Delivery is under way.</td></tr>
-    <tr><td><strong>Completed</strong></td><td>Delivery finished for the audience.</td></tr>
-    <tr><td><strong>Partially failed</strong></td><td>Some recipients or channels failed. Review and retry what is safe to retry.</td></tr>
-    <tr><td><strong>Failed</strong></td><td>Delivery did not succeed. Check channel configuration and recipient data.</td></tr>
+    <tr><td><code>DRAFT</code></td><td><strong>Draft</strong></td><td>Saved, not sent; the only state that can be edited or deleted.</td></tr>
+    <tr><td><code>SCHEDULED</code></td><td><strong>Scheduled</strong></td><td>Will be sent at the chosen time.</td></tr>
+    <tr><td><code>PENDING</code></td><td><strong>Queued</strong></td><td>Waiting for the worker to claim it.</td></tr>
+    <tr><td><code>PROCESSING</code></td><td><strong>Sending</strong></td><td>Delivery is under way.</td></tr>
+    <tr><td><code>COMPLETED</code></td><td><strong>Delivered</strong></td><td>Delivery finished for the audience.</td></tr>
+    <tr><td><code>PARTIALLY_FAILED</code></td><td><strong>Partly failed</strong></td><td>Some recipients or channels failed; review the delivery list.</td></tr>
+    <tr><td><code>FAILED</code></td><td><strong>Failed</strong></td><td>Delivery did not succeed. Check channel configuration and recipient data.</td></tr>
   </tbody>
 </table>
+</div>
+
+<h2 id="worker">The background worker</h2>
+<p>Delivery is not done by the browser. A Spring component, <code>AnnouncementWorker</code>, starts with the application and polls for due broadcasts. It atomically claims the next <strong>Pending</strong> broadcast (marked <strong>Sending</strong> while it runs), delivers every recipient not yet sent, then finishes it as <strong>Delivered</strong>, <strong>Partly failed</strong> or <strong>Failed</strong>. If some deliveries fail, the broadcast goes back to <strong>Queued</strong> with a back-off until it succeeds or its attempts run out. A separate recovery pass reclaims expired claims so a worker that stopped mid-broadcast does not strand it.</p>
+<p>The worker uses its own small scheduler so a long broadcast cannot block other scheduled jobs. Source defaults are enabled, a five-second poll, a 60-second recovery pass and a batch of ten broadcasts per poll; these are deployment settings, so the running values are not claimed here. The lifecycle and per-recipient delivery ledger come from <code>V40</code>, and the worker code is in the API's <code>common/notification</code> package.</p>
+<div class="callout note">
+  <p class="callout-title">What this means on screen</p>
+  <p>A newly sent broadcast can stay <strong>Queued</strong> until the next poll, and an open detail view refreshes its status automatically while it is live. If nothing moves, check the channel configuration and the worker settings on the server before resending.</p>
 </div>
 
 <h2 id="send">Send an announcement</h2>
@@ -613,7 +624,7 @@
   <li><strong>Add attachments if necessary.</strong><p>Up to five attachments, each up to 10 MB. Attach only what the audience needs.</p></li>
   <li><strong>Save as draft and review.</strong><p>Check the audience, channels, spelling and links.</p></li>
   <li><strong>Send or schedule.</strong><p>Sending starts delivery. Scheduling holds it until the chosen time.</p></li>
-  <li><strong>Track delivery.</strong><p>Open the announcement and read the status. Retry failed deliveries up to the retry limit.</p></li>
+  <li><strong>Track delivery.</strong><p>Open the announcement and read the status and delivery list. For <strong>Failed</strong> or <strong>Partly failed</strong>, choose <strong>Retry</strong>; the screen confirms that only people who have not received it yet are retried.</p></li>
 </ol>
 
 <h2 id="fields">Fields and validation</h2>
@@ -634,8 +645,9 @@
 <h2 id="cautions">Cautions</h2>
 <ul>
   <li>There is no recall for a delivered email or SMS. Review before sending.</li>
-  <li>Retrying a partially failed broadcast can duplicate a message for recipients who already received it. Retry only the failed portion where the screen allows it.</li>
+  <li><strong>Retry</strong> is limited to <strong>Failed</strong> and <strong>Partly failed</strong> broadcasts. The delivery ledger prevents messages being sent twice: a retry touches only deliveries that are not yet <code>SENT</code>. Do not create a second broadcast as a workaround.</li>
   <li>If delivery fails for everyone, suspect provider configuration before recipient data.</li>
+  <li>If a broadcast stays <strong>Queued</strong> or <strong>Sending</strong>, the worker may not have claimed it yet or a claim may be recovering. Wait for the next pass before escalating.</li>
   <li>Announcements are recorded in audit history, including who sent them.</li>
 </ul>
 

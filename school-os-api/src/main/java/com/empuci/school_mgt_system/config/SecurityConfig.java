@@ -61,6 +61,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/{schoolSlug}/api/v1/auth/branding/logo").permitAll()
                         // Email verification callback resolves its own organization from the slug.
                         .requestMatchers(HttpMethod.GET, "/{schoolSlug}/api/v1/auth/verify-email").permitAll()
+                        // Resending a verification link resolves its own organization from the slug.
+                        .requestMatchers(HttpMethod.POST, "/{schoolSlug}/api/v1/auth/resend-verification").permitAll()
                         // Public schedule views: GET-only and governed by per-branch visibility flags.
                         .requestMatchers(HttpMethod.GET,
                                 "/{schoolSlug}/api/v1/public/timetable",

@@ -1,0 +1,240 @@
+{
+  "slug": "access-scopes",
+  "title": "Branches, roles and scopes",
+  "group": "access",
+  "order": 7,
+  "summary": "How a person, a role and a place combine into effective access — and why the same person can be powerful in one campus and powerless in another.",
+  "evidence": "Verified against V22 assignment schema, assign-role dialog and resource scope editor",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "Access is not a property of a person. It is the result of an assignment: a role, given to a person, in a scope, optionally limited to specific classes, subjects or students."
+    },
+    {
+      "type": "figure",
+      "src": "assets/diagrams/access-model.svg",
+      "alt": "Diagram showing a user linked to role assignments; each assignment has a role, a scope and optional resource limits; roles contain permission codes; the effective permissions are the union of applicable assignments.",
+      "caption": "**The access equation.** Effective permissions = the union of permissions from every assignment that applies to the active branch, narrowed by any resource limits on that assignment."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Organisation and branches",
+      "id": "organisations-and-branches"
+    },
+    {
+      "type": "paragraph",
+      "text": "An organisation is the school. A branch is a campus. Students, sections, fees and most operational records belong to a branch; roles, users and settings belong to the organisation. The branch switcher changes the working context without changing your account."
+    },
+    {
+      "type": "figure",
+      "src": "assets/diagrams/org-branch.svg",
+      "alt": "Diagram of one organisation containing three branches, with staff assignments scoped either to the whole organisation or to a single branch.",
+      "caption": "**One school, several campuses.** A whole-school assignment applies everywhere; a branch assignment applies only when that branch is active."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Anatomy of an assignment",
+      "id": "assignment-anatomy"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Part",
+        "What it decides",
+        "Values seen in the product"
+      ],
+      "rows": [
+        [
+          "**User**",
+          "Who receives the access.",
+          "A staff member or a linked family account."
+        ],
+        [
+          "**Role**",
+          "Which permissions are in the bundle.",
+          "Any active built-in or custom role."
+        ],
+        [
+          "**Scope type**",
+          "Whether the assignment covers the organisation or one branch.",
+          "`ORGANIZATION` or `BRANCH`."
+        ],
+        [
+          "**Branch**",
+          "The campus for a branch-scoped assignment. Must be empty for an organisation-scoped one.",
+          "One of the school's branches."
+        ],
+        [
+          "**Resource limits**",
+          "Narrows the assignment to specific classes, sections, subjects or students.",
+          "Class section, whole class, subject, student."
+        ]
+      ]
+    },
+    {
+      "type": "paragraph",
+      "text": "The database enforces the consistency rule: an organisation-scoped assignment has no branch, and a branch-scoped assignment must name one. The same user cannot hold the same role twice in the same scope."
+    },
+    {
+      "type": "callout",
+      "tone": "note",
+      "paragraphs": [
+        "Each resource limit row has a source. **MANUAL** means a school administrator granted it in the assignment dialog; **DERIVED** means it was backfilled from a teacher's real homeroom section, taught section, class or subject (`V61`). Later scope synchronisation can refresh derived rows when teaching assignments change, but it never removes manual rows. If a teacher loses access to a class they still teach, check both the curriculum assignment and the assignment's limits."
+      ],
+      "title": "Manual and derived resource limits"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Assigning a role in the product",
+      "id": "assigning"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Open the person.**On Staff, open the row menu and choose **Assign a role**. On a user's detail page, the same action is available under access.",
+        "**Choose the role.**The picker shows the role's description and permission count. A role with no permissions is a warning sign.",
+        "**Choose where it applies.**People who can grant organisation-wide roles see **One branch** and **Whole school**. Everyone else can grant roles only in their own branches.",
+        "**Optionally limit it.**Choose **Limit to a class, subject or student** and add one or more restrictions. With no restrictions, the role applies to everything in the chosen scope.",
+        "**Read the summary line.**Before saving, the dialog states the result in one sentence: who gets which role, where, and what it is limited to. If that sentence is wrong, stop."
+      ]
+    },
+    {
+      "type": "callout",
+      "tone": "tip",
+      "paragraphs": [
+        "\"Ada will have Class teacher in Greenfield Primary, limited to JSS 1 A and Mathematics\" is unambiguous. If you cannot make the summary line match the job, the assignment is not ready."
+      ],
+      "title": "The summary line is the specification"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "How permissions combine",
+      "id": "how-permissions-combine"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "**Union, not subtraction.** If one assignment grants `STUDENT\\_VIEW` and another grants `STUDENT\\_UPDATE`, the person has both.",
+        "**Branch filtering.** An assignment scoped to another branch contributes nothing while this branch is active.",
+        "**Resource limits narrow, they do not expand.** Limiting an assignment to one section cannot give access to another section.",
+        "**No explicit deny in the inspected tables.** Access is built by adding grants; there is no deny rule to override them. To reduce access, remove the grant or the assignment."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Worked examples",
+      "id": "scope-examples"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Situation",
+        "Assignment",
+        "Result"
+      ],
+      "rows": [
+        [
+          "Principal of one campus",
+          "Principal role, **One branch**, no limits",
+          "Principal permissions throughout that campus; none in the others."
+        ],
+        [
+          "Teacher who covers two sections",
+          "Teacher role, **One branch**, limited to JSS 1 A and JSS 1 B",
+          "Can mark attendance and enter scores only for those sections."
+        ],
+        [
+          "Owner who oversees all campuses",
+          "School Owner, **Whole school**",
+          "All permissions in every branch."
+        ],
+        [
+          "Accountant for the secondary campus only",
+          "Accountant, **One branch**",
+          "Fees and payments for that campus; no access to primary campus money."
+        ],
+        [
+          "Exams officer for Mathematics",
+          "Custom role with assessment permissions, limited to the subject Mathematics",
+          "Can manage assessment setup for Mathematics, not for other subjects."
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Editing a role versus editing an assignment",
+      "id": "editing-roles"
+    },
+    {
+      "type": "paragraph",
+      "text": "These are different levers, and choosing the wrong one creates a lot of unintended access."
+    },
+    {
+      "type": "twoCol",
+      "cards": [
+        {
+          "title": "Edit the role",
+          "body": "Changes what *everyone* who holds that role can do. Use it when the job itself has changed, or when the role is wrong for the school."
+        },
+        {
+          "title": "Edit the assignment",
+          "body": "Changes one person's access. Use it for a new class, a temporary cover arrangement, or a leaver. It does not affect anyone else."
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Offboarding without loose ends",
+      "id": "offboarding"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Remove future work.**Reassign classes, subjects, class-teacher duties and timetables before the person's last day.",
+        "**Revoke the assignments.**Remove each role assignment. Removing only one may leave another role active.",
+        "**Disable the user.**Disabling prevents sign-in while keeping the audit trail and the person's history intact.",
+        "**Check family links if relevant.**A staff member who is also a parent may still need a parent assignment. Do not disable the account if it is their only route to their child's results."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "When access looks wrong",
+      "id": "scope-problems"
+    },
+    {
+      "type": "faq",
+      "items": [
+        {
+          "summary": "I switched branch and lost half the menu",
+          "body": "⟦inline⟧Your assignments are branch-scoped. That is expected. Switch back, or ask for a whole-school assignment if the job genuinely spans campuses."
+        },
+        {
+          "summary": "I have the permission but the button is missing",
+          "body": "⟦inline⟧The screen may require an additional code, or the button may be hidden because a prerequisite state is missing (for example, a term is not selected). Check the module guide's permission list and the page's prerequisites."
+        },
+        {
+          "summary": "A teacher can see every student",
+          "body": "⟦inline⟧The assignment probably has no resource limits. Add limits for the sections or subjects they own, or create a narrower assignment and remove the broad one."
+        },
+        {
+          "summary": "Can I give someone access for one day?",
+          "body": "⟦inline⟧There is no time-limited assignment field in the inspected model. Create a narrow assignment and remove it afterwards. Put the removal in the calendar so it is not forgotten."
+        },
+        {
+          "summary": "Why does an organisation-scoped assignment reject a branch?",
+          "body": "⟦inline⟧The database enforces the pair: organisation scope means no branch, branch scope means exactly one branch. The form reflects that rule."
+        }
+      ]
+    }
+  ]
+}

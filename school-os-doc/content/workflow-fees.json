@@ -1,0 +1,129 @@
+{
+  "slug": "workflow-fees",
+  "title": "Workflow: billing and collecting fees",
+  "group": "workflows",
+  "order": 7,
+  "summary": "Build the catalogue, bill the term, collect and receipt payments, handle reversals, and review the balance.",
+  "evidence": "Verified against fee structures, bill generation, payment actions and financial reports",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "Money workflows fail at the boundaries: a fee added too late, a bill generated for the wrong term, a payment recorded twice. The sequence below is deliberately explicit."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Who runs it",
+      "id": "who"
+    },
+    {
+      "type": "paragraph",
+      "text": "An accountant or bursar with the finance permissions. Reversals and refunds should be limited to one or two trusted people and reviewed monthly."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Before you start",
+      "id": "before"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "Students are enrolled for the session and term.",
+        "Class scopes for class-specific fees are correct.",
+        "Payment methods and any online checkout configuration are agreed."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Steps",
+      "id": "steps"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Confirm the session and term.**Everything below is term-specific. Say the term out loud before generating.",
+        "**Build the fee catalogue.**In [Fees](#/module-fees), add each charge with amount, class scope and compulsory flag. Compulsory fees are what mass billing applies.",
+        "**Generate bills.**In [Bills](#/module-bills), choose the term and Generate. Re-running does not double-charge a fee a student already has, but it does add newly eligible compulsory fees.",
+        "**Check a sample.**Open three students across different classes and confirm the bill lines match the catalogue.",
+        "**Collect payments.**Families may pay online; staff use Record payment in [Payments & receipts](#/module-payments). Use the date received and the real reference.",
+        "**Verify online payments.**Verify before issuing a receipt. Do not record a manual payment to compensate for a failed verification.",
+        "**Issue receipts.**Print or save the receipt for the payer. A receipt belongs to a recorded payment, not to an intention to pay.",
+        "**Handle mistakes openly.**Duplicate entry: reverse with a reason. Money genuinely returned: refund with a reason. Never delete the trail.",
+        "**Review collections.**Use [Financial reports](#/module-financial-reports) for the active branch. Reconcile against the bank before reporting to the owner."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What happens next",
+      "id": "after"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "Bill balances update as payments are recorded.",
+        "Receipts exist for every recorded payment where issued.",
+        "Reversals reopen balances; check the bill afterwards, not just the payment list."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Mistakes and their symptoms",
+      "id": "mistakes"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Symptom",
+        "Cause",
+        "Fix"
+      ],
+      "rows": [
+        [
+          "Bills are empty",
+          "No compulsory fees, or wrong term",
+          "Fix the catalogue or term and generate again."
+        ],
+        [
+          "A new fee is missing from bills",
+          "Bills were generated before the fee existed",
+          "Generate again for the term."
+        ],
+        [
+          "Student appears paid twice",
+          "Duplicate manual recording",
+          "Reverse the duplicate with a reason."
+        ],
+        [
+          "Balance did not reopen",
+          "Payment reversed but the bill was not checked",
+          "Open the bill and confirm the allocation; investigate rather than re-recording."
+        ],
+        [
+          "Totals look higher than the bank",
+          "Refunds are recorded separately from receipts",
+          "Reconcile using both collections and refunds."
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Related",
+      "id": "related"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "[Finance overview](#/module-finance) · [Fees](#/module-fees) · [Bills](#/module-bills) · [Payments & receipts](#/module-payments) · [Financial reports](#/module-financial-reports)"
+      ]
+    }
+  ]
+}

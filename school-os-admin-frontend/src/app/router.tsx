@@ -32,6 +32,7 @@ import { RolesPage } from '@/features/admin-management/roles-page'
 import { FeaturesPage } from '@/features/features/features-page'
 import { SettingsPage } from '@/features/settings/settings-page'
 import { LegalPage } from '@/features/legal/legal-page'
+import { DocsPage } from '@/features/docs/docs-page'
 import { BillingCheckoutPage } from '@/features/billing/billing-checkout-page'
 
 const PAGE_COMPONENTS: Record<string, React.ComponentType> = {
@@ -55,6 +56,7 @@ const PAGE_COMPONENTS: Record<string, React.ComponentType> = {
   '/features': FeaturesPage,
   '/settings': SettingsPage,
   '/legal': LegalPage,
+  '/docs': DocsPage,
 }
 
 const root = createRootRoute({

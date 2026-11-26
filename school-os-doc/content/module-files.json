@@ -1,0 +1,178 @@
+{
+  "slug": "module-files",
+  "title": "Files",
+  "group": "modules",
+  "order": 33,
+  "summary": "The school media library: upload, find, download and delete documents and images, with storage usage visible.",
+  "evidence": "Verified in files-page.tsx, upload-dialog.tsx and files-model.ts",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "Files holds documents and images used across the school, including the school logo. Storage is finite, so the page shows how much is used and lets you remove what is no longer needed."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Navigation",
+      "id": "navigation"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Group",
+        "Label",
+        "Address"
+      ],
+      "rows": [
+        [
+          "**Administration**",
+          "Files",
+          "`/{schoolSlug}/files`"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Access requirements",
+      "id": "access"
+    },
+    {
+      "type": "paragraph",
+      "text": "The menu requires `ASSET\\_VIEW`. Uploading requires `ASSET\\_UPLOAD`; deleting requires `ASSET\\_DELETE`. Branding changes may require `BRANDING\\_MANAGE`."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Understanding the page",
+      "id": "understanding"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "**Storage card** shows used space, and the limit where the school has one.",
+        "**Search by name** and a **category** filter narrow the list.",
+        "**Columns**: Name, Category, Size, Uploaded (with uploader) and actions.",
+        "**School logo** is marked with a badge.",
+        "**Empty state** distinguishes no files yet from no matches."
+      ]
+    },
+    {
+      "type": "callout",
+      "tone": "note",
+      "paragraphs": [
+        "**Screenshot pending: Files list and storage card**Capture the storage bar, three files from different categories, and the row menu with Download and Delete."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Operations",
+      "id": "operations"
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Upload a file",
+      "id": "upload"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Choose Upload a file.**",
+        "**Select the file and category.**The category controls where the file is offered elsewhere, such as branding or documents.",
+        "**Upload.**The file appears with its size and your name as uploader.",
+        "**Check storage.**If the bar is near its limit, remove unused files before uploading more."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Use a file",
+      "id": "use"
+    },
+    {
+      "type": "paragraph",
+      "text": "Open a row to view details and download. Files used as the school logo are also managed from [Organization settings](#/module-settings). Replacing a logo should be done from the settings that own that purpose, not by deleting the file from here."
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Delete a file",
+      "id": "delete"
+    },
+    {
+      "type": "callout",
+      "tone": "warning",
+      "paragraphs": [
+        "The confirmation warns that anything still using the file may lose it. Check the file's usage before deleting. If a file is referenced by a news post, form or document, replace the reference first."
+      ],
+      "title": "Deleting can break what uses the file"
+    },
+    {
+      "type": "paragraph",
+      "text": "Some files cannot be deleted even with the permission, for example those the system treats as part of branding or history."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Fields and validation",
+      "id": "fields"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Field",
+        "Required",
+        "Notes"
+      ],
+      "rows": [
+        [
+          "File",
+          "Yes",
+          "Size limits apply. Images used as logos should be clear at small sizes."
+        ],
+        [
+          "Name",
+          "Optional",
+          "Defaults to the file name; a descriptive name makes search useful."
+        ],
+        [
+          "Category",
+          "Yes",
+          "Controls how the file is grouped and where it can be used."
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Cautions",
+      "id": "cautions"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "Files are visible to anyone with `ASSET\\_VIEW`; do not store confidential documents here as a private folder.",
+        "Uploaded personal data is still personal data. Remove files when the purpose ends.",
+        "Deletion is recorded in audit history."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Related",
+      "id": "related"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "[Organization settings](#/module-settings) · [News](#/module-news) · [Forms](#/module-forms)"
+      ]
+    }
+  ]
+}

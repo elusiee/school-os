@@ -1,0 +1,272 @@
+{
+  "slug": "module-library",
+  "title": "Library",
+  "group": "modules",
+  "order": 27,
+  "summary": "Catalogue books, lend and return copies, and review library activity.",
+  "evidence": "Verified in library-page.tsx: Books, Loans and Report tabs",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "The library tracks titles and physical copies, who has borrowed them, and what is overdue. It is a branch operation: the catalogue you see belongs to the active branch."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Navigation",
+      "id": "navigation"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Group",
+        "Label",
+        "Address"
+      ],
+      "rows": [
+        [
+          "**Library & insights**",
+          "Library",
+          "`/{schoolSlug}/library`"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Access requirements",
+      "id": "access"
+    },
+    {
+      "type": "paragraph",
+      "text": "The menu appears with `BOOK\\_VIEW` or `LIBRARY\\_REPORT\\_VIEW`."
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Action",
+        "Permission"
+      ],
+      "rows": [
+        [
+          "See the catalogue and loans",
+          "`BOOK\\_VIEW`"
+        ],
+        [
+          "Add or edit a book",
+          "`BOOK\\_CREATE` / `BOOK\\_UPDATE`"
+        ],
+        [
+          "Archive a book",
+          "`BOOK\\_DELETE` (the action is Archive, not erase)"
+        ],
+        [
+          "Lend a copy",
+          "`BOOK\\_ISSUE`"
+        ],
+        [
+          "Mark a loan returned",
+          "`BOOK\\_RETURN`"
+        ],
+        [
+          "See library reports",
+          "`LIBRARY\\_REPORT\\_VIEW`"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Prerequisites",
+      "id": "prerequisites"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "Books must exist before they can be lent.",
+        "A borrower must be a student or staff member the school can identify.",
+        "The branch must be the one that owns the copies."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Understanding the page",
+      "id": "understanding"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Tab",
+        "Content"
+      ],
+      "rows": [
+        [
+          "**Books**",
+          "Title, author, category, ISBN, year, copies and shelf status."
+        ],
+        [
+          "**Loans**",
+          "Book, borrower, lent date, due date and status."
+        ],
+        [
+          "**Report**",
+          "Library totals, including titles, copies, copies on shelf, out and overdue."
+        ]
+      ]
+    },
+    {
+      "type": "paragraph",
+      "text": "Book status badges are **Available**, **All copies out** and **Archived**. Loan badges are **Out**, **Overdue** and **Returned**."
+    },
+    {
+      "type": "figure",
+      "src": "assets/screenshots/library-books.png",
+      "alt": "Library Books tab showing one available title and the Books, Loans and Report tabs",
+      "caption": "**Library books.** Library Books tab with one available title and the Books, Loans and Report tabs."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Operations",
+      "id": "operations"
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Add a book",
+      "id": "add"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Open the Books tab and choose Add book.**",
+        "**Enter the title and author.**Title is required; author and category help people find it.",
+        "**Add ISBN and publication year if known.**These are optional but make identification unambiguous.",
+        "**Set the number of copies.**Copies are what can actually be lent. Adding a title with zero copies makes it visible but not lendable.",
+        "**Save.**The book appears with **Available** or **All copies out**."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Lend a book",
+      "id": "lend"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Open the book's row menu and choose Lend book.**Lend is only offered when a copy is free.",
+        "**Choose the borrower.**",
+        "**Set the due date.**Use the school's lending period. An unrealistic due date makes overdue reporting useless.",
+        "**Confirm.**The copy count on shelf decreases and the loan appears under Loans as **Out**."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Return a book",
+      "id": "return"
+    },
+    {
+      "type": "paragraph",
+      "text": "Open Loans, find the loan and choose **Mark as returned**. The loan becomes **Returned** with a return date, and the copy returns to the shelf. Do not edit a book's copy count to simulate a return; the loan record is the evidence."
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Archive a book",
+      "id": "archive"
+    },
+    {
+      "type": "paragraph",
+      "text": "Archiving hides the title from the default list and prevents new loans. Use **Show archived** to see it again. Existing loan history is retained."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Fields and validation",
+      "id": "fields"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Field",
+        "Required",
+        "Notes"
+      ],
+      "rows": [
+        [
+          "Title",
+          "Yes",
+          "Primary identifier in lists."
+        ],
+        [
+          "Author",
+          "Optional",
+          "Shown under the title."
+        ],
+        [
+          "Category",
+          "Optional",
+          "Useful for reports and shelf arrangement."
+        ],
+        [
+          "ISBN",
+          "Optional",
+          "Exact edition identifier."
+        ],
+        [
+          "Published year",
+          "Optional",
+          "Four-digit year."
+        ],
+        [
+          "Copies",
+          "Yes",
+          "Physical copies available to lend."
+        ],
+        [
+          "Borrower",
+          "For a loan",
+          "Student or staff member."
+        ],
+        [
+          "Due date",
+          "For a loan",
+          "Drives overdue status."
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Cautions",
+      "id": "cautions"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "An overdue badge is calculated from the due date; extending a due date changes what counts as overdue.",
+        "Archiving is not deletion. Do not archive a title with copies still out unless the school accepts that the loan will remain in history.",
+        "Library actions are recorded in audit history."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Related",
+      "id": "related"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "[Operations role guide](#/role-operations) · [Reports](#/module-reports)"
+      ]
+    }
+  ]
+}

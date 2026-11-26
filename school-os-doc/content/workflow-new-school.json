@@ -1,0 +1,157 @@
+{
+  "slug": "workflow-new-school",
+  "title": "Workflow: opening a new school",
+  "group": "workflows",
+  "order": 1,
+  "summary": "The shortest safe path from an empty organisation to a school that can enroll students, take attendance and bill a term.",
+  "evidence": "Derived from the onboarding model and verified dependencies",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "Opening a school is a dependency problem, not a data-entry problem. This workflow is the condensed spine; the full 21-step guide with an interactive checklist is [Setup order & prerequisites](#/setup)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Who runs it",
+      "id": "who"
+    },
+    {
+      "type": "paragraph",
+      "text": "The School Owner or a School Administrator with access to academic sessions, classes, roles and settings. A single person can do it, but the decisions should be agreed with the principal and bursar first."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Before you start",
+      "id": "before"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "Decide the school year dates and term structure.",
+        "Decide the class naming and section pattern.",
+        "Decide the subject list and which classes take which subjects.",
+        "Agree the fee catalogue for the first term.",
+        "Agree who needs which job, before creating roles."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Steps",
+      "id": "steps"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Confirm the school owner's email.**Registration sends a confirmation link to the owner's address. Until it is used, sign-in returns `EMAIL\\_NOT\\_VERIFIED` and offers **Resend verification email**. Links expire after 24 hours and resends have a 60-second cooldown. Staff accounts added later are not gated.",
+        "**Create the first branch.**In [Branches](#/module-access), choose **Add branch**. Give it a name, optionally a code, address and time zone, then save. It becomes the active branch; most later records need one. A plan branch limit may hide the button.",
+        "**Check organization settings (optional).**In [Organization settings](#/module-settings), review School details, Appearance and Names & documents. These details appear on report cards and documents; nothing here blocks another step.",
+        "**Create the academic session.**In [Sessions & terms](#/module-sessions), choose **New session**, set the dates, then **Make current**.",
+        "**Add the terms in order.**Use **Add term** for each term and set dates inside the session.",
+        "**Create classes, then sections.**In [Classes & sections](#/module-classes), add year groups with a level and order. Then open **Sections** and add at least one section per class for the session.",
+        "**Add subjects.**In [Subjects](#/module-subjects), add the catalogue with short codes.",
+        "**Create roles for the jobs.**In [Roles & permissions](#/module-access), start from the built-in roles or create narrow custom ones. Avoid granting broad delete or export permissions at the start.",
+        "**Add staff and assign roles.**In [Staff](#/module-staff), add each person, copy the temporary password, then **Assign a role** with a branch or whole-school scope.",
+        "**Attach subjects and teachers to sections.**Use the section menu **Subjects & teachers**. Without this, teachers cannot enter scores for the class.",
+        "**Set the grade scale.**In [Scores & grading](#/module-grading), cover 0–100 without gaps. Set up assessments for the term when teaching starts.",
+        "**Enroll the first students.**In [Students](#/module-students), use **Enroll student** for a few records and check the result before a bulk upload.",
+        "**Add fees and generate bills.**In [Fees](#/module-fees), add the term's charges. Then generate bills in [Bills](#/module-bills) for the correct term.",
+        "**Finish the optional setup steps when you need them.**Review the [Calendar](#/module-calendar) for events and closures; build and publish a [Timetable](#/module-timetables); take a register in [Attendance](#/module-attendance) with **Mark everyone present** and **Save register**; check [Report cards](#/module-report-cards) with **Generate class results**, **Download PDF** or **Print**; and post [News](#/module-news) as a draft before publishing. None of these blocks the core setup."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Verify before announcing",
+      "id": "verify"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "Sign in as a test teacher: is the register available and only for their sections?",
+        "Sign in as a test parent: is exactly one child linked, and is the schedule published?",
+        "Open a bill: does it match the fee catalogue for the right term?",
+        "Open the dashboard: does each role see a sensible set of destinations?"
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Common failures",
+      "id": "failures"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Symptom",
+        "Cause",
+        "Fix"
+      ],
+      "rows": [
+        [
+          "Sign-in says `EMAIL\\_NOT\\_VERIFIED`",
+          "Owner has not used the registration confirmation link",
+          "Open the confirmation email or use **Resend verification email**. Staff accounts are not gated."
+        ],
+        [
+          "**Add branch** is missing",
+          "Plan branch limit reached, or no `BRANCH\\_CREATE`",
+          "Upgrade the plan or ask the owner to grant the permission."
+        ],
+        [
+          "Records have nowhere to go",
+          "No branch was created first",
+          "Create the first branch in Administration → Branches."
+        ],
+        [
+          "Enrollment cannot find a section",
+          "No sections for the current session",
+          "Create sections in Classes & sections."
+        ],
+        [
+          "Teacher sees an empty menu",
+          "Staff record created but no role assigned",
+          "Assign a role from Staff."
+        ],
+        [
+          "Bills are empty",
+          "No compulsory fees, or wrong term",
+          "Add compulsory fees, select the right term, generate again."
+        ],
+        [
+          "Score entry is unavailable",
+          "Assessment configuration not locked",
+          "Lock the configuration or class in Assessment setup."
+        ],
+        [
+          "An announcement stays Queued or Sending",
+          "The worker has not claimed it, or delivery is still in progress",
+          "Wait for the next poll; check provider configuration and retry only failed deliveries."
+        ],
+        [
+          "The floating Setup guide is absent",
+          "Fewer than three non-optional steps available to this person, or the guide was hidden",
+          "Use an administrator account, or reopen it from the account menu."
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Related",
+      "id": "related"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "[Setup order & prerequisites](#/setup) · [Preparing a new academic session](#/workflow-school-year) · [Branches, roles and scopes](#/access-scopes)"
+      ]
+    }
+  ]
+}

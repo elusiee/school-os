@@ -1,0 +1,212 @@
+{
+  "slug": "module-sessions",
+  "title": "Sessions & terms",
+  "group": "modules",
+  "order": 6,
+  "summary": "Define the academic year and its terms, and choose which session the school is working in.",
+  "evidence": "Verified in sessions-page.tsx and the term state rules",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "An academic session is the school year. Terms divide it into working periods. Almost everything else — sections, enrollments, fees, bills, assessments and results — belongs to a session and usually to a term."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Navigation",
+      "id": "navigation"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Group",
+        "Label",
+        "Address"
+      ],
+      "rows": [
+        [
+          "**Academics**",
+          "Sessions & terms",
+          "`/{schoolSlug}/academics/sessions`"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Access requirements",
+      "id": "access"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Action",
+        "Permission"
+      ],
+      "rows": [
+        [
+          "View sessions and terms",
+          "`ACADEMIC\\_SESSION\\_VIEW` (teachers may receive this through later default grants)"
+        ],
+        [
+          "Create or edit a session",
+          "`ACADEMIC\\_SESSION\\_CREATE` / `ACADEMIC\\_SESSION\\_UPDATE`"
+        ],
+        [
+          "Delete a session",
+          "`ACADEMIC\\_SESSION\\_DELETE`"
+        ],
+        [
+          "Create, edit or delete terms",
+          "`TERM\\_CREATE` / `TERM\\_UPDATE` / `TERM\\_DELETE`"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Prerequisites",
+      "id": "prerequisites"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "None for the first session. A session must exist before terms, sections, enrollments or assessments can be created."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Understanding the page",
+      "id": "understanding"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "**Session list** shows every year the school has defined, with dates and which one is current.",
+        "**Make current** in the row menu moves the working year. It does not delete or archive the previous session.",
+        "**Terms panel** lists the terms of the selected session with their order, dates and state.",
+        "**Add term** creates a term inside the selected session."
+      ]
+    },
+    {
+      "type": "figure",
+      "src": "assets/screenshots/sessions-terms.png",
+      "alt": "Sessions and terms page with the current session, one active term and the row action menu",
+      "caption": "**Sessions and terms.** Sessions and terms with the current session, one active term and the row action menu."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Create a session",
+      "id": "create-session"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Choose New session.**Name it the way the school says it, such as 2026/2027.",
+        "**Set the start and end dates.**These bound the year. Terms should sit inside them.",
+        "**Save.**The session exists but may not be current.",
+        "**Choose Make current.**Do this before creating sections, fees or enrollments for the new year. Only one session is current at a time."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Add terms",
+      "id": "create-term"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Select the session.**The terms panel follows the selected year.",
+        "**Choose Add term.**Give the term a name and an order (1, 2, 3). The order controls how terms sort and which is treated as first.",
+        "**Set the dates.**Dates outside the session raise a warning but are not blocked. Correct them before staff depend on the term.",
+        "**Save.**Repeat for every term. Most schools use three."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Term states",
+      "id": "term-states"
+    },
+    {
+      "type": "paragraph",
+      "text": "Terms move one way: **Active** → **Soft-locked** → **Archived**. A soft lock signals that routine changes should stop; an archived term is historical. You cannot move a term backwards. If results are still being entered, do not lock the term."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Fields and validation",
+      "id": "fields"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Field",
+        "Required",
+        "Notes"
+      ],
+      "rows": [
+        [
+          "Session name",
+          "Yes",
+          "Free text. Use a consistent pattern across years."
+        ],
+        [
+          "Start and end date",
+          "Yes",
+          "The school year boundaries."
+        ],
+        [
+          "Term name",
+          "Yes",
+          "For example First term."
+        ],
+        [
+          "Term order",
+          "Yes",
+          "Integer. Duplicate orders make sorting ambiguous."
+        ],
+        [
+          "Term dates",
+          "Yes",
+          "Should fall within the session."
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Cautions",
+      "id": "cautions"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "**Making a session current** changes where new records land. Announce it before doing it.",
+        "**Deleting a session** that already has dependent records is destructive and may be blocked. Archive or leave it instead.",
+        "**Archiving a term** is not reversible. Finish results and billing first."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Related",
+      "id": "related"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "[Workflow: preparing a new academic session](#/workflow-school-year)",
+        "[Classes & sections](#/module-classes) · [Fees](#/module-fees) · [Report cards](#/module-report-cards)"
+      ]
+    }
+  ]
+}

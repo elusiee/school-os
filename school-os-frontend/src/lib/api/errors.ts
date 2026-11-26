@@ -17,15 +17,18 @@ export class ApiError extends Error {
   readonly status: number | null
   readonly kind: ApiErrorKind
   readonly fieldErrors: Record<string, string>
+  /** Machine-readable code from the backend, when it sent one. */
+  readonly code: string | null
   /** Seconds the server asked us to wait, when it sent a Retry-After header. */
   readonly retryAfter: number | null
 
-  constructor(init: { message: string; status?: number | null; kind: ApiErrorKind; fieldErrors?: Record<string, string>; retryAfter?: number | null }) {
+  constructor(init: { message: string; status?: number | null; kind: ApiErrorKind; fieldErrors?: Record<string, string>; code?: string | null; retryAfter?: number | null }) {
     super(init.message)
     this.name = 'ApiError'
     this.status = init.status ?? null
     this.kind = init.kind
     this.fieldErrors = init.fieldErrors ?? {}
+    this.code = init.code ?? null
     this.retryAfter = init.retryAfter ?? null
   }
 }
@@ -68,11 +71,12 @@ function readRetryAfter(headers: unknown): number | null {
 }
 
 // The contract declares no error body, so read the common shapes defensively.
-function readBody(data: unknown): { message?: string; fieldErrors: Record<string, string> } {
+function readBody(data: unknown): { message?: string; fieldErrors: Record<string, string>; code?: string } {
   const fieldErrors: Record<string, string> = {}
   if (typeof data === 'string') return { message: data.trim().length < 200 ? data.trim() || undefined : undefined, fieldErrors }
   if (!data || typeof data !== 'object') return { fieldErrors }
   const body = data as Record<string, unknown>
+  const code = typeof body.code === 'string' && body.code ? body.code : undefined
   const raw = body.errors ?? body.fieldErrors ?? body.violations
   if (Array.isArray(raw)) {
     for (const item of raw) {
@@ -90,7 +94,7 @@ function readBody(data: unknown): { message?: string; fieldErrors: Record<string
   }
   // Backend shape: { timestamp, status, error, message }. `error` is just the HTTP reason phrase, so it is ignored.
   const candidate = body.message ?? body.detail ?? body.title
-  return { message: typeof candidate === 'string' && candidate ? candidate : undefined, fieldErrors }
+  return { message: typeof candidate === 'string' && candidate ? candidate : undefined, fieldErrors, code }
 }
 
 export function normalizeError(err: unknown): ApiError {
@@ -99,17 +103,17 @@ export function normalizeError(err: unknown): ApiError {
   if (axios.isAxiosError(err)) {
     const status = err.response?.status ?? null
     const kind = kindFromStatus(status)
-    const { message, fieldErrors } = readBody(err.response?.data)
+    const { message, fieldErrors, code } = readBody(err.response?.data)
     const retryAfter = kind === 'rate_limited' ? readRetryAfter(err.response?.headers) : null
     if (kind === 'rate_limited') {
       const text = retryAfter === null
         ? FRIENDLY.rate_limited
         : `Too many requests. Please wait ${retryAfter} second${retryAfter === 1 ? '' : 's'} and try again.`
-      return new ApiError({ message: text, status, kind, fieldErrors, retryAfter })
+      return new ApiError({ message: text, status, kind, fieldErrors, code, retryAfter })
     }
     // Server text is shown for 4xx (it is meant for people); 5xx and network use friendly copy.
     const useServerText = message && status !== null && status < 500 && kind !== 'unauthorized' && kind !== 'forbidden'
-    return new ApiError({ message: useServerText ? message : FRIENDLY[kind], status, kind, fieldErrors })
+    return new ApiError({ message: useServerText ? message : FRIENDLY[kind], status, kind, fieldErrors, code })
   }
   return new ApiError({ message: FRIENDLY.unknown, kind: 'unknown' })
 }

@@ -1,0 +1,131 @@
+{
+  "slug": "workflow-report-cards",
+  "title": "Workflow: producing report cards",
+  "group": "workflows",
+  "order": 6,
+  "summary": "From assessment weights to published results: the full term-end sequence with the checks that prevent a wrong report card.",
+  "evidence": "Verified against grading setup, score entry and result finalisation rules",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "Report cards are the most visible output of the term. The sequence below exists because each step depends on the previous one; skipping ahead produces confident-looking numbers that are wrong."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Who runs it",
+      "id": "who"
+    },
+    {
+      "type": "paragraph",
+      "text": "Teachers enter scores. A principal or administrator with `RESULT\\_GENERATE` and `RESULT\\_UPDATE` generates and finalises. Publishing needs `RESULT\\_PUBLISH`. Corrections need `RESULT\\_OVERRIDE`."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Before you start",
+      "id": "before"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "The grade scale covers 0–100 without gaps.",
+        "Assessment components for the term are agreed and their weights total 100%.",
+        "Every section has its subjects and teachers assigned.",
+        "Students are enrolled and attendance is up to date enough for the school's policy."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Steps",
+      "id": "steps"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Set or review the grade scale.**In [Scores & grading](#/module-grading), open Grade scale. Check that every score from 0 to 100 has a band.",
+        "**Set up assessments.**On Assessment setup, choose the term, class and subject, add each component with its weight and maximum, and make the weights total exactly 100%.",
+        "**Lock the configuration.**Lock one configuration, or use **Lock this class**. Score entry is unavailable until this is done.",
+        "**Enter scores.**Teachers use Enter scores for their groups, or upload a prepared file. Check blanks and totals before submitting.",
+        "**Confirm scores are complete.**Compare the class list with the score sheet. A missing student or component is invisible in a total.",
+        "**Generate class results.**In [Report cards](#/module-report-cards), choose the term and class, then Generate class results.",
+        "**Review.**Check totals, grades, positions and students with missing components. Compare a few against the score sheets.",
+        "**Fix individual problems.**Return a result to draft, correct the underlying score where possible, and regenerate. Use Correct this result with reason only for a genuine verified exception.",
+        "**Finalize term results.**Finalise when the class is correct. Routine recalculation stops.",
+        "**Publish.**Make results visible to families only after review. Tell the front desk what to expect."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What happens next",
+      "id": "after"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "Parents and students can see published results.",
+        "Printing and exporting depend on separate permissions.",
+        "Any later change needs a correction with a reason, or an unpublish and regenerate."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Mistakes and their symptoms",
+      "id": "mistakes"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Symptom",
+        "Cause",
+        "Fix"
+      ],
+      "rows": [
+        [
+          "Enter scores is unavailable",
+          "Configuration not locked",
+          "Lock it in Assessment setup."
+        ],
+        [
+          "Total is wrong for one component",
+          "Weight does not reflect policy, or maximum is wrong",
+          "Unlock only with authority, fix, relock and regenerate."
+        ],
+        [
+          "Some students have no grade",
+          "Grade scale gap",
+          "Complete the scale and regenerate."
+        ],
+        [
+          "A parent saw the wrong result",
+          "Published before review",
+          "Unpublish, correct, publish again; record the reason."
+        ],
+        [
+          "Position changed unexpectedly",
+          "A missing student was added and results regenerated",
+          "Expected behaviour; review the whole class before republishing."
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Related",
+      "id": "related"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "[Report cards](#/module-report-cards) · [Scores & grading](#/module-grading) · [Audit history](#/module-audit)"
+      ]
+    }
+  ]
+}

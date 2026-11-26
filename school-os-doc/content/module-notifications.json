@@ -1,0 +1,147 @@
+{
+  "slug": "module-notifications",
+  "title": "Notifications",
+  "group": "modules",
+  "order": 26,
+  "summary": "Your in-app alerts, and the alerts you can send to a group.",
+  "evidence": "Verified in notifications-page.tsx and NOTIFICATION_* permissions",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "Notifications are short in-app alerts. They are addressed to you personally or to a group you belong to. They are not a broadcast to families; use [Announcements](#/module-announcements) for that."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Navigation",
+      "id": "navigation"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Group",
+        "Label",
+        "Address"
+      ],
+      "rows": [
+        [
+          "**Communication**",
+          "Notifications",
+          "`/{schoolSlug}/notifications`"
+        ],
+        [
+          "**Top bar**",
+          "Bell",
+          "Opens the same alerts"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Access requirements",
+      "id": "access"
+    },
+    {
+      "type": "paragraph",
+      "text": "Reading requires `NOTIFICATION\\_VIEW`. Sending requires `NOTIFICATION\\_SEND`. Managing notifications for others requires `NOTIFICATION\\_MANAGE`. An additional database code, `NOTIFICATION\\_ADMIN\\_MANAGE`, exists in the migrations but is not part of the frontend catalogue; see [About this documentation](#/about-docs)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Prerequisites",
+      "id": "prerequisites"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "A signed-in account.",
+        "To send, at least one recipient group or user must exist."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Understanding the page",
+      "id": "understanding"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "**Your alerts** lists notifications addressed to you.",
+        "**Sent alerts** lists alerts you sent, where permitted.",
+        "**Unread state** is shown per alert.",
+        "**Empty state** means there are no alerts yet; it is not a failure."
+      ]
+    },
+    {
+      "type": "callout",
+      "tone": "note",
+      "paragraphs": [
+        "**Screenshot pending: Notifications list**Capture two unread and one read alert, with the bell open in the top bar. Use fictional messages."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Operations",
+      "id": "operations"
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Read your alerts",
+      "id": "read"
+    },
+    {
+      "type": "paragraph",
+      "text": "Open the page or the bell. Selecting an alert marks it read and, where the alert references a record, opens that record if you have permission to see it."
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Send an alert",
+      "id": "send"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Choose the send action.**",
+        "**Choose recipients or a group.**Keep the audience narrow; notifications are easy to ignore when overused.",
+        "**Write a short message.**State the action and where to go next. Do not put sensitive detail in a notification body.",
+        "**Send.**Recipients see it in the app; no email or SMS is sent."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Limits",
+      "id": "limits"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "Notifications do not reach people who never sign in.",
+        "They are not a legal notice or consent record.",
+        "Deleting or editing a sent notification is not a substitute for correcting the underlying record."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Related",
+      "id": "related"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "[Announcements](#/module-announcements) · [Messages](#/module-messages)"
+      ]
+    }
+  ]
+}

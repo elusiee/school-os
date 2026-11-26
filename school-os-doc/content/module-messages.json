@@ -1,0 +1,125 @@
+{
+  "slug": "module-messages",
+  "title": "Messages",
+  "group": "modules",
+  "order": 24,
+  "summary": "Internal messages between people who already have accounts in the school.",
+  "evidence": "Verified in messages-page.tsx",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "Messages are for communication inside School OS. They are not email or SMS, and they do not reach a guardian who has no account. Use announcements for families who may never sign in."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Navigation",
+      "id": "navigation"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Group",
+        "Label",
+        "Address"
+      ],
+      "rows": [
+        [
+          "**Communication**",
+          "Messages",
+          "`/{schoolSlug}/communication/messages`"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Access requirements",
+      "id": "access"
+    },
+    {
+      "type": "paragraph",
+      "text": "Reading requires `MESSAGE\\_VIEW`; sending requires `MESSAGE\\_SEND`. Recipients must be users in the school."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Prerequisites",
+      "id": "prerequisites"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "The recipient must have an active account. Creating a parent record alone is not enough.",
+        "The sender must be able to see the recipient in the directory allowed by their scope."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Understanding the page",
+      "id": "understanding"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "**Conversation list** shows recent threads.",
+        "**Thread view** shows messages in order.",
+        "**Compose** starts a new thread to one or more people.",
+        "**Empty state** appears when there are no conversations yet."
+      ]
+    },
+    {
+      "type": "figure",
+      "src": "assets/screenshots/messages-thread.png",
+      "alt": "Internal messages list showing three real messages with recipients and timestamps",
+      "caption": "**Messages list.** Internal messages list showing three messages with recipients and timestamps."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Operations",
+      "id": "operations"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Choose compose.**",
+        "**Select recipients.**Only people you can see in the directory are offered. If a colleague is missing, the cause is usually their account or your scope, not the message screen.",
+        "**Write and send.**The message appears in the thread immediately.",
+        "**Reply in the thread.**Replies stay attached to the original context."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Limits",
+      "id": "limits"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "Messages do not send email or SMS and do not create notifications unless the recipient checks the app.",
+        "They are not a record of parental consent. Use [Forms](#/module-forms) and [Legal agreements](#/module-legal-security) for that.",
+        "Message content is visible to the school's administrators as part of the system record. Do not use messages for secrets."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Related",
+      "id": "related"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "[Announcements](#/module-announcements) · [Notifications](#/module-notifications)"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,195 @@
+{
+  "slug": "module-fees",
+  "title": "Fees",
+  "group": "modules",
+  "order": 17,
+  "summary": "The fee catalogue for a session: what is charged, how much, which classes, and whether every student must pay it.",
+  "evidence": "Verified in fees-page.tsx and the setup guide wording",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "A fee is a reusable charge, not a bill. You add each charge once per session, say who it applies to, and mark whether it is compulsory. Bills are generated from this catalogue."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Navigation",
+      "id": "navigation"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Group",
+        "Label",
+        "Address"
+      ],
+      "rows": [
+        [
+          "**Finance**",
+          "Fees",
+          "`/{schoolSlug}/finance/fees`"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Access requirements",
+      "id": "access"
+    },
+    {
+      "type": "paragraph",
+      "text": "The menu requires `FEE\\_STRUCTURE\\_VIEW`. Creating, editing and deleting use `FEE\\_STRUCTURE\\_MANAGE`; individual fee actions may also check `FEE\\_CREATE`, `FEE\\_UPDATE` and `FEE\\_DELETE`."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Prerequisites",
+      "id": "prerequisites"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "An academic session. The catalogue is per session, so last year's fees do not silently apply to this year.",
+        "Classes if a fee applies to only one class."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Understanding the page",
+      "id": "understanding"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "**Session context** decides which catalogue you are viewing.",
+        "**Add fee** creates a charge.",
+        "**Rows** show the fee name, amount, class scope and whether it is compulsory.",
+        "**Empty state** means the session has no fees yet; it is not a permission failure."
+      ]
+    },
+    {
+      "type": "figure",
+      "src": "assets/screenshots/finance-fees.png",
+      "alt": "Fees catalogue showing six active fee charges for demo class sections",
+      "caption": "**Fees catalogue.** Fees catalogue showing six active fee charges for demo class sections."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Operations",
+      "id": "operations"
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Add a fee",
+      "id": "add"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Choose Add fee.**",
+        "**Name the charge.**Use the wording that will appear on a bill, such as Tuition — First term.",
+        "**Set the amount.**Use the school's currency. Do not include symbols in the amount field unless the field asks for them.",
+        "**Choose the class scope.**Apply to every class, or choose one class when the charge only applies there.",
+        "**Mark it compulsory if every eligible student's bill should include it.**Optional fees are not added by mass billing.",
+        "**Save.**The fee is now available when bills are generated."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Edit a fee",
+      "id": "edit"
+    },
+    {
+      "type": "paragraph",
+      "text": "Editing changes the catalogue. Bills already generated keep the amount they were created with; they are a snapshot. If a wrong fee has already been billed, correct the bills or issue an adjustment rather than assuming the edit flows backwards."
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Delete a fee",
+      "id": "delete"
+    },
+    {
+      "type": "paragraph",
+      "text": "Deleting removes the charge from future billing. Bills that already include it are historical records. If the fee was simply not needed this term, consider leaving it and regenerating nothing rather than deleting evidence."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Fields and validation",
+      "id": "fields"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Field",
+        "Required",
+        "Notes"
+      ],
+      "rows": [
+        [
+          "Name",
+          "Yes",
+          "Shown on bills and receipts."
+        ],
+        [
+          "Amount",
+          "Yes",
+          "Must be a positive amount in the school's currency."
+        ],
+        [
+          "Class scope",
+          "Yes",
+          "Every class or one class."
+        ],
+        [
+          "Compulsory",
+          "Yes",
+          "Controls whether mass billing includes the fee."
+        ],
+        [
+          "Session",
+          "Yes",
+          "Fees belong to the selected session."
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Cautions",
+      "id": "cautions"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "Adding a fee after bills were generated does not update those bills.",
+        "Changing an amount does not rewrite issued bills.",
+        "Compulsory means \"include by default\", not \"impossible to waive\". Waivers and adjustments belong to the billing/payment process.",
+        "Changes are recorded in audit history."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Related",
+      "id": "related"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "[Bills](#/module-bills) · [Workflow: billing and collecting fees](#/workflow-fees) · [Operations role guide](#/role-operations)"
+      ]
+    }
+  ]
+}

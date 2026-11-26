@@ -1,0 +1,237 @@
+{
+  "slug": "module-forms",
+  "title": "Forms",
+  "group": "modules",
+  "order": 25,
+  "summary": "Build forms and surveys, publish them, collect submissions, and fill in forms the school sends you.",
+  "evidence": "Verified in forms-page.tsx, form-builder-page.tsx, form-fill-page.tsx, submissions-page.tsx and form permissions",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "Forms collect structured information: consent, trip details, surveys or requests. A form is built from fields, published to make it available, and then answered. Submissions are reviewed separately from the form definition."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Navigation",
+      "id": "navigation"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Group",
+        "Label",
+        "Address"
+      ],
+      "rows": [
+        [
+          "**Communication**",
+          "Forms",
+          "`/{schoolSlug}/forms`"
+        ],
+        [
+          "**Communication**",
+          "Form builder",
+          "`/{schoolSlug}/forms/{formId}`"
+        ],
+        [
+          "**Communication**",
+          "Fill a form",
+          "`/{schoolSlug}/forms/{formId}/fill`"
+        ],
+        [
+          "**Communication**",
+          "Submissions",
+          "`/{schoolSlug}/forms/{formId}/submissions`"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Access requirements",
+      "id": "access"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Action",
+        "Permission"
+      ],
+      "rows": [
+        [
+          "See the Forms list",
+          "`FORM\\_VIEW` or `FORM\\_SUBMIT`"
+        ],
+        [
+          "Open the builder",
+          "`FORM\\_VIEW`"
+        ],
+        [
+          "Create, edit or archive",
+          "`FORM\\_CREATE`, `FORM\\_UPDATE`, `FORM\\_DELETE` (the last is labelled Archive Forms)"
+        ],
+        [
+          "Publish",
+          "`FORM\\_PUBLISH`"
+        ],
+        [
+          "Submit an answer",
+          "`FORM\\_SUBMIT`"
+        ],
+        [
+          "View or export submissions",
+          "`FORM\\_SUBMISSION\\_VIEW`, `FORM\\_SUBMISSION\\_EXPORT`"
+        ],
+        [
+          "See sensitive fields",
+          "`FORM\\_SENSITIVE\\_VIEW`"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Prerequisites",
+      "id": "prerequisites"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "A form with at least one active field before it can be published.",
+        "An audience: the people who should fill it in need access to the form and, where relevant, to the fill link."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Understanding the page",
+      "id": "understanding"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "**Forms list** shows drafts, published forms and archived forms.",
+        "**Builder** adds, edits, reorders and hides fields, with a live preview.",
+        "**Fill view** is the respondent's form. It validates required fields before submitting.",
+        "**Submissions** lists responses for review and export."
+      ]
+    },
+    {
+      "type": "figure",
+      "src": "assets/screenshots/forms-builder.png",
+      "alt": "Archived form detail showing its fields and live preview",
+      "caption": "**Form detail and preview.** Archived form detail with its fields and live preview."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Build and publish a form",
+      "id": "build"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Create a form.**Give it a title that states the purpose, and a short description with the deadline.",
+        "**Add fields.**Choose the field type, label and whether it is required. Mark sensitive fields as sensitive where the builder offers it.",
+        "**Order the questions.**Ask for identity or class first, then the information you need. Keep it as short as the purpose allows.",
+        "**Preview.**Read it as a parent would. Check required markers and help text.",
+        "**Publish.**Publishing requires at least one active field. A published form becomes available to respondents.",
+        "**Share or announce it.**Use [Announcements](#/module-announcements) if people need to be told the form exists."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Fill a form",
+      "id": "fill"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Open Forms.**Published forms you can answer are listed.",
+        "**Choose the form.**Read the description and deadline before starting.",
+        "**Complete the required fields.**The form will not submit while a required field is empty or invalid.",
+        "**Submit.**A confirmation appears. If you need to change an answer later, contact the school unless the form allows resubmission."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Review submissions",
+      "id": "submissions"
+    },
+    {
+      "type": "paragraph",
+      "text": "Open submissions for a form to read responses. Export where permitted. Sensitive fields may be masked unless you hold `FORM\\_SENSITIVE\\_VIEW`; this is deliberate, not a bug. Do not copy submission data into chat or email."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "States and validation",
+      "id": "states"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "State",
+        "Meaning",
+        "Effect"
+      ],
+      "rows": [
+        [
+          "**Draft**",
+          "Not published.",
+          "Respondents cannot see it."
+        ],
+        [
+          "**Published**",
+          "Open for responses.",
+          "Accepting submissions."
+        ],
+        [
+          "**Closed**",
+          "No longer accepting responses.",
+          "Existing submissions remain."
+        ],
+        [
+          "**Archived**",
+          "Retired and read-only.",
+          "Kept for history."
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Cautions",
+      "id": "cautions"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "A form cannot be published with no active fields.",
+        "Editing a published form changes what later respondents see; earlier submissions keep the answers they were given.",
+        "Archiving is not deletion. Submissions remain part of the record.",
+        "Forms are not a payment channel; use [Payments & receipts](#/module-payments) for money."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Related",
+      "id": "related"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "[Custom fields](#/module-custom-fields) · [Announcements](#/module-announcements) · [Family & learner guide](#/role-family)"
+      ]
+    }
+  ]
+}

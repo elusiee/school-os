@@ -355,10 +355,13 @@
 
 <h2 id="branches">Branches</h2>
 <ul>
-  <li><strong>New branch</strong> defines a campus inside the organisation.</li>
+  <li><strong>Add branch</strong> defines a campus inside the organisation. It requires <code>BRANCH_CREATE</code> and appears on the Branches page.</li>
+  <li>The dialog fields are <strong>Name</strong> (required), <strong>Branch code</strong> (optional, uppercased; letters, numbers and hyphens up to 20 characters, used in admission numbers when the <code>{BRANCH}</code> format is chosen), <strong>Address</strong> (optional) and <strong>Time zone</strong> (optional, used for dates and times in that branch). The existing branch can be edited with <strong>Edit branch</strong>.</li>
+  <li>The first branch you add becomes the active branch shown at the top of the page. The table marks it <strong>Main</strong>.</li>
+  <li>If your plan's branch limit is reached, the <strong>Add branch</strong> button is hidden and the page shows: <em>Your plan's branch limit has been reached. Upgrade to add more campuses.</em> See <a href="#/module-subscription">Subscription &amp; limits</a>.</li>
   <li>The branch switcher in the top bar lists branches you can enter.</li>
   <li>Most operational records belong to a branch. Moving a record between branches is a deliberate operation, not a filter.</li>
-  <li>Deleting a branch with records is destructive and normally blocked; deactivate or leave it instead.</li>
+  <li>There is no delete action in the branch row menu on this screen. Removing a branch with records is not offered here; use the correct branch from the start and ask an owner if a campus must be retired.</li>
 </ul>
 
 <h2 id="cautions">Cautions</h2>
@@ -395,9 +398,10 @@
 </div>
 
 <h2 id="access">Access requirements</h2>
-<p>Viewing requires <code>SCHOOL_VIEW</code> or <code>SCHOOL_SETTINGS_VIEW</code>. Updating uses <code>SCHOOL_UPDATE</code> or <code>SCHOOL_SETTINGS_UPDATE</code>. Branding may additionally require <code>BRANDING_MANAGE</code>. Export and deletion in the danger zone are owner-level and use <code>SCHOOL_EXPORT</code> and <code>SCHOOL_DELETE</code>.</p>
+<p>Viewing <strong>School details</strong> requires <code>SCHOOL_VIEW</code>; editing it needs <code>SCHOOL_UPDATE</code>. The other tabs require <code>SCHOOL_SETTINGS_VIEW</code> to see and <code>SCHOOL_SETTINGS_UPDATE</code> to change; branding changes may additionally need <code>BRANDING_MANAGE</code>. The <strong>Danger zone</strong> tab appears only with <code>SCHOOL_EXPORT</code> or <code>SCHOOL_DELETE</code>, which are owner-level codes.</p>
 
 <h2 id="tabs">The six tabs</h2>
+<p>The tab strip itself is permission-dependent. A person without <code>SCHOOL_VIEW</code> sees only the settings tabs, and one without <code>SCHOOL_SETTINGS_VIEW</code> sees only School details (if permitted) and the Danger zone (if permitted). With no qualifying code the page shows a forbidden state. Tabs you can see but not change are read-only, with a note asking a school administrator for updates; controls are disabled or inert rather than hidden.</p>
 <div class="table-wrap">
 <table>
   <thead><tr><th>Tab</th><th>What it controls</th></tr></thead>
@@ -605,7 +609,7 @@
     summary: 'Accept the terms that apply to you, review acceptance history, request your data, and protect your account with two-factor authentication.',
     evidence: 'Verified in legal-page.tsx, security-page.tsx and two-factor flows',
     body: `
-<p class="lead">This guide covers two related screens: Legal agreements, which records consent, and Security, which protects your account. Neither replaces the other.</p>
+<p class="lead">This guide covers two related screens: Legal agreements, which records consent, and Security, which protects your account. Neither replaces the other, and neither is the same as the school owner's one-time email confirmation at registration.</p>
 
 <h2 id="navigation">Navigation</h2>
 <div class="table-wrap">
@@ -646,6 +650,14 @@
   <li><strong>Read the document in the dialog.</strong><p>Do not accept on someone else's behalf; the record includes who accepted and when.</p></li>
   <li><strong>Accept.</strong><p>The status becomes Accepted with a date, and the acceptance appears in history.</p></li>
 </ol>
+
+<h2 id="email-confirmation-vs-2fa">Email confirmation is not two-factor authentication</h2>
+<p>These are separate checks and neither substitutes for the other:</p>
+<ul>
+  <li><strong>School email confirmation</strong> is a one-time gate on the owner account created by school registration. A link is emailed at registration; until it is used, sign-in returns <code>EMAIL_NOT_VERIFIED</code> and the sign-in page offers <strong>Resend verification email</strong>. Links expire after 24 hours and resends have a 60-second cooldown. Staff accounts created from the Staff page are not gated.</li>
+  <li><strong>Two-factor authentication</strong> is an optional, per-account setting managed on the Security screen and applied at every sign-in for anyone who turns it on. It uses an authenticator app plus one-time recovery codes; a challenge expires after five minutes.</li>
+</ul>
+<p>Confirming your email does not enable two-factor authentication, and setting up two-factor authentication does not satisfy the registration gate for an owner. If you are locked out by <code>EMAIL_NOT_VERIFIED</code>, use the confirmation link; if your authenticator code is rejected, use a recovery code or ask an administrator for help.</p>
 
 <h2 id="security">Account security</h2>
 <p>Security manages two-factor authentication. The screen shows whether it is on and when it was enabled.</p>
@@ -777,6 +789,68 @@
 <h2 id="related">Related</h2>
 <ul>
   <li><a href="#/troubleshooting">Troubleshooting handbook</a> &middot; <a href="#/faq">FAQ</a> &middot; <a href="#/module-audit">Audit history</a></li>
+</ul>
+`
+  });
+
+  DOCS.add({
+    slug: 'module-subscription',
+    title: 'Subscription & limits',
+    group: 'modules',
+    order: 37,
+    summary: 'See the current plan, change it, check resource limits and follow payment history.',
+    evidence: 'Verified in subscription-page.tsx, navigation rules and branches-page.tsx plan gate',
+    body: `
+<p class="lead">The subscription page shows what the school is entitled to use. It is a plan and limits screen, not the school's fee module: tuition, bills and payments from families live under <a href="#/module-finance">Finance</a>.</p>
+
+<h2 id="navigation">Navigation</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Group</th><th>Label</th><th>Address</th></tr></thead>
+  <tbody><tr><td><strong>Administration</strong></td><td>Subscription &amp; limits</td><td><code>/{schoolSlug}/subscription</code></td></tr></tbody>
+</table>
+</div>
+
+<h2 id="access">Access requirements</h2>
+<p>The menu item requires <code>SCHOOL_SETTINGS_UPDATE</code>. Without it the page is not offered in navigation; this is a setting about the whole school, not a branch-scoped action.</p>
+
+<h2 id="understanding">Understanding the page</h2>
+<ul>
+  <li><strong>Current plan</strong> shows the plan name and status badge, a validity date or <em>No end date recorded</em>, and a warning that some features may be limited when the subscription is inactive. With no subscription yet, the page says <em>No active subscription yet</em>.</li>
+  <li><strong>Choose a plan</strong> has Plan, Duration (months, default 12), Payment provider (blank uses the default) and Billing email. The action reads <strong>Subscribe now</strong> or <strong>Change plan</strong>.</li>
+  <li><strong>Your limits</strong> lists plan resources. Flags show <strong>Enabled</strong> or <strong>Disabled</strong>; limits show <em>used / limit</em> or <strong>Unlimited</strong>, with a progress bar for numeric limits. If no restrictions are configured the page says so.</li>
+  <li><strong>Payment history</strong> lists each payment's reference, currency, amount, date and status, with a <strong>Continue</strong> link when a checkout URL is still available. An empty history reads <em>No payments yet</em>.</li>
+</ul>
+
+<div class="shot-slot">
+  <div class="shot-slot-inner">
+    <span class="shot-slot-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M3 10h18M7 15h4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
+    <div><p class="shot-title">Screenshot pending: Subscription with plan and limits</p><p>Capture the current plan card, the resource limits list and a payment history row in a demo workspace.</p></div>
+  </div>
+</div>
+
+<h2 id="change">Choose or change a plan</h2>
+<ol class="steps">
+  <li><strong>Pick a Plan.</strong><p>Options show the name, currency, price and billing interval.</p></li>
+  <li><strong>Set Duration (months) and, if needed, Payment provider.</strong><p>Leaving the provider blank uses the default. Provider configuration is outside this handbook.</p></li>
+  <li><strong>Add a Billing email if the provider needs one.</strong></li>
+  <li><strong>Choose Subscribe now or Change plan.</strong><p>The page confirms checkout was initialized and opens the provider's checkout URL. If no redirect URL is returned, the page reports that the payment is pending verification.</p></li>
+  <li><strong>Check the result in Payment history.</strong><p>A successful payment is marked <code>SUCCESS</code>; a failed one is marked <code>FAILED</code>. Use <strong>Continue</strong> for a checkout that still needs completing.</p></li>
+</ol>
+
+<h2 id="limits">Limits in daily work</h2>
+<p>Plan limits are enforced beyond this page. The clearest example is <a href="#/module-access">Branches</a>: when the plan's branch limit is reached, <strong>Add branch</strong> is hidden and the page asks the school to upgrade. Check <strong>Your limits</strong> here first when an expected action is missing.</p>
+
+<h2 id="cautions">Cautions</h2>
+<ul>
+  <li>The school does not handle card details in this screen; checkout happens at the provider.</li>
+  <li>Inactive subscriptions may limit features. Do not assume a missing action is a permission problem until the plan status is checked.</li>
+  <li>Subscription payments are separate from family fee payments and do not create student bills or receipts.</li>
+</ul>
+
+<h2 id="related">Related</h2>
+<ul>
+  <li><a href="#/module-access">Users, roles &amp; branches</a> &middot; <a href="#/module-settings">Organization settings</a> &middot; <a href="#/troubleshooting">Troubleshooting</a></li>
 </ul>
 `
   });

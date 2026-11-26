@@ -1,0 +1,114 @@
+{
+  "slug": "module-custom-fields",
+  "title": "Custom fields",
+  "group": "modules",
+  "order": 32,
+  "summary": "Add the extra information your school collects when creating users, staff and students.",
+  "evidence": "Verified in custom-fields-settings-page.tsx and field-manager",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "Custom fields extend the built-in forms. They appear under **Additional information** on the relevant screens, so the school can collect what it needs without a code change."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Navigation",
+      "id": "navigation"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Group",
+        "Label",
+        "Address"
+      ],
+      "rows": [
+        [
+          "**Administration**",
+          "Custom fields",
+          "`/{schoolSlug}/admin/custom-fields`"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Access requirements",
+      "id": "access"
+    },
+    {
+      "type": "paragraph",
+      "text": "The menu requires `FORM\\_UPDATE`. Viewing without that permission is possible where the page is reachable, but the fields are read-only and the screen says so."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Understanding the page",
+      "id": "understanding"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "**Tabs**: **Users and staff** and **Students**. Each has its own field set.",
+        "**Field manager** adds, edits, reorders and switches fields on or off.",
+        "**Preview** shows the resulting form beside the manager.",
+        "**Switching a field off** hides it from new records. Values already saved are kept."
+      ]
+    },
+    {
+      "type": "figure",
+      "src": "assets/screenshots/settings-custom-fields.png",
+      "alt": "Custom fields for Students with two fields and the live preview",
+      "caption": "**Custom fields.** Custom fields for Students with two fields and the live preview."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Operations",
+      "id": "operations"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Choose the tab** for the people you are extending.",
+        "**Add a field.**Give it a clear label and choose the field type. Use help text where the expected format is not obvious.",
+        "**Mark it required if the school cannot operate without it.**Required fields block record creation for everyone, so be conservative.",
+        "**Order the fields.**Group related questions together; the order is the order people will see.",
+        "**Check the preview.**Confirm the field reads sensibly in context.",
+        "**Save.**The field appears on new records. Existing records show it empty until edited."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Cautions",
+      "id": "cautions"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "Do not use custom fields for sensitive data unless the school has agreed how it will be protected and retained.",
+        "Turning a field off does not delete existing values, and turning it back on reveals them again.",
+        "Renaming a field changes the label, not the meaning of the data already stored. Tell staff before renaming.",
+        "Custom fields appear in forms but are not a substitute for a [Form](#/module-forms), which is for one-off collection."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Related",
+      "id": "related"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "[Forms](#/module-forms) · [Students](#/module-students) · [Staff](#/module-staff)"
+      ]
+    }
+  ]
+}

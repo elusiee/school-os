@@ -1,0 +1,208 @@
+{
+  "slug": "module-grading",
+  "title": "Scores & grading",
+  "group": "modules",
+  "order": 14,
+  "summary": "Set assessment weights, lock the setup, enter or upload scores, and maintain the grade scale that turns totals into grades.",
+  "evidence": "Verified in grading-page.tsx, scores and setup tabs, and grade-scale tab",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "Grading has three parts: the grade scale, the assessment setup for each term/class/subject, and the scores themselves. Score entry only works after the assessment setup is locked."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Navigation",
+      "id": "navigation"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Group",
+        "Label",
+        "Address"
+      ],
+      "rows": [
+        [
+          "**Teaching**",
+          "Scores & grading",
+          "`/{schoolSlug}/grading`"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Access requirements",
+      "id": "access"
+    },
+    {
+      "type": "paragraph",
+      "text": "The menu appears with any of `ASSESSMENT\\_VIEW`, `SCORE\\_VIEW` or `GRADE\\_SCALE\\_VIEW`. Each tab and action has its own permission."
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Action",
+        "Permission"
+      ],
+      "rows": [
+        [
+          "View setup and scores",
+          "`ASSESSMENT\\_CONFIG\\_VIEW`, `SCORE\\_VIEW`"
+        ],
+        [
+          "Create or change assessment setup",
+          "`ASSESSMENT\\_CONFIG\\_MANAGE`, `ASSESSMENT\\_CONFIG\\_UPDATE`"
+        ],
+        [
+          "Lock the setup",
+          "`ASSESSMENT\\_CONFIG\\_LOCK`"
+        ],
+        [
+          "Unlock the setup",
+          "`ASSESSMENT\\_CONFIG\\_UNLOCK` (normally owner only)"
+        ],
+        [
+          "Enter, upload, change or delete scores",
+          "`SCORE\\_CREATE`, `SCORE\\_UPLOAD`, `SCORE\\_UPDATE`, `SCORE\\_DELETE`"
+        ],
+        [
+          "Submit scores",
+          "`SCORE\\_SUBMIT`"
+        ],
+        [
+          "View or manage the grade scale",
+          "`GRADE\\_SCALE\\_VIEW`, `GRADE\\_SCALE\\_MANAGE`"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Prerequisites",
+      "id": "prerequisites"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "A term, class section and subject with students enrolled.",
+        "Subjects assigned to the section, and a teacher where relevant.",
+        "A grade scale covering 0 to 100 without gaps before report cards can be generated."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Understanding the tabs",
+      "id": "understanding"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "**Enter scores** is the working grid for one group at a time. It becomes usable only when the relevant assessment configuration is locked.",
+        "**Assessment setup** defines the components for a term, class and subject: each component has a name, weight and maximum score. Weights must total exactly 100%. You can lock one configuration or **Lock this class** to lock the class's setup in one action.",
+        "**Grade scale** maps score bands to grades and remarks. The scale must cover every score from 0 to 100."
+      ]
+    },
+    {
+      "type": "figure",
+      "src": "assets/screenshots/grading-setup.png",
+      "alt": "Scores and grading setup showing assessment component weights totalling 100 percent and the lock control",
+      "caption": "**Assessment setup.** Assessment setup with component weights totalling 100% and the class lock control."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Set up assessments",
+      "id": "setup"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Open Assessment setup and choose the term, class and subject.**",
+        "**Choose Set up assessments.**",
+        "**Add each component.**For example CA 1, CA 2 and Exam. Give each a weight and a maximum score.",
+        "**Make the weights total exactly 100%.**The screen refuses a setup that does not. Do the arithmetic before saving, not after.",
+        "**Review the maximum scores.**A component cannot award more than its maximum. Keep maxima consistent with the way teachers mark.",
+        "**Lock the configuration or the class.**Locking is what enables score entry. It is not a draft state; check the weights first."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Enter scores",
+      "id": "scores"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Open Enter scores and choose the group.**Pick the term, class section and subject whose configuration is locked.",
+        "**Enter marks for each student and component.**The grid shows the component columns and the students in the section.",
+        "**Check totals and blanks.**A blank is not zero. Decide the school's rule for missing work before saving.",
+        "**Save or submit.**Submitting with `SCORE\\_SUBMIT` moves the scores into the review flow. Further changes may need `SCORE\\_UPDATE`."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Upload scores",
+      "id": "upload"
+    },
+    {
+      "type": "paragraph",
+      "text": "With `SCORE\\_UPLOAD` you can prepare a file instead of typing. Use the template, keep student identifiers exact, and test a small batch first. A failed row is usually an identifier that does not belong to the selected section or subject."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Maintain the grade scale",
+      "id": "scale"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Open Grade scale.**",
+        "**Choose Add grade.**",
+        "**Define each band.**Give the grade a label, a lower and upper bound, and a remark. Bands must not overlap.",
+        "**Cover 0 to 100.**A gap means some totals have no grade. Report cards will fail or show blanks.",
+        "**Save and review.**Changing the scale after results exist changes how totals are interpreted. Treat it as a policy change."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Validation and cautions",
+      "id": "validation"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "Weights must total exactly 100% per configuration.",
+        "Scores cannot exceed a component's maximum.",
+        "Score entry is unavailable until the configuration is locked.",
+        "Unlocking is high impact and normally restricted to the owner. It can invalidate results already generated.",
+        "A score change after results are finalised needs the correction flow in [Report cards](#/module-report-cards), with a reason."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Related",
+      "id": "related"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "[Workflow: assessments and results](#/workflow-report-cards)",
+        "[Report cards](#/module-report-cards) · [Classes & sections](#/module-classes) · [Assessments](#/module-assessments)"
+      ]
+    }
+  ]
+}

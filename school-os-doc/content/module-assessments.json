@@ -1,0 +1,250 @@
+{
+  "slug": "module-assessments",
+  "title": "Assessments & examinations",
+  "group": "modules",
+  "order": 10,
+  "summary": "Plan quizzes, tests and examinations with sessions, candidates and invigilators, then publish a fixed schedule.",
+  "evidence": "Verified in assessments-page.tsx, assessment-detail-page.tsx, assessment-calendar-page.tsx and schedule-public-settings-page.tsx",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "Assessments here are scheduled events, not score components. Use this module to plan when and where examinations happen; use [Scores & grading](#/module-grading) for the weights and marks that produce results."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Navigation",
+      "id": "navigation"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Group",
+        "Label",
+        "Address"
+      ],
+      "rows": [
+        [
+          "**Academics**",
+          "Assessments",
+          "`/{schoolSlug}/academics/assessments`"
+        ],
+        [
+          "**Academics**",
+          "Assessment detail",
+          "`/{schoolSlug}/academics/assessments/{assessmentId}`"
+        ],
+        [
+          "**Academics**",
+          "Assessment calendar",
+          "`/{schoolSlug}/academics/assessment-calendar`"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Access requirements",
+      "id": "access"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Action",
+        "Permission"
+      ],
+      "rows": [
+        [
+          "See the menu and assessments",
+          "`ASSESSMENT\\_VIEW` or `ASSESSMENT\\_VIEW\\_ALL`"
+        ],
+        [
+          "Create or edit an assessment",
+          "`ASSESSMENT\\_CREATE` / `ASSESSMENT\\_UPDATE`"
+        ],
+        [
+          "Publish a version",
+          "`ASSESSMENT\\_PUBLISH`"
+        ],
+        [
+          "Manage candidates",
+          "`ASSESSMENT\\_MANAGE\\_CANDIDATES`"
+        ],
+        [
+          "Manage invigilators",
+          "`ASSESSMENT\\_MANAGE\\_INVIGILATORS`"
+        ],
+        [
+          "Manage venues",
+          "`ASSESSMENT\\_MANAGE\\_VENUES`"
+        ],
+        [
+          "Public access settings",
+          "`ASSESSMENT\\_MANAGE\\_PUBLIC\\_ACCESS`"
+        ],
+        [
+          "See your own assessment schedule",
+          "`ASSESSMENT\\_SCHEDULE\\_VIEW`"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Prerequisites",
+      "id": "prerequisites"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "A session and term, class sections and students.",
+        "Venues if sessions are held in specific rooms.",
+        "Staff records for invigilators.",
+        "At least one published timetable is not required, but periods and rooms should be defined so clashes are visible."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Understanding the pages",
+      "id": "understanding"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "**Assessments** lists every assessment with its version state and filters.",
+        "**Assessment detail** holds the draft schedule. Sessions are added to the first draft version; classes can supply candidates in bulk, and individuals can be added.",
+        "**Candidates** come from class sections or from individual additions. Removing a candidate keeps the history in the version.",
+        "**Invigilators** are staff, and one person can be marked chief invigilator. Staff can hold more than one invigilation.",
+        "**Assessment calendar** shows every scheduled session on its date across the branch, in month or list view."
+      ]
+    },
+    {
+      "type": "figure",
+      "src": "assets/screenshots/assessments-detail.png",
+      "alt": "Published assessment detail with its session, candidate count, invigilator and version history",
+      "caption": "**Assessment detail.** Published assessment detail with its session, candidate count, invigilator and version history."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Operations",
+      "id": "operations"
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Create an assessment",
+      "id": "create"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Choose New assessment.**Give it a name that identifies the event, such as First term examinations.",
+        "**Set the term and scope.**Assessments belong to the session and term context shown on the page.",
+        "**Open the assessment.**Add sessions to the draft version: subject, date, start and end time, venue and classes.",
+        "**Add candidates.**Derive them from the session's class sections, then add or remove individuals as needed.",
+        "**Assign invigilators.**At least one person is needed before an examination session can be published. Mark the chief invigilator where applicable.",
+        "**Publish.**The version is validated first. Once published it becomes the schedule everyone sees and cannot be edited. Earlier published versions remain as history."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Change a published assessment",
+      "id": "change"
+    },
+    {
+      "type": "paragraph",
+      "text": "Create a new draft version and publish again. Published versions are never altered; this protects candidates, rooms and invigilators from silent changes."
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Public assessment schedule",
+      "id": "public"
+    },
+    {
+      "type": "paragraph",
+      "text": "Public access is off by default and controlled independently of the timetable. When enabled, only published sessions are shown. Candidate names are never included. You can choose whether invigilator names and venues appear and whether search engines may index the page. The public address is `/{schoolSlug}/public/assessments`."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Fields and validation",
+      "id": "fields"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Field",
+        "Required",
+        "Notes"
+      ],
+      "rows": [
+        [
+          "Assessment name",
+          "Yes",
+          "Appears in lists, calendars and the public schedule."
+        ],
+        [
+          "Session subject",
+          "Yes",
+          "The subject examined in that session."
+        ],
+        [
+          "Date and time",
+          "Yes",
+          "Start must precede end and fit the school day sensibly."
+        ],
+        [
+          "Venue",
+          "Recommended",
+          "Rooms must be active."
+        ],
+        [
+          "Class sections",
+          "Recommended",
+          "Used to derive candidates in bulk."
+        ],
+        [
+          "Invigilators",
+          "Yes to publish",
+          "At least one; one may be chief."
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "States and side effects",
+      "id": "states"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "**Draft** — editable, not visible to families or the public.",
+        "**Published** — fixed, visible in My schedule, My children and the public schedule if enabled.",
+        "Assessments with a published version cannot be deleted; they are kept for history.",
+        "Removing a session or candidate from a draft does not change a published version."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Related",
+      "id": "related"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "[Scores & grading](#/module-grading) · [Timetables](#/module-timetables) · [My schedule](#/module-my-schedule)"
+      ]
+    }
+  ]
+}

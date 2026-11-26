@@ -90,13 +90,14 @@
 <ol class="steps">
   <li><strong>Open your school's address.</strong><p>Addresses follow the pattern <code>/{schoolSlug}/login</code>. The bare site root is a school picker; registration lives at <code>/register</code>.</p></li>
   <li><strong>Enter your email and password.</strong><p>Use the account your school created for you. Staff accounts are created from the Staff page; parents and students are linked to their own records.</p></li>
+  <li><strong>Confirm your school email if you registered the school.</strong><p>Registration sends a confirmation link to the owner's address. Until it is used, sign-in returns <code>EMAIL_NOT_VERIFIED</code> and the page shows <em>Please confirm your school email before signing in</em> with a <strong>Resend verification email</strong> button. Links expire after 24 hours and a resend can be requested at most once every 60 seconds. Staff accounts created from the Staff page are not gated by this check.</p></li>
   <li><strong>Complete two-factor authentication if it is on.</strong><p>Enter the six-digit code from your authenticator app, or use one of the one-time recovery codes. A challenge expires after five minutes; if it lapses, sign in again.</p></li>
   <li><strong>Choose a branch if asked.</strong><p>People who work across campuses can switch branches from the top bar. Everyone else lands in the branch their assignment applies to.</p></li>
 </ol>
 
 <div class="callout tip">
   <p class="callout-title">First sign-in</p>
-  <p>Change the temporary password you were given. Then open <a href="#/module-legal-security">Security</a> and set up two-factor authentication so a lost password is not the only thing protecting your account.</p>
+  <p>Confirm your email if the school sent a registration confirmation link. Then change the temporary password you were given and open <a href="#/module-legal-security">Security</a> to set up two-factor authentication. Email confirmation and two-factor authentication are separate checks.</p>
 </div>
 
 <h2 id="the-shell">The application shell</h2>
@@ -106,6 +107,9 @@
   <thead><tr><th>Area</th><th>What it does</th></tr></thead>
   <tbody>
     <tr><td><strong>Left navigation</strong></td><td>Groups screens into Overview, People, Academics, Teaching, Finance, Communication, Library &amp; insights, Administration, Help and Account. An item appears only when you hold a permission that opens it.</td></tr>
+    <tr><td><strong>Assignments</strong></td><td>Under Teaching for staff with an assignment permission: <code>/{schoolSlug}/assignments</code>. Create work, publish it, record completion, marks and feedback. Parents see <strong>Assignments</strong> under People at <code>/{schoolSlug}/child-assignments</code>.</td></tr>
+    <tr><td><strong>Subscription &amp; limits</strong></td><td>Under Administration with <code>SCHOOL_SETTINGS_UPDATE</code>: <code>/{schoolSlug}/subscription</code>. Shows the current plan, resource limits and payment history.</td></tr>
+    <tr><td><strong>Floating Setup guide button</strong></td><td>An eligible administrator sees <strong>Setup guide</strong> (or <strong>Setup complete</strong>) floating at the lower right. It opens the guided panel; after the guide is hidden, the same entry returns in the account menu. Narrow roles are never shown it.</td></tr>
     <tr><td><strong>Branch switcher</strong></td><td>Shows the active branch. With more than one branch, it lists the branches you can enter. Everything on screen belongs to the active branch.</td></tr>
     <tr><td><strong>Search / command area</strong></td><td>The handbook search is separate from the app. In the product, use the navigation and page filters; there is no global command palette documented here.</td></tr>
     <tr><td><strong>Alerts</strong></td><td>The bell opens notifications addressed to you or your groups.</td></tr>
@@ -182,6 +186,9 @@
 <details class="faq"><summary>My password is rejected</summary><div class="faq-body"><p>Passwords are case-sensitive. If you were given a temporary password, copy it exactly. After several failures the server may rate-limit attempts; wait and try again. A school administrator with <code>USER_RESET_PASSWORD</code> can reset it.</p></div></details>
 <details class="faq"><summary>My authenticator code is rejected</summary><div class="faq-body"><p>Check the device clock is automatic. If the code still fails, use a recovery code. Each recovery code works once. If you have none, ask an administrator to reset your account access.</p></div></details>
 <details class="faq"><summary>I am signed in but the menu is nearly empty</summary><div class="faq-body"><p>You have no role assignment that applies to this branch, or the role has no permissions. This is an access problem, not a loading problem. See <a href="#/troubleshooting">Troubleshooting</a>.</p></div></details>
+<details class="faq"><summary>Sign-in says "Please confirm your school email before signing in"</summary><div class="faq-body"><p>This is the <code>EMAIL_NOT_VERIFIED</code> gate for a school owner who has not used the registration confirmation link. Open the email sent when the school was registered and follow its link. If it is gone, use <strong>Resend verification email</strong> on the sign-in page. Staff accounts are not gated: a teacher locked out by this message should contact the owner, not the other way round.</p></div></details>
+<details class="faq"><summary>The confirmation link is invalid or has expired</summary><div class="faq-body"><p>Links are single-use and expire after 24 hours. The sign-in page shows a warning banner when a link has expired. Request a fresh link with <strong>Resend verification email</strong>; a further resend can be requested after 60 seconds.</p></div></details>
+<details class="faq"><summary>The floating Setup guide button is missing</summary><div class="faq-body"><p>The guide appears only when at least three of its non-optional steps are available to you. A teacher, bursar or other narrow role sees nothing. If you hid the guide, reopen it from the account menu with <strong>Setup guide</strong>.</p></div></details>
 `
   });
 
@@ -190,14 +197,14 @@
     title: 'Setup order & prerequisites',
     group: 'start',
     order: 3,
-    summary: 'The 15-step first-time setup, in the order the application expects, with the dependencies that make later steps fail when earlier ones are missing.',
+    summary: 'The 21-step first-time setup in the product guide: Start here, Your school year, Classes and subjects, People and access, Teaching setup, Students and fees and Talk to your school, with the dependencies that make later steps fail when earlier ones are missing.',
     evidence: 'Verified against the onboarding model and each target screen',
     body: `
-<p class="lead">School OS is built around dependencies. A term belongs to a session. A section belongs to a class and a session. A student needs a section. A bill needs a fee catalogue. Scores need locked assessments. Doing these out of order is the most common reason a new school feels broken.</p>
+<p class="lead">School OS is built around dependencies. Everything starts with a branch, then a school year: a term belongs to a session, a section belongs to a class and a session, a student needs a section, a bill needs a fee catalogue, and scores need locked assessments. The guide's 21 steps fall into seven groups &mdash; Start here, Your school year, Classes and subjects, People and access, Teaching setup, Students and fees and Talk to your school &mdash; with optional finishing steps marked as such.</p>
 
 <figure>
-  <img class="diagram" src="assets/diagrams/setup-dependency.svg" alt="Diagram of the 15 setup steps grouped into school year, classes and subjects, people and access, teaching setup, students and fees, and branding. Arrows show that sessions precede terms, classes precede sections, roles precede assignments, and terms and classes precede assessments.">
-  <figcaption><strong>The setup spine.</strong> The six groups are the ones the product's own first-time guide uses. Optional steps are marked; everything else should be complete before staff and families start using the school.</figcaption>
+  <img class="diagram" src="assets/diagrams/setup-dependency.svg" alt="Diagram of the 21 setup steps grouped into Start here, Your school year, Classes and subjects, People and access, Teaching setup, Students and fees and Talk to your school. The branch comes first, before sessions, terms and the rest of the checklist.">
+  <figcaption><strong>The setup spine.</strong> The seven groups carry the 21 steps of the product's own first-time guide. A branch comes first; optional steps are marked, and everything else should be complete before staff and families start using the school.</figcaption>
 </figure>
 
 <h2 id="checklist">Interactive setup checklist</h2>
@@ -206,25 +213,31 @@
 <div class="checklist-shell" data-checklist="setup">
   <div class="checklist-head">
     <h3>First-time setup</h3>
-    <span class="checklist-count" data-count>0 of 15 complete</span>
+    <span class="checklist-count" data-count>0 of 21 complete</span>
   </div>
   <div class="progress" role="progressbar" aria-label="Setup progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="progress-bar" data-bar></div></div>
   <ul class="checklist">
-    <li><label><input type="checkbox" data-step="session"><span class="item-text"><span class="item-title">1. Create the academic session</span><span class="item-meta">Sessions &amp; terms &middot; New session &middot; then Make current</span></span></label></li>
-    <li><label><input type="checkbox" data-step="terms"><span class="item-text"><span class="item-title">2. Add the terms</span><span class="item-meta">Sessions &amp; terms &middot; Add term &middot; dates inside the session</span></span></label></li>
-    <li><label><input type="checkbox" data-step="classes"><span class="item-text"><span class="item-title">3. Create the classes</span><span class="item-meta">Classes &amp; sections &middot; New class &middot; name, level, order</span></span></label></li>
-    <li><label><input type="checkbox" data-step="sections"><span class="item-text"><span class="item-title">4. Add sections to each class</span><span class="item-meta">Classes &amp; sections &middot; Sections tab &middot; New section</span></span></label></li>
-    <li><label><input type="checkbox" data-step="subjects"><span class="item-text"><span class="item-title">5. Add the subjects</span><span class="item-meta">Subjects &middot; New subject &middot; name and short code</span></span></label></li>
-    <li><label><input type="checkbox" data-step="role"><span class="item-text"><span class="item-title">6. Create a role and choose permissions</span><span class="item-meta">Roles &amp; permissions &middot; New role &middot; tick the job's permissions</span></span></label></li>
-    <li><label><input type="checkbox" data-step="staff"><span class="item-text"><span class="item-title">7. Add a staff member</span><span class="item-meta">Staff &middot; Add staff member &middot; copy the temporary password once</span></span></label></li>
-    <li><label><input type="checkbox" data-step="assign"><span class="item-text"><span class="item-title">8. Give the staff member a role</span><span class="item-meta">Staff &middot; row menu &middot; Assign a role &middot; branch or whole school</span></span></label></li>
-    <li><label><input type="checkbox" data-step="verify"><span class="item-text"><span class="item-title">9. Check what they can see <span class="badge plain">Optional</span></span><span class="item-meta">Staff &middot; See full access &middot; confirm the permissions are intended</span></span></label></li>
-    <li><label><input type="checkbox" data-step="curriculum"><span class="item-text"><span class="item-title">10. Assign subjects and teachers to sections</span><span class="item-meta">Classes &amp; sections &middot; section menu &middot; Subjects &amp; teachers</span></span></label></li>
-    <li><label><input type="checkbox" data-step="grades"><span class="item-text"><span class="item-title">11. Set the grade scale</span><span class="item-meta">Scores &amp; grading &middot; Grade scale &middot; cover 0&ndash;100</span></span></label></li>
-    <li><label><input type="checkbox" data-step="assessments"><span class="item-text"><span class="item-title">12. Set up assessments <span class="badge plain">Optional</span></span><span class="item-meta">Scores &amp; grading &middot; Assessment setup &middot; weights total 100%</span></span></label></li>
-    <li><label><input type="checkbox" data-step="students"><span class="item-text"><span class="item-title">13. Enroll the students</span><span class="item-meta">Students &middot; Enroll student &middot; or Bulk upload</span></span></label></li>
-    <li><label><input type="checkbox" data-step="fees"><span class="item-text"><span class="item-title">14. Add the fees <span class="badge plain">Optional</span></span><span class="item-meta">Finance &middot; Fees &middot; Add fee &middot; compulsory or optional</span></span></label></li>
-    <li><label><input type="checkbox" data-step="identity"><span class="item-text"><span class="item-title">15. Add the logo and school details <span class="badge plain">Optional</span></span><span class="item-meta">Organization settings &middot; School details, logo, Appearance</span></span></label></li>
+    <li><label><input type="checkbox" data-step="branch"><span class="item-text"><span class="item-title">1. Create your first branch</span><span class="item-meta">Administration &rarr; Branches &rarr; Add branch &middot; name, optional code, address and time zone &middot; the plan limit may hide the button</span></span></label></li>
+    <li><label><input type="checkbox" data-step="organization"><span class="item-text"><span class="item-title">2. Check your organization settings <span class="badge plain">Optional</span></span><span class="item-meta">Administration &rarr; Organization settings &middot; School details, Appearance, Names &amp; documents</span></span></label></li>
+    <li><label><input type="checkbox" data-step="session"><span class="item-text"><span class="item-title">3. Create the academic session</span><span class="item-meta">Sessions &amp; terms &middot; New session &middot; then Make current</span></span></label></li>
+    <li><label><input type="checkbox" data-step="terms"><span class="item-text"><span class="item-title">4. Add the terms</span><span class="item-meta">Sessions &amp; terms &middot; Add term &middot; dates inside the session</span></span></label></li>
+    <li><label><input type="checkbox" data-step="classes"><span class="item-text"><span class="item-title">5. Create the classes</span><span class="item-meta">Classes &amp; sections &middot; New class &middot; name, level, order</span></span></label></li>
+    <li><label><input type="checkbox" data-step="sections"><span class="item-text"><span class="item-title">6. Add sections to each class</span><span class="item-meta">Classes &amp; sections &middot; Sections tab &middot; New section</span></span></label></li>
+    <li><label><input type="checkbox" data-step="subjects"><span class="item-text"><span class="item-title">7. Add the subjects</span><span class="item-meta">Subjects &middot; New subject &middot; name and short code</span></span></label></li>
+    <li><label><input type="checkbox" data-step="role"><span class="item-text"><span class="item-title">8. Create a role and choose permissions</span><span class="item-meta">Roles &amp; permissions &middot; New role &middot; tick the job's permissions</span></span></label></li>
+    <li><label><input type="checkbox" data-step="staff"><span class="item-text"><span class="item-title">9. Add a staff member</span><span class="item-meta">Staff &middot; Add staff member &middot; copy the temporary password once</span></span></label></li>
+    <li><label><input type="checkbox" data-step="assign"><span class="item-text"><span class="item-title">10. Give the staff member a role</span><span class="item-meta">Staff &middot; row menu &middot; Assign a role &middot; branch or whole school</span></span></label></li>
+    <li><label><input type="checkbox" data-step="verify"><span class="item-text"><span class="item-title">11. Check what they can see <span class="badge plain">Optional</span></span><span class="item-meta">Staff &middot; See full access &middot; confirm the permissions are intended</span></span></label></li>
+    <li><label><input type="checkbox" data-step="curriculum"><span class="item-text"><span class="item-title">12. Assign subjects and teachers to sections</span><span class="item-meta">Classes &amp; sections &middot; section menu &middot; Subjects &amp; teachers</span></span></label></li>
+    <li><label><input type="checkbox" data-step="grades"><span class="item-text"><span class="item-title">13. Set the grade scale</span><span class="item-meta">Scores &amp; grading &middot; Grade scale &middot; cover 0&ndash;100</span></span></label></li>
+    <li><label><input type="checkbox" data-step="assessments"><span class="item-text"><span class="item-title">14. Set up assessments <span class="badge plain">Optional</span></span><span class="item-meta">Scores &amp; grading &middot; Assessment setup &middot; weights total 100%</span></span></label></li>
+    <li><label><input type="checkbox" data-step="students"><span class="item-text"><span class="item-title">15. Enroll the students</span><span class="item-meta">Students &middot; Enroll student &middot; or Bulk upload</span></span></label></li>
+    <li><label><input type="checkbox" data-step="fees"><span class="item-text"><span class="item-title">16. Add the fees <span class="badge plain">Optional</span></span><span class="item-meta">Finance &middot; Fees &middot; Add fee &middot; compulsory or optional</span></span></label></li>
+    <li><label><input type="checkbox" data-step="calendar"><span class="item-text"><span class="item-title">17. Find the school calendar <span class="badge plain">Optional</span></span><span class="item-meta">Academics &rarr; Calendar &middot; events for the current session</span></span></label></li>
+    <li><label><input type="checkbox" data-step="timetable"><span class="item-text"><span class="item-title">18. Build a timetable <span class="badge plain">Optional</span></span><span class="item-meta">Academics &rarr; Timetables &middot; New timetable &middot; add lessons, then publish</span></span></label></li>
+    <li><label><input type="checkbox" data-step="attendance"><span class="item-text"><span class="item-title">19. Mark attendance <span class="badge plain">Optional</span></span><span class="item-meta">Teaching &rarr; Attendance &middot; Mark everyone present &middot; Save register</span></span></label></li>
+    <li><label><input type="checkbox" data-step="reportCards"><span class="item-text"><span class="item-title">20. Find report cards <span class="badge plain">Optional</span></span><span class="item-meta">Teaching &rarr; Report cards &middot; Generate class results &middot; Download PDF or Print</span></span></label></li>
+    <li><label><input type="checkbox" data-step="news"><span class="item-text"><span class="item-title">21. Post school news <span class="badge plain">Optional</span></span><span class="item-meta">Communication &rarr; News &middot; New post &middot; save as draft, then publish</span></span></label></li>
   </ul>
   <div class="checklist-actions">
     <button type="button" class="button" data-reset>Reset checklist</button>
@@ -232,46 +245,58 @@
   </div>
 </div>
 
-<h2 id="the-15-steps">The 15 steps in detail</h2>
+<h2 id="the-21-steps">The 21 steps in detail</h2>
+<p class="small muted">The order and button labels below follow the product's own setup guide. Optional steps can wait; the floating guide counts only the steps your permissions allow you to do.</p>
 
-<h3 id="group-year">Group 1 &mdash; Your school year</h3>
-<p><strong>Why first:</strong> terms, classes, fees and results all belong to a session. Creating them before a current session exists leaves records in the wrong year.</p>
+<h3 id="group-start">Group 1 &mdash; Start here</h3>
+<p><strong>Why first:</strong> School OS needs a branch before most screens have anywhere to put their data. Create one first, then everything else has a home.</p>
 <ol class="steps">
-  <li><strong>Create your academic session</strong><p>Go to <a href="#/module-sessions">Sessions &amp; terms</a> and choose <strong>New session</strong>. Name it the way people say it, such as 2026/2027, and set the start and end dates. Then open the row menu and choose <strong>Make current</strong>.</p><p class="small muted">Only one session is current at a time. Making another current moves the working year; it does not delete the old one.</p></li>
-  <li><strong>Add the terms</strong><p>Select the session, choose <strong>Add term</strong>, and give each term a name, an order (1, 2, 3) and dates. Most schools use three terms. Dates outside the session trigger a warning but are not blocked, so check them.</p></li>
+  <li><strong>Create your first branch</strong><p>Open <a href="#/module-access">Branches</a> in the Administration menu and choose <strong>Add branch</strong>. Give it a name such as Main, and a short code if you use one. Address and time zone are optional. Click <strong>Add branch</strong> again to save; it becomes your active branch, shown at the top of the page.</p><p class="small muted">One branch is enough to begin. Add more campuses later from the same page. If your plan's branch limit is reached, the <strong>Add branch</strong> button is hidden and the page asks you to upgrade.</p></li>
+  <li><strong>Check your organization settings</strong> <span class="badge plain">Optional</span><p>Open <a href="#/module-settings">Organization settings</a> in Administration. On <strong>School details</strong>, check the school name and contact details; open <strong>Appearance</strong> to choose colours, and <strong>Names &amp; documents</strong> for the name and logo used on report cards. Nothing here blocks the other steps, so you can come back at any time.</p></li>
 </ol>
 
-<h3 id="group-structure">Group 2 &mdash; Classes and subjects</h3>
-<ol class="steps" style="counter-reset: step 2">
-  <li><strong>Create your classes</strong><p>In <a href="#/module-classes">Classes &amp; sections</a>, choose <strong>New class</strong>. Give it a name (JSS 1), a level (Creche, Nursery, Primary, Junior Secondary, Senior Secondary) and an order so classes sort youngest to oldest.</p></li>
-  <li><strong>Add sections to each class</strong><p>Open the <strong>Sections</strong> tab and choose <strong>New section</strong>. Pick the class and session, name the section (A, B, Gold), set a capacity, and optionally a class teacher. A class with one group still needs one section.</p></li>
-  <li><strong>Add your subjects</strong><p>Go to <a href="#/module-subjects">Subjects</a> and choose <strong>New subject</strong>. Enter the name and a short code such as MTH. Which classes take which subject is decided later, per section.</p></li>
+<h3 id="group-year">Group 2 &mdash; Your school year</h3>
+<p><strong>Why first:</strong> terms, classes, fees and results all belong to a session. Creating them before a current session exists leaves records in the wrong year.</p>
+<ol class="steps" style="counter-reset: step 3">
+  <li><strong>Create your academic session</strong><p>Go to <a href="#/module-sessions">Sessions &amp; terms</a> and choose <strong>New session</strong>. Name it the way people say it, such as 2026/2027, set the start and end dates, then click <strong>Create session</strong>. Open the row menu and choose <strong>Make current</strong>.</p><p class="small muted">Only one session is current at a time. Making another current moves the working year; it does not delete the old one.</p></li>
+  <li><strong>Add the terms</strong><p>Select the session, choose <strong>Add term</strong>, and give each term a name, an order (1, 2, 3) and dates inside the session. Most schools use three terms. Check the dates before saving.</p></li>
+  <li><strong>Find the school calendar</strong> <span class="badge plain">Optional</span><p>Open <a href="#/module-calendar">Calendar</a> from the Academics menu and look at the events for the current session. It is a quick way to see holidays, closures and deadlines once the year is running.</p></li>
 </ol>
 
-<h3 id="group-people">Group 3 &mdash; People and access</h3>
-<ol class="steps" style="counter-reset: step 5">
-  <li><strong>Create a role and choose its permissions</strong><p>In <a href="#/module-access">Roles &amp; permissions</a>, choose <strong>New role</strong>. Name it for the job and tick only what that job needs. The role editor can tick a whole area or search for one permission.</p><p class="small muted">Start small. Adding a permission later is easy; explaining why someone could delete a student is not.</p></li>
+<h3 id="group-structure">Group 3 &mdash; Classes and subjects</h3>
+<ol class="steps" style="counter-reset: step 6">
+  <li><strong>Create your classes</strong><p>In <a href="#/module-classes">Classes &amp; sections</a>, choose <strong>New class</strong>. Give it a name (JSS 1), a level (Creche, Nursery, Primary, Junior Secondary, Senior Secondary) and an order so classes sort youngest to oldest. Click <strong>Create class</strong> and repeat for each class.</p></li>
+  <li><strong>Add sections to each class</strong><p>Open the <strong>Sections</strong> tab and choose <strong>New section</strong>. Pick the class and session, name the section (A, B, Gold), set a capacity, and optionally a class teacher. Click <strong>Create section</strong>. A class with one group still needs one section.</p></li>
+  <li><strong>Add your subjects</strong><p>Go to <a href="#/module-subjects">Subjects</a> and choose <strong>New subject</strong>. Enter the name and a short code such as MTH, then click <strong>Create subject</strong>. Which classes take which subject is decided later, per section.</p></li>
+</ol>
+
+<h3 id="group-people">Group 4 &mdash; People and access</h3>
+<ol class="steps" style="counter-reset: step 9">
+  <li><strong>Create a role and choose its permissions</strong><p>In <a href="#/module-access">Roles &amp; permissions</a>, choose <strong>New role</strong>. Name it for the job and tick only what that job needs. The role editor can tick a whole area or search for one permission, then <strong>Create role</strong>.</p><p class="small muted">Start small. Adding a permission later is easy; explaining why someone could delete a student is not.</p></li>
   <li><strong>Add a staff member</strong><p>On <a href="#/module-staff">Staff</a>, choose <strong>Add staff member</strong>. Enter first name, last name, email, phone and a temporary password. The password is shown once, so copy it before closing the dialog.</p></li>
-  <li><strong>Give them a role</strong><p>Open the person's row menu and choose <strong>Assign a role</strong>. Choose the role and whether it applies to <strong>One branch</strong> or the <strong>Whole school</strong>. The Roles column updates immediately.</p></li>
+  <li><strong>Give them a role</strong><p>Open the person's row menu and choose <strong>Assign a role</strong>, then <strong>Assign role</strong>. Choose the role and whether it applies to <strong>One branch</strong> or the <strong>Whole school</strong>. The Roles column updates immediately.</p></li>
   <li><strong>Check what they can see</strong> <span class="badge plain">Optional</span><p>Use <strong>See full access</strong> on the staff row to read the effective permissions in plain words. If something is missing or too broad, change the role and check again.</p></li>
 </ol>
 
-<h3 id="group-teaching">Group 4 &mdash; Teaching setup</h3>
-<ol class="steps" style="counter-reset: step 9">
-  <li><strong>Assign subjects and teachers to sections</strong><p>On the <strong>Sections</strong> tab, open a section's menu and choose <strong>Subjects &amp; teachers</strong>. Add each subject and the teacher who owns it. Repeat for every section. This is what lets a teacher enter scores and take attendance for that class.</p></li>
+<h3 id="group-teaching">Group 5 &mdash; Teaching setup</h3>
+<ol class="steps" style="counter-reset: step 13">
+  <li><strong>Assign subjects and teachers to sections</strong><p>On the <strong>Sections</strong> tab, open a section's menu and choose <strong>Subjects &amp; teachers</strong>, then <strong>Add a subject</strong>. Add each subject and the teacher who owns it. Repeat for every section. This is what lets a teacher enter scores and take attendance for that class; teachers appear in the list only after they have been added as staff.</p></li>
   <li><strong>Set your grade scale</strong><p>In <a href="#/module-grading">Scores &amp; grading</a>, open the <strong>Grade scale</strong> tab and choose <strong>Add grade</strong>. Cover every score from 0 to 100 without gaps. Report cards turn totals into grades and remarks using this scale.</p></li>
-  <li><strong>Set up assessments</strong> <span class="badge plain">Optional</span><p>On the <strong>Assessment setup</strong> tab, choose a term and <strong>Set up assessments</strong>. Add each component (CA 1, CA 2, Exam) with a weight and maximum score. Weights must total exactly 100%. Lock the setup before teachers enter scores.</p></li>
+  <li><strong>Set up assessments</strong> <span class="badge plain">Optional</span><p>On the <strong>Assessment setup</strong> tab, choose a term and <strong>Set up assessments</strong>. Add each component (CA 1, CA 2, Exam) with a maximum score. Weights must total exactly 100%. Lock the setup before teachers enter scores.</p></li>
+  <li><strong>Build a timetable</strong> <span class="badge plain">Optional</span><p>Open <a href="#/module-timetables">Timetables</a> from the Academics menu and choose <strong>New timetable</strong> for the session and term. Add lessons to the draft for each section, then publish the version. Teachers and families see it only after publication.</p></li>
+  <li><strong>Mark attendance</strong> <span class="badge plain">Optional</span><p>Open <a href="#/module-attendance">Attendance</a> from the Teaching menu. Choose the section and date, use <strong>Mark everyone present</strong> when the whole class was in, change the exceptions, then <strong>Save register</strong>.</p></li>
+  <li><strong>Find report cards</strong> <span class="badge plain">Optional</span><p>Open <a href="#/module-report-cards">Report cards</a> from the Teaching menu. Choose a student and a term, click <strong>Generate class results</strong> if needed, then use <strong>Download PDF</strong> or <strong>Print</strong>. Results need scores, a grade scale and the right permissions first.</p></li>
 </ol>
 
-<h3 id="group-learners">Group 5 &mdash; Students and fees</h3>
-<ol class="steps" style="counter-reset: step 12">
-  <li><strong>Enroll your students</strong><p>On <a href="#/module-students">Students</a>, choose <strong>Enroll student</strong>. Fill in the student's details, then choose the session, term and class section. For many students, use <strong>Bulk upload</strong> and start from its template.</p></li>
-  <li><strong>Add your fees</strong> <span class="badge plain">Optional</span><p>In <a href="#/module-finance">Finance &rarr; Fees</a>, choose <strong>Add fee</strong>. Name it, set the amount and choose whether it applies to every class or one class. Mark it compulsory if every student's bill should include it.</p></li>
+<h3 id="group-learners">Group 6 &mdash; Students and fees</h3>
+<ol class="steps" style="counter-reset: step 19">
+  <li><strong>Enroll your students</strong><p>On <a href="#/module-students">Students</a>, choose <strong>Enroll student</strong>. Fill in the student's details, then choose the class section, session and term. For many students, use <strong>Bulk upload</strong> and start from its template. Add sections before students, because every student needs one.</p></li>
+  <li><strong>Add your fees</strong> <span class="badge plain">Optional</span><p>In <a href="#/module-finance">Finance &rarr; Fees</a>, choose <strong>Add fee</strong>. Name it, set the amount and choose what it applies to. Mark it compulsory if every student's bill should include it; bills can then be created from the Bills page.</p></li>
 </ol>
 
-<h3 id="group-finish">Group 6 &mdash; Make it yours</h3>
-<ol class="steps" style="counter-reset: step 14">
-  <li><strong>Add your logo and school details</strong> <span class="badge plain">Optional</span><p>Open <a href="#/module-settings">Organization settings</a>. Check the school name and contact details, upload the logo, and choose colours under Appearance. The name and logo appear on report cards and documents.</p></li>
+<h3 id="group-communication">Group 7 &mdash; Talk to your school</h3>
+<ol class="steps" style="counter-reset: step 21">
+  <li><strong>Post school news</strong> <span class="badge plain">Optional</span><p>Open <a href="#/module-news">News</a> from the Communication menu and choose <strong>New post</strong>. Write the message, set <strong>Who is it for?</strong> (leave as <strong>Everyone</strong> for the whole school), save it as a draft to check it, then publish when ready. News does not send email or SMS; use <a href="#/module-announcements">Announcements</a> for that.</p></li>
 </ol>
 
 <h2 id="role-bundles">Starting points for roles</h2>
@@ -292,12 +317,15 @@
 <table>
   <thead><tr><th>Before you can&hellip;</th><th>You need</th></tr></thead>
   <tbody>
+    <tr><td>Create most school records</td><td>At least one branch, created under Administration &rarr; Branches. The first branch becomes the active branch and gives other records somewhere to live.</td></tr>
+    <tr><td>Sign in as the school owner after registration</td><td>Confirmation of the registration email address. Until then sign-in returns <code>EMAIL_NOT_VERIFIED</code>; staff accounts are not gated.</td></tr>
     <tr><td>Create a term</td><td>An academic session</td></tr>
     <tr><td>Create a section</td><td>A class, a session, and <code>CLASS_SECTION_CREATE</code> plus <code>CLASS_CREATE</code></td></tr>
     <tr><td>Assign a subject to a section</td><td>A subject, a staff member, <code>CURRICULUM_VIEW</code> and <code>CURRICULUM_MANAGE</code> plus <code>CLASS_CREATE</code></td></tr>
     <tr><td>Enroll a student</td><td>A session and term; a class section is strongly recommended but can be left empty and filled later</td></tr>
+    <tr><td>Take a register or show a family schedule</td><td>Sections and enrolled students for the current session; a register has nowhere to put marks without students</td></tr>
     <tr><td>Enter scores</td><td>Assessment configs for that term, class and subject, and those configs must be <strong>locked</strong></td></tr>
-    <tr><td>Generate report cards</td><td>Scores, a grade scale covering 0&ndash;100, and <code>RESULT_GENERATE</code></td></tr>
+    <tr><td>Generate report cards</td><td>Scores from locked assessments, generated results for the class and term, a grade scale covering 0&ndash;100, and <code>RESULT_GENERATE</code></td></tr>
     <tr><td>Generate bills</td><td>A fee catalogue for the session, and a term</td></tr>
     <tr><td>Publish a timetable</td><td>Periods, rooms, classes and subjects, then a published version</td></tr>
     <tr><td>Publish a form</td><td>A draft form with fields, and <code>FORM_PUBLISH</code></td></tr>
@@ -348,8 +376,9 @@
     <tr><td><strong>Admin application</strong></td><td><code>school-os-admin-frontend</code></td><td>Separate platform-level interface. It is outside the scope of this school handbook.</td></tr>
     <tr><td><strong>Mobile application</strong></td><td><code>school-os-mobile-app</code></td><td>Family-facing client. This handbook documents the web screens; mobile-only differences are not claimed.</td></tr>
     <tr><td><strong>API</strong></td><td><code>school-os-api</code> &mdash; Spring Boot, Flyway migrations</td><td>Owns authentication, authorization, validation, business rules and persistence. Every permission check that matters happens here.</td></tr>
+    <tr><td><strong>Background worker</strong></td><td><code>AnnouncementWorker.java</code> and the <code>common/notification</code> package</td><td>Polls for due broadcasts, claims them safely across application instances, delivers each recipient once, recovers expired claims and finishes or retries a broadcast. It uses its own small scheduler so a long broadcast cannot block other scheduled jobs.</td></tr>
     <tr><td><strong>Database</strong></td><td>PostgreSQL schema in <code>V1__init_schema.sql</code> onward</td><td>Stores organisations, branches, users, students, academic structure, scores, results, finance, communication and audit records.</td></tr>
-    <tr><td><strong>API contract</strong></td><td><code>school-os-api-openapi_V17.json</code> / <code>.yaml</code></td><td>Defines the endpoints and payloads the frontend is generated against.</td></tr>
+    <tr><td><strong>API contract</strong></td><td><code>school-os-api-openapi_V18.json</code> / <code>.yaml</code></td><td>Defines the endpoints and payloads the frontend is generated against.</td></tr>
   </tbody>
 </table>
 </div>
@@ -389,8 +418,8 @@
 <h2 id="what-is-verified">What is and is not verified here</h2>
 <div class="callout evidence">
   <p class="callout-title">Evidence boundary</p>
-  <p><strong>Verified:</strong> repository structure, route table, navigation rules, permission catalogue, role seeds, core schema, and the UI strings of the screens documented in the module guides.</p>
-  <p><strong>Not verified:</strong> hosting topology, queue or worker implementation, SMS/WhatsApp provider configuration, payment gateway account setup, backup and disaster-recovery arrangements, and any screen not present in the frontend route table. Those are deliberately not described as if they were known.</p>
+  <p><strong>Verified:</strong> repository structure, route table, navigation rules, permission catalogue (180 codes), role seeds, core schema, and the UI strings of the screens documented in the module guides. Backend behaviour verified in source includes the announcement worker lifecycle and claim/recovery logic (<code>AnnouncementWorker</code>, <code>V40</code>), the owner email-verification gate and resend rules (<code>AuthService</code>, <code>V57</code>), assignment tables and permissions (<code>V60</code>), and the structured one-shot administrator bootstrap diagnostics (<code>BootstrapDiagnostics</code>).</p>
+  <p><strong>Not verified:</strong> hosting topology, SMS/WhatsApp provider configuration, payment gateway account setup, backup and disaster-recovery arrangements, and any screen not present in the frontend route table. The worker's runtime settings are read from configuration, so enabled state, poll interval and batch size in a particular deployment are not claimed here.</p>
 </div>
 `
   });
@@ -412,13 +441,16 @@
   <tbody>
     <tr><td><code>school-os-frontend/src/app/navigation.ts</code></td><td>Exact sidebar groups, labels, paths and visibility rules.</td></tr>
     <tr><td><code>school-os-frontend/src/app/router.tsx</code></td><td>Every route, detail route, public page and which screens are built.</td></tr>
-    <tr><td><code>school-os-frontend/src/lib/permissions/codes.ts</code></td><td>The 172-code frontend permission catalogue, module grouping and human labels.</td></tr>
-    <tr><td><code>school-os-frontend/src/features/onboarding/onboarding-model.ts</code></td><td>The 15-step setup order, exact button labels, role bundles and completion signals.</td></tr>
+    <tr><td><code>school-os-frontend/src/lib/permissions/codes.ts</code></td><td>The 180-code frontend permission catalogue, module grouping and human labels.</td></tr>
+    <tr><td><code>school-os-frontend/src/features/onboarding/onboarding-model.ts</code></td><td>The 21-step setup order, its seven groups, exact button labels, role bundles and completion signals.</td></tr>
+    <tr><td><code>school-os-frontend/src/features/auth/login-page.tsx</code></td><td>The sign-in email gate, the confirmation banners and <strong>Resend verification email</strong> action.</td></tr>
     <tr><td><code>school-os-api/src/main/resources/db/migration/V22__dynamic_rbac.sql</code></td><td>Tenant roles, permission seeds and default role grants.</td></tr>
-    <tr><td><code>V34</code>, <code>V35</code>, <code>V38</code>, <code>V42</code>, <code>V45</code>, <code>V46</code>, <code>V48</code>, <code>V50</code>, <code>V52</code>, <code>V53</code>, <code>V56</code></td><td>Later permission codes and the roles that receive them by default.</td></tr>
+    <tr><td><code>V34</code> through <code>V61</code></td><td>Later permission codes and grants, the announcement worker lifecycle (<code>V40</code>), school registration email verification (<code>V57</code>), assignments (<code>V60</code>) and teacher-scope backfill (<code>V61</code>).</td></tr>
     <tr><td><code>V1__init_schema.sql</code></td><td>Core entity relationships and foreign keys.</td></tr>
+    <tr><td><code>AuthService.java</code> and <code>BootstrapDiagnostics.java</code></td><td>Owner email confirmation and resend rules; structured one-shot platform administrator bootstrap logs.</td></tr>
+    <tr><td><code>AnnouncementWorker.java</code> and the <code>common/notification</code> package</td><td>Broadcast claiming, delivery, retry, recovery and worker shutdown behaviour.</td></tr>
     <tr><td>Feature pages under <code>src/features/</code></td><td>Screen titles, tabs, fields, actions, statuses, empty states and validation messages.</td></tr>
-    <tr><td><code>school-os-api-openapi_V17.json</code> / <code>.yaml</code></td><td>Endpoint and payload names used to confirm behaviour described in the UI.</td></tr>
+    <tr><td><code>school-os-api-openapi_V18.json</code> / <code>.yaml</code></td><td>Endpoint and payload names used to confirm behaviour described in the UI.</td></tr>
   </tbody>
 </table>
 </div>
@@ -434,16 +466,17 @@
 <h2 id="screenshots">Screenshot evidence</h2>
 <div class="callout note">
   <p class="callout-title">Genuine captures only</p>
-  <p>Thirty screenshots in this build were taken from the running application in the Greenfield Academy demo workspace, using the school owner account and a verified parent session. Captions state the school, role and state shown. Eight module slots remain pending where the demo tenant has no suitable data; those slots were deliberately not filled with staged or unrelated images. The <a href="#/screenshots">screenshot coverage</a> page records the files and the remaining work.</p>
+  <p>Thirty screenshots in this build were taken from the running application in the Greenfield Academy demo workspace, using the school owner account and a verified parent session. Captions state the school, role and state shown. Ten module slots remain pending where the demo tenant has no suitable data, including assignments and subscription; those slots were deliberately not filled with staged or unrelated images. The <a href="#/screenshots">screenshot coverage</a> page records the files and the remaining work.</p>
 </div>
 
 <h2 id="known-gaps">Known gaps and discrepancies</h2>
 <ul>
-  <li><strong>One database permission is not in the frontend catalogue.</strong> <code>NOTIFICATION_ADMIN_MANAGE</code> is seeded by <code>V48</code> and granted to the School Owner, but it does not appear in <code>codes.ts</code>. The dictionary documents the 172 frontend codes and calls out this extra code separately.</li>
-  <li><strong>Role grants change over time.</strong> The role matrix merges the original V22 seeds with later default grants. Schools can edit built-in roles, so the matrix is a starting point, not a live view of any school.</li>
-  <li><strong>Backend-only behaviour.</strong> Some rules are enforced by the API without a dedicated screen. This handbook describes the user-visible consequence and labels the rule as server-enforced where the UI does not show it.</li>
-  <li><strong>Mobile and admin apps.</strong> Their screens are not documented here. The web application is the reference.</li>
-  <li><strong>Browser verification.</strong> Captured screens were signed in and clicked through in the running app. Other interactive states were read from source and remain labelled as source-verified rather than screenshot-verified.</li>
+  <li><strong>One database permission is not in the frontend catalogue.</strong> <code>NOTIFICATION_ADMIN_MANAGE</code> is seeded by <code>V48</code> and granted to the School Owner, but it does not appear in <code>codes.ts</code>. The dictionary documents the 180 frontend codes and calls out this extra code separately.</li>
+  <li><strong>Role grants change over time.</strong> The role matrix merges the original V22 seeds with later default grants, including the eight assignment codes from <code>V60</code>. Schools can edit built-in roles, so the matrix is a starting point, not a live view of any school.</li>
+  <li><strong>Backend-only behaviour.</strong> Some rules are enforced by the API without a dedicated screen. This handbook describes the user-visible consequence and labels the rule as server-enforced where the UI does not show it. The worker's poll interval, batch size and enabled flag are deployment settings, so exact runtime values are not claimed.</li>
+  <li><strong>Remote content can replace this text.</strong> If the API publishes a handbook payload, <code>docs-remote.js</code> fetches <code>/api/v1/public/docs/articles</code> and swaps the articles after sanitising their HTML. If that request fails or the site is opened from disk, the bundled articles in these files remain the offline fallback.</li>
+  <li><strong>Mobile and admin apps.</strong> Their screens are not documented here except where a public or platform endpoint is named. The web application is the reference.</li>
+  <li><strong>Browser verification.</strong> Captured screens were signed in and clicked through in the running app. Other interactive states, including the email gate, worker lifecycle and bootstrap diagnostics, were read from source and remain labelled as source-verified rather than screenshot-verified.</li>
 </ul>
 
 <h2 id="maintaining">Maintaining this handbook</h2>

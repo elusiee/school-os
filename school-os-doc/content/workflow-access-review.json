@@ -1,0 +1,128 @@
+{
+  "slug": "workflow-access-review",
+  "title": "Workflow: reviewing access",
+  "group": "workflows",
+  "order": 8,
+  "summary": "A repeatable termly review that removes stale roles, narrows broad scopes and proves who can do what.",
+  "evidence": "Verified against role assignment, access summaries and audit history",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "Access drifts. People change jobs, cover for colleagues, and leave. A short review each term prevents the slow accumulation of permissions nobody can explain."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Who runs it",
+      "id": "who"
+    },
+    {
+      "type": "paragraph",
+      "text": "The School Owner or a School Administrator with role and user permissions. The principal should confirm teaching scopes. Finance permissions should be reviewed with the bursar."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Before you start",
+      "id": "before"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "A current staff list, including leavers and long-term cover.",
+        "The built-in role defaults and any custom roles the school has created.",
+        "Authority to revoke, which is a decision, not a technical step."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Steps",
+      "id": "steps"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**List the roles.**In [Roles & permissions](#/module-access), review each custom role and check its permissions against the job it is named for.",
+        "**Find high-impact grants.**Use the [permission dictionary](#/permissions) filter for high impact, then check which roles contain delete, override, export, refund, reverse, reset-password or sensitive-view codes.",
+        "**Review assignments per person.**Open each staff record or user detail. Confirm the scope: One branch or Whole school, plus any resource limits.",
+        "**Look for whole-school assignments that should be branch-only.**These are the most common over-grants.",
+        "**Check teaching scopes.**A teacher should normally be limited to the sections and subjects they own. Confirm against the timetable and curriculum.",
+        "**Remove leavers.**Revoke assignments and disable the account. Reassign classes first so registers and scores have an owner.",
+        "**Use See full access as evidence.**Read the effective permissions for each sensitive role and record that the review happened.",
+        "**Check the audit trail for unexplained changes.**In [Audit history](#/module-audit), filter role and user actions for the review period."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What happens next",
+      "id": "after"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "Menus change on the next request; ask affected staff to refresh or sign in again.",
+        "A person who lost a permission may still see a button until the page reloads, but the server will refuse the action.",
+        "Record the review date and the owner's approval in the school's own records."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Signals that access is wrong",
+      "id": "signals"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Signal",
+        "Likely cause",
+        "Action"
+      ],
+      "rows": [
+        [
+          "Someone sees another campus",
+          "Whole-school assignment",
+          "Replace with a One branch assignment."
+        ],
+        [
+          "A teacher sees every class",
+          "Role without resource limits",
+          "Add limits or narrow the role."
+        ],
+        [
+          "An action fails on a visible screen",
+          "Menu rule and action use different codes",
+          "Add the action permission or remove the menu permission."
+        ],
+        [
+          "A leaver can still sign in",
+          "Account not disabled",
+          "Disable and revoke immediately; check audit history."
+        ],
+        [
+          "Nobody can explain a custom role",
+          "Role outlived its purpose",
+          "Revoke assignments, then delete the role."
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Related",
+      "id": "related"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "[Branches, roles and scopes](#/access-scopes) · [Permission dictionary](#/permissions) · [Users, roles & branches](#/module-access) · [Audit history](#/module-audit)"
+      ]
+    }
+  ]
+}

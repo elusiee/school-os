@@ -1,0 +1,188 @@
+{
+  "slug": "module-parents",
+  "title": "Parents & guardians",
+  "group": "modules",
+  "order": 3,
+  "summary": "Maintain guardian records and link each one to the students they are responsible for.",
+  "evidence": "Verified in parents-page.tsx and navigation rules",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "A parent record holds a guardian's contact details. The link between a guardian and a student is what lets a parent account see that child's timetable, results, attendance, bills and forms."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Navigation",
+      "id": "navigation"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Group",
+        "Label",
+        "Address"
+      ],
+      "rows": [
+        [
+          "**People**",
+          "Parents & guardians",
+          "`/{schoolSlug}/parents`"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Access requirements",
+      "id": "access"
+    },
+    {
+      "type": "paragraph",
+      "text": "The menu entry appears only with **both** `USER\\_VIEW` and `PARENT\\_VIEW`. Creating, editing and deleting use `PARENT\\_CREATE`, `PARENT\\_UPDATE` and `PARENT\\_DELETE`. Linking a guardian to a student also depends on the student record being visible in the active branch."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Prerequisites",
+      "id": "prerequisites"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "The student record must exist before it can be linked.",
+        "If the guardian needs to sign in, the school must also create or enable a user account for them. Creating a parent record alone does not create credentials."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Understanding the page",
+      "id": "understanding"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "**Search** finds guardians by name, email or phone.",
+        "**Rows** show contact details and the children linked to the guardian.",
+        "**Actions** include adding a guardian, editing details, linking or unlinking a student, and deleting the record when permitted.",
+        "**Empty state** distinguishes no guardians yet from no rows matching a search."
+      ]
+    },
+    {
+      "type": "callout",
+      "tone": "note",
+      "paragraphs": [
+        "**Screenshot pending: Parents & guardians list with a linked child**Capture one guardian linked to two students and the row menu open. Use fictional contact details."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Operations",
+      "id": "operations"
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Add a guardian",
+      "id": "add"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Choose Add parent or the equivalent primary action.**The guardian form opens.",
+        "**Enter the guardian's details.**Provide name and contact information. These are used for communication and, where enabled, for the parent portal account.",
+        "**Save.**The record appears in the list. No student is linked yet.",
+        "**Link a student.**Open the guardian's actions and choose the link action, then select the student. Repeat for each child."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Link or unlink a student",
+      "id": "link"
+    },
+    {
+      "type": "paragraph",
+      "text": "Linking creates the relationship the parent portal reads. Unlinking removes portal access to that child but does not delete the guardian or the student. After a link change, ask the guardian to sign in again if their portal still shows the old list."
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Edit or delete",
+      "id": "edit"
+    },
+    {
+      "type": "paragraph",
+      "text": "Editing updates contact details everywhere they are displayed. Deleting removes the guardian record; do this only when the relationship is genuinely over, because communication history and portal access depend on it."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Fields and validation",
+      "id": "fields"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Field",
+        "Required",
+        "Notes"
+      ],
+      "rows": [
+        [
+          "Name",
+          "Yes",
+          "The name staff will recognise in lists and messages."
+        ],
+        [
+          "Email",
+          "Usually",
+          "Used for account recovery and email announcements. Must be unique where the school requires it."
+        ],
+        [
+          "Phone",
+          "Usually",
+          "Used for SMS and WhatsApp broadcasts where the school has those channels configured."
+        ],
+        [
+          "Linked students",
+          "Optional",
+          "Required for the parent portal to show anything."
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Side effects",
+      "id": "side-effects"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "A guardian with no linked student sees an empty [My children](#/module-children) page.",
+        "Contact details feed announcements and internal messages; correct them before a broadcast, not after.",
+        "Changes are recorded in audit history."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Related",
+      "id": "related"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "[My children](#/module-children) · [Family & learner guide](#/role-family) · [Announcements](#/module-announcements)"
+      ]
+    }
+  ]
+}

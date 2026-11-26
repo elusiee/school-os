@@ -41,6 +41,9 @@ public class RequestBodySizeFilter extends OncePerRequestFilter {
      */
     public static final long MAX_BROADCAST_BODY_BYTES = 72L * 1024L * 1024L;
 
+    /** One handbook article JSON file written through the admin file editor. */
+    public static final long MAX_DOCS_BODY_BYTES = 5L * 1024L * 1024L;
+
     /** forms and custom-fields (all paths); create/update of one user, staff member or student. */
     static final Pattern GUARDED = Pattern.compile(
             "/[^/]+/api/v[0-9]+/(?:(?:forms|custom-fields)(?:/.*)?|(?:users|staff|students)(?:/[^/]+)?)$");
@@ -48,6 +51,10 @@ public class RequestBodySizeFilter extends OncePerRequestFilter {
     /** POST /notifications/broadcast and PUT /notifications/broadcasts/{id}. */
     static final Pattern BROADCAST_WRITES = Pattern.compile(
             "^/[^/]+/api/v[0-9]+/notifications/broadcasts?(?:/[^/]+)?$");
+
+    /** PUT /api/v1/admin/docs/files/{slug}. */
+    static final Pattern DOCS_WRITES = Pattern.compile(
+            "^/api/v[0-9]+/admin/docs/files/[^/]+$");
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
@@ -60,14 +67,19 @@ public class RequestBodySizeFilter extends OncePerRequestFilter {
             return true; // file uploads have their own size limit
         }
         String uri = request.getRequestURI();
-        return !BROADCAST_WRITES.matcher(uri).matches() && !GUARDED.matcher(uri).find();
+        return !BROADCAST_WRITES.matcher(uri).matches()
+                && !DOCS_WRITES.matcher(uri).matches()
+                && !GUARDED.matcher(uri).find();
     }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        long limit = BROADCAST_WRITES.matcher(request.getRequestURI()).matches()
+        String uri = request.getRequestURI();
+        long limit = BROADCAST_WRITES.matcher(uri).matches()
                 ? MAX_BROADCAST_BODY_BYTES
+                : DOCS_WRITES.matcher(uri).matches()
+                ? MAX_DOCS_BODY_BYTES
                 : MAX_BODY_BYTES;
         if (request.getContentLengthLong() > limit) {
             reject(response);

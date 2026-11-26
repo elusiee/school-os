@@ -29,6 +29,10 @@
     <tr><td>Cannot create something</td><td>Its parent record and term state</td></tr>
     <tr><td>Cannot change something</td><td>Locked, finalised or archived state</td></tr>
     <tr><td>Family cannot see something</td><td>Published state and the parent-child link</td></tr>
+    <tr><td>Owner cannot sign in</td><td>Unconfirmed registration email (<code>EMAIL_NOT_VERIFIED</code>)</td></tr>
+    <tr><td>Add branch is hidden</td><td>Plan branch limit or missing <code>BRANCH_CREATE</code></td></tr>
+    <tr><td>Announcement stays Queued or Sending</td><td>Worker poll, channel configuration or a failed delivery</td></tr>
+    <tr><td>Admin bootstrap failed</td><td>The exact <code>BOOTSTRAP FAILED stage=...</code> log line</td></tr>
   </tbody>
 </table>
 </div>
@@ -58,6 +62,12 @@
 <p><strong>Fix:</strong> a user administrator with <code>USER_RESET_PASSWORD</code> issues a new temporary password. It is shown once.</p>
 </div></details>
 
+<details class="faq"><summary>Sign-in says "Please confirm your school email before signing in"</summary><div class="faq-body">
+<p><strong>Likely cause:</strong> this owner account was created by school registration and the confirmation link has not been used. The API returns <code>EMAIL_NOT_VERIFIED</code> (HTTP 403). Staff accounts created from the Staff page are never gated by this check, so a teacher seeing this message is using the wrong account.</p>
+<p><strong>Confirm:</strong> look for the registration email and for the warning banner on the sign-in page. A second banner appears when a link has expired.</p>
+<p><strong>Fix:</strong> open the confirmation link, or choose <strong>Resend verification email</strong> on the sign-in page. Links expire after 24 hours; a resend can be requested at most once every 60 seconds and invalidates earlier outstanding links.</p>
+</div></details>
+
 <details class="faq"><summary>My authenticator code is rejected</summary><div class="faq-body">
 <p><strong>Likely cause:</strong> device clock drift, or a code from the wrong account.</p>
 <p><strong>Confirm:</strong> set the device clock to automatic and try the next code. Then try one unused recovery code.</p>
@@ -71,6 +81,12 @@
 </div></details>
 
 <h2 id="setup-problems">Setup and prerequisites</h2>
+<details class="faq"><summary>There is no branch to work in, or Add branch is hidden</summary><div class="faq-body">
+<p><strong>Likely cause:</strong> no branch has been created yet, your plan's branch limit is reached, or you lack <code>BRANCH_CREATE</code>.</p>
+<p><strong>Confirm:</strong> open Administration &rarr; Branches. With a limit reached the page says the plan's branch limit has been reached; with no permission the button is absent. Check <a href="#/module-subscription">Subscription &amp; limits</a> for the current plan.</p>
+<p><strong>Fix:</strong> create the first branch with Name, optional Branch code, Address and Time zone, or ask the owner to raise the plan limit or grant the permission. Most later records have nowhere to live until a branch exists.</p>
+</div></details>
+
 <details class="faq"><summary>Enrollment cannot find a class section</summary><div class="faq-body">
 <p><strong>Likely cause:</strong> no section exists for the selected session.</p>
 <p><strong>Confirm:</strong> open <a href="#/module-classes">Classes &amp; sections</a>, Sections tab, and filter by that session.</p>
@@ -170,6 +186,12 @@
 <p><strong>Fix:</strong> report it through <a href="#/module-support">Support</a>. Do not resend repeatedly; retries are limited and can duplicate successful deliveries.</p>
 </div></details>
 
+<details class="faq"><summary>An announcement stays Queued or Sending</summary><div class="faq-body">
+<p><strong>Likely cause:</strong> the background worker has not claimed it yet, is still delivering recipients, or a claim is being recovered after a worker stopped.</p>
+<p><strong>Confirm:</strong> open the announcement detail and read the status badge: <strong>Queued</strong> is <code>PENDING</code>, <strong>Sending</strong> is <code>PROCESSING</code>. An open live view polls every five seconds; the list refreshes with <strong>Refresh</strong> on demand.</p>
+<p><strong>Fix:</strong> wait for the next worker pass before escalating. If it ends as <strong>Partly failed</strong> or <strong>Failed</strong>, check channel configuration and use <strong>Retry</strong>, which only attempts recipients not yet sent. Create a second broadcast only if the first genuinely cannot be retried.</p>
+</div></details>
+
 <details class="faq"><summary>A parent says they received nothing</summary><div class="faq-body">
 <p><strong>Likely cause:</strong> wrong contact detail, wrong audience, channel not configured, or delivery failure for that recipient.</p>
 <p><strong>Confirm:</strong> compare the parent record's email/phone with the audience, then read the broadcast status.</p>
@@ -214,6 +236,14 @@
 <p><strong>Fix:</strong> remove files that are genuinely unused, largest first. Do not delete evidence needed for finance or legal records.</p>
 </div></details>
 
+<h2 id="bootstrap">Platform bootstrap diagnostics</h2>
+<p>One-shot platform administrator provisioning writes structured lines to the API log through <code>BootstrapDiagnostics</code>: <code>BOOTSTRAP JVM MEMORY</code>, <code>BOOTSTRAP CONFIG validation=completed values_logged=none</code>, <code>BOOTSTRAP DATABASE connections=established pools=[school,admin]</code>, <code>BOOTSTRAP ADMIN CHECK</code>, <code>BOOTSTRAP PROVISIONING</code>, <code>BOOTSTRAP COMPLETED</code> and, on failure, <code>BOOTSTRAP FAILED stage=... exception=... message=...</code>. Messages are sanitised and no credential values are logged; logs are flushed before the process exits so a CI container keeps the failure.</p>
+<ul>
+  <li>The <strong>stage</strong> in the failure line identifies the step that failed. Quote it exactly when reporting the problem; do not guess from the last message you saw.</li>
+  <li><code>BOOTSTRAP PROVISIONING skipped reason=administrator_already_exists</code> is not a failure. The one-shot bootstrap did nothing because the administrator was already present.</li>
+  <li>This is server startup logging, not a screen in the school handbook. School users do not need it for daily work.</li>
+</ul>
+
 <h2 id="escalate">When to escalate</h2>
 <ul>
   <li>The cause is confirmed but you lack the permission to fix it.</li>
@@ -243,8 +273,10 @@
 <h2 id="general">General</h2>
 <details class="faq"><summary>Was School OS previously called Aula?</summary><div class="faq-body"><p>Yes. Some earlier builds branded the product as <strong>Aula</strong>; the application, the repository and this handbook now call it <strong>School OS</strong>.</p></div></details>
 <details class="faq"><summary>Does this handbook require a School OS login?</summary><div class="faq-body"><p>No. It is a static site that runs from a file or any static host. It contains no live school data.</p></div></details>
-<details class="faq"><summary>Which screenshots are included?</summary><div class="faq-body"><p>Thirty genuine captures accompany the pages where the demo school has a suitable state. They were taken from the running application while signed in as the school owner or a verified parent. Eight module slots remain pending where the demo data is empty or unsuitable; nothing was fabricated. The <a href="#/screenshots">coverage page</a> records each captured and pending state.</p></div></details>
+<details class="faq"><summary>Which screenshots are included?</summary><div class="faq-body"><p>Thirty genuine captures accompany the pages where the demo school has a suitable state. They were taken from the running application while signed in as the school owner or a verified parent. Ten module slots remain pending where the demo data is empty or unsuitable; nothing was fabricated. The <a href="#/screenshots">coverage page</a> records each captured and pending state.</p></div></details>
 <details class="faq"><summary>Can I use this on a phone?</summary><div class="faq-body"><p>Yes. The layout collapses the navigation into a menu and keeps the content readable. The product itself is documented as a web application; mobile-only differences are not claimed.</p></div></details>
+<details class="faq"><summary>Does the handbook fetch content from anywhere?</summary><div class="faq-body"><p>It first renders the articles bundled in these files. If the API publishes a handbook payload, it fetches <code>/api/v1/public/docs/articles</code> and swaps in sanitised published content. If that request fails or the site is opened from disk, the bundled articles remain the offline fallback.</p></div></details>
+<details class="faq"><summary>Is confirming my school email the same as two-factor authentication?</summary><div class="faq-body"><p>No. Email confirmation is a one-time gate on the owner account created by school registration. Two-factor authentication is an optional per-account setting on the Security screen. See <a href="#/module-legal-security">Legal agreements and account security</a>.</p></div></details>
 
 <h2 id="admin">Administrators</h2>
 <details class="faq"><summary>Why does a role name not grant anything?</summary><div class="faq-body"><p>Authorization uses permission codes. A role is only a container. A role called Principal with no permissions can do nothing, and a differently named role with powerful codes can do a lot. See <a href="#/access-scopes">Branches, roles and scopes</a>.</p></div></details>
@@ -253,6 +285,8 @@
 <details class="faq"><summary>Why do two people with the same role see different menus?</summary><div class="faq-body"><p>Their assignments differ in branch or resource scope, or one role has been edited. Menus are filtered by permission codes against the active branch.</p></div></details>
 <details class="faq"><summary>How do I remove access for someone who left?</summary><div class="faq-body"><p>Revoke their role assignments and disable the account. Reassign their classes and subjects first so registers and scores have an owner. See <a href="#/workflow-access-review">Reviewing access</a>.</p></div></details>
 <details class="faq"><summary>Can we edit the built-in roles?</summary><div class="faq-body"><p>Yes. Built-in roles are starting points owned by the school. Two schools may use Teacher differently. Document your local choices.</p></div></details>
+<details class="faq"><summary>Why can I not add another campus?</summary><div class="faq-body"><p>Your plan may have reached its branch limit; the Branches page hides <strong>Add branch</strong> and asks you to upgrade. Check <a href="#/module-subscription">Subscription &amp; limits</a>, or ask an owner for the <code>BRANCH_CREATE</code> permission.</p></div></details>
+<details class="faq"><summary>Why is the floating Setup guide not showing?</summary><div class="faq-body"><p>The guide appears only for people who can do at least three of its non-optional steps, so narrow roles see nothing. If you hid it, reopen it from the account menu with <strong>Setup guide</strong>.</p></div></details>
 
 <h2 id="academics">Academics and teaching</h2>
 <details class="faq"><summary>Why can I not create a term?</summary><div class="faq-body"><p>Terms belong to a session. Create the session first, then add terms inside it.</p></div></details>
@@ -262,6 +296,7 @@
 <details class="faq"><summary>Why is a student's report missing a grade?</summary><div class="faq-body"><p>The grade scale probably has a gap or does not cover 0&ndash;100. Complete the scale and regenerate.</p></div></details>
 <details class="faq"><summary>Can I change a published result?</summary><div class="faq-body"><p>Unpublish it, correct it with the proper authority, and publish again. Individual exceptions use <strong>Correct this result with reason</strong>. The reason is recorded.</p></div></details>
 <details class="faq"><summary>Why is a draft timetable invisible to parents?</summary><div class="faq-body"><p>Only published versions are shown to families. Publish after reviewing the grid.</p></div></details>
+<details class="faq"><summary>Where do I record homework and projects?</summary><div class="faq-body"><p>Under <a href="#/module-assignments">Assignments</a>. Create a draft, publish it to an audience, then mark students submitted or pending and add optional marks and feedback. Parents read the same work from their child's Assignments page.</p></div></details>
 
 <h2 id="finance">Finance</h2>
 <details class="faq"><summary>Why are bills empty?</summary><div class="faq-body"><p>There may be no compulsory fees for the session, no enrolled students, or the wrong term selected. Check all three before generating again.</p></div></details>
@@ -305,6 +340,8 @@
     <tr><td>People</td><td>Parents &amp; guardians</td><td><code>/parents</code></td></tr>
     <tr><td>People</td><td>Staff</td><td><code>/staff</code></td></tr>
     <tr><td>People</td><td>My children</td><td><code>/children</code></td></tr>
+    <tr><td>People</td><td>Child schedule</td><td><code>/child-schedule</code></td></tr>
+    <tr><td>People</td><td>Assignments (parent)</td><td><code>/child-assignments</code></td></tr>
     <tr><td>Academics</td><td>Sessions &amp; terms</td><td><code>/academics/sessions</code></td></tr>
     <tr><td>Academics</td><td>Classes &amp; sections</td><td><code>/academics/classes</code></td></tr>
     <tr><td>Academics</td><td>Subjects</td><td><code>/academics/subjects</code></td></tr>
@@ -319,6 +356,7 @@
     <tr><td>Teaching</td><td>Attendance</td><td><code>/attendance</code></td></tr>
     <tr><td>Teaching</td><td>Scores &amp; grading</td><td><code>/grading</code></td></tr>
     <tr><td>Teaching</td><td>Report cards</td><td><code>/report-cards</code></td></tr>
+    <tr><td>Teaching</td><td>Assignments</td><td><code>/assignments</code> &middot; <code>/assignments/{assignmentId}</code></td></tr>
     <tr><td>Finance</td><td>Fees</td><td><code>/finance/fees</code></td></tr>
     <tr><td>Finance</td><td>Bills</td><td><code>/finance/bills</code></td></tr>
     <tr><td>Finance</td><td>Payments &amp; receipts</td><td><code>/finance/payments</code></td></tr>
@@ -335,6 +373,7 @@
     <tr><td>Administration</td><td>Roles &amp; permissions</td><td><code>/admin/roles</code></td></tr>
     <tr><td>Administration</td><td>Branches</td><td><code>/admin/branches</code></td></tr>
     <tr><td>Administration</td><td>Organization settings</td><td><code>/admin/organization</code></td></tr>
+    <tr><td>Administration</td><td>Subscription &amp; limits</td><td><code>/subscription</code></td></tr>
     <tr><td>Administration</td><td>Custom fields</td><td><code>/admin/custom-fields</code></td></tr>
     <tr><td>Administration</td><td>Files</td><td><code>/files</code></td></tr>
     <tr><td>Administration</td><td>Legal agreements</td><td><code>/legal</code></td></tr>
@@ -361,6 +400,21 @@
 </table>
 </div>
 
+<h3 id="public-endpoints">Public endpoints and notable responses</h3>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Request</th><th>Response</th><th>Notes</th></tr></thead>
+  <tbody>
+    <tr><td><code>GET /api/v1/public/config</code></td><td>200</td><td>Platform theme used by the handbook and app shell. No school context or sign-in required.</td></tr>
+    <tr><td><code>GET /api/v1/public/docs/articles</code></td><td>200 or 404</td><td>Published handbook payload. 404 means no published version exists; the bundled articles remain in use. Responses carry a SHA-256 ETag and a 60-second cache control. Drafts are never exposed.</td></tr>
+    <tr><td><code>GET /{schoolSlug}/api/v1/public/legal/**</code></td><td>200</td><td>Public policies and privacy request pages; readable without an account.</td></tr>
+    <tr><td><code>GET /{schoolSlug}/api/v1/public/timetable</code>, <code>/public/assessments</code></td><td>200</td><td>Only when the school enabled public access and published a version.</td></tr>
+    <tr><td><code>POST /{schoolSlug}/api/v1/auth/login</code></td><td>403 <code>EMAIL_NOT_VERIFIED</code></td><td>Owner who has not confirmed the registration email. 401 covers a wrong email or password; staff accounts are not gated.</td></tr>
+    <tr><td><code>POST /{schoolSlug}/api/v1/auth/resend-verification</code></td><td>200 or 429</td><td>Issues a fresh 24-hour link. 429 enforces the 60-second resend cooldown. Non-owner accounts are silently ignored.</td></tr>
+  </tbody>
+</table>
+</div>
+
 <h2 id="statuses">Status reference</h2>
 <div class="table-wrap">
 <table>
@@ -370,7 +424,11 @@
     <tr><td>Attendance</td><td>Present, Absent, Late, Excused</td></tr>
     <tr><td>Form</td><td>Draft, Published, Closed, Archived</td></tr>
     <tr><td>News</td><td>Draft, Published, Archived</td></tr>
-    <tr><td>Announcement (broadcast)</td><td>Draft, Scheduled, Pending, Processing, Completed, Partially failed, Failed</td></tr>
+    <tr><td>Assignment</td><td>Draft, Published, Archived</td></tr>
+    <tr><td>Assignment completion</td><td>Pending, Submitted (recorded by a teacher)</td></tr>
+    <tr><td>Announcement (stored code)</td><td>DRAFT, SCHEDULED, PENDING, PROCESSING, COMPLETED, PARTIALLY_FAILED, FAILED</td></tr>
+    <tr><td>Announcement (UI label)</td><td>Draft, Scheduled, Queued, Sending, Delivered, Partly failed, Failed</td></tr>
+    <tr><td>Owner email gate</td><td>Confirmed, or <code>EMAIL_NOT_VERIFIED</code> (403) until the registration link is used</td></tr>
     <tr><td>Support ticket</td><td>Open, In progress, Waiting for customer, Waiting for support, Resolved, Closed</td></tr>
     <tr><td>Timetable version</td><td>Draft, Published (published versions are fixed)</td></tr>
     <tr><td>Assessment version</td><td>Draft, Published (published versions are fixed)</td></tr>
@@ -398,6 +456,7 @@
     <tr><td>Assessment configuration</td><td>The weighted components that produce a subject total for a term.</td></tr>
     <tr><td>Grade scale</td><td>The score bands that turn a total into a grade and remark.</td></tr>
     <tr><td>Result</td><td>The calculated, finalisable record behind a report card.</td></tr>
+    <tr><td>Assignment (work)</td><td>A piece of homework, classwork or project work issued to students and tracked by a teacher. Not the same as a role assignment.</td></tr>
     <tr><td>Fee</td><td>A charge in the catalogue for a session.</td></tr>
     <tr><td>Bill</td><td>What one student owes for a session and term.</td></tr>
     <tr><td>Payment</td><td>Money recorded against a bill.</td></tr>
@@ -444,9 +503,9 @@
     group: 'help',
     order: 5,
     summary: 'Genuine screenshots in this build, the states still pending, and the standard for adding one without fabricating evidence.',
-    evidence: 'Thirty genuine captures; eight documented pending states',
+    evidence: 'Thirty genuine captures; ten documented pending states',
     body: `
-<p class="lead">This build includes 30 genuine screenshots from the running application and the Greenfield Academy demo school, covering dashboard, people, academics, teaching, finance, communication and administration. Eight module slots remain pending where the demo tenant has no suitable data or where parent-only states were not available. This page records the capture standard, the assets in use and the remaining work.</p>
+<p class="lead">This build includes 30 genuine screenshots from the running application and the Greenfield Academy demo school, covering dashboard, people, academics, teaching, finance, communication and administration. Ten module slots remain pending where the demo tenant has no suitable data or where parent-only states were not available. This page records the capture standard, the assets in use and the remaining work.</p>
 
 <div class="callout warning">
   <p class="callout-title">Evidence boundary</p>
@@ -516,6 +575,8 @@
     <tr><td>Files</td><td>Storage card, file categories and the row menu.</td><td>The demo file list is not populated with a usable example.</td></tr>
     <tr><td>Legal agreements</td><td>Accepted, waiting and not-required agreements.</td><td>The demo agreements are not populated with those statuses.</td></tr>
     <tr><td>Support</td><td>Tickets in Open, In progress and Resolved states.</td><td>The demo support list is not populated with those states.</td></tr>
+    <tr><td>Assignments</td><td>A draft, a published card with a submitted count, and the detail roster.</td><td>No published assignment with tracking data exists in the demo tenant.</td></tr>
+    <tr><td>Subscription &amp; limits</td><td>Current plan, resource limits and a payment history row.</td><td>The demo workspace has no usable subscription/payment state to capture.</td></tr>
   </tbody>
 </table>
 </div>

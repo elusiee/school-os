@@ -1,0 +1,273 @@
+{
+  "slug": "module-timetables",
+  "title": "Timetables, periods and venues",
+  "group": "modules",
+  "order": 9,
+  "summary": "Build weekly lessons in a draft version, publish a fixed version, and control the periods and rooms every class shares.",
+  "evidence": "Verified in timetables-page.tsx, timetable-detail-page.tsx, timetable-periods-page.tsx, venues-page.tsx and schedule-public-settings-page.tsx",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "Timetabling has three layers: shared periods, shared rooms, and a timetable per branch, session and term. Lessons are edited in a draft and published as a fixed version, so staff never see a half-finished grid."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Navigation",
+      "id": "navigation"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Group",
+        "Label",
+        "Address"
+      ],
+      "rows": [
+        [
+          "**Academics**",
+          "Timetables",
+          "`/{schoolSlug}/academics/timetables`"
+        ],
+        [
+          "**Academics**",
+          "Timetable detail",
+          "`/{schoolSlug}/academics/timetables/{timetableId}`"
+        ],
+        [
+          "**Academics**",
+          "Timetable periods",
+          "`/{schoolSlug}/academics/timetable-periods`"
+        ],
+        [
+          "**Academics**",
+          "Rooms & venues",
+          "`/{schoolSlug}/academics/venues`"
+        ],
+        [
+          "**Academics**",
+          "Public schedule access",
+          "`/{schoolSlug}/academics/schedule-public-settings`"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Access requirements",
+      "id": "access"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Action",
+        "Permission"
+      ],
+      "rows": [
+        [
+          "See the Timetables menu",
+          "`TIMETABLE\\_VIEW\\_ALL`, `TIMETABLE\\_CREATE`, `TIMETABLE\\_UPDATE` or `TIMETABLE\\_PUBLISH`"
+        ],
+        [
+          "Create or edit lessons",
+          "`TIMETABLE\\_CREATE` / `TIMETABLE\\_UPDATE`"
+        ],
+        [
+          "Publish a version",
+          "`TIMETABLE\\_PUBLISH`"
+        ],
+        [
+          "Manage periods",
+          "`TIMETABLE\\_MANAGE\\_PERIODS`"
+        ],
+        [
+          "Manage rooms",
+          "`TIMETABLE\\_MANAGE\\_ROOMS`"
+        ],
+        [
+          "Change public access",
+          "`TIMETABLE\\_MANAGE\\_PUBLIC\\_ACCESS`"
+        ],
+        [
+          "See your own timetable",
+          "`TIMETABLE\\_VIEW` via [My schedule](#/module-my-schedule)"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Prerequisites",
+      "id": "prerequisites"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "A session and term.",
+        "Class sections, subjects and subject teachers assigned in [Classes & sections](#/module-classes).",
+        "Periods defined for the branch, and rooms if lessons use specific rooms."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Understanding the pages",
+      "id": "understanding"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "**Timetables** lists one timetable per branch, session and term, with its current published state. **New timetable** starts a draft.",
+        "**Timetable detail** shows the grid. Lessons are added to the open draft; a published version is never edited.",
+        "**Timetable periods** defines the school day. Periods are shared by every section in the branch, and break periods are not offered when scheduling lessons. A lesson can span two consecutive periods.",
+        "**Rooms & venues** defines classrooms, laboratories and halls shared by timetables and assessment sessions. Inactive rooms cannot be scheduled."
+      ]
+    },
+    {
+      "type": "figure",
+      "src": "assets/screenshots/timetables-published.png",
+      "alt": "Timetable detail showing the published version, weekly grid, version history and draft/published states",
+      "caption": "**Published timetable.** Timetable detail with the published version, weekly grid, version history and draft/published states."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Operations",
+      "id": "operations"
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Set up periods and rooms",
+      "id": "setup-periods"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Open Timetable periods and choose New period.**Give it a name, start and end time, and mark breaks as breaks.",
+        "**Create every teaching period.**Do this before building a grid; lessons cannot be placed in a period that does not exist.",
+        "**Open Rooms & venues and add each room.**Name it recognisably, such as Chemistry Lab. Deactivate rooms that are out of use instead of deleting history."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Create a timetable",
+      "id": "create-timetable"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Choose New timetable.**One timetable per branch, session and term.",
+        "**Open the timetable.**If there is no version yet, create a draft version.",
+        "**Add lessons.**For each lesson choose the class section, subject, teacher, period and room. The application prevents obvious clashes, but review the whole grid before publishing.",
+        "**Review the draft.**Check double periods, break periods and rooms that are used twice at the same time.",
+        "**Publish.**The version is validated, then becomes the timetable everyone sees. It can no longer be edited. Earlier published versions remain as history."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Change a published timetable",
+      "id": "change"
+    },
+    {
+      "type": "paragraph",
+      "text": "Create a new draft version, make the changes, and publish again. Editing the old version is deliberately impossible; this is what keeps a printed timetable and a parent's view consistent with what actually happened."
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Public schedule access",
+      "id": "public"
+    },
+    {
+      "type": "paragraph",
+      "text": "The public timetable is off by default. When enabled, only the latest published version is shown. You can independently choose whether teacher names and room names appear and whether search engines may index the page. The public address is `/{schoolSlug}/public/timetable` and needs no sign-in."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Fields and validation",
+      "id": "fields"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Field",
+        "Required",
+        "Notes"
+      ],
+      "rows": [
+        [
+          "Period name and times",
+          "Yes",
+          "Shared across the branch. Break periods are excluded from scheduling."
+        ],
+        [
+          "Room name",
+          "Yes",
+          "Deactivation hides a room from new lessons without erasing history."
+        ],
+        [
+          "Class section",
+          "Yes",
+          "Must belong to the timetable's session."
+        ],
+        [
+          "Subject",
+          "Yes",
+          "Should be assigned to the section's curriculum."
+        ],
+        [
+          "Teacher",
+          "Optional",
+          "Needed for My schedule to show the lesson to that teacher."
+        ],
+        [
+          "Day and period",
+          "Yes",
+          "A lesson may span two consecutive periods."
+        ],
+        [
+          "Room",
+          "Optional",
+          "Must be active and not double-booked."
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "States and side effects",
+      "id": "states"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "**No version yet** — create a draft before adding lessons.",
+        "**Draft** — editable, invisible to families.",
+        "**Published** — fixed, visible to staff and to the public if enabled.",
+        "Publishing changes what [My schedule](#/module-my-schedule) and [My children](#/module-children) show immediately.",
+        "Timetable changes are recorded in audit history."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Related",
+      "id": "related"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "[My schedule](#/module-my-schedule) · [Assessments](#/module-assessments) · [Classes & sections](#/module-classes)"
+      ]
+    }
+  ]
+}

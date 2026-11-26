@@ -46,6 +46,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         String path = request.getRequestURI();
 
         if (path.contains("/auth/login")
+                || path.contains("/auth/resend-verification")
                 || path.contains("/auth/refresh-token")
                 || path.contains("/finance/webhooks/")
                 || path.contains("/v3/api-docs")

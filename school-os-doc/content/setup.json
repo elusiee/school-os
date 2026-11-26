@@ -1,0 +1,415 @@
+{
+  "slug": "setup",
+  "title": "Setup order & prerequisites",
+  "group": "start",
+  "order": 3,
+  "summary": "The 21-step first-time setup in the product guide: Start here, Your school year, Classes and subjects, People and access, Teaching setup, Students and fees and Talk to your school, with the dependencies that make later steps fail when earlier ones are missing.",
+  "evidence": "Verified against the onboarding model and each target screen",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "School OS is built around dependencies. Everything starts with a branch, then a school year: a term belongs to a session, a section belongs to a class and a session, a student needs a section, a bill needs a fee catalogue, and scores need locked assessments. The guide's 21 steps fall into seven groups — Start here, Your school year, Classes and subjects, People and access, Teaching setup, Students and fees and Talk to your school — with optional finishing steps marked as such."
+    },
+    {
+      "type": "figure",
+      "src": "assets/diagrams/setup-dependency.svg",
+      "alt": "Diagram of the 21 setup steps grouped into Start here, Your school year, Classes and subjects, People and access, Teaching setup, Students and fees and Talk to your school. The branch comes first, before sessions, terms and the rest of the checklist.",
+      "caption": "**The setup spine.** The seven groups carry the 21 steps of the product's own first-time guide. A branch comes first; optional steps are marked, and everything else should be complete before staff and families start using the school."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Interactive setup checklist",
+      "id": "checklist"
+    },
+    {
+      "type": "paragraph",
+      "text": "Tick each step as you finish it. The checklist is stored in this browser only, so it is safe to use on a shared computer and will not change the school's data."
+    },
+    {
+      "type": "checklist",
+      "id": "setup",
+      "steps": [
+        {
+          "id": "branch",
+          "title": "1. Create your first branch",
+          "meta": "Administration → Branches → Add branch · name, optional code, address and time zone · the plan limit may hide the button"
+        },
+        {
+          "id": "organization",
+          "title": "2. Check your organization settings",
+          "meta": "Administration → Organization settings · School details, Appearance, Names & documents",
+          "optional": true
+        },
+        {
+          "id": "session",
+          "title": "3. Create the academic session",
+          "meta": "Sessions & terms · New session · then Make current"
+        },
+        {
+          "id": "terms",
+          "title": "4. Add the terms",
+          "meta": "Sessions & terms · Add term · dates inside the session"
+        },
+        {
+          "id": "classes",
+          "title": "5. Create the classes",
+          "meta": "Classes & sections · New class · name, level, order"
+        },
+        {
+          "id": "sections",
+          "title": "6. Add sections to each class",
+          "meta": "Classes & sections · Sections tab · New section"
+        },
+        {
+          "id": "subjects",
+          "title": "7. Add the subjects",
+          "meta": "Subjects · New subject · name and short code"
+        },
+        {
+          "id": "role",
+          "title": "8. Create a role and choose permissions",
+          "meta": "Roles & permissions · New role · tick the job's permissions"
+        },
+        {
+          "id": "staff",
+          "title": "9. Add a staff member",
+          "meta": "Staff · Add staff member · copy the temporary password once"
+        },
+        {
+          "id": "assign",
+          "title": "10. Give the staff member a role",
+          "meta": "Staff · row menu · Assign a role · branch or whole school"
+        },
+        {
+          "id": "verify",
+          "title": "11. Check what they can see",
+          "meta": "Staff · See full access · confirm the permissions are intended",
+          "optional": true
+        },
+        {
+          "id": "curriculum",
+          "title": "12. Assign subjects and teachers to sections",
+          "meta": "Classes & sections · section menu · Subjects & teachers"
+        },
+        {
+          "id": "grades",
+          "title": "13. Set the grade scale",
+          "meta": "Scores & grading · Grade scale · cover 0–100"
+        },
+        {
+          "id": "assessments",
+          "title": "14. Set up assessments",
+          "meta": "Scores & grading · Assessment setup · weights total 100%",
+          "optional": true
+        },
+        {
+          "id": "students",
+          "title": "15. Enroll the students",
+          "meta": "Students · Enroll student · or Bulk upload"
+        },
+        {
+          "id": "fees",
+          "title": "16. Add the fees",
+          "meta": "Finance · Fees · Add fee · compulsory or optional",
+          "optional": true
+        },
+        {
+          "id": "calendar",
+          "title": "17. Find the school calendar",
+          "meta": "Academics → Calendar · events for the current session",
+          "optional": true
+        },
+        {
+          "id": "timetable",
+          "title": "18. Build a timetable",
+          "meta": "Academics → Timetables · New timetable · add lessons, then publish",
+          "optional": true
+        },
+        {
+          "id": "attendance",
+          "title": "19. Mark attendance",
+          "meta": "Teaching → Attendance · Mark everyone present · Save register",
+          "optional": true
+        },
+        {
+          "id": "reportCards",
+          "title": "20. Find report cards",
+          "meta": "Teaching → Report cards · Generate class results · Download PDF or Print",
+          "optional": true
+        },
+        {
+          "id": "news",
+          "title": "21. Post school news",
+          "meta": "Communication → News · New post · save as draft, then publish",
+          "optional": true
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The 21 steps in detail",
+      "id": "the-21-steps"
+    },
+    {
+      "type": "paragraph",
+      "text": "The order and button labels below follow the product's own setup guide. Optional steps can wait; the floating guide counts only the steps your permissions allow you to do.",
+      "class": "small muted"
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Group 1 — Start here",
+      "id": "group-start"
+    },
+    {
+      "type": "paragraph",
+      "text": "**Why first:** School OS needs a branch before most screens have anywhere to put their data. Create one first, then everything else has a home."
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Create your first branch**Open [Branches](#/module-access) in the Administration menu and choose **Add branch**. Give it a name such as Main, and a short code if you use one. Address and time zone are optional. Click **Add branch** again to save; it becomes your active branch, shown at the top of the page.One branch is enough to begin. Add more campuses later from the same page. If your plan's branch limit is reached, the **Add branch** button is hidden and the page asks you to upgrade.",
+        "**Check your organization settings** **Optional**Open [Organization settings](#/module-settings) in Administration. On **School details**, check the school name and contact details; open **Appearance** to choose colours, and **Names & documents** for the name and logo used on report cards. Nothing here blocks the other steps, so you can come back at any time."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Group 2 — Your school year",
+      "id": "group-year"
+    },
+    {
+      "type": "paragraph",
+      "text": "**Why first:** terms, classes, fees and results all belong to a session. Creating them before a current session exists leaves records in the wrong year."
+    },
+    {
+      "type": "steps",
+      "items": [
+        "⟦start:3⟧**Create your academic session**Go to [Sessions & terms](#/module-sessions) and choose **New session**. Name it the way people say it, such as 2026/2027, set the start and end dates, then click **Create session**. Open the row menu and choose **Make current**.Only one session is current at a time. Making another current moves the working year; it does not delete the old one.",
+        "**Add the terms**Select the session, choose **Add term**, and give each term a name, an order (1, 2, 3) and dates inside the session. Most schools use three terms. Check the dates before saving.",
+        "**Find the school calendar** **Optional**Open [Calendar](#/module-calendar) from the Academics menu and look at the events for the current session. It is a quick way to see holidays, closures and deadlines once the year is running."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Group 3 — Classes and subjects",
+      "id": "group-structure"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "⟦start:6⟧**Create your classes**In [Classes & sections](#/module-classes), choose **New class**. Give it a name (JSS 1), a level (Creche, Nursery, Primary, Junior Secondary, Senior Secondary) and an order so classes sort youngest to oldest. Click **Create class** and repeat for each class.",
+        "**Add sections to each class**Open the **Sections** tab and choose **New section**. Pick the class and session, name the section (A, B, Gold), set a capacity, and optionally a class teacher. Click **Create section**. A class with one group still needs one section.",
+        "**Add your subjects**Go to [Subjects](#/module-subjects) and choose **New subject**. Enter the name and a short code such as MTH, then click **Create subject**. Which classes take which subject is decided later, per section."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Group 4 — People and access",
+      "id": "group-people"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "⟦start:9⟧**Create a role and choose its permissions**In [Roles & permissions](#/module-access), choose **New role**. Name it for the job and tick only what that job needs. The role editor can tick a whole area or search for one permission, then **Create role**.Start small. Adding a permission later is easy; explaining why someone could delete a student is not.",
+        "**Add a staff member**On [Staff](#/module-staff), choose **Add staff member**. Enter first name, last name, email, phone and a temporary password. The password is shown once, so copy it before closing the dialog.",
+        "**Give them a role**Open the person's row menu and choose **Assign a role**, then **Assign role**. Choose the role and whether it applies to **One branch** or the **Whole school**. The Roles column updates immediately.",
+        "**Check what they can see** **Optional**Use **See full access** on the staff row to read the effective permissions in plain words. If something is missing or too broad, change the role and check again."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Group 5 — Teaching setup",
+      "id": "group-teaching"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "⟦start:13⟧**Assign subjects and teachers to sections**On the **Sections** tab, open a section's menu and choose **Subjects & teachers**, then **Add a subject**. Add each subject and the teacher who owns it. Repeat for every section. This is what lets a teacher enter scores and take attendance for that class; teachers appear in the list only after they have been added as staff.",
+        "**Set your grade scale**In [Scores & grading](#/module-grading), open the **Grade scale** tab and choose **Add grade**. Cover every score from 0 to 100 without gaps. Report cards turn totals into grades and remarks using this scale.",
+        "**Set up assessments** **Optional**On the **Assessment setup** tab, choose a term and **Set up assessments**. Add each component (CA 1, CA 2, Exam) with a maximum score. Weights must total exactly 100%. Lock the setup before teachers enter scores.",
+        "**Build a timetable** **Optional**Open [Timetables](#/module-timetables) from the Academics menu and choose **New timetable** for the session and term. Add lessons to the draft for each section, then publish the version. Teachers and families see it only after publication.",
+        "**Mark attendance** **Optional**Open [Attendance](#/module-attendance) from the Teaching menu. Choose the section and date, use **Mark everyone present** when the whole class was in, change the exceptions, then **Save register**.",
+        "**Find report cards** **Optional**Open [Report cards](#/module-report-cards) from the Teaching menu. Choose a student and a term, click **Generate class results** if needed, then use **Download PDF** or **Print**. Results need scores, a grade scale and the right permissions first."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Group 6 — Students and fees",
+      "id": "group-learners"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "⟦start:19⟧**Enroll your students**On [Students](#/module-students), choose **Enroll student**. Fill in the student's details, then choose the class section, session and term. For many students, use **Bulk upload** and start from its template. Add sections before students, because every student needs one.",
+        "**Add your fees** **Optional**In [Finance → Fees](#/module-finance), choose **Add fee**. Name it, set the amount and choose what it applies to. Mark it compulsory if every student's bill should include it; bills can then be created from the Bills page."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Group 7 — Talk to your school",
+      "id": "group-communication"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "⟦start:21⟧**Post school news** **Optional**Open [News](#/module-news) from the Communication menu and choose **New post**. Write the message, set **Who is it for?** (leave as **Everyone** for the whole school), save it as a draft to check it, then publish when ready. News does not send email or SMS; use [Announcements](#/module-announcements) for that."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Starting points for roles",
+      "id": "role-bundles"
+    },
+    {
+      "type": "paragraph",
+      "text": "If you are not sure what a job needs, the product's setup guide offers three bundles. They are starting points, not fixed system roles: tick more or fewer permissions for your school."
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Bundle",
+        "For",
+        "Permissions"
+      ],
+      "rows": [
+        [
+          "**Class teacher**",
+          "Takes attendance and enters scores for their own classes.",
+          "`CLASS\\_VIEW`, `CLASS\\_SECTION\\_VIEW`, `SUBJECT\\_VIEW`, `STUDENT\\_VIEW`, `ATTENDANCE\\_VIEW`, `ATTENDANCE\\_MARK`, `ASSESSMENT\\_VIEW`, `SCORE\\_VIEW`, `SCORE\\_CREATE`, `SCORE\\_SUBMIT`, `CALENDAR\\_VIEW`, `ANNOUNCEMENT\\_VIEW`"
+        ],
+        [
+          "**Bursar**",
+          "Sets fees, records payments and prints receipts.",
+          "`STUDENT\\_VIEW`, `FEE\\_STRUCTURE\\_VIEW`, `FEE\\_VIEW`, `PAYMENT\\_VIEW`, `PAYMENT\\_RECORD`, `RECEIPT\\_VIEW`, `FINANCIAL\\_REPORT\\_VIEW`"
+        ],
+        [
+          "**Admissions officer**",
+          "Enrolls students and links parents.",
+          "`CLASS\\_VIEW`, `CLASS\\_SECTION\\_VIEW`, `STUDENT\\_VIEW`, `STUDENT\\_CREATE`, `STUDENT\\_UPDATE`, `USER\\_VIEW`, `PARENT\\_VIEW`, `PARENT\\_CREATE`"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Prerequisites by module",
+      "id": "prerequisites"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Before you can…",
+        "You need"
+      ],
+      "rows": [
+        [
+          "Create most school records",
+          "At least one branch, created under Administration → Branches. The first branch becomes the active branch and gives other records somewhere to live."
+        ],
+        [
+          "Sign in as the school owner after registration",
+          "Confirmation of the registration email address. Until then sign-in returns `EMAIL\\_NOT\\_VERIFIED`; staff accounts are not gated."
+        ],
+        [
+          "Create a term",
+          "An academic session"
+        ],
+        [
+          "Create a section",
+          "A class, a session, and `CLASS\\_SECTION\\_CREATE` plus `CLASS\\_CREATE`"
+        ],
+        [
+          "Assign a subject to a section",
+          "A subject, a staff member, `CURRICULUM\\_VIEW` and `CURRICULUM\\_MANAGE` plus `CLASS\\_CREATE`"
+        ],
+        [
+          "Enroll a student",
+          "A session and term; a class section is strongly recommended but can be left empty and filled later"
+        ],
+        [
+          "Take a register or show a family schedule",
+          "Sections and enrolled students for the current session; a register has nowhere to put marks without students"
+        ],
+        [
+          "Enter scores",
+          "Assessment configs for that term, class and subject, and those configs must be **locked**"
+        ],
+        [
+          "Generate report cards",
+          "Scores from locked assessments, generated results for the class and term, a grade scale covering 0–100, and `RESULT\\_GENERATE`"
+        ],
+        [
+          "Generate bills",
+          "A fee catalogue for the session, and a term"
+        ],
+        [
+          "Publish a timetable",
+          "Periods, rooms, classes and subjects, then a published version"
+        ],
+        [
+          "Publish a form",
+          "A draft form with fields, and `FORM\\_PUBLISH`"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The five setup mistakes that cost the most time",
+      "id": "common-setup-mistakes"
+    },
+    {
+      "type": "faq",
+      "items": [
+        {
+          "summary": "A session exists but nobody marked it current",
+          "body": "⟦inline⟧New records may land in an unexpected year. Open the session row menu and choose **Make current**. The setup guide detects this and says so."
+        },
+        {
+          "summary": "Classes were created, but no sections",
+          "body": "⟦inline⟧Students, attendance and scores are tied to a section, not a class. Create at least one section per class per session before enrolling."
+        },
+        {
+          "summary": "Staff were added but never assigned a role",
+          "body": "⟦inline⟧Adding a staff member creates an account; it grants nothing. Assign a role from the staff row menu. Until then the person can sign in but sees almost nothing."
+        },
+        {
+          "summary": "Assessments were set up but never locked",
+          "body": "⟦inline⟧Score entry requires locked assessment configs. Lock each config, or use **Lock this class** to lock the class's setup in one action. Locking is not a draft state; check weights first."
+        },
+        {
+          "summary": "Fees were added after bills were generated",
+          "body": "⟦inline⟧Bills are a snapshot. Adding a fee later does not add it to existing bills, and generating again does not double-bill a fee a student already has. Check the catalogue before generating."
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "After setup: what to check weekly",
+      "id": "after-setup"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "Registers are complete for every section that met.",
+        "Assessment configs for the current term are locked before score entry.",
+        "Score entry is progressing, and submitted scores are visible to the right teachers.",
+        "Bills are generated for the term, and payments are allocated and receipted.",
+        "News, announcements and forms reach the intended audience.",
+        "Staff who left have had access removed, not just been marked inactive."
+      ]
+    }
+  ]
+}

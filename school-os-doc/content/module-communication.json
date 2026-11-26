@@ -1,0 +1,142 @@
+{
+  "slug": "module-communication",
+  "title": "Communication overview",
+  "group": "modules",
+  "order": 21,
+  "summary": "News, announcements, internal messages, forms and notifications: which channel to use and what each one reaches.",
+  "evidence": "Verified across communication pages and navigation rules",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "School OS separates communication by intent. News is a published story. An announcement is a broadcast to a chosen audience over email, SMS, WhatsApp or in-app. A message is an internal conversation. A form collects information. A notification is an alert addressed to people or groups."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Navigation",
+      "id": "navigation"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Group",
+        "Label",
+        "Address"
+      ],
+      "rows": [
+        [
+          "**Communication**",
+          "News",
+          "`/{schoolSlug}/communication/news`"
+        ],
+        [
+          "**Communication**",
+          "Announcements",
+          "`/{schoolSlug}/communication/broadcasts`"
+        ],
+        [
+          "**Communication**",
+          "Messages",
+          "`/{schoolSlug}/communication/messages`"
+        ],
+        [
+          "**Communication**",
+          "Forms",
+          "`/{schoolSlug}/forms`"
+        ],
+        [
+          "**Communication**",
+          "Notifications",
+          "`/{schoolSlug}/notifications`"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Choosing the right channel",
+      "id": "choose"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "If you need to…",
+        "Use",
+        "Why"
+      ],
+      "rows": [
+        [
+          "Publish a story or notice that people can read later",
+          "[News](#/module-news)",
+          "Has a draft/published/archived life and stays visible."
+        ],
+        [
+          "Reach families by email, SMS, WhatsApp or in-app",
+          "[Announcements](#/module-announcements)",
+          "Multi-channel broadcast with delivery tracking."
+        ],
+        [
+          "Write to a colleague inside the application",
+          "[Messages](#/module-messages)",
+          "Internal, not a public channel."
+        ],
+        [
+          "Collect permissions, choices or details",
+          "[Forms](#/module-forms)",
+          "Structured fields and submissions."
+        ],
+        [
+          "Alert specific people or groups",
+          "[Notifications](#/module-notifications)",
+          "Targeted in-app alerts."
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Rules that apply across channels",
+      "id": "rules"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "**Audience accuracy matters more than wording.** Check the class, branch and role selection before sending.",
+        "**Published is public to the intended audience.** There is no undo for a sent email or SMS; test with a draft and a small audience where the screen allows it.",
+        "**Channels depend on configuration.** SMS, WhatsApp and email require provider setup by the school. If a channel is unavailable, do not promise it to families.",
+        "**Attachments and personal data** should be limited to what the audience needs."
+      ]
+    },
+    {
+      "type": "figure",
+      "src": "assets/screenshots/communication-navigation.png",
+      "alt": "Application sidebar with the Communication group expanded showing News, Announcements, Messages, Forms and Notifications",
+      "caption": "**Communication navigation.** Communication navigation with all five entries visible together."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Access requirements",
+      "id": "access"
+    },
+    {
+      "type": "paragraph",
+      "text": "Each screen has separate permissions: `ANNOUNCEMENT\\_VIEW` for News, `NOTIFICATION\\_VIEW` plus an announcement permission for Announcements, `MESSAGE\\_VIEW` for Messages, `FORM\\_VIEW` or `FORM\\_SUBMIT` for Forms, and `NOTIFICATION\\_VIEW` for Notifications. Sending and publishing are separate permissions."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Related",
+      "id": "related"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "[News](#/module-news) · [Announcements](#/module-announcements) · [Messages](#/module-messages) · [Forms](#/module-forms) · [Notifications](#/module-notifications)"
+      ]
+    }
+  ]
+}

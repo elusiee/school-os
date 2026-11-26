@@ -1,0 +1,256 @@
+{
+  "slug": "module-announcements",
+  "title": "Announcements",
+  "group": "modules",
+  "order": 23,
+  "summary": "Send a message to a chosen audience by email, SMS, WhatsApp or in the app, and track the background worker’s delivery status.",
+  "evidence": "Verified in broadcasts-page.tsx, broadcast-model.ts, AnnouncementWorker.java and V40",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "An announcement is a broadcast. It is composed once, sent to a defined audience, and tracked per channel. Unlike News, it is designed to reach people who are not looking at the app."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Navigation",
+      "id": "navigation"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Group",
+        "Label",
+        "Address"
+      ],
+      "rows": [
+        [
+          "**Communication**",
+          "Announcements",
+          "`/{schoolSlug}/communication/broadcasts`"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Access requirements",
+      "id": "access"
+    },
+    {
+      "type": "paragraph",
+      "text": "The menu requires `NOTIFICATION\\_VIEW` plus one of `ANNOUNCEMENT\\_VIEW` or `ANNOUNCEMENT\\_PUBLISH`. Creating and publishing use the announcement permissions; delivery management depends on `NOTIFICATION\\_MANAGE`."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Prerequisites",
+      "id": "prerequisites"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "Recipients must have valid email addresses or phone numbers in their records.",
+        "Email, SMS and WhatsApp channels require provider configuration by the school. If a channel is not configured, it cannot deliver.",
+        "Attachments, where used, must be within the size and count limits."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Understanding the page",
+      "id": "understanding"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "**Composer** chooses audience, channels, subject and body.",
+        "**Audience** is the most important field. A broadcast sent to the wrong group cannot be recalled.",
+        "**Channels** are Email, SMS, WhatsApp and **In the app**, or **Every channel**.",
+        "**Status** is shown as a badge with the exact labels below. The list filters are **All**, **Drafts**, **Scheduled**, **Queued**, **Delivered** and **Failed**; the list refreshes on demand with **Refresh**, while an open in-flight broadcast polls every five seconds.",
+        "**Retry** is available for **Failed** and **Partly failed** broadcasts and only retries recipients whose delivery is not yet sent."
+      ]
+    },
+    {
+      "type": "figure",
+      "src": "assets/screenshots/announcements-compose.png",
+      "alt": "Announcement composer showing the audience selector and channel choices",
+      "caption": "**Announcement composer.** Announcement composer with audience and channel choices."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Statuses",
+      "id": "statuses"
+    },
+    {
+      "type": "paragraph",
+      "text": "The badge label on screen differs from the stored code. This table shows both."
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Stored code",
+        "UI label",
+        "Meaning"
+      ],
+      "rows": [
+        [
+          "`DRAFT`",
+          "**Draft**",
+          "Saved, not sent; the only state that can be edited or deleted."
+        ],
+        [
+          "`SCHEDULED`",
+          "**Scheduled**",
+          "Will be sent at the chosen time."
+        ],
+        [
+          "`PENDING`",
+          "**Queued**",
+          "Waiting for the worker to claim it."
+        ],
+        [
+          "`PROCESSING`",
+          "**Sending**",
+          "Delivery is under way."
+        ],
+        [
+          "`COMPLETED`",
+          "**Delivered**",
+          "Delivery finished for the audience."
+        ],
+        [
+          "`PARTIALLY\\_FAILED`",
+          "**Partly failed**",
+          "Some recipients or channels failed; review the delivery list."
+        ],
+        [
+          "`FAILED`",
+          "**Failed**",
+          "Delivery did not succeed. Check channel configuration and recipient data."
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The background worker",
+      "id": "worker"
+    },
+    {
+      "type": "paragraph",
+      "text": "Delivery is not done by the browser. A Spring component, `AnnouncementWorker`, starts with the application and polls for due broadcasts. It atomically claims the next **Pending** broadcast (marked **Sending** while it runs), delivers every recipient not yet sent, then finishes it as **Delivered**, **Partly failed** or **Failed**. If some deliveries fail, the broadcast goes back to **Queued** with a back-off until it succeeds or its attempts run out. A separate recovery pass reclaims expired claims so a worker that stopped mid-broadcast does not strand it."
+    },
+    {
+      "type": "paragraph",
+      "text": "The worker uses its own small scheduler so a long broadcast cannot block other scheduled jobs. Source defaults are enabled, a five-second poll, a 60-second recovery pass and a batch of ten broadcasts per poll; these are deployment settings, so the running values are not claimed here. The lifecycle and per-recipient delivery ledger come from `V40`, and the worker code is in the API's `common/notification` package."
+    },
+    {
+      "type": "callout",
+      "tone": "note",
+      "paragraphs": [
+        "A newly sent broadcast can stay **Queued** until the next poll, and an open detail view refreshes its status automatically while it is live. If nothing moves, check the channel configuration and the worker settings on the server before resending."
+      ],
+      "title": "What this means on screen"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Send an announcement",
+      "id": "send"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Start a new announcement.**",
+        "**Choose the audience precisely.**Select the classes, branches or groups that should receive it. Read the selection back before continuing.",
+        "**Choose channels.**Use only channels the school has configured. In-app alone will not reach a parent who never signs in.",
+        "**Write the subject and body.**Put the action and deadline in the first two lines. SMS is short; do not assume the whole text will arrive in one segment.",
+        "**Add attachments if necessary.**Up to five attachments, each up to 10 MB. Attach only what the audience needs.",
+        "**Save as draft and review.**Check the audience, channels, spelling and links.",
+        "**Send or schedule.**Sending starts delivery. Scheduling holds it until the chosen time.",
+        "**Track delivery.**Open the announcement and read the status and delivery list. For **Failed** or **Partly failed**, choose **Retry**; the screen confirms that only people who have not received it yet are retried."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Fields and validation",
+      "id": "fields"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Field",
+        "Required",
+        "Notes"
+      ],
+      "rows": [
+        [
+          "Audience",
+          "Yes",
+          "Cannot be empty. A wrong audience is the costliest mistake on this screen."
+        ],
+        [
+          "Channels",
+          "Yes",
+          "At least one configured channel."
+        ],
+        [
+          "Subject",
+          "For email",
+          "Short and specific."
+        ],
+        [
+          "Body",
+          "Yes",
+          "Plan for the shortest channel you selected."
+        ],
+        [
+          "Schedule time",
+          "For scheduled",
+          "Must be in the future."
+        ],
+        [
+          "Attachments",
+          "Optional",
+          "Maximum five files, 10 MB each."
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Cautions",
+      "id": "cautions"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "There is no recall for a delivered email or SMS. Review before sending.",
+        "**Retry** is limited to **Failed** and **Partly failed** broadcasts. The delivery ledger prevents messages being sent twice: a retry touches only deliveries that are not yet `SENT`. Do not create a second broadcast as a workaround.",
+        "If delivery fails for everyone, suspect provider configuration before recipient data.",
+        "If a broadcast stays **Queued** or **Sending**, the worker may not have claimed it yet or a claim may be recovering. Wait for the next pass before escalating.",
+        "Announcements are recorded in audit history, including who sent them."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Related",
+      "id": "related"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "[News](#/module-news) · [Notifications](#/module-notifications) · [Messages](#/module-messages)"
+      ]
+    }
+  ]
+}

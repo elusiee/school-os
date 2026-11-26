@@ -1,0 +1,182 @@
+{
+  "slug": "module-calendar",
+  "title": "Calendar",
+  "group": "modules",
+  "order": 11,
+  "summary": "School events, holidays and closures, shown to everyone in the branch alongside academic dates.",
+  "evidence": "Verified in calendar-page.tsx",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "The calendar records events that shape the school day: holidays, breaks, examination weeks and closures. It is separate from the academic session dates and from the timetable."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Navigation",
+      "id": "navigation"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Group",
+        "Label",
+        "Address"
+      ],
+      "rows": [
+        [
+          "**Academics**",
+          "Calendar",
+          "`/{schoolSlug}/calendar`"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Access requirements",
+      "id": "access"
+    },
+    {
+      "type": "paragraph",
+      "text": "Viewing requires `CALENDAR\\_VIEW`. Creating, editing and deleting require `CALENDAR\\_CREATE`, `CALENDAR\\_UPDATE` and `CALENDAR\\_DELETE`."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Prerequisites",
+      "id": "prerequisites"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "None beyond a signed-in account and the calendar permission.",
+        "Branch scoping requires at least one branch."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Understanding the page",
+      "id": "understanding"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "**Upcoming and past** events are grouped by month in a single scrolling list.",
+        "**Each event** shows its name, date or date range, and whether it applies to one branch only.",
+        "**Branch scope** is chosen per event in the event dialog (**Applies to**), not with a page-level branch selector. There is no month/list view switcher on this page.",
+        "**School closed** marks holidays and breaks so they are obvious.",
+        "**Empty state** appears when there is nothing on the calendar."
+      ]
+    },
+    {
+      "type": "callout",
+      "tone": "note",
+      "paragraphs": [
+        "**Screenshot pending: Calendar with an upcoming closure**Capture two months of events, one marked School closed and one scoped to a single branch."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Operations",
+      "id": "operations"
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Add an event",
+      "id": "create"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Choose New event.**",
+        "**Enter a name.**For example Mid-term break.",
+        "**Set the start and end dates.**The end date must be on or after the start date.",
+        "**Choose the scope.**Leave **Whole school** unless only one branch is affected.",
+        "**Mark School is closed if the school does not open.**This makes holidays and breaks clear to everyone.",
+        "**Save.**The event appears in the appropriate month group."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Edit or delete",
+      "id": "edit"
+    },
+    {
+      "type": "paragraph",
+      "text": "Use the event's row menu. Editing changes the visible calendar immediately. Deleting removes the event; it does not change session or term dates."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Fields and validation",
+      "id": "fields"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Field",
+        "Required",
+        "Notes"
+      ],
+      "rows": [
+        [
+          "Name",
+          "Yes",
+          "Short and recognisable."
+        ],
+        [
+          "Starts / Ends",
+          "Yes",
+          "End cannot precede start. A one-day event uses the same date twice."
+        ],
+        [
+          "Applies to",
+          "Optional",
+          "Whole school by default; a branch can be chosen."
+        ],
+        [
+          "School is closed",
+          "Optional",
+          "Marks closures and breaks."
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Limits",
+      "id": "limits"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "There is no month/list switcher and no page-level branch selector. Events are always grouped by month, and branch scope belongs to each event. The branch shown in the top bar is the working context, not the event's **Applies to** field.",
+        "The calendar does not create attendance exceptions. A closure does not stop a register being taken; staff must still follow the school's attendance policy.",
+        "It does not replace term dates. Term locking and report cards use the academic term, not the calendar.",
+        "Calendar changes are recorded in audit history."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Related",
+      "id": "related"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "[Sessions & terms](#/module-sessions) · [Attendance](#/module-attendance) · [Announcements](#/module-announcements)"
+      ]
+    }
+  ]
+}

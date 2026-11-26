@@ -6,5 +6,6 @@ export const config = {
     import.meta.env.VITE_SCHOOL_FRONTEND_URL ??
     'http://localhost:5173'
   ).replace(/\/$/, ''),
+  docsPortalUrl: (import.meta.env.VITE_DOCS_URL ?? 'http://localhost:8000').replace(/\/$/, ''),
 }
 

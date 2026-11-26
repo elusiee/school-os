@@ -1,0 +1,189 @@
+{
+  "slug": "about-docs",
+  "title": "About this documentation",
+  "group": "help",
+  "order": 1,
+  "summary": "What was inspected, how claims were verified, how screenshots were captured, and how to keep this handbook true.",
+  "evidence": "Documentation audit",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "This handbook was written from the application itself, not from a marketing brief. Every screen path, menu label, permission code and role seed was traced to a file in the repository. This page records the method and the limits so future editors can extend the work without guessing."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Sources inspected",
+      "id": "sources"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Source",
+        "Used for"
+      ],
+      "rows": [
+        [
+          "`school-os-frontend/src/app/navigation.ts`",
+          "Exact sidebar groups, labels, paths and visibility rules."
+        ],
+        [
+          "`school-os-frontend/src/app/router.tsx`",
+          "Every route, detail route, public page and which screens are built."
+        ],
+        [
+          "`school-os-frontend/src/lib/permissions/codes.ts`",
+          "The 180-code frontend permission catalogue, module grouping and human labels."
+        ],
+        [
+          "`school-os-frontend/src/features/onboarding/onboarding-model.ts`",
+          "The 21-step setup order, its seven groups, exact button labels, role bundles and completion signals."
+        ],
+        [
+          "`school-os-frontend/src/features/auth/login-page.tsx`",
+          "The sign-in email gate, the confirmation banners and **Resend verification email** action."
+        ],
+        [
+          "`school-os-api/src/main/resources/db/migration/V22\\_\\_dynamic\\_rbac.sql`",
+          "Tenant roles, permission seeds and default role grants."
+        ],
+        [
+          "`V34` through `V61`",
+          "Later permission codes and grants, the announcement worker lifecycle (`V40`), school registration email verification (`V57`), assignments (`V60`) and teacher-scope backfill (`V61`)."
+        ],
+        [
+          "`V1\\_\\_init\\_schema.sql`",
+          "Core entity relationships and foreign keys."
+        ],
+        [
+          "`AuthService.java` and `BootstrapDiagnostics.java`",
+          "Owner email confirmation and resend rules; structured one-shot platform administrator bootstrap logs."
+        ],
+        [
+          "`AnnouncementWorker.java` and the `common/notification` package",
+          "Broadcast claiming, delivery, retry, recovery and worker shutdown behaviour."
+        ],
+        [
+          "Feature pages under `src/features/`",
+          "Screen titles, tabs, fields, actions, statuses, empty states and validation messages."
+        ],
+        [
+          "`school-os-api-openapi\\_V18.json` / `.yaml`",
+          "Endpoint and payload names used to confirm behaviour described in the UI."
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "How claims were checked",
+      "id": "method"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "**Paths and labels** come from the navigation tree and route table, not from memory or screenshots.",
+        "**Permissions** come from the generated catalogue and the SQL seeds. The dictionary shows every code, its label, its module and the seeded roles that hold it.",
+        "**Workflows** follow the order enforced by the screens and the API, including states such as a term moving from Active to Locked to Archived, or an assessment config needing to be locked before score entry.",
+        "**Warnings and edge cases** quote the conditions the interface itself checks, such as weights totalling 100%, grade scales covering 0–100, or a section's class and session being unchangeable after creation."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Screenshot evidence",
+      "id": "screenshots"
+    },
+    {
+      "type": "callout",
+      "tone": "note",
+      "paragraphs": [
+        "Thirty screenshots in this build were taken from the running application in the Greenfield Academy demo workspace, using the school owner account and a verified parent session. Captions state the school, role and state shown. Ten module slots remain pending where the demo tenant has no suitable data, including assignments and subscription; those slots were deliberately not filled with staged or unrelated images. The [screenshot coverage](#/screenshots) page records the files and the remaining work."
+      ],
+      "title": "Genuine captures only"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Known gaps and discrepancies",
+      "id": "known-gaps"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "**One database permission is not in the frontend catalogue.** `NOTIFICATION\\_ADMIN\\_MANAGE` is seeded by `V48` and granted to the School Owner, but it does not appear in `codes.ts`. The dictionary documents the 180 frontend codes and calls out this extra code separately.",
+        "**Role grants change over time.** The role matrix merges the original V22 seeds with later default grants, including the eight assignment codes from `V60`. Schools can edit built-in roles, so the matrix is a starting point, not a live view of any school.",
+        "**Backend-only behaviour.** Some rules are enforced by the API without a dedicated screen. This handbook describes the user-visible consequence and labels the rule as server-enforced where the UI does not show it. The worker's poll interval, batch size and enabled flag are deployment settings, so exact runtime values are not claimed.",
+        "**Remote content can replace this text.** If the API publishes a handbook payload, `docs-remote.js` fetches `/api/v1/public/docs/articles` and swaps the articles after sanitising their HTML. If that request fails or the site is opened from disk, the bundled articles in these files remain the offline fallback.",
+        "**Mobile and admin apps.** Their screens are not documented here except where a public or platform endpoint is named. The web application is the reference.",
+        "**Browser verification.** Captured screens were signed in and clicked through in the running app. Other interactive states, including the email gate, worker lifecycle and bootstrap diagnostics, were read from source and remain labelled as source-verified rather than screenshot-verified."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Maintaining this handbook",
+      "id": "maintaining"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Change content, not layout.**Articles live in `assets/js/content-\\*.js`. Add or edit an object with `slug`, `title`, `group`, `order`, `summary`, `body` and `evidence`.",
+        "**Keep the permission data in step with the catalogue.**When `codes.ts` changes, update the arrays in `content-roles.js` and the role grant lists. The page count and filters are generated from that data.",
+        "**Re-check the setup model.**If `onboarding-model.ts` changes, update the checklist and the dependency diagram together.",
+        "**Replace a pending screenshot only with a genuine one.**Use the same school, branch and role described in the caption. Never stage data that implies a feature the product does not have.",
+        "**Record the date.**Update `DOCS.published` and the page footer when a substantive review is complete."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Deliverable files",
+      "id": "files"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "File",
+        "Purpose"
+      ],
+      "rows": [
+        [
+          "`index.html`",
+          "Entry point. Opens directly from disk or from any static host."
+        ],
+        [
+          "`assets/css/docs.css`",
+          "Design system, responsive layout, dark theme and print styles."
+        ],
+        [
+          "`assets/js/content-\\*.js`",
+          "All article content, grouped by section."
+        ],
+        [
+          "`assets/js/app.js`",
+          "Router, navigation, search, table of contents, theme, checklist and permission table."
+        ],
+        [
+          "`assets/diagrams/\\*.svg`",
+          "Hand-authored diagrams. No runtime diagram library."
+        ],
+        [
+          "`assets/screenshots/\\*.png`",
+          "Genuine application captures for states that exist in the demo tenant."
+        ],
+        [
+          "`README.md`",
+          "How to open, host, extend and maintain the handbook."
+        ],
+        [
+          "`DOCUMENTATION\\_AUDIT.md`",
+          "The evidence record, including the screenshot capture run and remaining gaps."
+        ]
+      ]
+    }
+  ]
+}

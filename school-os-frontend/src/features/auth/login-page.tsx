@@ -5,6 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { ShieldCheck } from 'lucide-react'
 import { loginSchema, twoFactorCodeSchema, type LoginValues, type TwoFactorCodeValues } from './schemas'
 import { useAuth } from '@/stores/auth'
+import { api } from '@/lib/api/client'
 import { ApiError, normalizeError } from '@/lib/api/errors'
 import { getRecaptchaToken, isCaptchaFailure } from '@/lib/recaptcha'
 import { Button } from '@/components/ui/button'
@@ -119,7 +120,10 @@ export function LoginPage({ slug }: { slug: string }) {
   const search = useSearch({ strict: false }) as { redirect?: string; verified?: string; verify?: string }
   const navigate = useNavigate()
   const [formError, setFormError] = useState<string | null>(null)
-  const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<LoginValues>({ resolver: zodResolver(loginSchema), defaultValues: { email: '', password: '' } })
+  const [needsVerification, setNeedsVerification] = useState(false)
+  const [resendMessage, setResendMessage] = useState<string | null>(null)
+  const [resending, setResending] = useState(false)
+  const { register, handleSubmit, getValues, formState: { errors, isSubmitting } } = useForm<LoginValues>({ resolver: zodResolver(loginSchema), defaultValues: { email: '', password: '' } })
 
   useEffect(() => { if (status === 'idle') void restore() }, [status, restore])
   // The challenge lives in memory only. Leaving the sign-in screen throws it away.
@@ -140,6 +144,8 @@ export function LoginPage({ slug }: { slug: string }) {
 
   const onSubmit = handleSubmit(async (values) => {
     setFormError(null)
+    setNeedsVerification(false)
+    setResendMessage(null)
     try {
       // Fresh token for every attempt: a token can be checked only once.
       const token = await getRecaptchaToken('login')
@@ -147,6 +153,10 @@ export function LoginPage({ slug }: { slug: string }) {
     } catch (e) {
       const err = normalizeError(e)
       if (isCaptchaFailure(err)) { setFormError('We could not confirm you are not a robot. Please try again.'); return }
+      if (err.code === 'EMAIL_NOT_VERIFIED') {
+        setNeedsVerification(true)
+        return
+      }
       setFormError(
         err.kind === 'unauthorized' || err.kind === 'forbidden' || err.kind === 'validation'
           ? 'That email and password do not match. Check them and try again.'
@@ -155,6 +165,23 @@ export function LoginPage({ slug }: { slug: string }) {
       )
     }
   })
+
+  const onResend = async () => {
+    setResending(true)
+    setResendMessage(null)
+    try {
+      await api.post('/auth/resend-verification', {
+        email: getValues('email'),
+        password: getValues('password'),
+      })
+      setResendMessage('A new verification link is on its way. Check your inbox.')
+    } catch (e) {
+      const err = normalizeError(e)
+      setResendMessage(err.kind === 'rate_limited' ? err.message : 'We could not send a new link. Try again in a moment.')
+    } finally {
+      setResending(false)
+    }
+  }
 
   const confirmationBanner = search.verified === '1'
     ? <div role="status" className="mb-4 rounded-lg border border-ok/30 bg-ok-soft px-3 py-2.5 text-sm text-ok">Your school email is confirmed. You can sign in now.</div>
@@ -167,6 +194,14 @@ export function LoginPage({ slug }: { slug: string }) {
       {confirmationBanner}
       <form onSubmit={onSubmit} noValidate className="space-y-4">
         {formError && <div role="alert" className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2.5 text-sm text-danger">{formError}</div>}
+        {needsVerification && (
+          <div role="alert" className="space-y-2 rounded-lg border border-warn/30 bg-warn-soft px-3 py-2.5 text-sm text-warn">
+            <p className="font-medium">Please confirm your school email before signing in.</p>
+            <p>Check your inbox for the verification link, or send a fresh one.</p>
+            <Button type="button" size="sm" variant="secondary" loading={resending} onClick={onResend}>Resend verification email</Button>
+            {resendMessage && <p>{resendMessage}</p>}
+          </div>
+        )}
         <Field id="email" label="Email" required error={errors.email?.message}>
           {(a) => <Input {...a} type="email" autoComplete="username" autoFocus inputMode="email" placeholder="you@school.edu" {...register('email')} />}
         </Field>

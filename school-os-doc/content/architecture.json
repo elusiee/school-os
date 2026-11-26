@@ -1,0 +1,158 @@
+{
+  "slug": "architecture",
+  "title": "How School OS fits together",
+  "group": "start",
+  "order": 4,
+  "summary": "The moving parts behind the screens: a browser app, a permission-checked API, one database per school, and the services around them.",
+  "evidence": "Verified in repository structure, API contract and migrations; infrastructure details marked as not verified",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "You do not need this page to use School OS. It is here so administrators can reason about access, data and failure — and so anyone maintaining the documentation knows which claims are grounded in source."
+    },
+    {
+      "type": "figure",
+      "src": "assets/diagrams/architecture.svg",
+      "alt": "Architecture diagram: staff, parents and students use a React single-page app; it calls a Spring Boot REST API; the API uses PostgreSQL, file storage, messaging providers and a payment gateway. A dashed tenant boundary surrounds the API and database.",
+      "caption": "**Logical architecture.** The diagram shows logical components verified from the repositories. It does not claim a particular hosting provider, region or network topology."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The components",
+      "id": "components"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Component",
+        "Repository / evidence",
+        "Responsibility"
+      ],
+      "rows": [
+        [
+          "**Web application**",
+          "`school-os-frontend` — React, TanStack Router, Vite-style source layout",
+          "Renders every signed-in screen, keeps the active school and branch in the address and workspace state, and calls the API."
+        ],
+        [
+          "**Admin application**",
+          "`school-os-admin-frontend`",
+          "Separate platform-level interface. It is outside the scope of this school handbook."
+        ],
+        [
+          "**Mobile application**",
+          "`school-os-mobile-app`",
+          "Family-facing client. This handbook documents the web screens; mobile-only differences are not claimed."
+        ],
+        [
+          "**API**",
+          "`school-os-api` — Spring Boot, Flyway migrations",
+          "Owns authentication, authorization, validation, business rules and persistence. Every permission check that matters happens here."
+        ],
+        [
+          "**Background worker**",
+          "`AnnouncementWorker.java` and the `common/notification` package",
+          "Polls for due broadcasts, claims them safely across application instances, delivers each recipient once, recovers expired claims and finishes or retries a broadcast. It uses its own small scheduler so a long broadcast cannot block other scheduled jobs."
+        ],
+        [
+          "**Database**",
+          "PostgreSQL schema in `V1\\_\\_init\\_schema.sql` onward",
+          "Stores organisations, branches, users, students, academic structure, scores, results, finance, communication and audit records."
+        ],
+        [
+          "**API contract**",
+          "`school-os-api-openapi\\_V18.json` / `.yaml`",
+          "Defines the endpoints and payloads the frontend is generated against."
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Tenancy: school, branch, scope",
+      "id": "tenancy"
+    },
+    {
+      "type": "paragraph",
+      "text": "Every signed-in URL starts with the school's slug: `/{schoolSlug}/students`. The router applies that slug before any child screen can send a request. Inside a school, records and people can belong to a **branch**. The active branch is chosen in the top bar and is part of every permission decision."
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "**Organisation** — the school as a legal and billing entity. It owns users, roles, settings and branches.",
+        "**Branch** — a campus. Students, sections, fees and most operational records are branch-scoped.",
+        "**Assignment scope** — a role can apply to the whole organisation or to one branch. Some assignments can be narrowed further to specific classes, subjects or students."
+      ]
+    },
+    {
+      "type": "paragraph",
+      "text": "This is why a person can be a principal at one campus and a teacher at another, and why the same menu can look different after switching branches."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Authorization in one paragraph",
+      "id": "authorization"
+    },
+    {
+      "type": "paragraph",
+      "text": "The API authorizes by **permission code**, never by role name. A user holds one or more role assignments; each assignment names a role, a scope and optional resource limits. The effective permissions are the union of the permissions in the roles that apply to the active branch. The frontend uses the same codes to decide which menu items and buttons to show, but hiding a button is convenience, not security."
+    },
+    {
+      "type": "figure",
+      "src": "assets/diagrams/access-model.svg",
+      "alt": "Diagram: a user has role assignments; each assignment points to a role and a scope; the role contains permission codes; scope can be organisation-wide or a branch, with optional resource limits; the union becomes effective permissions.",
+      "caption": "**From person to permission.** Read the full model in [Branches, roles and scopes](#/access-scopes)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The core data model",
+      "id": "data-model"
+    },
+    {
+      "type": "figure",
+      "src": "assets/diagrams/academic-structure.svg",
+      "alt": "Diagram: an academic session contains terms; classes contain sections for a session; students are enrolled in a section; subjects are assigned to sections with a teacher; assessments and results belong to a term, class and subject.",
+      "caption": "**Academic structure.** Sessions and terms define time; classes and sections define place; subjects and curriculum define what is taught; assessments, scores and results define evidence."
+    },
+    {
+      "type": "paragraph",
+      "text": "The first migration establishes the backbone: organisations and branches; users, staff and parents; students and enrollments; sessions, terms, classes, sections and subjects; assessments, scores and results; fee structures, bills, payments and receipts; announcements, notifications and audit logs. Later migrations add timetable scheduling, assessment scheduling, forms, library loans, support tickets, media assets and legal acceptances."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What happens when you open a screen",
+      "id": "request-lifecycle"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**The route resolves the school.**The slug in the address sets the tenant for every API call. A wrong or unknown slug fails before data loads.",
+        "**The shell loads your access.**Your assignments are filtered to the active branch. Navigation items whose permission rules do not match are not rendered.",
+        "**The screen asks for its data.**List calls often require the same permissions as the menu item, which is why removing one code can make a whole screen disappear rather than show an empty table.",
+        "**The server checks again.**Every request is authorized independently. A crafted request from a permitted-looking screen still fails if the permission or scope is missing.",
+        "**The screen renders an honest state.**Loading, error, empty and no-match states are distinct. An empty table usually means there is no data yet, not that access failed."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What is and is not verified here",
+      "id": "what-is-verified"
+    },
+    {
+      "type": "callout",
+      "tone": "evidence",
+      "paragraphs": [
+        "**Verified:** repository structure, route table, navigation rules, permission catalogue (180 codes), role seeds, core schema, and the UI strings of the screens documented in the module guides. Backend behaviour verified in source includes the announcement worker lifecycle and claim/recovery logic (`AnnouncementWorker`, `V40`), the owner email-verification gate and resend rules (`AuthService`, `V57`), assignment tables and permissions (`V60`), and the structured one-shot administrator bootstrap diagnostics (`BootstrapDiagnostics`).",
+        "**Not verified:** hosting topology, SMS/WhatsApp provider configuration, payment gateway account setup, backup and disaster-recovery arrangements, and any screen not present in the frontend route table. The worker's runtime settings are read from configuration, so enabled state, poll interval and batch size in a particular deployment are not claimed here."
+      ],
+      "title": "Evidence boundary"
+    }
+  ]
+}

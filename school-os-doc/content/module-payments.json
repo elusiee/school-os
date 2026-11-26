@@ -1,0 +1,253 @@
+{
+  "slug": "module-payments",
+  "title": "Payments & receipts",
+  "group": "modules",
+  "order": 19,
+  "summary": "Record, verify, reverse and refund payments, print receipts, and follow online checkout.",
+  "evidence": "Verified in payments-page.tsx, receipt actions and checkout flow",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "Payments settle bills. Manual payments are recorded by staff; online payments arrive through the checkout flow. Every payment can produce a receipt, and mistakes are corrected by reversal or refund rather than deletion."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Navigation",
+      "id": "navigation"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Group",
+        "Label",
+        "Address"
+      ],
+      "rows": [
+        [
+          "**Finance**",
+          "Payments & receipts",
+          "`/{schoolSlug}/finance/payments`"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Access requirements",
+      "id": "access"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Action",
+        "Permission"
+      ],
+      "rows": [
+        [
+          "View payments",
+          "`PAYMENT\\_VIEW`"
+        ],
+        [
+          "Record a payment",
+          "`PAYMENT\\_RECORD`"
+        ],
+        [
+          "Change payment details",
+          "`PAYMENT\\_UPDATE`"
+        ],
+        [
+          "Reverse a payment",
+          "`PAYMENT\\_REVERSE`"
+        ],
+        [
+          "Refund a payment",
+          "`PAYMENT\\_REFUND`"
+        ],
+        [
+          "View, generate or print receipts",
+          "`RECEIPT\\_VIEW`, `RECEIPT\\_GENERATE`, `RECEIPT\\_PRINT`"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Prerequisites",
+      "id": "prerequisites"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "A student with a bill for the relevant session and term.",
+        "A payment method the school recognises, such as cash, transfer or online checkout.",
+        "For online payment, checkout must be configured for the school. Configuration is outside this handbook."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Understanding the page",
+      "id": "understanding"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "**Search and filters** find transactions by student, reference, method, status or date.",
+        "**Record payment** captures a manual payment against a student's bill.",
+        "**Row menu** offers receipt, verification, reversal or refund actions your permissions allow.",
+        "**Online payments** start from the family-facing bill view and return to the same records once settled."
+      ]
+    },
+    {
+      "type": "figure",
+      "src": "assets/screenshots/finance-payments.png",
+      "alt": "Payments list showing paid, verified and waiting payments and the row action menu",
+      "caption": "**Payments.** Payments list with paid, verified and waiting payments and the row action menu."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Record a payment",
+      "id": "record"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Choose Record payment.**",
+        "**Find the student.**Select the student and the bill being settled.",
+        "**Enter the amount and method.**The amount cannot exceed the outstanding balance where the screen enforces it. Record the reference the school uses, such as a transfer reference.",
+        "**Set the payment date.**Use the date the money was received, not the date you are typing it.",
+        "**Save.**The bill balance changes immediately and the payment appears in the list.",
+        "**Print the receipt.**With `RECEIPT\\_PRINT`, print or save the receipt for the payer."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Verify an online payment",
+      "id": "verify"
+    },
+    {
+      "type": "paragraph",
+      "text": "An online payment may arrive in a pending state. Verification confirms it with the payment provider. Verify before issuing a receipt. If verification fails, do not record a manual payment to paper over it; investigate the reference and the provider status."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Reverse or refund",
+      "id": "reverse"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Action",
+        "Use when",
+        "Effect"
+      ],
+      "rows": [
+        [
+          "**Reverse**",
+          "The payment should never have been recorded, for example a duplicate entry.",
+          "Undoes the allocation and reopens the balance. A reason is required and recorded."
+        ],
+        [
+          "**Refund**",
+          "Money was genuinely received and must be returned to the payer.",
+          "Records the return separately, preserving the original payment history."
+        ]
+      ]
+    },
+    {
+      "type": "paragraph",
+      "text": "Neither action deletes the transaction. This is deliberate: a parent, an auditor and the school all need to see what happened."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Receipts",
+      "id": "receipts"
+    },
+    {
+      "type": "paragraph",
+      "text": "A receipt belongs to a recorded payment. Generating a receipt for a payment that does not exist, or editing a receipt to show a different amount, is not supported. Reprinting an existing receipt is."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Fields and validation",
+      "id": "fields"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Field",
+        "Required",
+        "Notes"
+      ],
+      "rows": [
+        [
+          "Student / bill",
+          "Yes",
+          "The payment must be allocated to a real outstanding balance."
+        ],
+        [
+          "Amount",
+          "Yes",
+          "Positive; cannot exceed the balance where enforced."
+        ],
+        [
+          "Method",
+          "Yes",
+          "Cash, transfer, card or online, as configured."
+        ],
+        [
+          "Reference",
+          "Usually",
+          "Bank or provider reference."
+        ],
+        [
+          "Date",
+          "Yes",
+          "Date received."
+        ],
+        [
+          "Reason",
+          "For reversal or refund",
+          "Recorded in audit history."
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Cautions",
+      "id": "cautions"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "Do not reverse a payment to \"fix\" a wrong amount and then re-record without a note; the audit trail should explain both entries.",
+        "A refunded payment may still appear in collection totals for the period it was received. Read financial reports with that in mind.",
+        "Receipts contain personal data. Print only what the payer needs."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Related",
+      "id": "related"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "[Bills](#/module-bills) · [Financial reports](#/module-financial-reports) · [Workflow: billing and collecting fees](#/workflow-fees)"
+      ]
+    }
+  ]
+}

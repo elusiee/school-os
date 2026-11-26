@@ -41,6 +41,7 @@
     <tr><td><strong>People with accounts</strong></td><td>Headline count of user accounts in the active branch.</td></tr>
     <tr><td><strong>Where to next</strong></td><td>Up to eight destinations your permissions open, grouped by navigation area.</td></tr>
     <tr><td><strong>Your access here</strong></td><td>Each role that applies in this branch, whether it is school-wide or branch-only, and how many permissions it carries.</td></tr>
+    <tr><td><strong>Setup guide / coach banner</strong></td><td>Eligible administrators see a floating <strong>Setup guide</strong> (or <strong>Setup complete</strong>) button and, on a step's own screen, a banner with that step's title, <strong>Setup guide &middot; step n of m</strong>, the exact button to click and a <strong>Continue</strong> action when the step is done. Narrow roles see neither.</td></tr>
   </tbody>
 </table>
 </div>
@@ -64,7 +65,6 @@
   <img class="diagram" src="assets/screenshots/dashboard-parent.png" alt="Parent portal dashboard showing the calendar banner, family snapshot, performance summary and linked child cards">
   <figcaption><strong>Dashboard — parent.</strong> Parent portal dashboard showing the calendar banner, family snapshot, performance summary and enriched child cards.</figcaption>
 </figure>
-</div>
 
 <h2 id="operations">What you can do</h2>
 <ol class="steps">
@@ -303,10 +303,10 @@
     title: 'My children',
     group: 'modules',
     order: 4,
-    summary: 'Linked children with class teacher, report position, attendance and fee status; schedules live on a separate Child schedule page.',
+    summary: 'Linked children with class teacher, report position, attendance and fee status; schedules and published assignments live on separate pages.',
     evidence: 'Verified in my-children-page.tsx, child-schedule-page.tsx and navigation rules',
     body: `
-<p class="lead">My children lists only the children linked to the signed-in guardian's record, across every campus, with a status card for each child. Timetables and assessment dates live on the separate Child schedule page.</p>
+<p class="lead">My children lists only the children linked to the signed-in guardian's record, across every campus, with a status card for each child. Timetables and assessment dates live on the separate Child schedule page, and published homework, classwork and projects on the Assignments page.</p>
 
 <h2 id="navigation">Navigation</h2>
 <div class="table-wrap">
@@ -315,6 +315,7 @@
   <tbody>
     <tr><td><strong>People</strong></td><td>My children</td><td><code>/{schoolSlug}/children</code></td></tr>
     <tr><td><strong>People</strong></td><td>Child schedule</td><td><code>/{schoolSlug}/child-schedule</code></td></tr>
+    <tr><td><strong>People</strong></td><td>Assignments</td><td><code>/{schoolSlug}/child-assignments</code></td></tr>
   </tbody>
 </table>
 </div>
@@ -334,6 +335,7 @@
   <li><strong>Report position</strong> reads <em>Not available</em> until the result is finalized. A first-place result shows a small celebration.</li>
   <li><strong>Attendance and fees</strong> are current-term summaries: attendance counts come from the active term dates and fees from bills in the current session, reported as paid, partially paid, not paid or no bills.</li>
   <li><strong>Child schedule</strong> asks for one child at a time, then shows <strong>Timetable</strong> and <strong>Assessments</strong> tabs when you hold the matching permissions.</li>
+  <li><strong>Assignments</strong> lists published work for the selected child with a <strong>Pending</strong> or <strong>Submitted</strong> badge, due date, issuer and optional score and feedback under <strong>Details</strong>. Only teachers can change the completion record; a guardian sees it read-only.</li>
   <li><strong>Session and term</strong> are prefilled on the schedule page from the current session and its active term, so most parents do not need to change anything.</li>
   <li><strong>Empty states</strong> name the missing thing: no linked children, or nothing published for that child yet.</li>
 </ul>
@@ -349,6 +351,7 @@
   <li><strong>Open the schedule.</strong><p>Choose a child card to reach Child schedule with that child already selected.</p></li>
   <li><strong>Change session or term if needed.</strong><p>The current session and active term are preselected. Choosing another session refreshes the term list.</p></li>
   <li><strong>Switch tab.</strong><p>Use <strong>Timetable</strong> for weekly lessons and <strong>Assessments</strong> for scheduled tests and examinations.</p></li>
+  <li><strong>Open Assignments.</strong><p>Choose the child, filter by <strong>All</strong>, <strong>Pending</strong> or <strong>Submitted</strong>, then expand a card for <strong>Details</strong>. Attachments, if any, can be downloaded; completion and marks cannot be changed from this page.</p></li>
 </ol>
 
 <h2 id="limits">Limits</h2>
@@ -360,7 +363,7 @@
 
 <h2 id="related">Related</h2>
 <ul>
-  <li><a href="#/module-timetables">Timetables</a> &middot; <a href="#/module-assessments">Assessments</a> &middot; <a href="#/role-family">Family &amp; learner guide</a></li>
+  <li><a href="#/module-timetables">Timetables</a> &middot; <a href="#/module-assessments">Assessments</a> &middot; <a href="#/module-assignments">Assignments</a> &middot; <a href="#/role-family">Family &amp; learner guide</a></li>
 </ul>
 `
   });

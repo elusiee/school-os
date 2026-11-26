@@ -57,6 +57,16 @@ public class AuthController {
                 .body(authService.registerOrganization(request));
     }
 
+    /** Reissues the one-time school-owner verification link without revealing whether the account exists. */
+    @PostMapping("/{schoolSlug}/api/${api.version:v1}/auth/resend-verification")
+    public ResponseEntity<Void> resendVerification(
+            @PathVariable String schoolSlug,
+            @Valid @RequestBody LoginRequest request
+    ) {
+        authService.resendVerificationEmail(schoolSlug, request);
+        return ResponseEntity.noContent().build();
+    }
+
     @GetMapping("/api/${api.version:v1}/public/config")
     public PublicConfigResponse getConfig(
             @org.springframework.web.bind.annotation.RequestParam(value = "schoolSlug", required = false) String schoolSlug) {

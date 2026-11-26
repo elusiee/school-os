@@ -1,0 +1,236 @@
+{
+  "slug": "module-staff",
+  "title": "Staff",
+  "group": "modules",
+  "order": 5,
+  "summary": "Create staff accounts, assign roles with a scope, and inspect the access a person actually holds.",
+  "evidence": "Verified in staff-page.tsx, assign-role-dialog.tsx and user-detail-page.tsx",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "Staff is the people directory for employees. Creating a staff member creates an account; assigning a role is what gives the account power. The two steps are separate on purpose."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Navigation",
+      "id": "navigation"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Group",
+        "Label",
+        "Address"
+      ],
+      "rows": [
+        [
+          "**People**",
+          "Staff",
+          "`/{schoolSlug}/staff`"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Access requirements",
+      "id": "access"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Action",
+        "Permission"
+      ],
+      "rows": [
+        [
+          "Open the directory",
+          "`STAFF\\_VIEW`"
+        ],
+        [
+          "Add a staff member",
+          "`STAFF\\_CREATE`"
+        ],
+        [
+          "Edit staff details",
+          "`STAFF\\_UPDATE`"
+        ],
+        [
+          "Remove a staff member",
+          "`STAFF\\_DELETE`"
+        ],
+        [
+          "Assign a role",
+          "`STAFF\\_ASSIGN\\_ROLE` (and usually `ROLE\\_ASSIGN`)"
+        ],
+        [
+          "See sensitive staff data",
+          "`STAFF\\_VIEW\\_SENSITIVE`"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Prerequisites",
+      "id": "prerequisites"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "At least one role must exist before you can assign one. See [Users, roles & branches](#/module-access).",
+        "To scope an assignment to a branch, that branch must exist."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Understanding the page",
+      "id": "understanding"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "**Search** finds people by name, email or phone.",
+        "**Roles column** shows the role assignments that apply, not just job titles.",
+        "**Row menu** includes **Assign a role** and **See full access** where permitted.",
+        "**Empty state** distinguishes no staff yet from no match."
+      ]
+    },
+    {
+      "type": "figure",
+      "src": "assets/screenshots/staff-list.png",
+      "alt": "Staff page showing role badges and the row action menu",
+      "caption": "**Staff list.** Staff list showing role badges and the row action menu."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Add a staff member",
+      "id": "add"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Choose Add staff member.**Enter first name, last name, email, phone and a temporary password.",
+        "**Copy the temporary password before closing.**It is shown once. If it is lost, reset the password instead of guessing.",
+        "**Save.**The account is created with no roles. The person can sign in but will see almost nothing.",
+        "**Assign a role.**Open the row menu, choose **Assign a role**, pick the role and the scope.",
+        "**Verify.**Use **See full access** to read the effective permissions in plain language. Ask the person to sign in and confirm the expected menus appear."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Assign a role and scope",
+      "id": "assign"
+    },
+    {
+      "type": "paragraph",
+      "text": "The assignment dialog offers two scopes:"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Scope label",
+        "Meaning"
+      ],
+      "rows": [
+        [
+          "**One branch**",
+          "The role applies only in the chosen branch. Use this for campus staff."
+        ],
+        [
+          "**Whole school**",
+          "The role applies across every branch of the organisation."
+        ]
+      ]
+    },
+    {
+      "type": "paragraph",
+      "text": "Some assignments can be narrowed further with **Limit to a class, subject or student**. Resource limits restrict what the role can touch even inside its branch. A teacher limited to one section cannot mark another section's register, regardless of the permission code."
+    },
+    {
+      "type": "callout",
+      "tone": "warning",
+      "paragraphs": [
+        "If someone works in two branches with different responsibilities, give two scoped assignments instead of one whole-school role. It keeps the audit trail and the menu honest."
+      ],
+      "title": "Two assignments beat one broad one"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "See full access",
+      "id": "verify"
+    },
+    {
+      "type": "paragraph",
+      "text": "This view lists the permissions the person effectively holds and where they apply. Use it before and after any change. It is the answer to \"why can this person open that screen?\" and \"why can they not?\""
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Remove access",
+      "id": "offboard"
+    },
+    {
+      "type": "paragraph",
+      "text": "Marking someone inactive is not the same as revoking access. Revoke role assignments and disable the user account from [Users](#/module-access). Do this on the last working day, not after it."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Fields and validation",
+      "id": "fields"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Field",
+        "Required",
+        "Notes"
+      ],
+      "rows": [
+        [
+          "First and last name",
+          "Yes",
+          "Displayed throughout the application."
+        ],
+        [
+          "Email",
+          "Yes",
+          "Sign-in identity and recovery address."
+        ],
+        [
+          "Phone",
+          "Optional",
+          "Contact information; may be used for announcements where enabled."
+        ],
+        [
+          "Temporary password",
+          "Yes",
+          "Shown once. The person should change it at first sign-in."
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Related",
+      "id": "related"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "[Workflow: onboarding a staff member](#/workflow-staff-access)",
+        "[Users, roles & branches](#/module-access) · [Branches, roles and scopes](#/access-scopes)"
+      ]
+    }
+  ]
+}

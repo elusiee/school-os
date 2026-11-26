@@ -29,6 +29,7 @@ class PlatformAuthorizationAnnotationTest {
         assertControllerMethods("PlatformSystemHealthController", "SYSTEM_VIEW");
         assertControllerMethods("PlatformUsageAnalyticsController", "USAGE_VIEW");
         assertControllerMethods("PlatformNotificationEngineController", "NOTIFICATION_MANAGE");
+        assertControllerMethods("PlatformDocsController", "PLATFORM_DOCS_");
     }
 
     private void assertControllerMethods(String simpleName, String expectedAuthorityPrefix) throws Exception {

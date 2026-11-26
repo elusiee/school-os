@@ -1,0 +1,148 @@
+{
+  "slug": "module-audit",
+  "title": "Audit history",
+  "group": "modules",
+  "order": 29,
+  "summary": "A filtered record of who changed what, when, and in which branch.",
+  "evidence": "Verified in audit-page.tsx and audit-model.ts",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "Audit history answers \"who changed this?\" without relying on memory. It records the action, the record type, the actor, the branch and a detail payload. It is read-only."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Navigation",
+      "id": "navigation"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Group",
+        "Label",
+        "Address"
+      ],
+      "rows": [
+        [
+          "**Library & insights**",
+          "Audit history",
+          "`/{schoolSlug}/audit`"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Access requirements",
+      "id": "access"
+    },
+    {
+      "type": "paragraph",
+      "text": "Requires `AUDIT\\_LOG\\_VIEW`. The results are scoped to the active branch and your assignment. There is no create, edit or delete action."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Understanding the page",
+      "id": "understanding"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "**Filters**: Action, Record type, From and To. Choose them, then choose **Apply**.",
+        "**Clear** resets both the draft and applied filters.",
+        "**Rows** show the time, action, record type and a short identifier, actor identifier and a one-line detail.",
+        "**Entry dialog** shows full identifiers and the formatted details payload."
+      ]
+    },
+    {
+      "type": "figure",
+      "src": "assets/screenshots/audit-detail.png",
+      "alt": "Audit history with its filters and the formatted change detail dialog",
+      "caption": "**Audit history.** Audit history with its filters and the formatted change detail dialog."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Investigating a change",
+      "id": "use"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Ask a precise question.**For example: who changed a student's section last Tuesday?",
+        "**Set a narrow date range.**Start narrower than you think you need. The start date must not be after the end date.",
+        "**Add the action or record type if known.**This turns a long list into a short one.",
+        "**Apply, then open the entry.**Read the full identifiers and details. A short identifier is enough to locate the dialog's full value.",
+        "**Compare with the record.**Audit says what happened; the current record says what the state is now. Check both before drawing a conclusion."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What each column means",
+      "id": "fields"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Column",
+        "Meaning"
+      ],
+      "rows": [
+        [
+          "When",
+          "Server time of the action."
+        ],
+        [
+          "Action",
+          "The operation name, such as a create or update."
+        ],
+        [
+          "Record",
+          "The record type and a shortened identifier."
+        ],
+        [
+          "Done by",
+          "The actor's identifier, shortened in the list."
+        ],
+        [
+          "Details",
+          "A one-line summary; the dialog shows the full payload."
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Limits",
+      "id": "limits"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "Audit history is not a report and does not export.",
+        "It records actions, not reasons. A correction with a reason stores that reason in the result record, not necessarily in the audit line.",
+        "Branch scope applies: a whole-school change may be recorded against the organisation rather than a branch.",
+        "Do not use audit history to reconstruct deleted personal data; it is not a backup."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Related",
+      "id": "related"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "[Leadership role guide](#/role-leadership) · [Workflow: reviewing access](#/workflow-access-review)"
+      ]
+    }
+  ]
+}

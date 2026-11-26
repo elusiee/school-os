@@ -1,0 +1,153 @@
+{
+  "slug": "workflow-school-year",
+  "title": "Workflow: preparing a new academic session",
+  "group": "workflows",
+  "order": 2,
+  "summary": "Roll the school into a new year without carrying last year’s sections, fees or enrollments into it.",
+  "evidence": "Verified against session, term, section, fee and enrollment rules",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "A new session is a clean academic year. Reusing the old one, or creating sections before making the session current, is how records end up in the wrong year."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Who runs it",
+      "id": "who"
+    },
+    {
+      "type": "paragraph",
+      "text": "A School Administrator, with the principal confirming dates and the bursar confirming the fee catalogue."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Before you start",
+      "id": "before"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "The previous term's results and bills should be finalised or deliberately left open.",
+        "Decide the new class structure and whether students progress automatically or are re-enrolled by hand.",
+        "Agree the new fee amounts. Last year's catalogue does not carry over."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Steps",
+      "id": "steps"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Confirm the owner can sign in.**A school registered but not yet confirmed is held at sign-in with `EMAIL\\_NOT\\_VERIFIED`. Use the confirmation link or **Resend verification email**; staff accounts are not gated. This matters if a new owner is taking over the year.",
+        "**Confirm the branch structure.**Check that each campus has a branch under Administration → Branches. New records belong to the active branch; if a campus is missing, add one before creating sections.",
+        "**Review organization settings (optional).**Check School details, Appearance and Names & documents in [Organization settings](#/module-settings) so report cards and documents use the right name and logo for the new year.",
+        "**Create the session.**In [Sessions & terms](#/module-sessions), choose **New session** and set the start and end dates.",
+        "**Add the terms.**Three terms is typical. Keep dates inside the session.",
+        "**Make the new session current.**Use **Make current** in the row menu before creating anything that belongs to the year.",
+        "**Create or review classes.**Classes are reusable year groups; confirm names and order still make sense.",
+        "**Create the new year's sections.**Sections belong to a session, so last year's sections are not the new year's sections. Add them for the new session and assign class teachers.",
+        "**Attach subjects and teachers.**Repeat the curriculum assignment for every section. Teacher assignments are per section and session.",
+        "**Set up assessments and the grade scale.**Confirm the grade scale still covers 0–100. Create assessment components for the new term when teaching starts.",
+        "**Enroll or re-enroll students.**Each student needs an enrollment for the new session and term. Use the bulk flow for a year group, and check a sample before uploading everyone.",
+        "**Create the new fee catalogue.**Add fees for the new session with the agreed amounts and class scopes.",
+        "**Finish the optional setup steps.**Review the [Calendar](#/module-calendar) for the new year's events; build and publish the [Timetable](#/module-timetables); take registers in [Attendance](#/module-attendance) with **Mark everyone present** and **Save register**; check [Report cards](#/module-report-cards) with **Generate class results** and **Download PDF** or **Print**; and post [News](#/module-news) as a draft before publishing."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What happens next",
+      "id": "after"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "Dashboards, registers and score sheets point at the new session.",
+        "Families see published schedules for the new term.",
+        "Bills for the new term can be generated once students are enrolled and fees exist."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Common failures",
+      "id": "failures"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Symptom",
+        "Cause",
+        "Fix"
+      ],
+      "rows": [
+        [
+          "Owner sign-in says `EMAIL\\_NOT\\_VERIFIED`",
+          "Registration email was never confirmed",
+          "Use the confirmation link or **Resend verification email**; the link expires after 24 hours."
+        ],
+        [
+          "New campus has no sections available",
+          "No branch was created for that campus",
+          "Add the branch first, then create sections in it."
+        ],
+        [
+          "New sections do not appear in enrollment",
+          "They were created for the old session",
+          "Recreate them for the new session."
+        ],
+        [
+          "Attendance lists are empty",
+          "Students not enrolled in the new session",
+          "Enroll or re-enroll them."
+        ],
+        [
+          "Bills show last year's amounts",
+          "New fees were not added for the new session",
+          "Add the new catalogue and generate again."
+        ],
+        [
+          "Teachers see last year's classes",
+          "Curriculum assignments were not repeated",
+          "Attach subjects and teachers to the new sections."
+        ],
+        [
+          "Published news or announcements do not reach families",
+          "News is not an email channel, or a broadcast is still queued/failed",
+          "Use Announcements for email/SMS/WhatsApp; check channel configuration and retry only failed deliveries."
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Permissions used",
+      "id": "permissions"
+    },
+    {
+      "type": "paragraph",
+      "text": "`ACADEMIC\\_SESSION\\_CREATE`, `TERM\\_CREATE`, `CLASS\\_CREATE`, `CLASS\\_SECTION\\_CREATE`, `CURRICULUM\\_MANAGE`, `STUDENT\\_CREATE`, `FEE\\_STRUCTURE\\_MANAGE`, `TIMETABLE\\_CREATE`, `TIMETABLE\\_PUBLISH`."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Related",
+      "id": "related"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "[Sessions & terms](#/module-sessions) · [Classes & sections](#/module-classes) · [Fees](#/module-fees) · [Timetables](#/module-timetables)"
+      ]
+    }
+  ]
+}

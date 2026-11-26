@@ -1,0 +1,210 @@
+{
+  "slug": "getting-started",
+  "title": "Getting started",
+  "group": "start",
+  "order": 2,
+  "summary": "Sign in, find your way around the shell, and understand why the menu looks different for every person.",
+  "evidence": "Verified in login, app shell, dashboard and navigation source",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "School OS opens on a school-specific address. Once you sign in, the application shows only the areas your permissions allow, scoped to the branch you are working in."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Sign in",
+      "id": "sign-in"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Open your school's address.**Addresses follow the pattern `/{schoolSlug}/login`. The bare site root is a school picker; registration lives at `/register`.",
+        "**Enter your email and password.**Use the account your school created for you. Staff accounts are created from the Staff page; parents and students are linked to their own records.",
+        "**Confirm your school email if you registered the school.**Registration sends a confirmation link to the owner's address. Until it is used, sign-in returns `EMAIL\\_NOT\\_VERIFIED` and the page shows *Please confirm your school email before signing in* with a **Resend verification email** button. Links expire after 24 hours and a resend can be requested at most once every 60 seconds. Staff accounts created from the Staff page are not gated by this check.",
+        "**Complete two-factor authentication if it is on.**Enter the six-digit code from your authenticator app, or use one of the one-time recovery codes. A challenge expires after five minutes; if it lapses, sign in again.",
+        "**Choose a branch if asked.**People who work across campuses can switch branches from the top bar. Everyone else lands in the branch their assignment applies to."
+      ]
+    },
+    {
+      "type": "callout",
+      "tone": "tip",
+      "paragraphs": [
+        "Confirm your email if the school sent a registration confirmation link. Then change the temporary password you were given and open [Security](#/module-legal-security) to set up two-factor authentication. Email confirmation and two-factor authentication are separate checks."
+      ],
+      "title": "First sign-in"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The application shell",
+      "id": "the-shell"
+    },
+    {
+      "type": "paragraph",
+      "text": "Every signed-in screen shares the same frame:"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Area",
+        "What it does"
+      ],
+      "rows": [
+        [
+          "**Left navigation**",
+          "Groups screens into Overview, People, Academics, Teaching, Finance, Communication, Library & insights, Administration, Help and Account. An item appears only when you hold a permission that opens it."
+        ],
+        [
+          "**Assignments**",
+          "Under Teaching for staff with an assignment permission: `/{schoolSlug}/assignments`. Create work, publish it, record completion, marks and feedback. Parents see **Assignments** under People at `/{schoolSlug}/child-assignments`."
+        ],
+        [
+          "**Subscription & limits**",
+          "Under Administration with `SCHOOL\\_SETTINGS\\_UPDATE`: `/{schoolSlug}/subscription`. Shows the current plan, resource limits and payment history."
+        ],
+        [
+          "**Floating Setup guide button**",
+          "An eligible administrator sees **Setup guide** (or **Setup complete**) floating at the lower right. It opens the guided panel; after the guide is hidden, the same entry returns in the account menu. Narrow roles are never shown it."
+        ],
+        [
+          "**Branch switcher**",
+          "Shows the active branch. With more than one branch, it lists the branches you can enter. Everything on screen belongs to the active branch."
+        ],
+        [
+          "**Search / command area**",
+          "The handbook search is separate from the app. In the product, use the navigation and page filters; there is no global command palette documented here."
+        ],
+        [
+          "**Alerts**",
+          "The bell opens notifications addressed to you or your groups."
+        ],
+        [
+          "**Account menu**",
+          "Theme choice, security settings, and sign out. Owners and administrators may also see organisation-level actions."
+        ],
+        [
+          "**Page header**",
+          "Title, a one-line description, and the primary action for that screen. Actions you cannot perform are hidden, not merely disabled."
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Your dashboard",
+      "id": "dashboard"
+    },
+    {
+      "type": "paragraph",
+      "text": "The dashboard is the one screen everyone with an account can reach. It greets you by first name and shows the branch you are working in. Depending on your permissions, it includes:"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "**Students** and **People with accounts** — two headline counts for the active branch.",
+        "**Where to next** — up to eight destinations your permissions open, grouped by navigation area.",
+        "**Your access here** — the roles that apply in this branch, whether each is school-wide or branch-only, and how many permissions it carries."
+      ]
+    },
+    {
+      "type": "paragraph",
+      "text": "If the page says *Nothing is assigned to you in this branch yet*, you have signed in correctly but hold no applicable role there. A school administrator needs to assign one."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Why two people see different menus",
+      "id": "why-menus-differ"
+    },
+    {
+      "type": "paragraph",
+      "text": "Navigation is filtered by exact permission codes, checked against the active branch. A role is only a container: the application authorizes the permissions inside it, never the role's name. That has three practical consequences:"
+    },
+    {
+      "type": "list",
+      "ordered": true,
+      "items": [
+        "A custom role called \"Principal\" has no special power unless it contains the right permission codes.",
+        "A built-in role can be edited by the school, so two schools may use \"Teacher\" differently.",
+        "Removing one permission can hide an entire screen, because a screen's menu rule often requires the same codes its list request needs."
+      ]
+    },
+    {
+      "type": "paragraph",
+      "text": "Read [Branches, roles and scopes](#/access-scopes) for the full model, or jump to the [permission dictionary](#/permissions)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Your first day, by role",
+      "id": "first-day"
+    },
+    {
+      "type": "twoCol",
+      "cards": [
+        {
+          "title": "Open your teaching day",
+          "body": "Check **My schedule** for today's lessons and duties.\nTake the register from **Attendance**.\nEnter scores from **Scores & grading** once assessments are locked.\nRead **News** and your alerts.",
+          "kicker": "Teacher"
+        },
+        {
+          "title": "Check the school is ready",
+          "body": "Confirm the current session and active term.\nCheck staff have roles and classes have teachers.\nReview outstanding bills and unmarked registers.\nOpen **Audit history** if something changed unexpectedly.",
+          "kicker": "Administrator"
+        },
+        {
+          "title": "See your child's week",
+          "body": "**My children** shows timetables and assessment schedules.\n**Report cards** shows published results.\n**Bills** shows what is owed and allows online payment.\n**Forms** lists anything the school needs from you.",
+          "kicker": "Parent"
+        },
+        {
+          "title": "Start with the money",
+          "body": "Confirm the session's **fee catalogue**.\nGenerate bills for the term.\nRecord or verify payments, then print receipts.\nUse **Financial reports** to see collection and balances.",
+          "kicker": "Accountant"
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "If you cannot get in",
+      "id": "sign-in-problems"
+    },
+    {
+      "type": "faq",
+      "items": [
+        {
+          "summary": "The school address does not open",
+          "body": "⟦inline⟧Check the address includes the school slug, for example `/greenfield/login`. The bare root only shows the school picker and may not list private schools."
+        },
+        {
+          "summary": "My password is rejected",
+          "body": "⟦inline⟧Passwords are case-sensitive. If you were given a temporary password, copy it exactly. After several failures the server may rate-limit attempts; wait and try again. A school administrator with `USER\\_RESET\\_PASSWORD` can reset it."
+        },
+        {
+          "summary": "My authenticator code is rejected",
+          "body": "⟦inline⟧Check the device clock is automatic. If the code still fails, use a recovery code. Each recovery code works once. If you have none, ask an administrator to reset your account access."
+        },
+        {
+          "summary": "I am signed in but the menu is nearly empty",
+          "body": "⟦inline⟧You have no role assignment that applies to this branch, or the role has no permissions. This is an access problem, not a loading problem. See [Troubleshooting](#/troubleshooting)."
+        },
+        {
+          "summary": "Sign-in says \"Please confirm your school email before signing in\"",
+          "body": "⟦inline⟧This is the `EMAIL\\_NOT\\_VERIFIED` gate for a school owner who has not used the registration confirmation link. Open the email sent when the school was registered and follow its link. If it is gone, use **Resend verification email** on the sign-in page. Staff accounts are not gated: a teacher locked out by this message should contact the owner, not the other way round."
+        },
+        {
+          "summary": "The confirmation link is invalid or has expired",
+          "body": "⟦inline⟧Links are single-use and expire after 24 hours. The sign-in page shows a warning banner when a link has expired. Request a fresh link with **Resend verification email**; a further resend can be requested after 60 seconds."
+        },
+        {
+          "summary": "The floating Setup guide button is missing",
+          "body": "⟦inline⟧The guide appears only when at least three of its non-optional steps are available to you. A teacher, bursar or other narrow role sees nothing. If you hid the guide, reopen it from the account menu with **Setup guide**."
+        }
+      ]
+    }
+  ]
+}

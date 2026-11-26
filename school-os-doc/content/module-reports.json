@@ -1,0 +1,158 @@
+{
+  "slug": "module-reports",
+  "title": "Reports",
+  "group": "modules",
+  "order": 28,
+  "summary": "Request a generated report, wait for it to finish, then print or export it.",
+  "evidence": "Verified in reports-page.tsx and report-job statuses",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "Reports are generated in the background. You request one, the screen lists its status, and when the file is ready you can print or export it. This avoids freezing the page while a large report is built."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Navigation",
+      "id": "navigation"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Group",
+        "Label",
+        "Address"
+      ],
+      "rows": [
+        [
+          "**Library & insights**",
+          "Reports",
+          "`/{schoolSlug}/reports`"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Access requirements",
+      "id": "access"
+    },
+    {
+      "type": "paragraph",
+      "text": "The menu requires `REPORT\\_VIEW`. Requesting requires `REPORT\\_GENERATE`; printing and export use `REPORT\\_PRINT` and `REPORT\\_EXPORT`. Buttons are hidden when the permission or the file state does not allow the action."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Prerequisites",
+      "id": "prerequisites"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "Data for the report period must exist in the active branch.",
+        "The branch context decides the data set. Switch branch before requesting a report for another campus."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Understanding the page",
+      "id": "understanding"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "**Report list** shows the report type, status, request time and finish time.",
+        "**Request report** chooses the report and its parameters.",
+        "**Refresh** updates statuses; the page also polls while reports are queued.",
+        "**Row menu** offers Print and Export once the file is ready.",
+        "**Empty state** means no reports have been requested yet."
+      ]
+    },
+    {
+      "type": "figure",
+      "src": "assets/screenshots/reports-list.png",
+      "alt": "Reports list showing one ready report job and the row action menu",
+      "caption": "**Reports.** Reports list with one ready job and the row action menu."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Operations",
+      "id": "operations"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Choose Request report.**",
+        "**Choose the report type and parameters.**Parameters usually include a period or class. Choose before requesting; a wrong parameter means requesting again.",
+        "**Submit the request.**The report appears with a queued or processing status.",
+        "**Wait or refresh.**Do not request the same report repeatedly while one is queued. Duplicates clutter the list and change nothing.",
+        "**Open the finished report.**Print or export when the file is ready. Print and export are separate permissions."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "States",
+      "id": "states"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Status",
+        "Meaning"
+      ],
+      "rows": [
+        [
+          "**Queued**",
+          "Waiting to be generated."
+        ],
+        [
+          "**Processing**",
+          "Being generated."
+        ],
+        [
+          "**Completed**",
+          "File is ready to print or export."
+        ],
+        [
+          "**Failed**",
+          "Generation did not finish. Open the details for the reason, then request again if appropriate."
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Cautions",
+      "id": "cautions"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "Reports capture data at generation time. A later correction does not rewrite an already completed report.",
+        "Exported files contain school data. Store and share them according to the school's policy.",
+        "This module is for generated report jobs; use [Financial reports](#/module-financial-reports) for money summaries and [Report cards](#/module-report-cards) for student results."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Related",
+      "id": "related"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "[Financial reports](#/module-financial-reports) · [Report cards](#/module-report-cards) · [Audit history](#/module-audit)"
+      ]
+    }
+  ]
+}

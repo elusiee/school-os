@@ -1,0 +1,339 @@
+{
+  "slug": "troubleshooting",
+  "title": "Troubleshooting handbook",
+  "group": "help",
+  "order": 2,
+  "summary": "Symptom, likely cause, how to confirm it, and the shortest safe fix for the problems schools actually report.",
+  "evidence": "Compiled from verified validation rules and access behaviour",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "Most problems fall into four families: wrong branch, missing prerequisite, missing permission, or a locked state. Check those before assuming a defect. Where a fix needs a permission you do not hold, stop and ask rather than working around it."
+    },
+    {
+      "type": "callout",
+      "tone": "note",
+      "paragraphs": [
+        "Find the symptom in the table, then read the matching section. Confirm the cause before changing anything. If the confirmation step fails, open a [support ticket](#/module-support) with the exact screen, time and error text."
+      ],
+      "title": "How to use this page"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Quick triage",
+      "id": "quick"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Symptom",
+        "First check"
+      ],
+      "rows": [
+        [
+          "Menu is empty or short",
+          "Active branch and role assignment"
+        ],
+        [
+          "Button missing",
+          "Permission code for that action"
+        ],
+        [
+          "Button visible but action is refused",
+          "Assignment scope and server check"
+        ],
+        [
+          "List is empty",
+          "Filters, branch and prerequisite records"
+        ],
+        [
+          "Cannot create something",
+          "Its parent record and term state"
+        ],
+        [
+          "Cannot change something",
+          "Locked, finalised or archived state"
+        ],
+        [
+          "Family cannot see something",
+          "Published state and the parent-child link"
+        ],
+        [
+          "Owner cannot sign in",
+          "Unconfirmed registration email (`EMAIL\\_NOT\\_VERIFIED`)"
+        ],
+        [
+          "Add branch is hidden",
+          "Plan branch limit or missing `BRANCH\\_CREATE`"
+        ],
+        [
+          "Announcement stays Queued or Sending",
+          "Worker poll, channel configuration or a failed delivery"
+        ],
+        [
+          "Admin bootstrap failed",
+          "The exact `BOOTSTRAP FAILED stage=...` log line"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Access and sign-in",
+      "id": "access"
+    },
+    {
+      "type": "faq",
+      "items": [
+        {
+          "summary": "The menu is almost empty after signing in",
+          "body": "**Likely cause:** no role assignment that applies in the active branch, or a role with no permissions.\n\n**Confirm:** open the dashboard and read *Your access here*. If it says nothing is assigned, this is the cause. If a role is listed, open [Roles & permissions](#/module-access) and check what that role contains.\n\n**Fix:** a school administrator assigns a role with the correct branch scope. Refresh or sign in again after the change."
+        },
+        {
+          "summary": "I am told I do not have permission on a screen I can see",
+          "body": "**Likely cause:** the menu rule and the action use different permission codes, or your assignment is limited to a resource outside this record.\n\n**Confirm:** ask an administrator to run **See full access** on your account, or check your roles against the [permission dictionary](#/permissions).\n\n**Fix:** add the action permission to the role, or widen/replace the assignment. Do not share another person's account."
+        },
+        {
+          "summary": "I can see another campus's data",
+          "body": "**Likely cause:** a Whole school assignment where a One branch assignment was intended.\n\n**Confirm:** open your access summary and read the scope of each assignment.\n\n**Fix:** ask an administrator to replace the assignment. Switch to the correct branch in the top bar in the meantime; do not edit records outside your responsibility."
+        },
+        {
+          "summary": "My temporary password does not work",
+          "body": "**Likely cause:** it was copied with hidden spaces, or it has already been replaced.\n\n**Confirm:** try pasting into a plain text field first. Passwords are case-sensitive.\n\n**Fix:** a user administrator with `USER\\_RESET\\_PASSWORD` issues a new temporary password. It is shown once."
+        },
+        {
+          "summary": "Sign-in says \"Please confirm your school email before signing in\"",
+          "body": "**Likely cause:** this owner account was created by school registration and the confirmation link has not been used. The API returns `EMAIL\\_NOT\\_VERIFIED` (HTTP 403). Staff accounts created from the Staff page are never gated by this check, so a teacher seeing this message is using the wrong account.\n\n**Confirm:** look for the registration email and for the warning banner on the sign-in page. A second banner appears when a link has expired.\n\n**Fix:** open the confirmation link, or choose **Resend verification email** on the sign-in page. Links expire after 24 hours; a resend can be requested at most once every 60 seconds and invalidates earlier outstanding links."
+        },
+        {
+          "summary": "My authenticator code is rejected",
+          "body": "**Likely cause:** device clock drift, or a code from the wrong account.\n\n**Confirm:** set the device clock to automatic and try the next code. Then try one unused recovery code.\n\n**Fix:** if both fail, an administrator must help you regain access. Recovery codes work once and cannot be reused."
+        },
+        {
+          "summary": "Two-factor setup will not complete",
+          "body": "**Likely cause:** setup was started but no valid six-digit code was confirmed, or the server does not have two-factor available.\n\n**Confirm:** a 503-style message means the feature is unavailable on this server, not that your code is wrong.\n\n**Fix:** retry setup later, or report the message through [Support](#/module-support). Do not disable security controls to work around it."
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Setup and prerequisites",
+      "id": "setup-problems"
+    },
+    {
+      "type": "faq",
+      "items": [
+        {
+          "summary": "There is no branch to work in, or Add branch is hidden",
+          "body": "**Likely cause:** no branch has been created yet, your plan's branch limit is reached, or you lack `BRANCH\\_CREATE`.\n\n**Confirm:** open Administration → Branches. With a limit reached the page says the plan's branch limit has been reached; with no permission the button is absent. Check [Subscription & limits](#/module-subscription) for the current plan.\n\n**Fix:** create the first branch with Name, optional Branch code, Address and Time zone, or ask the owner to raise the plan limit or grant the permission. Most later records have nowhere to live until a branch exists."
+        },
+        {
+          "summary": "Enrollment cannot find a class section",
+          "body": "**Likely cause:** no section exists for the selected session.\n\n**Confirm:** open [Classes & sections](#/module-classes), Sections tab, and filter by that session.\n\n**Fix:** create the section, then return to enrollment. Leaving the section empty is allowed but postpones attendance and scores."
+        },
+        {
+          "summary": "Students are missing from a register",
+          "body": "**Likely cause:** not enrolled in that session, or enrolled in a different section.\n\n**Confirm:** open the student record and read the enrollment history for the current session.\n\n**Fix:** enroll or transfer the student. A transfer changes placement but does not erase earlier attendance."
+        },
+        {
+          "summary": "A new session exists, but records still land in the old year",
+          "body": "**Likely cause:** the new session was created but never made current.\n\n**Confirm:** check which session is marked current in [Sessions & terms](#/module-sessions).\n\n**Fix:** choose **Make current**, then re-check anything created in the meantime."
+        },
+        {
+          "summary": "I cannot edit a section's class or session",
+          "body": "**Likely cause:** this is a deliberate constraint. A section's class and session are fixed after creation.\n\n**Confirm:** the fields are not editable rather than merely refusing to save.\n\n**Fix:** create a new section for the correct class/session and move the students. Do not attempt to recreate history."
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Attendance, scores and results",
+      "id": "teaching"
+    },
+    {
+      "type": "faq",
+      "items": [
+        {
+          "summary": "Score entry is unavailable",
+          "body": "**Likely cause:** the assessment configuration for that term, class and subject is not locked.\n\n**Confirm:** open [Scores & grading](#/module-grading), Assessment setup, and read the configuration state.\n\n**Fix:** check the weights total 100%, then lock the configuration or **Lock this class**."
+        },
+        {
+          "summary": "The assessment setup will not save",
+          "body": "**Likely cause:** weights do not total exactly 100%, or a component has no maximum score.\n\n**Confirm:** add the weights manually before saving.\n\n**Fix:** adjust the components. Locking an incorrect setup only hides the problem until results are generated."
+        },
+        {
+          "summary": "A student has a total but no grade",
+          "body": "**Likely cause:** the grade scale has a gap or does not reach 0–100.\n\n**Confirm:** open the Grade scale tab and compare the bands with the student's total.\n\n**Fix:** complete the scale, then regenerate the class results. Correct the result with a reason only if regeneration is not possible."
+        },
+        {
+          "summary": "Report cards show the wrong numbers",
+          "body": "**Likely cause:** results were generated before all scores were entered, a weight is wrong, or a score was changed afterwards.\n\n**Confirm:** compare the result with the score sheet for one student and one component.\n\n**Fix:** unpublish if families can see it, correct scores or setup with the right authority, regenerate and review. If an individual exception is genuine, use Correct this result with reason."
+        },
+        {
+          "summary": "I cannot unlock an assessment configuration",
+          "body": "**Likely cause:** `ASSESSMENT\\_CONFIG\\_UNLOCK` is intentionally restricted, normally to the owner.\n\n**Confirm:** check the permission dictionary and your access summary.\n\n**Fix:** escalate. Unlocking after results exist can invalidate published reports; it is not a routine correction."
+        },
+        {
+          "summary": "A register cannot be corrected",
+          "body": "**Likely cause:** missing `ATTENDANCE\\_UPDATE`, or the term is locked or archived.\n\n**Confirm:** try a different date in the same term; if that also fails, the state is the cause.\n\n**Fix:** ask an administrator. Do not create a second register to mask the first."
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Fees, bills and payments",
+      "id": "money"
+    },
+    {
+      "type": "faq",
+      "items": [
+        {
+          "summary": "Bills are empty after generating",
+          "body": "**Likely cause:** no compulsory fees for the session, no enrolled students, or the wrong term selected.\n\n**Confirm:** check the fee catalogue and the term selector.\n\n**Fix:** add compulsory fees and generate again for the correct term."
+        },
+        {
+          "summary": "A fee added today is not on existing bills",
+          "body": "**Likely cause:** bills are a snapshot taken at generation.\n\n**Confirm:** compare the bill date with the fee creation date.\n\n**Fix:** generate again for that term; existing fees are not duplicated."
+        },
+        {
+          "summary": "The same student was charged twice",
+          "body": "**Likely cause:** usually a duplicate manual payment, not a duplicate bill.\n\n**Confirm:** open the bill and inspect the payment allocations and timestamps.\n\n**Fix:** reverse the duplicate with a reason. Do not delete it; the trail is the evidence."
+        },
+        {
+          "summary": "An online payment is stuck",
+          "body": "**Likely cause:** the provider has not confirmed, or verification failed.\n\n**Confirm:** open the payment and read its status and reference.\n\n**Fix:** verify again. If it still fails, raise a support ticket with the reference. Do not record a manual payment as a shortcut."
+        },
+        {
+          "summary": "A refund is not reflected in the bill balance",
+          "body": "**Likely cause:** a refund records the return of money separately; it may not reopen the original allocation the way a reversal does.\n\n**Confirm:** open the bill and read the allocations and balance.\n\n**Fix:** if the balance is genuinely wrong, escalate with the payment reference rather than recording another payment."
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Communication",
+      "id": "communication"
+    },
+    {
+      "type": "faq",
+      "items": [
+        {
+          "summary": "An announcement failed for everyone",
+          "body": "**Likely cause:** the channel is not configured, or the provider rejected the send.\n\n**Confirm:** check whether another channel (in-app) succeeded, and read the failure details.\n\n**Fix:** report it through [Support](#/module-support). Do not resend repeatedly; retries are limited and can duplicate successful deliveries."
+        },
+        {
+          "summary": "An announcement stays Queued or Sending",
+          "body": "**Likely cause:** the background worker has not claimed it yet, is still delivering recipients, or a claim is being recovered after a worker stopped.\n\n**Confirm:** open the announcement detail and read the status badge: **Queued** is `PENDING`, **Sending** is `PROCESSING`. An open live view polls every five seconds; the list refreshes with **Refresh** on demand.\n\n**Fix:** wait for the next worker pass before escalating. If it ends as **Partly failed** or **Failed**, check channel configuration and use **Retry**, which only attempts recipients not yet sent. Create a second broadcast only if the first genuinely cannot be retried."
+        },
+        {
+          "summary": "A parent says they received nothing",
+          "body": "**Likely cause:** wrong contact detail, wrong audience, channel not configured, or delivery failure for that recipient.\n\n**Confirm:** compare the parent record's email/phone with the audience, then read the broadcast status.\n\n**Fix:** correct the contact detail and resend only to the affected group where the screen allows it."
+        },
+        {
+          "summary": "A form will not publish",
+          "body": "**Likely cause:** it has no active fields.\n\n**Confirm:** open the builder and check that at least one field is enabled.\n\n**Fix:** add or enable a field, preview, then publish."
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Family view",
+      "id": "family"
+    },
+    {
+      "type": "faq",
+      "items": [
+        {
+          "summary": "A guardian sees no children",
+          "body": "**Likely cause:** no student is linked to the guardian, or the guardian has no active account.\n\n**Confirm:** open the guardian record and read the linked students.\n\n**Fix:** link the student and enable the account. Ask the guardian to sign in again."
+        },
+        {
+          "summary": "Schedules are missing for a child",
+          "body": "**Likely cause:** the timetable or assessment schedule is not published for the term.\n\n**Confirm:** check the timetable version state in [Timetables](#/module-timetables).\n\n**Fix:** publish the version after review. Drafts are never shown to families."
+        },
+        {
+          "summary": "Results are missing for a child",
+          "body": "**Likely cause:** results are generated but not published, or not generated for that class.\n\n**Confirm:** check the result state in [Report cards](#/module-report-cards).\n\n**Fix:** finalise and publish after review. Unpublished results are deliberately invisible to families."
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Data and files",
+      "id": "data"
+    },
+    {
+      "type": "faq",
+      "items": [
+        {
+          "summary": "A file will not delete",
+          "body": "**Likely cause:** it is still in use, or it is a protected branding file, or you lack `ASSET\\_DELETE`.\n\n**Confirm:** check the row menu and the file's usage.\n\n**Fix:** replace the reference first. Replace a logo from Organization settings rather than deleting the underlying asset."
+        },
+        {
+          "summary": "Storage is full",
+          "body": "**Likely cause:** accumulated files, often duplicates or old exports.\n\n**Confirm:** read the storage card on [Files](#/module-files).\n\n**Fix:** remove files that are genuinely unused, largest first. Do not delete evidence needed for finance or legal records."
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Platform bootstrap diagnostics",
+      "id": "bootstrap"
+    },
+    {
+      "type": "paragraph",
+      "text": "One-shot platform administrator provisioning writes structured lines to the API log through `BootstrapDiagnostics`: `BOOTSTRAP JVM MEMORY`, `BOOTSTRAP CONFIG validation=completed values\\_logged=none`, `BOOTSTRAP DATABASE connections=established pools=\\[school,admin\\]`, `BOOTSTRAP ADMIN CHECK`, `BOOTSTRAP PROVISIONING`, `BOOTSTRAP COMPLETED` and, on failure, `BOOTSTRAP FAILED stage=... exception=... message=...`. Messages are sanitised and no credential values are logged; logs are flushed before the process exits so a CI container keeps the failure."
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "The **stage** in the failure line identifies the step that failed. Quote it exactly when reporting the problem; do not guess from the last message you saw.",
+        "`BOOTSTRAP PROVISIONING skipped reason=administrator\\_already\\_exists` is not a failure. The one-shot bootstrap did nothing because the administrator was already present.",
+        "This is server startup logging, not a screen in the school handbook. School users do not need it for daily work."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "When to escalate",
+      "id": "escalate"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "The cause is confirmed but you lack the permission to fix it.",
+        "Data is wrong in a way that cannot be corrected through the documented screens.",
+        "A published result, receipt or legal acceptance is affected.",
+        "You suspect unauthorized access. Disable the account if you can, preserve the audit history, and escalate immediately."
+      ]
+    },
+    {
+      "type": "paragraph",
+      "text": "Open a [support ticket](#/module-support) with the screen path, the time, the exact error text and what you already checked. Never include passwords or student records."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Related",
+      "id": "related"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "[FAQ](#/faq) · [Reference](#/reference) · [Branches, roles and scopes](#/access-scopes)"
+      ]
+    }
+  ]
+}

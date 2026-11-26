@@ -1,0 +1,139 @@
+{
+  "slug": "workflow-staff-access",
+  "title": "Workflow: onboarding a staff member",
+  "group": "workflows",
+  "order": 4,
+  "summary": "Create the account, give it the narrowest role that does the job, and verify what the person can actually see.",
+  "evidence": "Verified against staff creation, role assignment and access summaries",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "A staff account with no role is harmless but useless. A staff account with too broad a role is a risk. This workflow keeps the two steps separate and ends with verification."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Who runs it",
+      "id": "who"
+    },
+    {
+      "type": "paragraph",
+      "text": "An HR manager or School Administrator with `STAFF\\_CREATE` and `STAFF\\_ASSIGN\\_ROLE`. The principal should agree the role for teaching staff."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Before you start",
+      "id": "before"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "The role exists, or a decision is made to create a narrow custom one.",
+        "The branch the person works in is known.",
+        "Any resource limits, such as sections or subjects, are agreed."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Steps",
+      "id": "steps"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Open Staff and choose Add staff member.**",
+        "**Enter the person's details and a temporary password.**Copy the password before closing; it is shown once.",
+        "**Save.**The account exists with no access. The person can sign in but sees almost nothing.",
+        "**Choose Assign a role from the row menu.**",
+        "**Pick the role.**Start with the built-in role that matches the job, or a custom role built for it.",
+        "**Choose One branch or Whole school.**Use One branch for campus staff. Whole school only when the responsibility genuinely spans campuses.",
+        "**Add resource limits if the job is narrower than the role.**For a teacher, limit to the sections and subjects they own.",
+        "**Open See full access.**Read the permissions and scope back. Check for a broad delete, export or refund you did not intend.",
+        "**Ask the person to sign in and confirm.**They should see the intended menus and not the unintended ones. If a menu is missing, fix the assignment rather than sharing an administrator account."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "If the person teaches",
+      "id": "teaching"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "Attach them as the subject teacher on each section in [Classes & sections](#/module-classes).",
+        "Confirm they appear in [My schedule](#/module-my-schedule) after the timetable is published.",
+        "Check they can open the right register and score sheet, not every class's."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "When someone leaves",
+      "id": "leaving"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Revoke the role assignments.**Do this on the last working day.",
+        "**Disable the account.**Disabling blocks sign-in without deleting the audit trail.",
+        "**Reassign their classes and subjects.**Otherwise registers and score sheets have no owner.",
+        "**Check shared mailboxes and forms.**Nothing should still route to a person who has left."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Common failures",
+      "id": "failures"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Symptom",
+        "Cause",
+        "Fix"
+      ],
+      "rows": [
+        [
+          "Sign-in works but the menu is empty",
+          "No role assignment in this branch",
+          "Assign a role with the correct scope."
+        ],
+        [
+          "Teacher cannot take a register",
+          "No section assignment or resource limit excludes it",
+          "Attach the section and review the limit."
+        ],
+        [
+          "Person can see another campus",
+          "Whole-school assignment used by mistake",
+          "Replace it with a One branch assignment."
+        ],
+        [
+          "Temporary password lost",
+          "It is shown once",
+          "Reset the password from the user record."
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Related",
+      "id": "related"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "[Staff](#/module-staff) · [Users, roles & branches](#/module-access) · [Branches, roles and scopes](#/access-scopes)"
+      ]
+    }
+  ]
+}

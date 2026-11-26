@@ -1,0 +1,201 @@
+{
+  "slug": "role-family",
+  "title": "Family & learner guide",
+  "group": "access",
+  "order": 5,
+  "summary": "What parents and students can see, how the server limits them to their own family, and how to get help when something is missing.",
+  "evidence": "Verified against V22 grants, data-scoping behaviour and family-facing pages",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "Parent and student accounts are read-mostly. They can see results, attendance, bills, schedules, news and forms, and they can message the school. They cannot change academic records."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What a family account can see",
+      "id": "what-you-see"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Area",
+        "Parent",
+        "Student"
+      ],
+      "rows": [
+        [
+          "Dashboard",
+          "Yes",
+          "Yes"
+        ],
+        [
+          "My children / own schedule",
+          "Linked children",
+          "Own timetable and assessments"
+        ],
+        [
+          "Report cards",
+          "Linked children",
+          "Own results"
+        ],
+        [
+          "Attendance",
+          "Linked children",
+          "Own attendance"
+        ],
+        [
+          "Bills and payments",
+          "Linked children; online checkout",
+          "Own bills, where the school enables it"
+        ],
+        [
+          "Receipts",
+          "View and print",
+          "View and print"
+        ],
+        [
+          "News and announcements",
+          "Yes",
+          "Yes"
+        ],
+        [
+          "Assignments",
+          "Linked children, read only",
+          "No separate assignments page"
+        ],
+        [
+          "Messages",
+          "Read and send",
+          "Read and send"
+        ],
+        [
+          "Forms",
+          "Fill in published forms",
+          "Fill in published forms"
+        ],
+        [
+          "Notifications",
+          "Yes",
+          "Yes"
+        ]
+      ]
+    },
+    {
+      "type": "callout",
+      "tone": "note",
+      "paragraphs": [
+        "The seeded Parent and Student roles carry the same permission codes. What separates them is data scoping on the server: a parent reaches only linked children, and a student reaches only their own record. The permission code is the door; the relationship decides which rooms are behind it."
+      ],
+      "title": "Same codes, different data"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "A parent's first week",
+      "id": "parent-first-week"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Sign in and check the child link.**Open **My children**. If a child is missing, the school has not linked your account to that student. Contact the front desk; you cannot create the link yourself.",
+        "**Check the timetable and assessment schedule.**Published schedules show lesson times and examination sessions. An empty schedule usually means nothing has been published for the current term yet.",
+        "**Open the report card.**Choose the child and term. If no report card appears, results for that term have not been generated or published.",
+        "**Review bills.**The Bills page shows billed, paid and balance due. Tick the bills you want to pay and use **Pay online**, or pay at the school and collect a receipt.",
+        "**Fill in forms.**The Forms page lists anything the school has published for you. A form that is not published is not visible."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "A student's view",
+      "id": "student"
+    },
+    {
+      "type": "paragraph",
+      "text": "A student account is for the learner's own information: schedule, assessment schedule, results, attendance, bills where enabled, news and forms. It is not a directory of other students, and it cannot see another learner's results."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Reading a report card",
+      "id": "results"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "**Term and session** are printed on the card. Check you opened the right term.",
+        "**Subjects** show the assessments that make up the total, the total score, the grade and any remark.",
+        "**Attendance** may be summarised on the card, depending on the school's document settings.",
+        "**Draft versus final:** a draft card is still being worked on. A finalised card is the school's official position for that term.",
+        "**Download or print** produces a PDF in the browser. The file is generated from the school's current branding."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Paying a bill",
+      "id": "money"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Open Bills and choose the child.**The page shows each fee, what was billed, what was paid and the balance.",
+        "**Tick the bills to pay.**You can pay part of a bill by changing the amount, as long as it does not exceed the balance.",
+        "**Choose Pay online.**The school's payment provider opens a checkout page. The school does not see your card details.",
+        "**Keep the receipt.**After the payment is confirmed, the receipt is available from the Payments page. A pending payment may take time to verify."
+      ]
+    },
+    {
+      "type": "callout",
+      "tone": "warning",
+      "paragraphs": [
+        "Do not pay twice. Send the school the payment reference and date. An accountant can verify a manual payment or explain whether the checkout is still pending."
+      ],
+      "title": "If a payment is missing"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Privacy and your data",
+      "id": "privacy"
+    },
+    {
+      "type": "paragraph",
+      "text": "The Legal agreements page lists the terms and policies that apply, and lets you send a data request to see, correct, move or delete personal data. Acceptance history is visible to roles with `LEGAL\\_VIEW`; your own request is available to you."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Common family problems",
+      "id": "family-problems"
+    },
+    {
+      "type": "faq",
+      "items": [
+        {
+          "summary": "My child is not listed",
+          "body": "⟦inline⟧The account is not linked to that student. Children at another branch are still included once linked, so there is no need to switch branches in the parent portal. The front desk can link the guardian from the student record."
+        },
+        {
+          "summary": "There is no report card for this term",
+          "body": "⟦inline⟧Results are generated per class and term, then finalised. If teachers are still entering scores, the card will not exist yet. Ask the school when results are due."
+        },
+        {
+          "summary": "I cannot see a form the school mentioned",
+          "body": "⟦inline⟧Only published forms are visible. The form may still be a draft, may be scheduled to open later, or may be aimed at a different group."
+        },
+        {
+          "summary": "I see another child's name in a dropdown",
+          "body": "⟦inline⟧That would be a data-scoping defect, not a feature. Note the page, the account and the time, and report it to the school immediately through Support or the front desk."
+        },
+        {
+          "summary": "Can I change my child's details?",
+          "body": "⟦inline⟧No. Family accounts cannot edit student records. Send the correction to the school; the front desk or an administrator can update it and the change is auditable."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,226 @@
+{
+  "slug": "module-report-cards",
+  "title": "Report cards",
+  "group": "modules",
+  "order": 15,
+  "summary": "Generate class results, finalise term results, correct an individual result with a reason, and publish or withdraw results.",
+  "evidence": "Verified in report-cards-page.tsx, results flow and result permissions",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "Report cards turn scores into results. Generation calculates class positions and totals; finalisation fixes a term; publishing makes results visible to families. Each step is separate so a mistake can be caught before it reaches a parent."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Navigation",
+      "id": "navigation"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Group",
+        "Label",
+        "Address"
+      ],
+      "rows": [
+        [
+          "**Teaching**",
+          "Report cards",
+          "`/{schoolSlug}/report-cards`"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Access requirements",
+      "id": "access"
+    },
+    {
+      "type": "paragraph",
+      "text": "The menu appears with `RESULT\\_VIEW` or `RESULT\\_GENERATE`."
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Action",
+        "Permission"
+      ],
+      "rows": [
+        [
+          "View results",
+          "`RESULT\\_VIEW`"
+        ],
+        [
+          "Generate class results",
+          "`RESULT\\_GENERATE`"
+        ],
+        [
+          "Finalise or return a result to draft",
+          "`RESULT\\_UPDATE`"
+        ],
+        [
+          "Publish or unpublish",
+          "`RESULT\\_PUBLISH` / `RESULT\\_UNPUBLISH`"
+        ],
+        [
+          "Correct an individual result",
+          "`RESULT\\_OVERRIDE`"
+        ],
+        [
+          "Export or print",
+          "`RESULT\\_EXPORT` / `RESULT\\_PRINT`"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Prerequisites",
+      "id": "prerequisites"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "Scores entered against locked assessment configurations.",
+        "A grade scale that covers 0 to 100 without gaps.",
+        "The correct term selected; a soft-locked or archived term behaves differently from an active one."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Understanding the page",
+      "id": "understanding"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "**Class and term selector** chooses the group whose results you are working on.",
+        "**Generate class results** computes totals, grades and positions from the scores.",
+        "**Finalize term results** fixes the results for the term once review is complete.",
+        "**Per-result actions** include **Finalize results**, **Return to draft** and **Correct this result with reason**.",
+        "**Publish** makes results visible to parents and students; **Unpublish** withdraws them."
+      ]
+    },
+    {
+      "type": "callout",
+      "tone": "note",
+      "paragraphs": [
+        "**Screenshot pending: Report cards with generated results**Capture a class result list showing totals, grades and positions, with one result in draft and one finalised. Blur or fictionalise student names."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Generate and finalise",
+      "id": "generate"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Choose the term and class.**",
+        "**Generate class results.**Confirm the scores are complete first. Generation uses what exists; missing scores are not invented.",
+        "**Review the class list.**Check totals, grades, positions and any student with missing components.",
+        "**Correct individual problems.**Return a single result to draft, fix the underlying scores where possible, and regenerate. Use **Correct this result with reason** only for a genuine exception; the reason is recorded.",
+        "**Finalize term results.**Once finalised, routine recalculation stops. Further changes need an explicit correction.",
+        "**Publish.**Publishing makes the results available to families. Do this after review, not before.",
+        "**Download PDF or Print.**Once the card is ready, the student card offers the exact actions **Download PDF** and **Print**. They need `RESULT\\_EXPORT` and `RESULT\\_PRINT` respectively, so a user may see a card but not be able to produce a copy."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Publishing and withdrawing",
+      "id": "publish"
+    },
+    {
+      "type": "paragraph",
+      "text": "Publishing is the point at which a parent can see a result. If something is wrong after publishing, unpublish first, correct the result, then publish again. Do not ask families to ignore what they saw; withdraw it."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Corrections",
+      "id": "corrections"
+    },
+    {
+      "type": "callout",
+      "tone": "warning",
+      "paragraphs": [
+        "**Correct this result with reason** exists for verified mistakes, not for improving a grade quietly. The reason is part of the record and is visible in audit history. If the cause is a missing score, fix the score and regenerate instead."
+      ],
+      "title": "Corrections need a reason"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "States and validation",
+      "id": "fields"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "State",
+        "Meaning",
+        "What you can do"
+      ],
+      "rows": [
+        [
+          "**Not generated**",
+          "No result exists for the class yet.",
+          "Generate class results."
+        ],
+        [
+          "**Draft**",
+          "Calculated but not fixed.",
+          "Review, correct, finalise."
+        ],
+        [
+          "**Finalised**",
+          "Fixed for the term.",
+          "Return to draft with permission, or correct with reason."
+        ],
+        [
+          "**Published**",
+          "Visible to families.",
+          "Unpublish, then correct."
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Cautions",
+      "id": "cautions"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "Generating before all scores are in produces a result that looks official but is incomplete.",
+        "A grade-scale gap can leave a total without a grade; fix the scale before generating.",
+        "Positions depend on the whole class. Adding a missing student and regenerating can change several positions.",
+        "Printing and exporting are controlled separately from viewing; a user may see results but not print them."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Related",
+      "id": "related"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "[Workflow: producing report cards](#/workflow-report-cards)",
+        "[Scores & grading](#/module-grading) · [Audit history](#/module-audit) · [Teaching role guide](#/role-teaching)"
+      ]
+    }
+  ]
+}

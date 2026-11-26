@@ -1,0 +1,190 @@
+{
+  "slug": "module-legal-security",
+  "title": "Legal agreements and account security",
+  "group": "modules",
+  "order": 34,
+  "summary": "Accept the terms that apply to you, review acceptance history, request your data, and protect your account with two-factor authentication.",
+  "evidence": "Verified in legal-page.tsx, security-page.tsx and two-factor flows",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "This guide covers two related screens: Legal agreements, which records consent, and Security, which protects your account. Neither replaces the other, and neither is the same as the school owner's one-time email confirmation at registration."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Navigation",
+      "id": "navigation"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Group",
+        "Label",
+        "Address"
+      ],
+      "rows": [
+        [
+          "**Administration**",
+          "Legal agreements",
+          "`/{schoolSlug}/legal`"
+        ],
+        [
+          "**Account**",
+          "Security",
+          "`/{schoolSlug}/account/security`"
+        ]
+      ]
+    },
+    {
+      "type": "paragraph",
+      "text": "Public policy pages are readable without signing in: `/{schoolSlug}/policies`, `/{schoolSlug}/policies/{docKey}` and `/{schoolSlug}/privacy-request`."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Legal access requirements",
+      "id": "legal-access"
+    },
+    {
+      "type": "paragraph",
+      "text": "Viewing agreements requires `LEGAL\\_VIEW` or `LEGAL\\_ACCEPT`. Accepting requires `LEGAL\\_ACCEPT`. Acceptance history requires `LEGAL\\_VIEW`."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Understanding Legal agreements",
+      "id": "legal-understanding"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "**Agreements tab** lists each document with its version, effective date and who must accept it.",
+        "**Accepted by** can be **Each person**, **The school** or **Not required**.",
+        "**Status** shows Accepted with a date, Waiting for you, Not required, or that an owner or administrator must act.",
+        "**Acceptance history** lists who accepted which version, when, and from which address.",
+        "**Data request** opens a privacy request form without leaving the page."
+      ]
+    },
+    {
+      "type": "callout",
+      "tone": "note",
+      "paragraphs": [
+        "**Screenshot pending: Legal agreements with statuses**Capture one accepted agreement, one waiting for the signed-in user, and one not required. Use demo policy versions."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Read and accept an agreement",
+      "id": "accept"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Open Legal agreements.**If a gate appeared at sign-in, it leads here as well.",
+        "**Find the agreement marked Waiting for you.**",
+        "**Choose Read and accept.**",
+        "**Read the document in the dialog.**Do not accept on someone else's behalf; the record includes who accepted and when.",
+        "**Accept.**The status becomes Accepted with a date, and the acceptance appears in history."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Email confirmation is not two-factor authentication",
+      "id": "email-confirmation-vs-2fa"
+    },
+    {
+      "type": "paragraph",
+      "text": "These are separate checks and neither substitutes for the other:"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "**School email confirmation** is a one-time gate on the owner account created by school registration. A link is emailed at registration; until it is used, sign-in returns `EMAIL\\_NOT\\_VERIFIED` and the sign-in page offers **Resend verification email**. Links expire after 24 hours and resends have a 60-second cooldown. Staff accounts created from the Staff page are not gated.",
+        "**Two-factor authentication** is an optional, per-account setting managed on the Security screen and applied at every sign-in for anyone who turns it on. It uses an authenticator app plus one-time recovery codes; a challenge expires after five minutes."
+      ]
+    },
+    {
+      "type": "paragraph",
+      "text": "Confirming your email does not enable two-factor authentication, and setting up two-factor authentication does not satisfy the registration gate for an owner. If you are locked out by `EMAIL\\_NOT\\_VERIFIED`, use the confirmation link; if your authenticator code is rejected, use a recovery code or ask an administrator for help."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Account security",
+      "id": "security"
+    },
+    {
+      "type": "paragraph",
+      "text": "Security manages two-factor authentication. The screen shows whether it is on and when it was enabled."
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Turn on two-factor authentication",
+      "id": "enable-2fa"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Open Security and choose the setup action.**",
+        "**Scan the QR code with an authenticator app.**If scanning is impossible, enter the displayed secret manually.",
+        "**Enter the six-digit code to confirm.**Setup is not complete until a code is confirmed.",
+        "**Save the recovery codes.**They are shown once. Download or copy them and keep them offline. Each code works once.",
+        "**Acknowledge that you have stored them.**You cannot leave the panel without confirming."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Turn it off or regenerate codes",
+      "id": "disable-2fa"
+    },
+    {
+      "type": "paragraph",
+      "text": "Disabling requires your password and a current code. The server deliberately does not say which one was wrong; the message asks you to check both. Regenerating recovery codes invalidates the old set immediately, so replace your stored copy."
+    },
+    {
+      "type": "callout",
+      "tone": "warning",
+      "paragraphs": [
+        "A school administrator must help you regain access. Do not create a second account to work around it; that fragments the audit trail and may breach the school's policy."
+      ],
+      "title": "Lost authenticator and no recovery codes"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Cautions",
+      "id": "cautions"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "Recovery codes are equivalent to your password. Do not email them to yourself or store them in a shared drive.",
+        "Acceptance history is evidence. Do not attempt to recreate an acceptance by asking someone else to click on your behalf.",
+        "Two-factor challenges expire after five minutes; if yours lapses, sign in again.",
+        "The public policy pages must remain reachable without an account; do not assume a signed-in user is required to read them."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Related",
+      "id": "related"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "[Getting started](#/getting-started) · [Family & learner guide](#/role-family) · [Troubleshooting](#/troubleshooting)"
+      ]
+    }
+  ]
+}

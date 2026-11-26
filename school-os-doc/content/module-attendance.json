@@ -1,0 +1,247 @@
+{
+  "slug": "module-attendance",
+  "title": "Attendance",
+  "group": "modules",
+  "order": 13,
+  "summary": "Take daily or subject registers, review reports, find missed registers and inspect one student’s attendance.",
+  "evidence": "Verified in attendance-page.tsx: four tabs, four statuses and section/date selection",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "Attendance records who was present for a register. Daily registers cover the school day; subject registers cover a single lesson. Both belong to a class section and a date, inside the active branch."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Navigation",
+      "id": "navigation"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Group",
+        "Label",
+        "Address"
+      ],
+      "rows": [
+        [
+          "**Teaching**",
+          "Attendance",
+          "`/{schoolSlug}/attendance`"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Access requirements",
+      "id": "access"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Action",
+        "Permission"
+      ],
+      "rows": [
+        [
+          "Open the page and see registers",
+          "`ATTENDANCE\\_VIEW`"
+        ],
+        [
+          "Save a register",
+          "`ATTENDANCE\\_MARK`"
+        ],
+        [
+          "Change a saved register",
+          "`ATTENDANCE\\_UPDATE`"
+        ],
+        [
+          "Delete an attendance record",
+          "`ATTENDANCE\\_DELETE`"
+        ],
+        [
+          "See attendance reports",
+          "`ATTENDANCE\\_REPORT`"
+        ],
+        [
+          "Export attendance",
+          "`ATTENDANCE\\_EXPORT`"
+        ]
+      ]
+    },
+    {
+      "type": "paragraph",
+      "text": "Resource limits matter here. A teacher limited to two sections will see only those sections even though the permission is present."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Prerequisites",
+      "id": "prerequisites"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "A class section for the current session with enrolled students.",
+        "For a subject register, a subject assigned to that section.",
+        "The date must fall in a term where attendance is still open for changes."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Understanding the page",
+      "id": "understanding"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Tab",
+        "Purpose"
+      ],
+      "rows": [
+        [
+          "**Mark register**",
+          "Choose section, date and register type, then set each student's status and save."
+        ],
+        [
+          "**Report**",
+          "Aggregated attendance for a section over a period."
+        ],
+        [
+          "**Missed**",
+          "Registers that were expected but not taken, so you can catch up."
+        ],
+        [
+          "**By student**",
+          "One student's attendance history across dates and subjects."
+        ]
+      ]
+    },
+    {
+      "type": "paragraph",
+      "text": "The four statuses are **Present**, **Absent**, **Late** and **Excused**. Excused is a recorded decision, not a synonym for absent; use it only when the school has accepted the reason."
+    },
+    {
+      "type": "figure",
+      "src": "assets/screenshots/attendance-mark.png",
+      "alt": "Attendance mark register for a real class section with mixed statuses and the Save register action",
+      "caption": "**Attendance mark register.** Attendance mark register for a real class section with mixed statuses and the Save register action."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Take a register",
+      "id": "mark"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Open Mark register.**",
+        "**Choose the section.**Only sections available to you are listed.",
+        "**Choose the date.**Use the actual teaching date, including when you are catching up.",
+        "**Choose daily or subject.**A subject register also needs the subject; only subjects assigned to the section should be offered.",
+        "**Mark everyone present when the whole class was in.**The exact button is **Mark everyone present**. Then change only the exceptions. The four statuses are Present, Absent, Late and Excused.",
+        "**Save register.**The exact button is **Save register**. A saved register becomes visible in reports and to families where the school exposes attendance; the page confirms *Saved for this date*."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Correct a saved register",
+      "id": "correct"
+    },
+    {
+      "type": "paragraph",
+      "text": "Reopen the same section, date and register type. With `ATTENDANCE\\_UPDATE` you can change statuses; the change replaces the earlier record. Corrections should be rare, and the reason should be known to the school. Deletion is a separate, higher-impact permission and is normally reserved for mistakes made the same day."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Reports and missed registers",
+      "id": "reports"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "**Report** summarises a section over a date range. Use it to spot patterns, not to punish individual students without context.",
+        "**Missed** lists registers that should have been taken. Work through it weekly; a missing register distorts every report that follows.",
+        "**By student** shows one learner's history, which is the right view for a parent conversation."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Fields and validation",
+      "id": "fields"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Field",
+        "Required",
+        "Notes"
+      ],
+      "rows": [
+        [
+          "Class section",
+          "Yes",
+          "Must be in the active branch and session."
+        ],
+        [
+          "Date",
+          "Yes",
+          "The teaching date."
+        ],
+        [
+          "Register type",
+          "Yes",
+          "Daily or subject."
+        ],
+        [
+          "Subject",
+          "For subject registers",
+          "Must be assigned to the section."
+        ],
+        [
+          "Student status",
+          "Yes per student",
+          "Present, Absent, Late or Excused."
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Cautions",
+      "id": "cautions"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "Do not mark a register before the lesson if the school expects live attendance; late arrivals are then misrecorded.",
+        "A daily register and a subject register for the same date are separate records. Filling one does not fill the other.",
+        "Changing a status after a report was produced does not rewrite the report; regenerate it if the report must reflect the correction."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Related",
+      "id": "related"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "[Workflow: managing attendance](#/workflow-attendance)",
+        "[Classes & sections](#/module-classes) · [My schedule](#/module-my-schedule)"
+      ]
+    }
+  ]
+}

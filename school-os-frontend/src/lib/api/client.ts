@@ -6,7 +6,7 @@ import { ApiError, normalizeError } from './errors'
 import { serializeParams } from './params'
 
 /** Endpoints that never carry a token or branch (the user is not signed in yet). */
-const PUBLIC_PATHS = ['/auth/login', '/auth/2fa/login', '/auth/register', '/auth/refresh-token', '/auth/forgot-password', '/auth/reset-password', '/auth/branding/', '/public/']
+const PUBLIC_PATHS = ['/auth/login', '/auth/2fa/login', '/auth/register', '/auth/resend-verification', '/auth/refresh-token', '/auth/forgot-password', '/auth/reset-password', '/auth/branding/', '/public/']
 const MUTATING = new Set(['post', 'put', 'patch'])
 
 /**

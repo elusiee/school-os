@@ -1,0 +1,123 @@
+{
+  "slug": "module-subscription",
+  "title": "Subscription & limits",
+  "group": "modules",
+  "order": 37,
+  "summary": "See the current plan, change it, check resource limits and follow payment history.",
+  "evidence": "Verified in subscription-page.tsx, navigation rules and branches-page.tsx plan gate",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "The subscription page shows what the school is entitled to use. It is a plan and limits screen, not the school's fee module: tuition, bills and payments from families live under [Finance](#/module-finance)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Navigation",
+      "id": "navigation"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Group",
+        "Label",
+        "Address"
+      ],
+      "rows": [
+        [
+          "**Administration**",
+          "Subscription & limits",
+          "`/{schoolSlug}/subscription`"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Access requirements",
+      "id": "access"
+    },
+    {
+      "type": "paragraph",
+      "text": "The menu item requires `SCHOOL\\_SETTINGS\\_UPDATE`. Without it the page is not offered in navigation; this is a setting about the whole school, not a branch-scoped action."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Understanding the page",
+      "id": "understanding"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "**Current plan** shows the plan name and status badge, a validity date or *No end date recorded*, and a warning that some features may be limited when the subscription is inactive. With no subscription yet, the page says *No active subscription yet*.",
+        "**Choose a plan** has Plan, Duration (months, default 12), Payment provider (blank uses the default) and Billing email. The action reads **Subscribe now** or **Change plan**.",
+        "**Your limits** lists plan resources. Flags show **Enabled** or **Disabled**; limits show *used / limit* or **Unlimited**, with a progress bar for numeric limits. If no restrictions are configured the page says so.",
+        "**Payment history** lists each payment's reference, currency, amount, date and status, with a **Continue** link when a checkout URL is still available. An empty history reads *No payments yet*."
+      ]
+    },
+    {
+      "type": "callout",
+      "tone": "note",
+      "paragraphs": [
+        "**Screenshot pending: Subscription with plan and limits**Capture the current plan card, the resource limits list and a payment history row in a demo workspace."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Choose or change a plan",
+      "id": "change"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Pick a Plan.**Options show the name, currency, price and billing interval.",
+        "**Set Duration (months) and, if needed, Payment provider.**Leaving the provider blank uses the default. Provider configuration is outside this handbook.",
+        "**Add a Billing email if the provider needs one.**",
+        "**Choose Subscribe now or Change plan.**The page confirms checkout was initialized and opens the provider's checkout URL. If no redirect URL is returned, the page reports that the payment is pending verification.",
+        "**Check the result in Payment history.**A successful payment is marked `SUCCESS`; a failed one is marked `FAILED`. Use **Continue** for a checkout that still needs completing."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Limits in daily work",
+      "id": "limits"
+    },
+    {
+      "type": "paragraph",
+      "text": "Plan limits are enforced beyond this page. The clearest example is [Branches](#/module-access): when the plan's branch limit is reached, **Add branch** is hidden and the page asks the school to upgrade. Check **Your limits** here first when an expected action is missing."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Cautions",
+      "id": "cautions"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "The school does not handle card details in this screen; checkout happens at the provider.",
+        "Inactive subscriptions may limit features. Do not assume a missing action is a permission problem until the plan status is checked.",
+        "Subscription payments are separate from family fee payments and do not create student bills or receipts."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Related",
+      "id": "related"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "[Users, roles & branches](#/module-access) · [Organization settings](#/module-settings) · [Troubleshooting](#/troubleshooting)"
+      ]
+    }
+  ]
+}

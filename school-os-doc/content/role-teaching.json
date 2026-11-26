@@ -1,0 +1,236 @@
+{
+  "slug": "role-teaching",
+  "title": "Teaching role guide",
+  "group": "access",
+  "order": 3,
+  "summary": "Teacher and class teacher: registers, scores, assigned classes, and the difference between the two seeded roles.",
+  "evidence": "Verified against V22 grants, V35 and scheduling grants",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "Teaching accounts are deliberately narrow. A teacher works with the sections and subjects they are assigned to; a class teacher adds a small amount of class-level administration."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Teacher versus class teacher",
+      "id": "teacher-versus-class-teacher"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Task",
+        "Teacher",
+        "Class teacher"
+      ],
+      "rows": [
+        [
+          "View students and parents",
+          "Yes",
+          "Yes"
+        ],
+        [
+          "Update a student record",
+          "No",
+          "Yes"
+        ],
+        [
+          "View classes, sections and subjects",
+          "Yes",
+          "Yes"
+        ],
+        [
+          "Update a section",
+          "No",
+          "Yes"
+        ],
+        [
+          "Mark and update attendance",
+          "Yes",
+          "Yes"
+        ],
+        [
+          "Export attendance",
+          "No",
+          "Yes"
+        ],
+        [
+          "Enter, upload and submit scores",
+          "Yes",
+          "Yes"
+        ],
+        [
+          "View, export and print results",
+          "Yes",
+          "Yes"
+        ],
+        [
+          "Create announcements",
+          "No",
+          "Yes"
+        ],
+        [
+          "Send notifications",
+          "No",
+          "Yes"
+        ],
+        [
+          "Create, publish, track and score assignments",
+          "Yes",
+          "Yes"
+        ],
+        [
+          "Archive assignments or view assignment reports",
+          "No",
+          "No"
+        ],
+        [
+          "Generate reports",
+          "View only",
+          "Generate and export"
+        ]
+      ]
+    },
+    {
+      "type": "paragraph",
+      "text": "Both roles also receive `ACADEMIC\\_SESSION\\_VIEW` and `TERM\\_VIEW`, `TIMETABLE\\_VIEW` and `ASSESSMENT\\_SCHEDULE\\_VIEW` through later migrations. `V60` adds the teaching subset of assignment permissions: view, create, update, publish, track and score; archiving and oversight reports stay with owner, administrator and principal.",
+      "class": "small muted"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Teacher",
+      "id": "teacher"
+    },
+    {
+      "type": "cardGrid",
+      "cards": [
+        {
+          "title": "Teacher **Built-in**",
+          "body": "Teaching, assessment, attendance and assigned academic operations. Can view students, parents, classes, sections and subjects; manage their own registers and scores; and read results.",
+          "kicker": "TEACHER"
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "A teaching day in the product"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Check My schedule.**The personal timetable shows lessons and invigilation for the active branch. Use it before the first bell.",
+        "**Take the register.**Open [Attendance](#/module-attendance), choose the section and date, and save. Daily and subject registers are separate; a subject register needs a subject.",
+        "**Enter scores when the setup is locked.**Open [Scores & grading](#/module-grading) and the **Enter scores** tab. If score entry is unavailable, the assessment configuration is not locked yet.",
+        "**Submit, then check.**Submitting marks the scores ready for processing. It does not publish results. Report cards are generated and finalised separately by someone with result permissions.",
+        "**Record assignment completion.**Open [Assignments](#/module-assignments), publish prepared work, then mark students submitted or pending and add optional marks and feedback.",
+        "**Read the news and your alerts.**Announcements and notifications carry timetable changes, deadlines and cover arrangements."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Class teacher",
+      "id": "class-teacher"
+    },
+    {
+      "type": "cardGrid",
+      "cards": [
+        {
+          "title": "Class teacher **Built-in**",
+          "body": "Teacher responsibilities plus class-level management: student updates, section updates, attendance export, announcements, notification sending and report generation.",
+          "kicker": "CLASS\\_TEACHER"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "text": "The class teacher is often the person who notices that a student's guardian phone number is wrong, that a section's capacity is wrong, or that a register has a gap. The extra permissions exist for that work, not for school-wide administration."
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Class-teacher checks"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "Every student in the section has a linked parent or guardian, where the school expects one.",
+        "The section's class teacher and subject teachers are correct.",
+        "Attendance has no unexplained gaps for the term.",
+        "Scores for the class are submitted before the term deadline.",
+        "Parents have received the term's announcements and forms."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Why a teacher may not see a class",
+      "id": "scope"
+    },
+    {
+      "type": "paragraph",
+      "text": "Permissions say *what* a person can do; the assignment says *where*. A teaching assignment can be limited to a class section, a whole class, a subject or an individual student. If a teacher can open Attendance but the section list is empty, the assignment is probably scoped to a different branch or section."
+    },
+    {
+      "type": "callout",
+      "tone": "tip",
+      "paragraphs": [
+        "If a teacher needs one more section, add a resource limit or a second assignment. Do not grant `ATTENDANCE\\_MARK` to the whole school just to solve one missing class."
+      ],
+      "title": "Fix access at the assignment, not the role"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What teaching roles cannot do",
+      "id": "limits"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "Create or edit classes, sections, subjects or sessions (view only).",
+        "Manage assessment weights or unlock a locked configuration.",
+        "Finalise, publish, unpublish or override results.",
+        "Manage fees, record payments or issue receipts.",
+        "Manage users, roles or branches.",
+        "Delete attendance records or scores."
+      ]
+    },
+    {
+      "type": "paragraph",
+      "text": "If a teacher needs one of these for a specific task, grant the exact permission through a temporary custom role, with a date to remove it."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Common teaching problems",
+      "id": "teaching-problems"
+    },
+    {
+      "type": "faq",
+      "items": [
+        {
+          "summary": "Score entry says the assessment is not ready",
+          "body": "⟦inline⟧The assessment configuration for that term, class and subject is not locked. An administrator or principal locks it under **Assessment setup**. Locking is deliberate: it freezes the weights before marks are entered."
+        },
+        {
+          "summary": "The section list is empty when marking attendance",
+          "body": "⟦inline⟧No sections exist in the active branch, or your assignment does not reach them. Check the branch switcher first, then ask an administrator to review the assignment's resource limits."
+        },
+        {
+          "summary": "I can see a subject but not enter scores for it",
+          "body": "⟦inline⟧Seeing a subject and being assigned to teach it are different. The curriculum assignment (section → Subjects & teachers) decides who owns score entry. Ask for the subject to be assigned to you in that section."
+        },
+        {
+          "summary": "My timetable is empty",
+          "body": "⟦inline⟧The timetable may be unpublished, or the active branch may be wrong. A published timetable is required for personal schedules to show lessons."
+        }
+      ]
+    }
+  ]
+}

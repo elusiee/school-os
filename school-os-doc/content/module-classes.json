@@ -1,0 +1,261 @@
+{
+  "slug": "module-classes",
+  "title": "Classes & sections",
+  "group": "modules",
+  "order": 7,
+  "summary": "Define year groups, their sections for each session, and the subjects and teachers attached to each section.",
+  "evidence": "Verified in classes-page.tsx, sections and curriculum dialogs",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "A class is a year group such as JSS 1. A section is a teaching group inside that class for one session, such as JSS 1 A. Students, registers, timetables and scores all attach to sections, not to the class alone."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Navigation",
+      "id": "navigation"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Group",
+        "Label",
+        "Address"
+      ],
+      "rows": [
+        [
+          "**Academics**",
+          "Classes & sections",
+          "`/{schoolSlug}/academics/classes`"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Access requirements",
+      "id": "access"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Action",
+        "Permission"
+      ],
+      "rows": [
+        [
+          "View classes and sections",
+          "`CLASS\\_VIEW` and `CLASS\\_SECTION\\_VIEW`"
+        ],
+        [
+          "Create or edit a class",
+          "`CLASS\\_CREATE` / `CLASS\\_UPDATE`"
+        ],
+        [
+          "Create or edit a section",
+          "`CLASS\\_SECTION\\_CREATE` / `CLASS\\_SECTION\\_UPDATE`"
+        ],
+        [
+          "Assign subjects and teachers",
+          "`CURRICULUM\\_VIEW` and `CURRICULUM\\_MANAGE`, plus `CLASS\\_CREATE` for the section menu"
+        ],
+        [
+          "Delete a class or section",
+          "`CLASS\\_DELETE` / `CLASS\\_SECTION\\_DELETE`"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Prerequisites",
+      "id": "prerequisites"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "At least one academic session. Sections belong to a session.",
+        "Subjects must exist before they can be assigned to a section.",
+        "Staff must exist before they can be attached as subject teachers or class teachers."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Understanding the page",
+      "id": "understanding"
+    },
+    {
+      "type": "paragraph",
+      "text": "The page has two tabs."
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Tab",
+        "What it manages"
+      ],
+      "rows": [
+        [
+          "**Classes**",
+          "Year groups with a name, level and sort order. Level choices are Creche, Nursery, Primary, Junior Secondary and Senior Secondary."
+        ],
+        [
+          "**Sections**",
+          "Teaching groups for a class in a session, with a name, capacity and optional class teacher."
+        ]
+      ]
+    },
+    {
+      "type": "figure",
+      "src": "assets/screenshots/classes-list.png",
+      "alt": "Classes page showing the class list with levels",
+      "caption": "**Classes tab.** Classes list with levels in Greenfield Academy."
+    },
+    {
+      "type": "figure",
+      "src": "assets/screenshots/classes-sections.png",
+      "alt": "Sections tab for a class showing capacity and class teacher",
+      "caption": "**Class sections.** Sections tab for a class, showing capacity and class teacher."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Create a class",
+      "id": "create-class"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Open the Classes tab and choose New class.**",
+        "**Enter the name.**Use the label people say, such as JSS 1.",
+        "**Choose the level.**This groups the class for reporting and ordering.",
+        "**Set the order.**Ascending order sorts youngest to oldest. Leave gaps so a new class can be inserted later without renumbering everything.",
+        "**Save.**The class exists but has no section yet."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Add a section",
+      "id": "create-section"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Open the Sections tab and choose New section.**",
+        "**Choose the class and session.**Both are required. A class may have several sections in the same session.",
+        "**Name the section.**A, B, Gold — whatever the school uses. Keep names unique within the class and session.",
+        "**Set a capacity.**This is a planning figure. Enrollment does not silently refuse a student because capacity is reached; watch the figure instead.",
+        "**Choose a class teacher if known.**Optional. The class teacher can be changed later.",
+        "**Save.**The section appears in enrollment and attendance."
+      ]
+    },
+    {
+      "type": "callout",
+      "tone": "warning",
+      "paragraphs": [
+        "The interface does not allow a section's class or session to be changed once it exists. If either is wrong, create a new section and move the students; do not try to edit around it."
+      ],
+      "title": "Class and session are fixed after creation"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Assign subjects and teachers",
+      "id": "curriculum"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Open the section's row menu and choose Subjects & teachers.**",
+        "**Add each subject the section takes.**The subject must already exist under [Subjects](#/module-subjects).",
+        "**Choose the teacher for each subject.**This is what allows that teacher to take the register and enter scores for the section, within their assignment scope.",
+        "**Repeat for every section.**A subject missing from a section will not appear in its score sheets or timetable."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Fields and validation",
+      "id": "fields"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Field",
+        "Required",
+        "Notes"
+      ],
+      "rows": [
+        [
+          "Class name",
+          "Yes",
+          "Shown in lists, reports and enrollment."
+        ],
+        [
+          "Class level",
+          "Yes",
+          "Creche, Nursery, Primary, Junior Secondary, Senior Secondary."
+        ],
+        [
+          "Class order",
+          "Yes",
+          "Controls sorting; duplicates make the order ambiguous."
+        ],
+        [
+          "Section name",
+          "Yes",
+          "Must be distinguishable within the class and session."
+        ],
+        [
+          "Session",
+          "Yes",
+          "Fixed after creation."
+        ],
+        [
+          "Capacity",
+          "Optional",
+          "Planning figure, not an enforced limit."
+        ],
+        [
+          "Class teacher",
+          "Optional",
+          "Can be changed later."
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Side effects",
+      "id": "side-effects"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "A new section becomes available for enrollment immediately.",
+        "Removing a subject from a section hides it from score entry and timetables; existing scores are not silently deleted.",
+        "Deleting a section with students or records is destructive and may be refused. Move students first."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Related",
+      "id": "related"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "[Subjects](#/module-subjects) · [Sessions & terms](#/module-sessions) · [Timetables](#/module-timetables)",
+        "[Workflow: preparing a new academic session](#/workflow-school-year)"
+      ]
+    }
+  ]
+}

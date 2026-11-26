@@ -1,0 +1,166 @@
+{
+  "slug": "module-subjects",
+  "title": "Subjects",
+  "group": "modules",
+  "order": 8,
+  "summary": "The subject catalogue: names and short codes reused by curriculum, timetables, assessments and results.",
+  "evidence": "Verified in subjects-page.tsx",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "Subjects are the school's reusable list of things taught. A subject is not attached to a class here; that happens per section in [Classes & sections](#/module-classes)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Navigation",
+      "id": "navigation"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Group",
+        "Label",
+        "Address"
+      ],
+      "rows": [
+        [
+          "**Academics**",
+          "Subjects",
+          "`/{schoolSlug}/academics/subjects`"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Access requirements",
+      "id": "access"
+    },
+    {
+      "type": "paragraph",
+      "text": "The menu requires **both** `CLASS\\_VIEW` and `SUBJECT\\_VIEW`. Create, edit and delete use `SUBJECT\\_CREATE`, `SUBJECT\\_UPDATE` and `SUBJECT\\_DELETE`."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Prerequisites",
+      "id": "prerequisites"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "None. Subjects can be prepared before sessions and classes."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Understanding the page",
+      "id": "understanding"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "**List** shows each subject's name and short code.",
+        "**New subject** adds to the catalogue.",
+        "**Row actions** allow editing and deletion where permitted.",
+        "**Empty state** distinguishes an empty catalogue from a filtered result."
+      ]
+    },
+    {
+      "type": "figure",
+      "src": "assets/screenshots/subjects-list.png",
+      "alt": "Subjects page showing short codes and the row action menu",
+      "caption": "**Subjects list.** Subjects list with short codes and the row action menu."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Operations",
+      "id": "operations"
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Add a subject",
+      "id": "create"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Choose New subject.**",
+        "**Enter the name.**Use the full name shown on report cards, such as Mathematics.",
+        "**Enter a short code.**Three letters are typical, such as MTH. Codes appear in compact tables and timetables.",
+        "**Save.**The subject is now available when assigning curriculum to a section."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Edit or delete",
+      "id": "edit"
+    },
+    {
+      "type": "paragraph",
+      "text": "Renaming a subject changes it wherever the subject is displayed. Deleting is only safe when no section, assessment or result refers to it; otherwise the application will refuse or the historical record becomes harder to read. If a subject is no longer taught, removing it from sections is usually better than deleting the catalogue entry."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Fields and validation",
+      "id": "fields"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Field",
+        "Required",
+        "Notes"
+      ],
+      "rows": [
+        [
+          "Name",
+          "Yes",
+          "Full subject name."
+        ],
+        [
+          "Short code",
+          "Yes",
+          "Compact identifier. Keep codes consistent across the school."
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Limits and side effects",
+      "id": "limits"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "Adding a subject does not add it to any class. Assign it per section.",
+        "A subject with no section assignment will not appear in score sheets, timetables or report cards for that section.",
+        "Changes appear in audit history."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Related",
+      "id": "related"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "[Classes & sections](#/module-classes) · [Scores & grading](#/module-grading) · [Timetables](#/module-timetables)"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,222 @@
+{
+  "slug": "roles",
+  "title": "Roles overview",
+  "group": "access",
+  "order": 1,
+  "summary": "The twelve built-in roles, what they are for, and why the role name never decides access on its own.",
+  "evidence": "Verified against V22 role seeds and later default grants",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "A **role** is a named bundle of permissions. A **role assignment** gives that bundle to a person, in a place. The application checks the permissions, not the name on the bundle."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Four ideas worth keeping separate",
+      "id": "the-four-ideas"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Idea",
+        "What it is",
+        "Example"
+      ],
+      "rows": [
+        [
+          "**Permission**",
+          "A single capability with a stable code.",
+          "`STUDENT\\_UPDATE` — change a student record."
+        ],
+        [
+          "**Role**",
+          "A named set of permissions, owned by the school.",
+          "Class teacher."
+        ],
+        [
+          "**Assignment**",
+          "A role given to one person, with a scope.",
+          "Ada is Class teacher in Greenfield Primary."
+        ],
+        [
+          "**Scope**",
+          "Where the assignment applies, and optionally what it is limited to.",
+          "One branch, limited to JSS 1 A and Mathematics."
+        ]
+      ]
+    },
+    {
+      "type": "callout",
+      "tone": "warning",
+      "paragraphs": [
+        "The backend authorizes by permission code. A custom role called *Principal* with no permissions can do nothing. A custom role called *Assistant* with `RESULT\\_OVERRIDE` can change results. Do not reason about access from the name alone; open the role and read its permissions."
+      ],
+      "title": "Role names are labels"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The twelve built-in roles",
+      "id": "built-in-roles"
+    },
+    {
+      "type": "paragraph",
+      "text": "Every organisation is seeded with these roles. They are a starting point and can be edited. Counts below include the default grants seeded by the original RBAC migration and later migrations that added scheduling, forms, support, media, legal and grade-scale permissions."
+    },
+    {
+      "type": "cardGrid",
+      "cards": [
+        {
+          "title": "School Owner",
+          "body": "Full control over the organisation and all school operations.",
+          "kicker": "SCHOOL\\_OWNER"
+        },
+        {
+          "title": "School Administrator",
+          "body": "Administrative and operational management of the school.",
+          "kicker": "SCHOOL\\_ADMINISTRATOR"
+        },
+        {
+          "title": "Principal",
+          "body": "Academic and school-wide operational oversight.",
+          "kicker": "PRINCIPAL"
+        },
+        {
+          "title": "Vice Principal",
+          "body": "Academic and operational management with delegated authority.",
+          "kicker": "VICE\\_PRINCIPAL"
+        },
+        {
+          "title": "Teacher",
+          "body": "Teaching, assessment, attendance and assigned academic operations.",
+          "kicker": "TEACHER"
+        },
+        {
+          "title": "Class teacher",
+          "body": "Teacher responsibilities plus class-level management.",
+          "kicker": "CLASS\\_TEACHER"
+        },
+        {
+          "title": "Accountant",
+          "body": "Fees, payments, receipts and financial reporting.",
+          "kicker": "ACCOUNTANT"
+        },
+        {
+          "title": "Front desk",
+          "body": "Front-office student, parent and basic school operations.",
+          "kicker": "FRONT\\_DESK"
+        },
+        {
+          "title": "HR manager",
+          "body": "Staff and user administration.",
+          "kicker": "HR\\_MANAGER"
+        },
+        {
+          "title": "Librarian",
+          "body": "Library operations.",
+          "kicker": "LIBRARIAN"
+        },
+        {
+          "title": "Parent",
+          "body": "Access to the parent's linked children and related information.",
+          "kicker": "PARENT"
+        },
+        {
+          "title": "Student",
+          "body": "Access to the student's own academic and school information.",
+          "kicker": "STUDENT"
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Which role guide do I need?",
+      "id": "which-guide"
+    },
+    {
+      "type": "cardGrid",
+      "cards": [
+        {
+          "title": "Owner, administrator, principal, vice principal",
+          "body": "Whole-school configuration, academic oversight, access control and audit.",
+          "kicker": "Leadership",
+          "href": "#/role-leadership"
+        },
+        {
+          "title": "Teacher and class teacher",
+          "body": "Registers, scores, assigned classes and the limits of a teaching account.",
+          "kicker": "Teaching",
+          "href": "#/role-teaching"
+        },
+        {
+          "title": "Accountant, front desk, HR, librarian",
+          "body": "Money, admissions, people administration and the library.",
+          "kicker": "Operations",
+          "href": "#/role-operations"
+        },
+        {
+          "title": "Parent and student",
+          "body": "Results, attendance, bills, schedules, news and forms.",
+          "kicker": "Family",
+          "href": "#/role-family"
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Built-in versus custom",
+      "id": "built-in-versus-custom"
+    },
+    {
+      "type": "paragraph",
+      "text": "The Roles & permissions page labels each role **Built-in** or **Custom**. Built-in roles arrive with every school; custom roles are ones your school created. Both are owned by your organisation and both can be edited. Deleting a role removes the permissions it gave to everyone who held it, immediately."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "A practical least-privilege routine",
+      "id": "least-privilege"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Start from the job, not the title.**Write down the five things the person must do this term. Give permissions for those, not for everything the title could imply.",
+        "**Use the smallest scope.**If the person works at one campus, assign the role to that branch. If they teach two sections, limit the assignment to those sections.",
+        "**Check the effective result.**Open the person's access view and read the permissions in plain words. A role with 40 codes is a warning sign for a narrow job.",
+        "**Review at term boundaries.**Teachers change classes, staff leave, parents change. Review assignments when the term changes, not only when something goes wrong.",
+        "**Remove access properly.**Deleting a role is not offboarding. Disable the user account and remove the assignment. Audit history keeps the record."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Common questions",
+      "id": "questions"
+    },
+    {
+      "type": "faq",
+      "items": [
+        {
+          "summary": "Can I rename a built-in role?",
+          "body": "⟦inline⟧The role editor lets you change the name and description of roles you can update. Renaming does not change permissions, and it does not change how the backend authorizes. Be careful: other administrators may rely on the old name."
+        },
+        {
+          "summary": "Why can a teacher see a student from another class?",
+          "body": "⟦inline⟧Either the teacher's assignment is not limited to their sections, or a second assignment applies in the active branch. Check the person's access view and the resource limits on each assignment."
+        },
+        {
+          "summary": "Does a role apply across all branches?",
+          "body": "⟦inline⟧Only if the assignment's scope is **Whole school**. A **One branch** assignment applies only when that branch is active."
+        },
+        {
+          "summary": "What happens if I delete a role someone holds?",
+          "body": "⟦inline⟧The assignment loses the permissions the role provided. The person may still hold other roles. The delete confirmation warns that anyone with the role loses what it gave them."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,612 @@
+{
+  "slug": "reference",
+  "title": "Reference",
+  "group": "help",
+  "order": 4,
+  "summary": "Statuses, routes and terminology in one place, for people who need the exact name rather than the narrative.",
+  "evidence": "Compiled from routes, models and UI states",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "This page is for lookup. It repeats facts from the guides in a compact form so you can check a status, path or term without rereading a whole module."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Route reference",
+      "id": "routes"
+    },
+    {
+      "type": "paragraph",
+      "text": "Every signed-in path is prefixed with the school address, `/{schoolSlug}`. Detail routes are shown with their parameter in braces."
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Area",
+        "Label",
+        "Path"
+      ],
+      "rows": [
+        [
+          "Overview",
+          "Dashboard",
+          "`/`"
+        ],
+        [
+          "People",
+          "Students",
+          "`/students`"
+        ],
+        [
+          "People",
+          "Student record",
+          "`/students/{studentId}`"
+        ],
+        [
+          "People",
+          "Parents & guardians",
+          "`/parents`"
+        ],
+        [
+          "People",
+          "Staff",
+          "`/staff`"
+        ],
+        [
+          "People",
+          "My children",
+          "`/children`"
+        ],
+        [
+          "People",
+          "Child schedule",
+          "`/child-schedule`"
+        ],
+        [
+          "People",
+          "Assignments (parent)",
+          "`/child-assignments`"
+        ],
+        [
+          "Academics",
+          "Sessions & terms",
+          "`/academics/sessions`"
+        ],
+        [
+          "Academics",
+          "Classes & sections",
+          "`/academics/classes`"
+        ],
+        [
+          "Academics",
+          "Subjects",
+          "`/academics/subjects`"
+        ],
+        [
+          "Academics",
+          "Timetables",
+          "`/academics/timetables` · `/academics/timetables/{timetableId}`"
+        ],
+        [
+          "Academics",
+          "Timetable periods",
+          "`/academics/timetable-periods`"
+        ],
+        [
+          "Academics",
+          "Rooms & venues",
+          "`/academics/venues`"
+        ],
+        [
+          "Academics",
+          "Assessments",
+          "`/academics/assessments` · `/academics/assessments/{assessmentId}`"
+        ],
+        [
+          "Academics",
+          "Assessment calendar",
+          "`/academics/assessment-calendar`"
+        ],
+        [
+          "Academics",
+          "Public schedule access",
+          "`/academics/schedule-public-settings`"
+        ],
+        [
+          "Academics",
+          "Calendar",
+          "`/calendar`"
+        ],
+        [
+          "Teaching",
+          "My schedule",
+          "`/my-schedule`"
+        ],
+        [
+          "Teaching",
+          "Attendance",
+          "`/attendance`"
+        ],
+        [
+          "Teaching",
+          "Scores & grading",
+          "`/grading`"
+        ],
+        [
+          "Teaching",
+          "Report cards",
+          "`/report-cards`"
+        ],
+        [
+          "Teaching",
+          "Assignments",
+          "`/assignments` · `/assignments/{assignmentId}`"
+        ],
+        [
+          "Finance",
+          "Fees",
+          "`/finance/fees`"
+        ],
+        [
+          "Finance",
+          "Bills",
+          "`/finance/bills`"
+        ],
+        [
+          "Finance",
+          "Payments & receipts",
+          "`/finance/payments`"
+        ],
+        [
+          "Finance",
+          "Financial reports",
+          "`/finance/reports`"
+        ],
+        [
+          "Communication",
+          "News",
+          "`/communication/news`"
+        ],
+        [
+          "Communication",
+          "Announcements",
+          "`/communication/broadcasts`"
+        ],
+        [
+          "Communication",
+          "Messages",
+          "`/communication/messages`"
+        ],
+        [
+          "Communication",
+          "Forms",
+          "`/forms` · `/forms/{formId}` · `/forms/{formId}/fill` · `/forms/{formId}/submissions`"
+        ],
+        [
+          "Communication",
+          "Notifications",
+          "`/notifications`"
+        ],
+        [
+          "Library & insights",
+          "Library",
+          "`/library`"
+        ],
+        [
+          "Library & insights",
+          "Reports",
+          "`/reports`"
+        ],
+        [
+          "Library & insights",
+          "Audit history",
+          "`/audit`"
+        ],
+        [
+          "Administration",
+          "Users",
+          "`/admin/users` · `/admin/users/{userId}`"
+        ],
+        [
+          "Administration",
+          "Roles & permissions",
+          "`/admin/roles`"
+        ],
+        [
+          "Administration",
+          "Branches",
+          "`/admin/branches`"
+        ],
+        [
+          "Administration",
+          "Organization settings",
+          "`/admin/organization`"
+        ],
+        [
+          "Administration",
+          "Subscription & limits",
+          "`/subscription`"
+        ],
+        [
+          "Administration",
+          "Custom fields",
+          "`/admin/custom-fields`"
+        ],
+        [
+          "Administration",
+          "Files",
+          "`/files`"
+        ],
+        [
+          "Administration",
+          "Legal agreements",
+          "`/legal`"
+        ],
+        [
+          "Help",
+          "Support",
+          "`/support` · `/support/{ticketId}`"
+        ],
+        [
+          "Account",
+          "Security",
+          "`/account/security`"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Public routes",
+      "id": "public"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Page",
+        "Path",
+        "Notes"
+      ],
+      "rows": [
+        [
+          "School picker",
+          "`/`",
+          "Without a school slug."
+        ],
+        [
+          "Registration",
+          "`/register`",
+          "Before a school exists."
+        ],
+        [
+          "Sign in",
+          "`/{schoolSlug}/login`",
+          "Supports a redirect parameter."
+        ],
+        [
+          "Forgot / reset password",
+          "`/{schoolSlug}/forgot-password`, `/{schoolSlug}/reset-password`",
+          "Reset uses a token parameter."
+        ],
+        [
+          "Policies",
+          "`/{schoolSlug}/policies`, `/{schoolSlug}/policies/{docKey}`",
+          "Readable without signing in."
+        ],
+        [
+          "Privacy request",
+          "`/{schoolSlug}/privacy-request`",
+          "Readable without signing in."
+        ],
+        [
+          "Public timetable",
+          "`/{schoolSlug}/public/timetable`",
+          "Only when enabled and published."
+        ],
+        [
+          "Public assessments",
+          "`/{schoolSlug}/public/assessments`",
+          "Only when enabled and published; no candidate names."
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Public endpoints and notable responses",
+      "id": "public-endpoints"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Request",
+        "Response",
+        "Notes"
+      ],
+      "rows": [
+        [
+          "`GET /api/v1/public/config`",
+          "200",
+          "Platform theme used by the handbook and app shell. No school context or sign-in required."
+        ],
+        [
+          "`GET /api/v1/public/docs/articles`",
+          "200 or 404",
+          "Published handbook payload. 404 means no published version exists; the bundled articles remain in use. Responses carry a SHA-256 ETag and a 60-second cache control. Drafts are never exposed."
+        ],
+        [
+          "`GET /{schoolSlug}/api/v1/public/legal/\\*\\*`",
+          "200",
+          "Public policies and privacy request pages; readable without an account."
+        ],
+        [
+          "`GET /{schoolSlug}/api/v1/public/timetable`, `/public/assessments`",
+          "200",
+          "Only when the school enabled public access and published a version."
+        ],
+        [
+          "`POST /{schoolSlug}/api/v1/auth/login`",
+          "403 `EMAIL\\_NOT\\_VERIFIED`",
+          "Owner who has not confirmed the registration email. 401 covers a wrong email or password; staff accounts are not gated."
+        ],
+        [
+          "`POST /{schoolSlug}/api/v1/auth/resend-verification`",
+          "200 or 429",
+          "Issues a fresh 24-hour link. 429 enforces the 60-second resend cooldown. Non-owner accounts are silently ignored."
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Status reference",
+      "id": "statuses"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Thing",
+        "Statuses"
+      ],
+      "rows": [
+        [
+          "Academic term",
+          "Active → Soft-locked → Archived (one way)"
+        ],
+        [
+          "Attendance",
+          "Present, Absent, Late, Excused"
+        ],
+        [
+          "Form",
+          "Draft, Published, Closed, Archived"
+        ],
+        [
+          "News",
+          "Draft, Published, Archived"
+        ],
+        [
+          "Assignment",
+          "Draft, Published, Archived"
+        ],
+        [
+          "Assignment completion",
+          "Pending, Submitted (recorded by a teacher)"
+        ],
+        [
+          "Announcement (stored code)",
+          "DRAFT, SCHEDULED, PENDING, PROCESSING, COMPLETED, PARTIALLY\\_FAILED, FAILED"
+        ],
+        [
+          "Announcement (UI label)",
+          "Draft, Scheduled, Queued, Sending, Delivered, Partly failed, Failed"
+        ],
+        [
+          "Owner email gate",
+          "Confirmed, or `EMAIL\\_NOT\\_VERIFIED` (403) until the registration link is used"
+        ],
+        [
+          "Support ticket",
+          "Open, In progress, Waiting for customer, Waiting for support, Resolved, Closed"
+        ],
+        [
+          "Timetable version",
+          "Draft, Published (published versions are fixed)"
+        ],
+        [
+          "Assessment version",
+          "Draft, Published (published versions are fixed)"
+        ],
+        [
+          "Library book",
+          "Available, All copies out, Archived"
+        ],
+        [
+          "Library loan",
+          "Out, Overdue, Returned"
+        ],
+        [
+          "Report job",
+          "Queued, Processing, Completed, Failed"
+        ],
+        [
+          "Result",
+          "Not generated, Draft, Finalised, Published"
+        ],
+        [
+          "Legal acceptance",
+          "Accepted, Waiting for you, Not required, Needs an owner or administrator"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Terminology",
+      "id": "terms"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Term",
+        "Plain meaning in School OS"
+      ],
+      "rows": [
+        [
+          "Organisation",
+          "The whole school as a legal entity, including all branches."
+        ],
+        [
+          "Branch",
+          "A campus. Most operational records belong to one."
+        ],
+        [
+          "Session",
+          "The academic year."
+        ],
+        [
+          "Term",
+          "A period inside a session, with a one-way state."
+        ],
+        [
+          "Class",
+          "A year group, such as JSS 1."
+        ],
+        [
+          "Section",
+          "A teaching group in a class for one session."
+        ],
+        [
+          "Curriculum",
+          "The subjects, and their teachers, attached to a section."
+        ],
+        [
+          "Assessment configuration",
+          "The weighted components that produce a subject total for a term."
+        ],
+        [
+          "Grade scale",
+          "The score bands that turn a total into a grade and remark."
+        ],
+        [
+          "Result",
+          "The calculated, finalisable record behind a report card."
+        ],
+        [
+          "Assignment (work)",
+          "A piece of homework, classwork or project work issued to students and tracked by a teacher. Not the same as a role assignment."
+        ],
+        [
+          "Fee",
+          "A charge in the catalogue for a session."
+        ],
+        [
+          "Bill",
+          "What one student owes for a session and term."
+        ],
+        [
+          "Payment",
+          "Money recorded against a bill."
+        ],
+        [
+          "Receipt",
+          "Evidence of a recorded payment."
+        ],
+        [
+          "Broadcast",
+          "The backend name for an announcement sent over channels."
+        ],
+        [
+          "Role",
+          "A named bundle of permission codes."
+        ],
+        [
+          "Assignment",
+          "A role given to a person, with a scope."
+        ],
+        [
+          "Scope",
+          "Whole school or one branch, optionally limited to resources."
+        ],
+        [
+          "Permission code",
+          "The server's unit of authorization, such as `STUDENT\\_UPDATE`."
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Permission action words",
+      "id": "actions"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Word",
+        "Generally means"
+      ],
+      "rows": [
+        [
+          "`VIEW`",
+          "Read records within scope."
+        ],
+        [
+          "`CREATE`",
+          "Add a record."
+        ],
+        [
+          "`UPDATE`",
+          "Change an existing record."
+        ],
+        [
+          "`DELETE`",
+          "Remove or archive, depending on the module."
+        ],
+        [
+          "`MANAGE`",
+          "Configure a subsystem, not necessarily delete it."
+        ],
+        [
+          "`PUBLISH`",
+          "Make content visible to an audience."
+        ],
+        [
+          "`GENERATE`",
+          "Produce a derived result or file."
+        ],
+        [
+          "`EXPORT`",
+          "Take data out of the application."
+        ],
+        [
+          "`OVERRIDE`",
+          "Change an official record outside the normal flow."
+        ],
+        [
+          "`UNLOCK`",
+          "Reopen a deliberately fixed setup."
+        ],
+        [
+          "`REVERSE` / `REFUND`",
+          "Undo a payment or return money, with a reason."
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Related",
+      "id": "related"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "[Permission dictionary](#/permissions) · [Troubleshooting handbook](#/troubleshooting) · [Screenshot coverage](#/screenshots)"
+      ]
+    }
+  ]
+}

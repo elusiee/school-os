@@ -31,7 +31,7 @@ file.
 
 ## Still pending
 
-Eight module slots remain as `.shot-slot` placeholders because the demo tenant
+Ten module slots remain as `.shot-slot` placeholders because the demo tenant
 has no suitable data or the parent-only state was unavailable:
 
 - Parents & guardians list with a linked child
@@ -42,6 +42,8 @@ has no suitable data or the parent-only state was unavailable:
 - Files list and storage card
 - Legal agreements with statuses
 - Support list with statuses
+- Assignments list with draft, published and roster states
+- Subscription with plan, limits and payment history
 
 The child-schedule state is also unavailable; the *My children and Child schedule*
 slot uses `children-list.png` only. No schedule image was fabricated.

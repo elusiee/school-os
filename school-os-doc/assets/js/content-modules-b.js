@@ -254,8 +254,9 @@
 
 <h2 id="understanding">Understanding the page</h2>
 <ul>
-  <li><strong>Upcoming and past</strong> events are grouped by month.</li>
+  <li><strong>Upcoming and past</strong> events are grouped by month in a single scrolling list.</li>
   <li><strong>Each event</strong> shows its name, date or date range, and whether it applies to one branch only.</li>
+  <li><strong>Branch scope</strong> is chosen per event in the event dialog (<strong>Applies to</strong>), not with a page-level branch selector. There is no month/list view switcher on this page.</li>
   <li><strong>School closed</strong> marks holidays and breaks so they are obvious.</li>
   <li><strong>Empty state</strong> appears when there is nothing on the calendar.</li>
 </ul>
@@ -296,6 +297,7 @@
 
 <h2 id="limits">Limits</h2>
 <ul>
+  <li>There is no month/list switcher and no page-level branch selector. Events are always grouped by month, and branch scope belongs to each event. The branch shown in the top bar is the working context, not the event's <strong>Applies to</strong> field.</li>
   <li>The calendar does not create attendance exceptions. A closure does not stop a register being taken; staff must still follow the school's attendance policy.</li>
   <li>It does not replace term dates. Term locking and report cards use the academic term, not the calendar.</li>
   <li>Calendar changes are recorded in audit history.</li>
@@ -446,8 +448,8 @@
   <li><strong>Choose the section.</strong><p>Only sections available to you are listed.</p></li>
   <li><strong>Choose the date.</strong><p>Use the actual teaching date, including when you are catching up.</p></li>
   <li><strong>Choose daily or subject.</strong><p>A subject register also needs the subject; only subjects assigned to the section should be offered.</p></li>
-  <li><strong>Set each student's status.</strong><p>The default is normally present. Change only the exceptions, then check them again.</p></li>
-  <li><strong>Save.</strong><p>A saved register becomes visible in reports and to families where the school exposes attendance.</p></li>
+  <li><strong>Mark everyone present when the whole class was in.</strong><p>The exact button is <strong>Mark everyone present</strong>. Then change only the exceptions. The four statuses are Present, Absent, Late and Excused.</p></li>
+  <li><strong>Save register.</strong><p>The exact button is <strong>Save register</strong>. A saved register becomes visible in reports and to families where the school exposes attendance; the page confirms <em>Saved for this date</em>.</p></li>
 </ol>
 
 <h2 id="correct">Correct a saved register</h2>
@@ -655,6 +657,7 @@
   <li><strong>Correct individual problems.</strong><p>Return a single result to draft, fix the underlying scores where possible, and regenerate. Use <strong>Correct this result with reason</strong> only for a genuine exception; the reason is recorded.</p></li>
   <li><strong>Finalize term results.</strong><p>Once finalised, routine recalculation stops. Further changes need an explicit correction.</p></li>
   <li><strong>Publish.</strong><p>Publishing makes the results available to families. Do this after review, not before.</p></li>
+  <li><strong>Download PDF or Print.</strong><p>Once the card is ready, the student card offers the exact actions <strong>Download PDF</strong> and <strong>Print</strong>. They need <code>RESULT_EXPORT</code> and <code>RESULT_PRINT</code> respectively, so a user may see a card but not be able to produce a copy.</p></li>
 </ol>
 
 <h2 id="publish">Publishing and withdrawing</h2>
@@ -691,6 +694,106 @@
 <ul>
   <li><a href="#/workflow-report-cards">Workflow: producing report cards</a></li>
   <li><a href="#/module-grading">Scores &amp; grading</a> &middot; <a href="#/module-audit">Audit history</a> &middot; <a href="#/role-teaching">Teaching role guide</a></li>
+</ul>
+`
+  });
+
+  DOCS.add({
+    slug: 'module-assignments',
+    title: 'Assignments',
+    group: 'modules',
+    order: 36,
+    summary: 'Create work for classes, publish it to a resolved audience, record submitted/pending completion, and add marks and feedback.',
+    evidence: 'Verified in assignments-page.tsx, assignment-detail-page.tsx, assignment-dialog.tsx, child-assignments-page.tsx and V60',
+    body: `
+<p class="lead">An assignment is a piece of work issued by a teacher and tracked by a teacher. It starts as a private draft, becomes visible to the chosen audience when published, and can be archived when it is no longer current. Students do not submit through the app: a teacher records completion, marks and feedback manually.</p>
+
+<h2 id="navigation">Navigation</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Group</th><th>Label</th><th>Address</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Teaching</strong></td><td>Assignments</td><td><code>/{schoolSlug}/assignments</code></td></tr>
+    <tr><td><strong>Teaching</strong></td><td>Assignment detail</td><td><code>/{schoolSlug}/assignments/{assignmentId}</code></td></tr>
+    <tr><td><strong>People</strong> (parent portal)</td><td>Assignments</td><td><code>/{schoolSlug}/child-assignments</code></td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="access">Access requirements</h2>
+<p>The staff menu appears with <code>ASSIGNMENT_VIEW</code>, <code>ASSIGNMENT_CREATE</code>, <code>ASSIGNMENT_TRACK</code> or <code>ASSIGNMENT_VIEW_REPORTS</code>. Each action needs its own code:</p>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Action</th><th>Permission</th></tr></thead>
+  <tbody>
+    <tr><td>Save a draft</td><td><code>ASSIGNMENT_CREATE</code>; edits to a draft need <code>ASSIGNMENT_UPDATE</code></td></tr>
+    <tr><td>Publish a draft</td><td><code>ASSIGNMENT_PUBLISH</code></td></tr>
+    <tr><td>Read the roster and record completion</td><td><code>ASSIGNMENT_TRACK</code></td></tr>
+    <tr><td>Record optional marks and feedback</td><td><code>ASSIGNMENT_SCORE</code></td></tr>
+    <tr><td>Archive</td><td><code>ASSIGNMENT_ARCHIVE</code></td></tr>
+    <tr><td>See overview cards on the list</td><td><code>ASSIGNMENT_VIEW_REPORTS</code></td></tr>
+  </tbody>
+</table>
+</div>
+<p>Resource limits on the role assignment decide which classes, sections, subjects and students the person may use. The parent page needs a linked child; the server derives the list from the guardian links and never accepts a child ID from the page. Parents do not need a staff assignment permission to read their child's work.</p>
+
+<h2 id="prerequisites">Prerequisites</h2>
+<ul>
+  <li>An academic session, the intended audience (branch, class, section, subject or named students) and enrolled students.</li>
+  <li>Attachments, if used, must already exist in <a href="#/module-files">Files</a>; the picker searches that library.</li>
+  <li>Publishing resolves the audience into a recipient snapshot at that moment. Students enrolled later are not added to an existing assignment.</li>
+</ul>
+
+<h2 id="understanding">Understanding the page</h2>
+<ul>
+  <li><strong>Statuses</strong> are <strong>Draft</strong>, <strong>Published</strong> and <strong>Archived</strong>. Drafts are private; published work reaches families; archived work stops being current but keeps its completion record.</li>
+  <li><strong>Types</strong> are Homework, Classwork, Project, Holiday project, Research, Revision and Other. Type and audience are independent fields.</li>
+  <li><strong>Audiences</strong> are School, Branch, Class, Class section, Subject, Class sections and Students. The chosen audience decides which target selectors appear.</li>
+  <li><strong>List cards</strong> show the title, status, type, audience, subject or branch, assigned and due dates, and <em>n of m submitted</em> once published.</li>
+  <li><strong>Overview cards</strong> (with <code>ASSIGNMENT_VIEW_REPORTS</code>) show Published, Drafts, Students tracked and Submitted with a pending count.</li>
+</ul>
+
+<div class="shot-slot">
+  <div class="shot-slot-inner">
+    <span class="shot-slot-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h9l5 5v13H6z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M14 3v6h6M9 14h8M9 17h5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
+    <div><p class="shot-title">Screenshot pending: Assignments list with draft and published work</p><p>Capture the status badges, type and audience badges, and the submitted count on a published card.</p></div>
+  </div>
+</div>
+
+<h2 id="create">Create and publish</h2>
+<ol class="steps">
+  <li><strong>Choose New assignment.</strong><p>The dialog says drafts are private and should be published when instructions and audience are ready.</p></li>
+  <li><strong>Fill in Title, Type and Audience.</strong><p>Then choose the matching targets: branch, class, one or more sections, a subject taught in the chosen section, or individual students. The target selector required for the chosen audience must be filled in.</p></li>
+  <li><strong>Add Instructions, the Academic session and the Assigned date.</strong><p>Due date and Allotted marks are optional. Leave marks blank if the work is not scored.</p></li>
+  <li><strong>Attach files from the library if needed.</strong><p>Search by file name and pick existing assets; there is no upload control in this dialog.</p></li>
+  <li><strong>Save the draft.</strong><p>The save message reminds you to publish when ready. Only a draft can be edited with <strong>Edit draft</strong>.</p></li>
+  <li><strong>Choose Publish from the row menu.</strong><p>Publishing resolves the audience into eligible students and makes the work visible to families. Check the audience before this step; the recipient list is then a snapshot.</p></li>
+</ol>
+
+<h2 id="track">Track completion</h2>
+<p>Open a published assignment to see its status, due date, marks, description, attachments and targets. With <code>ASSIGNMENT_TRACK</code>, the detail page shows a roster filtered by <strong>All</strong>, <strong>Pending</strong> or <strong>Submitted</strong>, with a student search. Each row offers <strong>Mark submitted</strong> and <strong>Mark pending</strong>, an optional Score field and Feedback field, and a <strong>Save marks &amp; feedback</strong> button. Summary cards show Students, Submitted, Pending and Completion percentage.</p>
+<div class="callout note">
+  <p class="callout-title">Completion is teacher-owned</p>
+  <p>There is no student submission upload and no parent acknowledgement. A teacher records the status; score and feedback are both independent and optional. With <code>ASSIGNMENT_TRACK</code> absent, a published assignment opens read-only.</p>
+</div>
+
+<h2 id="archive">Archive</h2>
+<p>Use <strong>Archive</strong> from the row menu to stop an assignment being current. The confirmation says it keeps the completion record. An archived assignment cannot be edited or archived again.</p>
+
+<h2 id="parent-view">What families see</h2>
+<p>Under <strong>Assignments</strong> in the parent portal, a guardian chooses a child and filters by <strong>All</strong>, <strong>Pending</strong> or <strong>Submitted</strong>. Cards show type, subject, status, assigned and due dates and the issuer. <strong>Details</strong> expands the instructions and any downloadable attachments. The page states that only teachers can change the record.</p>
+
+<h2 id="limits">Limits</h2>
+<ul>
+  <li>One assignment row serves any number of targets; the product does not create a copy per student.</li>
+  <li>Later enrollment changes do not rewrite the recipient snapshot made at publish time.</li>
+  <li>Archiving keeps history; there is no delete action on this screen.</li>
+  <li>No submission upload, student-owned completion or parent receipt is implemented.</li>
+</ul>
+
+<h2 id="related">Related</h2>
+<ul>
+  <li><a href="#/module-children">My children</a> &middot; <a href="#/module-files">Files</a> &middot; <a href="#/role-teaching">Teaching role guide</a> &middot; <a href="#/permissions">Permission dictionary</a></li>
 </ul>
 `
   });

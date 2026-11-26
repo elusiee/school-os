@@ -1,0 +1,135 @@
+{
+  "slug": "workflow-enroll-student",
+  "title": "Workflow: onboarding a student",
+  "group": "workflows",
+  "order": 3,
+  "summary": "From a new learner to a placed student with a guardian link and a bill, in the order the application expects.",
+  "evidence": "Verified against the enroll dialog, parent linking and billing dependencies",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "Enrollment is more than one form. A student needs a session and term, ideally a section, a guardian link for the family portal, and a bill if the school is charging fees."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Who runs it",
+      "id": "who"
+    },
+    {
+      "type": "paragraph",
+      "text": "Front desk or an admissions officer with `STUDENT\\_VIEW` and `STUDENT\\_CREATE`. Parent linking needs the parent permissions. Billing is a separate finance step."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Before you start",
+      "id": "before"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "The current session and term exist.",
+        "The class section exists for that session.",
+        "The admission-number rule is known (automatic or manual).",
+        "The guardian's contact details are to hand, if a portal account is expected."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Steps",
+      "id": "steps"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Open Students and choose Enroll student.**",
+        "**Enter the student's details.**Complete the identity fields the school requires. Custom fields appear under Additional information.",
+        "**Choose the session and term.**Both are required. Use the current year unless the admission is deliberately for another term.",
+        "**Choose the class section.**Place the student now if attendance is about to start. Leaving it empty is allowed but creates follow-up work.",
+        "**Save the enrollment.**The student appears in the list and on the section roster.",
+        "**Open the student record and check the enrollment history.**Confirm the session, term and section are what you intended.",
+        "**Link a guardian.**In [Parents & guardians](#/module-parents), add or find the guardian and link the student. If the guardian needs portal access, ensure they also have an account.",
+        "**Bill the student.**In [Bills](#/module-bills), generate for the correct session and term. Confirm the amount against the fee catalogue.",
+        "**Verify the family view.**Sign in as the guardian, or ask them to, and confirm the child appears under [My children](#/module-children) once schedules are published."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Many students at once",
+      "id": "bulk"
+    },
+    {
+      "type": "paragraph",
+      "text": "Use **Bulk upload** and its template. Start with five rows, confirm they appear correctly, then upload the rest. Keep the source file until the school has verified every row; a failed row usually means a missing session, section or required field."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What happens next",
+      "id": "after"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "The student can be marked in attendance and given scores.",
+        "The guardian can see published schedules and bills.",
+        "The student appears in class lists, reports and financial balances."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Common failures",
+      "id": "failures"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Symptom",
+        "Cause",
+        "Fix"
+      ],
+      "rows": [
+        [
+          "Section list is empty",
+          "No section for the chosen session",
+          "Create one in Classes & sections."
+        ],
+        [
+          "Guardian sees no child",
+          "Not linked, or the guardian has no account",
+          "Link the student and enable the account."
+        ],
+        [
+          "Bill is missing a fee",
+          "Fee added after bills were generated",
+          "Generate again for the term."
+        ],
+        [
+          "Bulk upload rejects rows",
+          "Identifiers or required columns do not match",
+          "Use the template exactly and check the session and section names."
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Related",
+      "id": "related"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "[Students](#/module-students) · [Parents & guardians](#/module-parents) · [Bills](#/module-bills)"
+      ]
+    }
+  ]
+}

@@ -161,6 +161,11 @@ public class GlobalExceptionHandler {
         return buildWithCode(HttpStatus.FORBIDDEN, ex.getMessage(), null, ex.code(), ex.resourceCode());
     }
 
+    @ExceptionHandler(EmailNotVerifiedException.class)
+    public ResponseEntity<Map<String, Object>> handleEmailNotVerified(EmailNotVerifiedException ex) {
+        return buildWithCode(HttpStatus.FORBIDDEN, ex.getMessage(), null, ex.code(), null);
+    }
+
     @ExceptionHandler(com.empuci.school_mgt_system.modules.academic.scheduling.validation.ScheduleValidationException.class)
     public ResponseEntity<Map<String, Object>> handleScheduleValidation(
             com.empuci.school_mgt_system.modules.academic.scheduling.validation.ScheduleValidationException ex) {

@@ -1,0 +1,292 @@
+{
+  "slug": "role-leadership",
+  "title": "Leadership role guide",
+  "group": "access",
+  "order": 2,
+  "summary": "Owner, administrator, principal and vice principal: what each seeded role can do, where they differ, and the checks only leadership can perform.",
+  "evidence": "Verified against V22 grants and later migrations",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "Leadership roles share a wide view of the school but differ sharply on destructive actions, money, people administration and audit. The differences below come from the seeded grants, not from job titles."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "At a glance",
+      "id": "at-a-glance"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Capability",
+        "Owner",
+        "Administrator",
+        "Principal",
+        "Vice principal"
+      ],
+      "rows": [
+        [
+          "Manage users, roles and branches",
+          "Yes",
+          "Yes, except deleting roles and branches",
+          "No",
+          "No"
+        ],
+        [
+          "Create sessions, classes and subjects",
+          "Yes",
+          "Yes, except deleting them",
+          "View only",
+          "View only"
+        ],
+        [
+          "Manage assessment setup",
+          "Yes, including unlock",
+          "Yes, but not unlock",
+          "Yes, but not unlock",
+          "View only"
+        ],
+        [
+          "Override or unpublish results",
+          "Yes",
+          "Yes",
+          "Yes",
+          "No"
+        ],
+        [
+          "Refund or reverse payments",
+          "Yes",
+          "Reverse only",
+          "No",
+          "No"
+        ],
+        [
+          "View sensitive staff data",
+          "Yes",
+          "No by default",
+          "Yes",
+          "No"
+        ],
+        [
+          "View audit history",
+          "Yes",
+          "Yes",
+          "Yes",
+          "No"
+        ],
+        [
+          "Create, publish and report on assignments",
+          "Yes",
+          "Yes",
+          "Yes",
+          "No"
+        ],
+        [
+          "Export or delete the school",
+          "Yes",
+          "No",
+          "No",
+          "No"
+        ]
+      ]
+    },
+    {
+      "type": "paragraph",
+      "text": "This table summarises the seeded defaults. Your school may have edited the built-in roles. Open [Permission dictionary](#/permissions) and filter by role to see the current seed data.",
+      "class": "small muted"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "School Owner",
+      "id": "owner"
+    },
+    {
+      "type": "cardGrid",
+      "cards": [
+        {
+          "title": "School Owner **Built-in**",
+          "body": "Full control over the organisation and all school operations. Receives every permission, including codes added by later migrations.",
+          "kicker": "SCHOOL\\_OWNER"
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "What only the owner should do"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "**Export the school.** `SCHOOL\\_EXPORT` downloads a complete, restorable copy of the school's data.",
+        "**Schedule deletion.** `SCHOOL\\_DELETE` schedules permanent deletion after a grace period. The school remains usable during the grace period and the action can be cancelled from the danger zone.",
+        "**Unlock assessment configuration.** `ASSESSMENT\\_CONFIG\\_UNLOCK` is seeded to the owner only. Unlocking reopens a locked setup for editing and should be rare."
+      ]
+    },
+    {
+      "type": "callout",
+      "tone": "warning",
+      "paragraphs": [
+        "An owner can export every record and schedule the school for deletion. Treat the role like a master key: two named owners is usually enough, with a documented process for adding a third."
+      ],
+      "title": "Keep the owner group small"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "School Administrator",
+      "id": "administrator"
+    },
+    {
+      "type": "paragraph",
+      "text": "The working administrator. The seeded role covers almost every daily operation: students and parents, staff and users, academic structure, grading, attendance, finance (except refunds), communication, reports, library, branding, forms, timetables and support."
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Deliberate limits in the seed"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "No `ROLE\\_DELETE`, `BRANCH\\_DELETE`, `ACADEMIC\\_SESSION\\_DELETE`, `TERM\\_DELETE`, `CLASS\\_DELETE`, `CLASS\\_SECTION\\_DELETE`, `SUBJECT\\_DELETE`, `ASSESSMENT\\_DELETE`, `SCORE\\_DELETE`, `ATTENDANCE\\_DELETE` or `FEE\\_DELETE`.",
+        "No `PAYMENT\\_REFUND`; the administrator can reverse a wrong payment but not refund money.",
+        "No `ASSESSMENT\\_CONFIG\\_UNLOCK`; unlocking is an owner action.",
+        "No `SCHOOL\\_EXPORT` or `SCHOOL\\_DELETE`."
+      ]
+    },
+    {
+      "type": "paragraph",
+      "text": "Those limits are a useful default. If your school needs an administrator to delete a class or refund a payment, decide that explicitly rather than granting the whole role to more people."
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "A good weekly routine"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Check the academic clock.**Confirm the current session, the active term and whether any term should be locked. Locking is one-way.",
+        "**Check people and access.**New staff have roles; leavers are disabled; no parent has a staff role by accident.",
+        "**Check teaching readiness.**Sections have subject teachers; assessment configs for the term are locked before score entry.",
+        "**Check money.**Bills are generated for the term, payments are allocated, and receipts are issued.",
+        "**Check the record.**Use audit history for unexpected changes, and support tickets for issues you cannot resolve."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Principal",
+      "id": "principal"
+    },
+    {
+      "type": "paragraph",
+      "text": "The principal's seed is academic and oversight-heavy. It can view and update students and parents, view staff including sensitive data, manage assessment configuration, update and submit scores, generate and publish results, override results, view attendance reports and financial reports, publish announcements, and read the audit history."
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Where the principal is strongest"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "**Results integrity.** Generate, publish, unpublish and override results, with a reason recorded for an override.",
+        "**Academic oversight.** See assessment setup, scores and attendance across the school, and read the audit trail.",
+        "**People insight.** `STAFF\\_VIEW\\_SENSITIVE` exposes restricted staff information. Handle it accordingly."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "What the principal cannot do by default"
+    },
+    {
+      "type": "paragraph",
+      "text": "No user or role administration, no session/class/subject creation, no fee or payment recording, no refunds, no school export or deletion. Those belong to the administrator or owner."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Vice Principal",
+      "id": "vice-principal"
+    },
+    {
+      "type": "paragraph",
+      "text": "A delegated academic operator. The vice principal can do much of the principal's academic work — view students and parents, view staff (non-sensitive), manage assessment setup (view only), update and submit scores, generate and publish results, publish announcements, manage timetables and assessments, and read reports."
+    },
+    {
+      "type": "paragraph",
+      "text": "The seed deliberately withholds result override, unpublish, sensitive staff data, audit history, assessment-configuration management and finance administration. If a vice principal is covering for a principal, grant the specific missing codes for the period rather than swapping the whole role."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Tasks that belong to leadership",
+      "id": "leadership-tasks"
+    },
+    {
+      "type": "cardGrid",
+      "cards": [
+        {
+          "title": "Open the school year",
+          "body": "Session, terms, classes, sections and the current-year switch.",
+          "kicker": "Once a year",
+          "href": "#/workflow-school-year"
+        },
+        {
+          "title": "Onboard a staff member",
+          "body": "Account, role, scope and a verification pass.",
+          "kicker": "When people join",
+          "href": "#/workflow-staff-access"
+        },
+        {
+          "title": "Finalise results",
+          "body": "Generate, review, override with a reason, finalise and publish.",
+          "kicker": "Each term",
+          "href": "#/workflow-report-cards"
+        },
+        {
+          "title": "Read the audit trail",
+          "body": "Who changed what, when, and in which branch.",
+          "kicker": "When in doubt",
+          "href": "#/module-audit"
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Watch-outs",
+      "id": "leadership-watchouts"
+    },
+    {
+      "type": "faq",
+      "items": [
+        {
+          "summary": "Two people share one administrator account",
+          "body": "⟦inline⟧Every audit entry then points to one person, and offboarding one person breaks access for both. Create individual accounts and assign the role to each. Accounts are free to create; accountability is not."
+        },
+        {
+          "summary": "An owner leaves the school",
+          "body": "⟦inline⟧Before disabling the account, make sure at least one other active owner exists and can sign in with two-factor authentication. Otherwise nobody can export, delete or unlock assessment configuration."
+        },
+        {
+          "summary": "A principal asks for \"the same access as the administrator\"",
+          "body": "⟦inline⟧Ask which task is blocked. Granting the administrator role also grants user management, fee editing, payment reversal and announcement deletion. A narrow custom role is usually the better answer."
+        },
+        {
+          "summary": "Results were published by mistake",
+          "body": "⟦inline⟧An owner, administrator or principal can unpublish or return a result to draft. Record why in the override or correction reason so the audit trail explains the change."
+        }
+      ]
+    }
+  ]
+}

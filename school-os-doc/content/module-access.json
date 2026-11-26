@@ -1,0 +1,245 @@
+{
+  "slug": "module-access",
+  "title": "Users, roles & branches",
+  "group": "modules",
+  "order": 30,
+  "summary": "Manage accounts, design permission bundles, assign scopes, and define the campuses people work in.",
+  "evidence": "Verified in users-page.tsx, user-detail-page.tsx, roles-page.tsx, branches-page.tsx and assign-role-dialog.tsx",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "Access is three things: an **account**, a **role** made of permissions, and an **assignment** that connects the two in a place. Branches define those places. Understanding this separation prevents most access mistakes."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Navigation",
+      "id": "navigation"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Group",
+        "Label",
+        "Address"
+      ],
+      "rows": [
+        [
+          "**Administration**",
+          "Users",
+          "`/{schoolSlug}/admin/users`"
+        ],
+        [
+          "**Administration**",
+          "User detail",
+          "`/{schoolSlug}/admin/users/{userId}`"
+        ],
+        [
+          "**Administration**",
+          "Roles & permissions",
+          "`/{schoolSlug}/admin/roles`"
+        ],
+        [
+          "**Administration**",
+          "Branches",
+          "`/{schoolSlug}/admin/branches`"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Access requirements",
+      "id": "access"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Area",
+        "Typical permissions"
+      ],
+      "rows": [
+        [
+          "Users list and detail",
+          "`USER\\_VIEW`; create, update, disable/enable and reset password have their own codes"
+        ],
+        [
+          "Roles",
+          "`ROLE\\_VIEW`, `ROLE\\_CREATE`, `ROLE\\_UPDATE`, `ROLE\\_DELETE`, `PERMISSION\\_VIEW`"
+        ],
+        [
+          "Assignments",
+          "`ROLE\\_ASSIGN`, `ROLE\\_REVOKE`, and `STAFF\\_ASSIGN\\_ROLE` from the staff screen"
+        ],
+        [
+          "Branches",
+          "`BRANCH\\_VIEW`, `BRANCH\\_CREATE`, `BRANCH\\_UPDATE`, `BRANCH\\_DELETE`"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Understanding the model",
+      "id": "understanding"
+    },
+    {
+      "type": "figure",
+      "src": "assets/diagrams/org-branch.svg",
+      "alt": "One organisation containing three branches. Staff assignments point either to the organisation as a whole or to a single branch.",
+      "caption": "**Organisation and branches.** A whole-school assignment applies in every branch. A branch assignment applies only where it was made."
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Idea",
+        "What it is",
+        "Where it is managed"
+      ],
+      "rows": [
+        [
+          "**User account**",
+          "The sign-in identity.",
+          "Users"
+        ],
+        [
+          "**Role**",
+          "A named bundle of permission codes.",
+          "Roles & permissions"
+        ],
+        [
+          "**Assignment**",
+          "A role given to an account with a scope.",
+          "User detail, Staff, or Assign a role"
+        ],
+        [
+          "**Scope**",
+          "Whole school or one branch, optionally limited to resources.",
+          "Assignment dialog"
+        ],
+        [
+          "**Branch**",
+          "A campus that records belong to.",
+          "Branches"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Users",
+      "id": "users"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "**List** shows accounts with their status and assignments.",
+        "**Disable** stops sign-in without deleting history. **Enable** restores it.",
+        "**Reset password** issues a new temporary password; it does not reveal the old one.",
+        "**User detail** is where assignments are added or revoked and where the effective access can be reviewed."
+      ]
+    },
+    {
+      "type": "figure",
+      "src": "assets/screenshots/access-user-detail.png",
+      "alt": "User detail showing a teacher role assignment scoped to one branch",
+      "caption": "**User detail.** User detail showing a teacher role assignment scoped to Main Campus."
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Assign a role",
+      "id": "assign"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Open the user's record or the staff row menu and choose Assign a role.**",
+        "**Choose the role.**Read its permissions if you are unsure; the name alone is not a promise.",
+        "**Choose the scope.****One branch** applies only in the selected branch. **Whole school** applies across the organisation.",
+        "**Optionally limit the assignment.**Choose **Limit to a class, subject or student** to restrict what the role can touch inside its scope. Available resource types include class section, class, subject and student.",
+        "**Save, then verify.**Open the user's access summary. Ask the person to sign in and confirm the intended menus appear and unintended ones do not."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Revoke access",
+      "id": "revoke"
+    },
+    {
+      "type": "paragraph",
+      "text": "Remove the assignment rather than editing the role to remove a permission for everyone. Disable the account when the person leaves. Revocation takes effect on the next request; the person may need to refresh or sign in again to see the menu change."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Roles & permissions",
+      "id": "roles"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "**New role** creates a custom bundle owned by the school.",
+        "The editor can tick a whole area or search for a single permission, then save.",
+        "Built-in roles are editable. Two schools can use \"Teacher\" differently.",
+        "Deleting a role that is still assigned should be avoided; revoke assignments first."
+      ]
+    },
+    {
+      "type": "paragraph",
+      "text": "Use the [permission dictionary](#/permissions) to check a code's module, impact and seeded roles before adding it."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Branches",
+      "id": "branches"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "**Add branch** defines a campus inside the organisation. It requires `BRANCH\\_CREATE` and appears on the Branches page.",
+        "The dialog fields are **Name** (required), **Branch code** (optional, uppercased; letters, numbers and hyphens up to 20 characters, used in admission numbers when the `{BRANCH}` format is chosen), **Address** (optional) and **Time zone** (optional, used for dates and times in that branch). The existing branch can be edited with **Edit branch**.",
+        "The first branch you add becomes the active branch shown at the top of the page. The table marks it **Main**.",
+        "If your plan's branch limit is reached, the **Add branch** button is hidden and the page shows: *Your plan's branch limit has been reached. Upgrade to add more campuses.* See [Subscription & limits](#/module-subscription).",
+        "The branch switcher in the top bar lists branches you can enter.",
+        "Most operational records belong to a branch. Moving a record between branches is a deliberate operation, not a filter.",
+        "There is no delete action in the branch row menu on this screen. Removing a branch with records is not offered here; use the correct branch from the start and ask an owner if a campus must be retired."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Cautions",
+      "id": "cautions"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "**Visibility is not security.** Hiding a button is convenience; the server checks the permission and scope on every request.",
+        "**A menu can appear while an action fails** if the menu rule and the action require different codes. Read the [access model](#/access-scopes).",
+        "**Role names are labels.** A role called Principal with no permissions can do nothing.",
+        "Every assignment change is recorded in audit history."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Related",
+      "id": "related"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "[Branches, roles and scopes](#/access-scopes) · [Permission dictionary](#/permissions) · [Workflow: reviewing access](#/workflow-access-review)"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,147 @@
+{
+  "slug": "module-finance",
+  "title": "Finance overview",
+  "group": "modules",
+  "order": 16,
+  "summary": "How fees, bills, payments and financial reports fit together, and the order that keeps them consistent.",
+  "evidence": "Verified across fees, bills, payments and reports pages",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "Finance runs in a chain. A **fee** describes what is charged. A **bill** applies compulsory fees to a student for a session and term. A **payment** settles part or all of a bill. **Reports** read the result. Skipping a link is the usual cause of \"the bill is wrong\"."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Navigation",
+      "id": "navigation"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Group",
+        "Label",
+        "Address"
+      ],
+      "rows": [
+        [
+          "**Finance**",
+          "Fees",
+          "`/{schoolSlug}/finance/fees`"
+        ],
+        [
+          "**Finance**",
+          "Bills",
+          "`/{schoolSlug}/finance/bills`"
+        ],
+        [
+          "**Finance**",
+          "Payments & receipts",
+          "`/{schoolSlug}/finance/payments`"
+        ],
+        [
+          "**Finance**",
+          "Financial reports",
+          "`/{schoolSlug}/finance/reports`"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The order that works",
+      "id": "order"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Confirm the session and term.**Fees belong to a session; bills belong to a session and term. Use the current year unless you are deliberately working ahead.",
+        "**Build the fee catalogue.**Add each charge once, with the correct class scope and compulsory flag. See [Fees](#/module-fees).",
+        "**Generate bills.**Bills are generated for a session and term from compulsory fees. See [Bills](#/module-bills).",
+        "**Collect and record payments.**Record manual payments, verify them, and issue receipts. Families may also pay online. See [Payments & receipts](#/module-payments).",
+        "**Review the numbers.**Use [Financial reports](#/module-financial-reports) to see collection and outstanding balances."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Rules that catch people out",
+      "id": "rules"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Rule",
+        "Consequence"
+      ],
+      "rows": [
+        [
+          "Bills are a snapshot",
+          "Adding a fee after bills exist does not add it to those bills. Generate again for the new fee to be included where eligible."
+        ],
+        [
+          "No double-billing",
+          "Generating again does not charge the same fee twice for the same student and term."
+        ],
+        [
+          "Compulsory only",
+          "Mass billing uses compulsory fees. Optional fees must be added deliberately, not by regenerating."
+        ],
+        [
+          "Reversal is not deletion",
+          "Reversing or refunding a payment keeps the trail and requires a reason. It does not erase the transaction."
+        ],
+        [
+          "Receipts follow payments",
+          "A receipt is evidence of a recorded payment, not a way to create one."
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Access requirements",
+      "id": "access"
+    },
+    {
+      "type": "paragraph",
+      "text": "Each screen has its own permission: `FEE\\_STRUCTURE\\_VIEW` for the catalogue, `FEE\\_VIEW` for bills, `PAYMENT\\_VIEW` for payments and `FINANCIAL\\_REPORT\\_VIEW` for reports. Recording, reversing, refunding and exporting are separate, higher-impact permissions. The [Operations role guide](#/role-operations) describes the accountant's defaults."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Prerequisites",
+      "id": "prerequisites"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "Students enrolled in the session and term you are billing.",
+        "A fee catalogue for the session.",
+        "Class sections if fees are class-specific."
+      ]
+    },
+    {
+      "type": "figure",
+      "src": "assets/screenshots/finance-overview.png",
+      "alt": "Finance workspace showing the shared header and the Fees, Bills, Payments and Financial reports navigation entries",
+      "caption": "**Finance workspace.** Finance workspace with the shared header and the four finance screens visible in the sidebar."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Related",
+      "id": "related"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "[Workflow: billing and collecting fees](#/workflow-fees)",
+        "[Fees](#/module-fees) · [Bills](#/module-bills) · [Payments & receipts](#/module-payments) · [Financial reports](#/module-financial-reports)"
+      ]
+    }
+  ]
+}

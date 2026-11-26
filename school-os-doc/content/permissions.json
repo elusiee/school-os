@@ -1,0 +1,135 @@
+{
+  "slug": "permissions",
+  "title": "Permission dictionary",
+  "group": "access",
+  "order": 6,
+  "summary": "Every permission code in the frontend catalogue, with its label, module, risk level and the seeded roles that hold it.",
+  "evidence": "Generated from codes.ts; role grants merged from V22 and later migrations",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "There are **180 permission codes** in the frontend catalogue. Each one is a single capability. This page is the reference: search by code or name, filter by module, and see which built-in roles receive it by default."
+    },
+    {
+      "type": "callout",
+      "tone": "note",
+      "paragraphs": [
+        "The pattern is `AREA\\_ACTION`. `STUDENT\\_VIEW` views students; `STUDENT\\_DELETE` deletes them. `VIEW` is read-only, `CREATE`/`UPDATE`/`DELETE` change records, `MANAGE` configures a subsystem, `PUBLISH` makes something visible, and `OVERRIDE`/`UNLOCK`/`REFUND`/`REVERSE` are high-impact exceptions."
+      ],
+      "title": "How to read a code"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The dictionary",
+      "id": "dictionary"
+    },
+    {
+      "type": "permissionTable"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What \"impact\" means here",
+      "id": "impact"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Level",
+        "Typical codes",
+        "Why it matters"
+      ],
+      "rows": [
+        [
+          "**High**",
+          "`\\*\\_DELETE`, `\\*\\_OVERRIDE`, `\\*\\_UNLOCK`, `\\*\\_REFUND`, `\\*\\_REVERSE`, `\\*\\_RESET\\_PASSWORD`, `\\*\\_EXPORT`, `\\*\\_VIEW\\_SENSITIVE`, `SCHOOL\\_DELETE`",
+          "Destroys or exposes data, changes an official record, or moves money. Grant deliberately and review regularly."
+        ],
+        [
+          "**Medium**",
+          "`\\*\\_CREATE`, `\\*\\_UPDATE`, `\\*\\_RECORD`, `\\*\\_MARK`, `\\*\\_ISSUE`, `\\*\\_RETURN`, `\\*\\_SEND`, `\\*\\_PUBLISH`, `\\*\\_GENERATE`",
+          "Changes operational data or makes content visible. Reversible in most cases, but visible to others."
+        ],
+        [
+          "**Low**",
+          "`\\*\\_VIEW`, `\\*\\_REPORT`, `\\*\\_PRINT`, `DASHBOARD\\_VIEW`",
+          "Reads or presents information. Still sensitive in aggregate, especially student and staff data."
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "About the \"Seeded roles\" column",
+      "id": "role-column"
+    },
+    {
+      "type": "paragraph",
+      "text": "The column shows the built-in roles that receive the code from the default grants. It is a starting point, not a live view of your school. Two important caveats:"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "**Schools can edit built-in roles.** Your School Owner may have removed a permission from Teacher, or added one to Front desk. Check Roles & permissions for the authoritative answer.",
+        "**Assignments can be narrower than roles.** A teacher may hold `STUDENT\\_VIEW` but be limited to two sections. The permission says what; the assignment says where."
+      ]
+    },
+    {
+      "type": "paragraph",
+      "text": "The filter **Not in a seeded role** is useful when auditing: a code that no built-in role holds must be granted through a custom role or an explicit edit, so it deserves a second look."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Codes that need attention",
+      "id": "unassigned"
+    },
+    {
+      "type": "paragraph",
+      "text": "Several areas were added after the original role seeds. Where a later migration granted the new codes, the role column reflects it. Where it did not, the code appears only under School Owner (who receives every permission) or under no built-in role at all. Examples to watch:"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "`ROLE\\_DELETE` — not seeded to the administrator; only the owner holds it through the all-permissions rule.",
+        "`ASSESSMENT\\_CONFIG\\_UNLOCK` — owner only, by design.",
+        "`SCORE\\_DELETE` and `ATTENDANCE\\_DELETE` — no built-in teaching or administrative role holds them by default.",
+        "`PAYMENT\\_REFUND` — accountant and owner, not administrator.",
+        "`SCHOOL\\_EXPORT` and `SCHOOL\\_DELETE` — owner only."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "One database permission is not in this catalogue",
+      "id": "db-only"
+    },
+    {
+      "type": "callout",
+      "tone": "warning",
+      "paragraphs": [
+        "Migration `V48` adds `NOTIFICATION\\_ADMIN\\_MANAGE` (\"Manage Administrative Notifications\") and grants it to the School Owner. It is not present in the frontend permission catalogue (`codes.ts`), so it does not appear in the 180-row table. It is included in the owner's effective set and in the role counts on this site, but it cannot be ticked in the role editor until the catalogue is regenerated."
+      ],
+      "title": "Known discrepancy: NOTIFICATION\\_ADMIN\\_MANAGE"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Using the dictionary in practice",
+      "id": "using-the-dictionary"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Find the task.**Search for the verb: \"refund\", \"publish\", \"export\". Read the matching label and code.",
+        "**Check the impact.**If it is high, ask who else already holds it and whether a narrower role exists.",
+        "**Check the seeded roles.**If the code is already in a built-in role, consider assigning that role with a narrow scope before creating a new one.",
+        "**Grant, then verify.**Add the code to a role, assign the role, and read the person's effective access. Do not assume the menu will change until the assignment is saved."
+      ]
+    }
+  ]
+}

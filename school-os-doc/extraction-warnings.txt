@@ -1,0 +1,79 @@
+Content extraction review
+=========================
+Generated from 9 authored content-*.js files.
+Articles: 61
+Blocks by type: callout=38, cardGrid=11, checklist=1, code=1, faq=20, figure=38, heading=524, hero=1, lead=61, list=185, paragraph=145, permissionTable=1, steps=78, table=117, twoCol=2
+
+Items below were mapped, simplified or need review. Every authored article and
+its text content is represented; entries here explain markup that is not
+carried over verbatim by the block schema.
+
+[module-parents] shot-slot icon <svg> (aria-hidden) dropped; text preserved
+[module-calendar] shot-slot icon <svg> (aria-hidden) dropped; text preserved
+[module-report-cards] shot-slot icon <svg> (aria-hidden) dropped; text preserved
+[module-assignments] shot-slot icon <svg> (aria-hidden) dropped; text preserved
+[module-news] shot-slot icon <svg> (aria-hidden) dropped; text preserved
+[module-notifications] shot-slot icon <svg> (aria-hidden) dropped; text preserved
+[module-settings] callout tone "danger" mapped to "warning" (schema allows note/tip/warning/evidence)
+[module-files] shot-slot icon <svg> (aria-hidden) dropped; text preserved
+[module-legal-security] shot-slot icon <svg> (aria-hidden) dropped; text preserved
+[module-support] shot-slot icon <svg> (aria-hidden) dropped; text preserved
+[module-subscription] shot-slot icon <svg> (aria-hidden) dropped; text preserved
+[troubleshooting] faq <details open> state not representable; rendered closed
+[screenshots] style="counter-reset: step 1" preserved as a step counter start marker
+[role-leadership] inline badge class rendered as bold text: badge brand
+[role-leadership] heading has no id; renderer derives one from its text
+[role-leadership] callout tone "danger" mapped to "warning" (schema allows note/tip/warning/evidence)
+[role-leadership] heading has no id; renderer derives one from its text
+[role-leadership] heading has no id; renderer derives one from its text
+[role-leadership] heading has no id; renderer derives one from its text
+[role-leadership] heading has no id; renderer derives one from its text
+[role-teaching] inline badge class rendered as bold text: badge brand
+[role-teaching] heading has no id; renderer derives one from its text
+[role-teaching] inline badge class rendered as bold text: badge brand
+[role-teaching] heading has no id; renderer derives one from its text
+[role-operations] inline badge class rendered as bold text: badge brand
+[role-operations] heading has no id; renderer derives one from its text
+[role-operations] heading has no id; renderer derives one from its text
+[role-operations] inline badge class rendered as bold text: badge brand
+[role-operations] heading has no id; renderer derives one from its text
+[role-operations] heading has no id; renderer derives one from its text
+[role-operations] inline badge class rendered as bold text: badge brand
+[role-operations] heading has no id; renderer derives one from its text
+[role-operations] heading has no id; renderer derives one from its text
+[role-operations] inline badge class rendered as bold text: badge brand
+[role-operations] heading has no id; renderer derives one from its text
+[permissions] decorative <span class="risk high"> dropped
+[permissions] decorative <span class="risk medium"> dropped
+[permissions] decorative <span class="risk low"> dropped
+[welcome] inline <kbd> rendered as code
+[welcome] inline <kbd> rendered as code
+[welcome] inline <kbd> rendered as code
+[getting-started] nested list inside card flattened to lines
+[getting-started] nested list inside card flattened to lines
+[getting-started] nested list inside card flattened to lines
+[getting-started] nested list inside card flattened to lines
+[setup] checklist optional badge represented by the optional flag
+[setup] checklist optional badge represented by the optional flag
+[setup] checklist optional badge represented by the optional flag
+[setup] checklist optional badge represented by the optional flag
+[setup] checklist optional badge represented by the optional flag
+[setup] checklist optional badge represented by the optional flag
+[setup] checklist optional badge represented by the optional flag
+[setup] checklist optional badge represented by the optional flag
+[setup] checklist optional badge represented by the optional flag
+[setup] inline badge class rendered as bold text: badge plain
+[setup] inline badge class rendered as bold text: badge plain
+[setup] style="counter-reset: step 3" preserved as a step counter start marker
+[setup] style="counter-reset: step 6" preserved as a step counter start marker
+[setup] inline badge class rendered as bold text: badge plain
+[setup] style="counter-reset: step 9" preserved as a step counter start marker
+[setup] inline badge class rendered as bold text: badge plain
+[setup] inline badge class rendered as bold text: badge plain
+[setup] inline badge class rendered as bold text: badge plain
+[setup] inline badge class rendered as bold text: badge plain
+[setup] style="counter-reset: step 13" preserved as a step counter start marker
+[setup] inline badge class rendered as bold text: badge plain
+[setup] style="counter-reset: step 19" preserved as a step counter start marker
+[setup] inline badge class rendered as bold text: badge plain
+[setup] style="counter-reset: step 21" preserved as a step counter start marker

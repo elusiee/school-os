@@ -6,9 +6,6 @@ export const ADMIN_PERMISSION_CODES = [
   'ORGANIZATION_MANAGE',
   'ORGANIZATION_SUSPEND',
   'ORGANIZATION_EXPORT',
-  'ORGANIZATION_DELETE',
-  'ORGANIZATION_RESTORE',
-  'ORGANIZATION_PURGE',
   'USER_VIEW',
   'USER_MANAGE',
   'PLAN_VIEW',
@@ -40,6 +37,12 @@ export const ADMIN_PERMISSION_CODES = [
   'PLATFORM_LEGAL_MANAGE',
   'PLATFORM_LEGAL_PUBLISH',
   'PLATFORM_PRIVACY_MANAGE',
+  'ORGANIZATION_DELETE',
+  'ORGANIZATION_RESTORE',
+  'ORGANIZATION_PURGE',
+  'PLATFORM_DOCS_VIEW',
+  'PLATFORM_DOCS_MANAGE',
+  'PLATFORM_DOCS_PUBLISH',
 ] as const
 
 export type AdminPermissionCode = (typeof ADMIN_PERMISSION_CODES)[number]
@@ -50,9 +53,6 @@ export const ADMIN_PERMISSION_DESCRIPTIONS: Record<AdminPermissionCode, string> 
   ORGANIZATION_MANAGE: "Manage organizations",
   ORGANIZATION_SUSPEND: "Suspend organizations",
   ORGANIZATION_EXPORT: "Export organization data for backup or migration",
-  ORGANIZATION_DELETE: "Schedule an organization for deletion",
-  ORGANIZATION_RESTORE: "Restore a deleted organization from archive",
-  ORGANIZATION_PURGE: "Force-purge a scheduled-deletion organization",
   USER_VIEW: "View school users",
   USER_MANAGE: "Manage school users",
   PLAN_VIEW: "View subscription plans",
@@ -84,6 +84,12 @@ export const ADMIN_PERMISSION_DESCRIPTIONS: Record<AdminPermissionCode, string> 
   PLATFORM_LEGAL_MANAGE: "Create legal documents and draft versions; edit the legal settings",
   PLATFORM_LEGAL_PUBLISH: "Publish a legal document version (makes it live and binding)",
   PLATFORM_PRIVACY_MANAGE: "View and handle data-subject requests (access, correction, deletion ...)",
+  ORGANIZATION_DELETE: "Schedule a school and all of its data for permanent deletion",
+  ORGANIZATION_RESTORE: "Cancel a scheduled deletion, or restore a school from an archive",
+  ORGANIZATION_PURGE: "Wipe a scheduled school immediately, skipping the remaining grace period",
+  PLATFORM_DOCS_VIEW: "View the handbook draft and published version",
+  PLATFORM_DOCS_MANAGE: "Edit the handbook draft without publishing it",
+  PLATFORM_DOCS_PUBLISH: "Publish or roll back the handbook",
 }
 
 const KNOWN = new Set<string>(ADMIN_PERMISSION_CODES)

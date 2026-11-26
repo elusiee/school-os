@@ -1,0 +1,226 @@
+{
+  "slug": "module-support",
+  "title": "Support",
+  "group": "modules",
+  "order": 35,
+  "summary": "Open a support ticket, follow its status, reply, and reopen a resolved issue.",
+  "evidence": "Verified in support-page.tsx, ticket-detail-page.tsx and support-model.ts",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "Support is the route to the product team. A ticket has a subject, a category, a priority and a status, and keeps the conversation in one place so nothing depends on a private email thread."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Navigation",
+      "id": "navigation"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Group",
+        "Label",
+        "Address"
+      ],
+      "rows": [
+        [
+          "**Help**",
+          "Support",
+          "`/{schoolSlug}/support`"
+        ],
+        [
+          "**Help**",
+          "Ticket detail",
+          "`/{schoolSlug}/support/{ticketId}`"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Access requirements",
+      "id": "access"
+    },
+    {
+      "type": "paragraph",
+      "text": "The menu appears with `SUPPORT\\_TICKET\\_CREATE`, `SUPPORT\\_TICKET\\_VIEW\\_OWN` or `SUPPORT\\_TICKET\\_VIEW`. Replying requires `SUPPORT\\_TICKET\\_REPLY`; reopening requires `SUPPORT\\_TICKET\\_REOPEN`."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Understanding the page",
+      "id": "understanding"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "**Search** by subject or ticket number.",
+        "**Filters**: Status, About (category), Priority, and an opened-from/opened-to date range.",
+        "**List** shows tickets with status and priority.",
+        "**Ticket detail** holds the conversation and the reply box.",
+        "**Empty state** distinguishes no tickets from no matches."
+      ]
+    },
+    {
+      "type": "callout",
+      "tone": "note",
+      "paragraphs": [
+        "**Screenshot pending: Support list with statuses**Capture tickets in Open, In progress and Resolved states with priority and category filters visible."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Statuses",
+      "id": "statuses"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Status",
+        "Meaning"
+      ],
+      "rows": [
+        [
+          "**Open**",
+          "Submitted and awaiting triage or work."
+        ],
+        [
+          "**In progress**",
+          "Being worked on."
+        ],
+        [
+          "**Waiting for customer**",
+          "Support needs information or an action from you."
+        ],
+        [
+          "**Waiting for support**",
+          "You have replied; support needs to respond."
+        ],
+        [
+          "**Resolved**",
+          "The issue is answered or fixed."
+        ],
+        [
+          "**Closed**",
+          "The ticket is finished and no longer active."
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Operations",
+      "id": "operations"
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Open a ticket",
+      "id": "create"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Choose the new-ticket action.**",
+        "**Write a specific subject.**Name the screen and the action, such as \"Cannot publish timetable for First term\".",
+        "**Choose the category.**Pick the closest area. A wrong category slows triage.",
+        "**Choose the priority honestly.**Reserve the highest priority for work that stops the school.",
+        "**Describe what you did, what you expected and what happened.**Include the exact error text and the approximate time. Do not include passwords or personal student data.",
+        "**Submit.**The ticket appears with an Open status and a ticket number."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Reply and follow up",
+      "id": "reply"
+    },
+    {
+      "type": "paragraph",
+      "text": "Open the ticket and reply in the thread. If support asks for information, answering moves the ticket back to Waiting for support. Do not open a second ticket for the same issue; it splits the history."
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Reopen or close",
+      "id": "reopen"
+    },
+    {
+      "type": "paragraph",
+      "text": "If a resolved issue returns, reopen the same ticket where permitted and explain what changed. Closing is not the same as deleting: the conversation remains available for reference."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Fields and validation",
+      "id": "fields"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Field",
+        "Required",
+        "Notes"
+      ],
+      "rows": [
+        [
+          "Subject",
+          "Yes",
+          "Specific and searchable."
+        ],
+        [
+          "Category",
+          "Yes",
+          "From the support categories offered."
+        ],
+        [
+          "Priority",
+          "Yes",
+          "Use the school's agreed definition of urgent."
+        ],
+        [
+          "Description",
+          "Yes",
+          "Steps, expectation, actual result, error text."
+        ],
+        [
+          "Reply",
+          "To respond",
+          "Adds to the existing thread."
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Cautions",
+      "id": "cautions"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "Never include passwords, recovery codes, full card numbers or student records in a ticket.",
+        "Screenshots attached to tickets must be redacted; Crop to the relevant area and blur names.",
+        "Support cannot change your school's data without authorization. A ticket is a request, not a permission grant."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Related",
+      "id": "related"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "[Troubleshooting handbook](#/troubleshooting) · [FAQ](#/faq) · [Audit history](#/module-audit)"
+      ]
+    }
+  ]
+}

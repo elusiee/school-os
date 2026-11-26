@@ -1,0 +1,189 @@
+{
+  "slug": "module-dashboard",
+  "title": "Dashboard",
+  "group": "modules",
+  "order": 1,
+  "summary": "The landing screen after sign-in: branch context and headline counts for staff, or a relationship-scoped family snapshot for parents.",
+  "evidence": "Verified in dashboard-page.tsx and app-shell.tsx",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "The dashboard is the one signed-in screen every account can open. It is a starting point, not a report: staff see where they are, what they can reach and which assignments are active; guardians see a school-wide family snapshot built only from their own linked children."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Navigation",
+      "id": "navigation"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Area",
+        "Label",
+        "Address"
+      ],
+      "rows": [
+        [
+          "**Overview**",
+          "Dashboard",
+          "`/{schoolSlug}`"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Access requirements",
+      "id": "access"
+    },
+    {
+      "type": "paragraph",
+      "text": "Any signed-in account can open the dashboard; no single permission code is required. Staff content depends on the branches and roles assigned to you. The parent version is selected by `PARENT\\_PORTAL\\_VIEW`; `ACADEMIC\\_SESSION\\_VIEW` fills the current session and active term banner, and `GET /parents/me/children/summary` supplies only children linked to that guardian account."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Prerequisites",
+      "id": "prerequisites"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "A school account that can sign in.",
+        "At least one role assignment for the area you want to work in. Without one, the page still opens but most destinations are absent."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Understanding the page",
+      "id": "understanding"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Element",
+        "What it shows"
+      ],
+      "rows": [
+        [
+          "**Greeting**",
+          "Your first name and the active branch."
+        ],
+        [
+          "**Students**",
+          "Headline count of students in the active branch."
+        ],
+        [
+          "**People with accounts**",
+          "Headline count of user accounts in the active branch."
+        ],
+        [
+          "**Where to next**",
+          "Up to eight destinations your permissions open, grouped by navigation area."
+        ],
+        [
+          "**Your access here**",
+          "Each role that applies in this branch, whether it is school-wide or branch-only, and how many permissions it carries."
+        ],
+        [
+          "**Setup guide / coach banner**",
+          "Eligible administrators see a floating **Setup guide** (or **Setup complete**) button and, on a step's own screen, a banner with that step's title, **Setup guide · step n of m**, the exact button to click and a **Continue** action when the step is done. Narrow roles see neither."
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Parent dashboard",
+      "id": "parent-dashboard"
+    },
+    {
+      "type": "paragraph",
+      "text": "The parent view replaces school-wide counts and role tiles with relationship-scoped information:"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "**Current school calendar** names the current session and active term with both start and end dates, plus the days left in the term.",
+        "**Family at a glance** totals only linked children: campuses, outstanding fees and average attendance.",
+        "**Performance summary** gives one row per child with position, published average, report term and session, teacher remark, attendance and fee status. A position is shown only when the report is finalized; otherwise it reads *Not available*.",
+        "**Child cards** show class teacher name and phone, campus, attendance present/absent counts, fee status and latest published average. A first-place result adds a small local ribbon celebration."
+      ]
+    },
+    {
+      "type": "paragraph",
+      "text": "If the new summary endpoint is unavailable during a rolling deploy, the dashboard falls back to the lightweight linked-children list; richer fields remain blank rather than showing data from another family."
+    },
+    {
+      "type": "figure",
+      "src": "assets/screenshots/dashboard-admin.png",
+      "alt": "School OS dashboard for the Greenfield Academy school owner showing headline counts, Where to next and Your access here",
+      "caption": "**Dashboard — school owner.** Greenfield Academy dashboard for the school owner, with the headline counts, Where to next and Your access here sections."
+    },
+    {
+      "type": "figure",
+      "src": "assets/screenshots/dashboard-parent.png",
+      "alt": "Parent portal dashboard showing the calendar banner, family snapshot, performance summary and linked child cards",
+      "caption": "**Dashboard — parent.** Parent portal dashboard showing the calendar banner, family snapshot, performance summary and enriched child cards."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What you can do",
+      "id": "operations"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Confirm the branch.**Read the branch name in the top bar. If it is not the campus you intend to work in, switch branches before opening anything else.",
+        "**Follow a destination.**Choose a card under **Where to next**. Only areas your permissions allow are offered.",
+        "**Check your access.**Under **Your access here**, read the role names and scopes. This is the quickest way to explain why a colleague sees a different menu.",
+        "**For guardians, read the calendar first.**The session and term dates frame every attendance and fee figure below.",
+        "**Review each child's summary.**Use the position, attendance and fee status to decide which detailed page to open. Only finalized reports carry a position."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Empty and restricted states",
+      "id": "states"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "*Nothing is assigned to you in this branch yet* means you signed in correctly but hold no applicable role here. Ask a school administrator to assign one; switching branch may also reveal your assignments.",
+        "Fewer cards under **Where to next** is normal for narrow roles. It is not a loading failure."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Limits",
+      "id": "limits"
+    },
+    {
+      "type": "paragraph",
+      "text": "The dashboard does not change data and does not replace module reports. Staff counts are headline figures for the active branch; use [Students](#/module-students) and [Reports](#/module-reports) for detail. Parent summary figures are limited to linked children and never include school-wide totals or staff aggregate results."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Related",
+      "id": "related"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "[Getting started](#/getting-started) — the shell and first-day guidance.",
+        "[Branches, roles and scopes](#/access-scopes) — why the page differs per person."
+      ]
+    }
+  ]
+}

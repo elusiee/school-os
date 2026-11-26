@@ -1,0 +1,127 @@
+{
+  "slug": "module-financial-reports",
+  "title": "Financial reports",
+  "group": "modules",
+  "order": 20,
+  "summary": "Collection, income and outstanding-balance summaries for the active branch.",
+  "evidence": "Verified in reports-page.tsx under finance and the report controls",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "Financial reports summarise money already recorded. They do not change bills or payments, and they are not a substitute for reconciling the bank account."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Navigation",
+      "id": "navigation"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Group",
+        "Label",
+        "Address"
+      ],
+      "rows": [
+        [
+          "**Finance**",
+          "Financial reports",
+          "`/{schoolSlug}/finance/reports`"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Access requirements",
+      "id": "access"
+    },
+    {
+      "type": "paragraph",
+      "text": "Viewing requires `FINANCIAL\\_REPORT\\_VIEW`. Generating and exporting use `FINANCIAL\\_REPORT\\_GENERATE` and `FINANCIAL\\_REPORT\\_EXPORT`. Branch context applies: switch branch to see another campus."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Prerequisites",
+      "id": "prerequisites"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "Bills and payments in the branch for the period you want to understand.",
+        "A clear question before opening the page: collected this term, outstanding by class, or income by method."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Understanding the page",
+      "id": "understanding"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "**Summary figures** show totals for the active branch.",
+        "**Breakdowns** group amounts by the dimensions the screen offers, such as class or payment method.",
+        "**Export** produces a file for offline analysis where permitted.",
+        "**Empty state** means there is nothing recorded for the branch yet, not that money is missing."
+      ]
+    },
+    {
+      "type": "figure",
+      "src": "assets/screenshots/finance-reports.png",
+      "alt": "Financial reports summary cards for the demo branch, covering all time",
+      "caption": "**Financial reports.** Financial reports summary cards for the demo branch, covering all time."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Using the reports",
+      "id": "use"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Confirm the branch.**Figures are branch-specific. A whole-school total is not shown by adding branches in your head.",
+        "**Read the headline figures.**Compare billed, collected and outstanding. They should reconcile with payments you know about.",
+        "**Drill into the breakdown.**Use the grouping to find a class or method that explains an anomaly.",
+        "**Reconcile before acting.**If a figure looks wrong, check bills and payments for one student before concluding the report is broken.",
+        "**Export only when needed.**Exports are personal financial data; store them securely."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Limits and cautions",
+      "id": "limits"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "Reports reflect recorded data. An unrecorded cash payment is invisible.",
+        "Reversals and refunds affect balances but do not erase the original receipt.",
+        "Branch scoping means a whole-school view requires switching branches or exporting each one.",
+        "The screen is a summary, not a statutory account. Use the school's accounting process for filings."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Related",
+      "id": "related"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "[Payments & receipts](#/module-payments) · [Bills](#/module-bills) · [Operations role guide](#/role-operations)"
+      ]
+    }
+  ]
+}

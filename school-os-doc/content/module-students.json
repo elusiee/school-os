@@ -1,0 +1,290 @@
+{
+  "slug": "module-students",
+  "title": "Students",
+  "group": "modules",
+  "order": 2,
+  "summary": "Find, enroll and maintain student records, including enrollment into a session, term and class section.",
+  "evidence": "Verified in students-page.tsx, enroll-dialog.tsx and student-detail-page.tsx",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "Students is the register of learners in the active branch. Enrollment ties a student to a session and term, and normally to a class section. The student record is the anchor for attendance, scores, results, bills and library loans."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Navigation",
+      "id": "navigation"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Group",
+        "Label",
+        "Address"
+      ],
+      "rows": [
+        [
+          "**People**",
+          "Students",
+          "`/{schoolSlug}/students`"
+        ],
+        [
+          "**People**",
+          "Student record",
+          "`/{schoolSlug}/students/{studentId}`"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Access requirements",
+      "id": "access"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Action",
+        "Permission"
+      ],
+      "rows": [
+        [
+          "Open the page and list students",
+          "`STUDENT\\_VIEW`"
+        ],
+        [
+          "Enroll a student or add one by hand",
+          "`STUDENT\\_CREATE`"
+        ],
+        [
+          "Edit details or transfer",
+          "`STUDENT\\_UPDATE`"
+        ],
+        [
+          "Delete a student",
+          "`STUDENT\\_DELETE`"
+        ],
+        [
+          "Export the list",
+          "`STUDENT\\_EXPORT`"
+        ]
+      ]
+    },
+    {
+      "type": "paragraph",
+      "text": "All actions are limited to the assignment scope. A teacher limited to two sections may see only those students even though the permission is present."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Prerequisites",
+      "id": "prerequisites"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "An academic session and an active term. Enrollment asks for both.",
+        "A class section is strongly recommended. The enroll dialog allows it to be left empty so a student can be placed later, but attendance and scores need a section.",
+        "For bulk enrollment, the session and terms must already exist."
+      ]
+    },
+    {
+      "type": "callout",
+      "tone": "note",
+      "paragraphs": [
+        "The school can let the system allocate admission numbers or require them by hand. If the field is read-only, the organisation setting controls it; ask an administrator rather than inventing a number."
+      ],
+      "title": "Admission numbers"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Understanding the page",
+      "id": "understanding"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "**Search and filters** narrow the list by the student details your school records.",
+        "**Enroll student** opens the enrollment form. **Bulk upload** accepts a prepared file and starts from its template.",
+        "**Rows** open the student record, where details, enrollment history and guardians are managed.",
+        "**Row menu** offers the actions your permissions allow, such as editing or transferring.",
+        "**Empty states** distinguish no students yet from no rows matching the current search."
+      ]
+    },
+    {
+      "type": "figure",
+      "src": "assets/screenshots/students-list.png",
+      "alt": "Students page showing the search, filters and enrolled student rows in Greenfield Academy",
+      "caption": "**Students list.** Students list in Greenfield Academy with the search, filters and active student rows."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Enroll a student",
+      "id": "enroll"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Choose Enroll student.**The form opens on the Students page.",
+        "**Enter the student's details.**Provide the identity and contact information your school collects. Any fields configured under [Custom fields](#/module-custom-fields) appear under **Additional information**.",
+        "**Choose the session and term.**These decide which academic year and term the enrollment belongs to. A student cannot be enrolled without them.",
+        "**Choose a class section.**Pick the section for this session. You may leave it empty and place the student later, but do not do so if attendance or scores are about to start.",
+        "**Save.**The student appears in the list and in the section's roster. The record now has an enrollment history entry for this session and term."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Fields and validation",
+      "id": "fields"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Field group",
+        "Required",
+        "Notes"
+      ],
+      "rows": [
+        [
+          "Student identity",
+          "Yes",
+          "Name and the identifiers your school uses. Admission number may be generated by the system."
+        ],
+        [
+          "Session",
+          "Yes",
+          "Must exist and belong to the school. The current session is normally the correct choice."
+        ],
+        [
+          "Term",
+          "Yes",
+          "Must belong to the chosen session and still accept enrollment (not archived)."
+        ],
+        [
+          "Class section",
+          "Optional",
+          "Must belong to the chosen session. Changing it later is a placement change, not a new enrollment."
+        ],
+        [
+          "Guardian link",
+          "Optional at enrollment",
+          "Parents are usually linked from [Parents & guardians](#/module-parents) or from the student record."
+        ],
+        [
+          "Additional information",
+          "Depends",
+          "Custom fields configured by the school."
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Other operations",
+      "id": "operations"
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Find and filter",
+      "id": "find"
+    },
+    {
+      "type": "paragraph",
+      "text": "Type in the search box to narrow by name or identifier, then use the filters. Clearing the search restores the full list. Pagination moves through large result sets without changing filters."
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Open a student record",
+      "id": "record"
+    },
+    {
+      "type": "paragraph",
+      "text": "Select a row to see the student's details, enrollment history and linked guardians. The record is the place to check which section the student is in for the current session."
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Transfer or re-place a student",
+      "id": "transfer"
+    },
+    {
+      "type": "paragraph",
+      "text": "Use the row menu or the student record to move the student to another section. A transfer changes placement within the session; it does not erase the previous enrollment history. Attendance and scores already recorded stay attached to their original section and term."
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Bulk upload",
+      "id": "bulk"
+    },
+    {
+      "type": "paragraph",
+      "text": "Choose **Bulk upload** and download the template. Fill one student per row with the columns the template defines, then upload. Rows that fail validation are reported so you can correct and retry. Always test with a few rows before uploading a whole year group."
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Export",
+      "id": "export"
+    },
+    {
+      "type": "paragraph",
+      "text": "With `STUDENT\\_EXPORT`, export the current view. Treat exports as personal data: store them securely and delete them when no longer needed."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Statuses and side effects",
+      "id": "statuses"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "Enrollment is per session and term. A student returning next session needs a new enrollment.",
+        "Deleting a student is destructive and may be blocked by related records such as scores or payments. Prefer correcting the record or marking it inactive where the school's policy allows.",
+        "Creating or changing an enrollment affects class rosters, attendance lists, score sheets and billing eligibility.",
+        "Every create, update and delete is recorded in [Audit history](#/module-audit)."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Empty, error and permission states",
+      "id": "empty-error"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "**No students yet** means the branch has no student records. Enroll one or upload a file.",
+        "**No match** means filters are too narrow. Clear them before concluding data is missing.",
+        "**Missing Enroll student button** means `STUDENT\\_CREATE` is absent in this branch. The page remains readable with `STUDENT\\_VIEW`.",
+        "**Section list empty** during enrollment usually means no sections exist for the chosen session. Create them in [Classes & sections](#/module-classes)."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Related",
+      "id": "related"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "[Workflow: onboarding a student](#/workflow-enroll-student)",
+        "[Parents & guardians](#/module-parents) · [Classes & sections](#/module-classes) · [Bills](#/module-bills)"
+      ]
+    }
+  ]
+}

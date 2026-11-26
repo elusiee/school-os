@@ -138,4 +138,34 @@ class RequestBodySizeFilterTest {
         assertEquals(413, status.get());
         assertFalse(chainCalled.get());
     }
+
+    @Test
+    void docsFilePutUsesTheFiveMegabyteLimit() throws Exception {
+        assertFalse(filter.shouldNotFilter(request("PUT", "/api/v1/admin/docs/files/welcome",
+                "application/json", 10, null)));
+        assertFalse(filter.shouldNotFilter(request("PUT", "/api/v1/admin/docs/files/getting-started",
+                "application/json", 10, null)));
+        assertTrue(filter.shouldNotFilter(request("GET", "/api/v1/admin/docs/files/welcome",
+                "application/json", 10, null)));
+        assertTrue(filter.shouldNotFilter(request("PUT", "/api/v1/admin/docs/files",
+                "application/json", 10, null)));
+        assertTrue(filter.shouldNotFilter(request("PUT", "/api/v1/admin/docs/draft",
+                "application/json", 10, null)));
+
+        StringWriter out = new StringWriter();
+        AtomicInteger status = new AtomicInteger();
+        HttpServletResponse response = (HttpServletResponse) Proxy.newProxyInstance(
+                HttpServletResponse.class.getClassLoader(), new Class<?>[]{HttpServletResponse.class}, (p, m, a) -> {
+                    if (m.getName().equals("setStatus")) status.set((Integer) a[0]);
+                    if (m.getName().equals("getWriter")) return new PrintWriter(out);
+                    return null;
+                });
+        AtomicBoolean chainCalled = new AtomicBoolean();
+        filter.doFilterInternal(request("PUT", "/api/v1/admin/docs/files/welcome", "application/json",
+                RequestBodySizeFilter.MAX_DOCS_BODY_BYTES + 1, null), response, (req, res) -> chainCalled.set(true));
+
+        assertEquals(413, status.get());
+        assertFalse(chainCalled.get());
+        assertTrue(out.toString().contains("too large"), out.toString());
+    }
 }

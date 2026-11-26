@@ -1,0 +1,139 @@
+{
+  "slug": "module-children",
+  "title": "My children",
+  "group": "modules",
+  "order": 4,
+  "summary": "Linked children with class teacher, report position, attendance and fee status; schedules and published assignments live on separate pages.",
+  "evidence": "Verified in my-children-page.tsx, child-schedule-page.tsx and navigation rules",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "My children lists only the children linked to the signed-in guardian's record, across every campus, with a status card for each child. Timetables and assessment dates live on the separate Child schedule page, and published homework, classwork and projects on the Assignments page."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Navigation",
+      "id": "navigation"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Group",
+        "Label",
+        "Address"
+      ],
+      "rows": [
+        [
+          "**People**",
+          "My children",
+          "`/{schoolSlug}/children`"
+        ],
+        [
+          "**People**",
+          "Child schedule",
+          "`/{schoolSlug}/child-schedule`"
+        ],
+        [
+          "**People**",
+          "Assignments",
+          "`/{schoolSlug}/child-assignments`"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Access requirements",
+      "id": "access"
+    },
+    {
+      "type": "paragraph",
+      "text": "Both menu entries require `PARENT\\_PORTAL\\_VIEW`. The schedule page also needs `TIMETABLE\\_VIEW` or `ASSESSMENT\\_SCHEDULE\\_VIEW` for its tabs. `ACADEMIC\\_SESSION\\_VIEW` supplies the session and term pickers, which default to the current session and its active term. The dashboard and My children load `GET /parents/me/children/summary`; the server derives the child list from your own guardian links across every campus of the school and never accepts a child ID from the page."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Prerequisites",
+      "id": "prerequisites"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "Your account must be linked to at least one student.",
+        "The school must have published a timetable or assessment schedule for the current term. Drafts are never shown."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Understanding the pages",
+      "id": "understanding"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "**My children** shows each linked child's name, admission number, class and campus, plus class teacher name and phone, latest published position and average, attendance present/absent counts and current fee status. It does not load timetables or assessments.",
+        "**Report position** reads *Not available* until the result is finalized. A first-place result shows a small celebration.",
+        "**Attendance and fees** are current-term summaries: attendance counts come from the active term dates and fees from bills in the current session, reported as paid, partially paid, not paid or no bills.",
+        "**Child schedule** asks for one child at a time, then shows **Timetable** and **Assessments** tabs when you hold the matching permissions.",
+        "**Assignments** lists published work for the selected child with a **Pending** or **Submitted** badge, due date, issuer and optional score and feedback under **Details**. Only teachers can change the completion record; a guardian sees it read-only.",
+        "**Session and term** are prefilled on the schedule page from the current session and its active term, so most parents do not need to change anything.",
+        "**Empty states** name the missing thing: no linked children, or nothing published for that child yet."
+      ]
+    },
+    {
+      "type": "figure",
+      "src": "assets/screenshots/children-list.png",
+      "alt": "My children page for a guardian with linked students and their class, teacher, attendance and fee summaries",
+      "caption": "**My children.** My children for a guardian with linked students and their class, attendance and fee summaries."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What you can do",
+      "id": "operations"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Review linked children.**My children shows every child linked to your account, including children at different campuses, with a status card for each one.",
+        "**Open the schedule.**Choose a child card to reach Child schedule with that child already selected.",
+        "**Change session or term if needed.**The current session and active term are preselected. Choosing another session refreshes the term list.",
+        "**Switch tab.**Use **Timetable** for weekly lessons and **Assessments** for scheduled tests and examinations.",
+        "**Open Assignments.**Choose the child, filter by **All**, **Pending** or **Submitted**, then expand a card for **Details**. Attachments, if any, can be downloaded; completion and marks cannot be changed from this page."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Limits",
+      "id": "limits"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "These pages show only summary attendance, result and fee values. Full records live under [Report cards](#/module-report-cards), attendance views and [Bills](#/module-bills).",
+        "If a schedule is missing, the cause is either no published version or the child not being linked. Neither can be fixed from this page.",
+        "Draft timetables and unpublished assessments are never visible here."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Related",
+      "id": "related"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "[Timetables](#/module-timetables) · [Assessments](#/module-assessments) · [Assignments](#/module-assignments) · [Family & learner guide](#/role-family)"
+      ]
+    }
+  ]
+}

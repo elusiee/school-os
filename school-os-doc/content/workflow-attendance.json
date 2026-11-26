@@ -1,0 +1,150 @@
+{
+  "slug": "workflow-attendance",
+  "title": "Workflow: managing attendance",
+  "group": "workflows",
+  "order": 5,
+  "summary": "A weekly rhythm for complete registers, credible reports and timely corrections.",
+  "evidence": "Verified against attendance tabs, statuses and section scoping",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "Attendance is only useful if registers are complete and corrections are honest. This workflow is the routine, not a single transaction."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Who runs it",
+      "id": "who"
+    },
+    {
+      "type": "paragraph",
+      "text": "Class and subject teachers mark registers. A head of year or administrator reviews missed registers and reports."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Before you start",
+      "id": "before"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "Students are enrolled in the correct sections.",
+        "Subjects are assigned to sections for subject registers.",
+        "Teachers know which register type the school expects for each lesson."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Daily rhythm",
+      "id": "daily"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Open My schedule.**Confirm the sections and periods you are teaching today.",
+        "**Open Attendance and choose Mark register.**",
+        "**Select the section, date and register type.**Use a subject register when the school records attendance per lesson; otherwise use the daily register.",
+        "**Mark Present, Absent, Late or Excused.**Excused only when the reason has been accepted. Do not guess.",
+        "**Save.**The register is now part of the record.",
+        "**Repeat for each teaching group.**A register left blank is not the same as everyone present."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Weekly review",
+      "id": "weekly"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Open the Missed tab.**List registers that should have been taken and chase the owner.",
+        "**Open Report for each section.**Look for patterns: a day with no register, a student with repeated absence, a class with many late marks.",
+        "**Use By student for individual cases.**This is the right view before contacting a guardian.",
+        "**Correct errors promptly.**Reopen the section, date and register type, change the status and save. Note why if the school requires it."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "A correction you should not make",
+      "id": "corrections"
+    },
+    {
+      "type": "callout",
+      "tone": "warning",
+      "paragraphs": [
+        "Changing an absence to present after a report was produced does not rewrite the report. Regenerate the report if the correction must be reflected. Repeated silent corrections undermine every attendance decision the school makes."
+      ],
+      "title": "Do not overwrite history to protect a figure"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What happens next",
+      "id": "after"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "Reports reflect saved registers only.",
+        "Families see attendance where the school exposes it.",
+        "Patterns feed pastoral decisions, not automatic punishment."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Common failures",
+      "id": "failures"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Symptom",
+        "Cause",
+        "Fix"
+      ],
+      "rows": [
+        [
+          "Section is not listed",
+          "Not assigned to you or no students enrolled",
+          "Check the section assignment and enrollment."
+        ],
+        [
+          "Subject is not offered",
+          "Subject not attached to the section",
+          "Add it under Subjects & teachers."
+        ],
+        [
+          "Register cannot be changed",
+          "Missing update permission or the term is locked",
+          "Ask an administrator; do not create a duplicate register."
+        ],
+        [
+          "Report looks incomplete",
+          "Registers were never saved",
+          "Use Missed and complete them."
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Related",
+      "id": "related"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "[Attendance](#/module-attendance) · [Classes & sections](#/module-classes) · [My schedule](#/module-my-schedule)"
+      ]
+    }
+  ]
+}

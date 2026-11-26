@@ -1,0 +1,217 @@
+{
+  "slug": "faq",
+  "title": "Frequently asked questions",
+  "group": "help",
+  "order": 3,
+  "summary": "Short answers to the questions new administrators, teachers, finance staff and families ask most often.",
+  "evidence": "Answers constrained to verified product behaviour",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "These answers summarise the handbook. Follow the links when the detail matters."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "General",
+      "id": "general"
+    },
+    {
+      "type": "faq",
+      "items": [
+        {
+          "summary": "Was School OS previously called Aula?",
+          "body": "⟦inline⟧Yes. Some earlier builds branded the product as **Aula**; the application, the repository and this handbook now call it **School OS**."
+        },
+        {
+          "summary": "Does this handbook require a School OS login?",
+          "body": "⟦inline⟧No. It is a static site that runs from a file or any static host. It contains no live school data."
+        },
+        {
+          "summary": "Which screenshots are included?",
+          "body": "⟦inline⟧Thirty genuine captures accompany the pages where the demo school has a suitable state. They were taken from the running application while signed in as the school owner or a verified parent. Ten module slots remain pending where the demo data is empty or unsuitable; nothing was fabricated. The [coverage page](#/screenshots) records each captured and pending state."
+        },
+        {
+          "summary": "Can I use this on a phone?",
+          "body": "⟦inline⟧Yes. The layout collapses the navigation into a menu and keeps the content readable. The product itself is documented as a web application; mobile-only differences are not claimed."
+        },
+        {
+          "summary": "Does the handbook fetch content from anywhere?",
+          "body": "⟦inline⟧It first renders the articles bundled in these files. If the API publishes a handbook payload, it fetches `/api/v1/public/docs/articles` and swaps in sanitised published content. If that request fails or the site is opened from disk, the bundled articles remain the offline fallback."
+        },
+        {
+          "summary": "Is confirming my school email the same as two-factor authentication?",
+          "body": "⟦inline⟧No. Email confirmation is a one-time gate on the owner account created by school registration. Two-factor authentication is an optional per-account setting on the Security screen. See [Legal agreements and account security](#/module-legal-security)."
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Administrators",
+      "id": "admin"
+    },
+    {
+      "type": "faq",
+      "items": [
+        {
+          "summary": "Why does a role name not grant anything?",
+          "body": "⟦inline⟧Authorization uses permission codes. A role is only a container. A role called Principal with no permissions can do nothing, and a differently named role with powerful codes can do a lot. See [Branches, roles and scopes](#/access-scopes)."
+        },
+        {
+          "summary": "What is the difference between One branch and Whole school?",
+          "body": "⟦inline⟧**One branch** applies only in the chosen campus. **Whole school** applies across every branch of the organisation. Use the narrowest scope that does the job."
+        },
+        {
+          "summary": "Can I limit a teacher to specific classes?",
+          "body": "⟦inline⟧Yes. The assignment dialog offers **Limit to a class, subject or student**. Resource limits restrict what the role can touch inside its scope."
+        },
+        {
+          "summary": "Why do two people with the same role see different menus?",
+          "body": "⟦inline⟧Their assignments differ in branch or resource scope, or one role has been edited. Menus are filtered by permission codes against the active branch."
+        },
+        {
+          "summary": "How do I remove access for someone who left?",
+          "body": "⟦inline⟧Revoke their role assignments and disable the account. Reassign their classes and subjects first so registers and scores have an owner. See [Reviewing access](#/workflow-access-review)."
+        },
+        {
+          "summary": "Can we edit the built-in roles?",
+          "body": "⟦inline⟧Yes. Built-in roles are starting points owned by the school. Two schools may use Teacher differently. Document your local choices."
+        },
+        {
+          "summary": "Why can I not add another campus?",
+          "body": "⟦inline⟧Your plan may have reached its branch limit; the Branches page hides **Add branch** and asks you to upgrade. Check [Subscription & limits](#/module-subscription), or ask an owner for the `BRANCH\\_CREATE` permission."
+        },
+        {
+          "summary": "Why is the floating Setup guide not showing?",
+          "body": "⟦inline⟧The guide appears only for people who can do at least three of its non-optional steps, so narrow roles see nothing. If you hid it, reopen it from the account menu with **Setup guide**."
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Academics and teaching",
+      "id": "academics"
+    },
+    {
+      "type": "faq",
+      "items": [
+        {
+          "summary": "Why can I not create a term?",
+          "body": "⟦inline⟧Terms belong to a session. Create the session first, then add terms inside it."
+        },
+        {
+          "summary": "Why can I not change a section's class?",
+          "body": "⟦inline⟧Class and session are fixed after creation. Create a new section and move the students instead."
+        },
+        {
+          "summary": "Why can I not enter scores?",
+          "body": "⟦inline⟧The assessment configuration for that term, class and subject must be locked. Check that weights total 100%, then lock it. See [Scores & grading](#/module-grading)."
+        },
+        {
+          "summary": "Do weights have to total exactly 100%?",
+          "body": "⟦inline⟧Yes. The setup enforces it. A total of 99% or 101% will not lock."
+        },
+        {
+          "summary": "Why is a student's report missing a grade?",
+          "body": "⟦inline⟧The grade scale probably has a gap or does not cover 0–100. Complete the scale and regenerate."
+        },
+        {
+          "summary": "Can I change a published result?",
+          "body": "⟦inline⟧Unpublish it, correct it with the proper authority, and publish again. Individual exceptions use **Correct this result with reason**. The reason is recorded."
+        },
+        {
+          "summary": "Why is a draft timetable invisible to parents?",
+          "body": "⟦inline⟧Only published versions are shown to families. Publish after reviewing the grid."
+        },
+        {
+          "summary": "Where do I record homework and projects?",
+          "body": "⟦inline⟧Under [Assignments](#/module-assignments). Create a draft, publish it to an audience, then mark students submitted or pending and add optional marks and feedback. Parents read the same work from their child's Assignments page."
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Finance",
+      "id": "finance"
+    },
+    {
+      "type": "faq",
+      "items": [
+        {
+          "summary": "Why are bills empty?",
+          "body": "⟦inline⟧There may be no compulsory fees for the session, no enrolled students, or the wrong term selected. Check all three before generating again."
+        },
+        {
+          "summary": "Will generating bills twice double-charge students?",
+          "body": "⟦inline⟧No. The same fee is not charged twice for the same student and term. A second run adds newly eligible compulsory fees."
+        },
+        {
+          "summary": "Why did a new fee not appear on existing bills?",
+          "body": "⟦inline⟧Bills are a snapshot. Generate again for the term so the new compulsory fee is applied."
+        },
+        {
+          "summary": "Should I delete a wrong payment?",
+          "body": "⟦inline⟧No. Reverse a duplicate with a reason, or refund money genuinely returned. The trail is intentional."
+        },
+        {
+          "summary": "Are online payments recorded automatically?",
+          "body": "⟦inline⟧They enter through the checkout flow and may need verification before a receipt is issued. Configuration of the payment provider is outside this handbook."
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Families",
+      "id": "family"
+    },
+    {
+      "type": "faq",
+      "items": [
+        {
+          "summary": "How do I see my child's timetable?",
+          "body": "⟦inline⟧Sign in and open **My children**. If nothing is linked, ask the school office to link your account to your child."
+        },
+        {
+          "summary": "Why can I not see results yet?",
+          "body": "⟦inline⟧The school may not have finalised and published them. Published results appear under Report cards."
+        },
+        {
+          "summary": "How do I pay a bill?",
+          "body": "⟦inline⟧Open Bills and use the payment action offered for your school. If online payment is unavailable, pay the school office and ask for a receipt."
+        },
+        {
+          "summary": "How do I change my contact details?",
+          "body": "⟦inline⟧Contact the school office. Guardian contact details feed announcements and account recovery, so the school controls them."
+        },
+        {
+          "summary": "What is the data request button for?",
+          "body": "⟦inline⟧It lets you ask to see, correct, move or delete the personal data held about you. It is available from Legal agreements without leaving the page."
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Getting help",
+      "id": "support"
+    },
+    {
+      "type": "faq",
+      "items": [
+        {
+          "summary": "Where do I report a bug?",
+          "body": "⟦inline⟧Open [Support](#/module-support) and create a ticket with the screen, time and exact error text. Do not include passwords or student data."
+        },
+        {
+          "summary": "What should I try before opening a ticket?",
+          "body": "⟦inline⟧Check the branch, the prerequisite record and the locked state. The [troubleshooting handbook](#/troubleshooting) walks through the common cases."
+        }
+      ]
+    }
+  ]
+}

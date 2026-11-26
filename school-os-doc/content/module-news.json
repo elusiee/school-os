@@ -1,0 +1,145 @@
+{
+  "slug": "module-news",
+  "title": "News",
+  "group": "modules",
+  "order": 22,
+  "summary": "Write a post for Everyone or a chosen audience, save it as a draft, then publish it; news sends no email or SMS.",
+  "evidence": "Verified in news-page.tsx, its exact field labels and navigation purpose text",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "News is the school's noticeboard. A post starts as a draft, becomes visible when published, and can be archived when it is no longer current. The mobile app shows the same posts under News."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Navigation",
+      "id": "navigation"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Group",
+        "Label",
+        "Address"
+      ],
+      "rows": [
+        [
+          "**Communication**",
+          "News",
+          "`/{schoolSlug}/communication/news`"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Access requirements",
+      "id": "access"
+    },
+    {
+      "type": "paragraph",
+      "text": "Viewing requires `ANNOUNCEMENT\\_VIEW`. Creating, editing, deleting and publishing use `ANNOUNCEMENT\\_CREATE`, `ANNOUNCEMENT\\_UPDATE`, `ANNOUNCEMENT\\_DELETE` and `ANNOUNCEMENT\\_PUBLISH`."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Prerequisites",
+      "id": "prerequisites"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "Nothing beyond the permission and an active branch.",
+        "Images used in a post should already exist under [Files](#/module-files) where the school centralises media."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Understanding the page",
+      "id": "understanding"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "**List** shows posts with their status and date, with filters **All**, **Drafts**, **Published** and **Archived**.",
+        "**Statuses** are **Draft**, **Published** and **Archived**.",
+        "The composer asks **Who is it for?** with **Everyone** as the default choice, plus **Title** and **Post**. Save the post as a draft first, review it, then publish.",
+        "**Actions** depend on permission and status: **Edit** a draft, **Publish** it, **Archive** a published post.",
+        "**Empty state** distinguishes no posts from no matches."
+      ]
+    },
+    {
+      "type": "callout",
+      "tone": "note",
+      "paragraphs": [
+        "**Screenshot pending: News list with draft and published posts**Capture one draft, one published and one archived post, with the publish action visible."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Operations",
+      "id": "operations"
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Write a post",
+      "id": "write"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Choose New post.**",
+        "**Add a clear Title.**The title is what people scan first.",
+        "**Write the Post.**Lead with the action the reader must take, then the detail. Avoid unexplained acronyms.",
+        "**Set Who is it for?**Leave it as **Everyone** for the whole school, or pick an audience from the list.",
+        "**Save as a draft.**Drafts are not visible to families.",
+        "**Review, then publish.**Publishing makes the post visible in the web and mobile apps. Check names, dates and amounts before publishing."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Archive a post",
+      "id": "archive"
+    },
+    {
+      "type": "paragraph",
+      "text": "Archiving removes the post from the current noticeboard without deleting the record. Use it for time-bound notices instead of deleting history."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Cautions",
+      "id": "cautions"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "Publishing is visible immediately to the audience. Proofread before publishing, not after.",
+        "A news post is not a broadcast: it does not send email, SMS or WhatsApp. A published post is read in the web and mobile apps. Use [Announcements](#/module-announcements) when the message must reach people who do not open the app.",
+        "Deleting a published post removes it from the record; archiving is usually the better choice."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Related",
+      "id": "related"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "[Announcements](#/module-announcements) · [Files](#/module-files) · [Operations role guide](#/role-operations)"
+      ]
+    }
+  ]
+}

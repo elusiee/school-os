@@ -44,7 +44,8 @@
     'LEGAL_VIEW','LEGAL_ACCEPT',
     'FORM_VIEW','FORM_CREATE','FORM_UPDATE','FORM_DELETE','FORM_PUBLISH','FORM_SUBMIT','FORM_SUBMISSION_VIEW','FORM_SUBMISSION_EXPORT','FORM_SENSITIVE_VIEW',
     'TIMETABLE_VIEW','TIMETABLE_CREATE','TIMETABLE_UPDATE','TIMETABLE_DELETE','TIMETABLE_PUBLISH','TIMETABLE_MANAGE_PERIODS','TIMETABLE_MANAGE_ROOMS','TIMETABLE_VIEW_ALL','TIMETABLE_MANAGE_PUBLIC_ACCESS',
-    'ASSESSMENT_PUBLISH','ASSESSMENT_MANAGE_CANDIDATES','ASSESSMENT_MANAGE_INVIGILATORS','ASSESSMENT_MANAGE_VENUES','ASSESSMENT_VIEW_ALL','ASSESSMENT_MANAGE_PUBLIC_ACCESS','ASSESSMENT_SCHEDULE_VIEW'
+    'ASSESSMENT_PUBLISH','ASSESSMENT_MANAGE_CANDIDATES','ASSESSMENT_MANAGE_INVIGILATORS','ASSESSMENT_MANAGE_VENUES','ASSESSMENT_VIEW_ALL','ASSESSMENT_MANAGE_PUBLIC_ACCESS','ASSESSMENT_SCHEDULE_VIEW',
+    'ASSIGNMENT_VIEW','ASSIGNMENT_CREATE','ASSIGNMENT_UPDATE','ASSIGNMENT_PUBLISH','ASSIGNMENT_TRACK','ASSIGNMENT_SCORE','ASSIGNMENT_ARCHIVE','ASSIGNMENT_VIEW_REPORTS'
   ];
 
   DOCS.permissionLabels = {
@@ -87,7 +88,8 @@
     LEGAL_VIEW: 'View Legal Acceptances', LEGAL_ACCEPT: 'Accept Legal Agreements',
     FORM_VIEW: 'View Forms', FORM_CREATE: 'Create Forms', FORM_UPDATE: 'Update Forms', FORM_DELETE: 'Archive Forms', FORM_PUBLISH: 'Publish Forms', FORM_SUBMIT: 'Submit Forms', FORM_SUBMISSION_VIEW: 'View Form Submissions', FORM_SUBMISSION_EXPORT: 'Export Form Submissions', FORM_SENSITIVE_VIEW: 'View Sensitive Form Fields',
     TIMETABLE_VIEW: 'View Timetables', TIMETABLE_CREATE: 'Create Timetables', TIMETABLE_UPDATE: 'Update Timetables', TIMETABLE_DELETE: 'Delete Timetables', TIMETABLE_PUBLISH: 'Publish Timetables', TIMETABLE_MANAGE_PERIODS: 'Manage Timetable Periods', TIMETABLE_MANAGE_ROOMS: 'Manage Timetable Rooms', TIMETABLE_VIEW_ALL: 'View All Timetables', TIMETABLE_MANAGE_PUBLIC_ACCESS: 'Manage Public Timetable Access',
-    ASSESSMENT_PUBLISH: 'Publish Assessments', ASSESSMENT_MANAGE_CANDIDATES: 'Manage Assessment Candidates', ASSESSMENT_MANAGE_INVIGILATORS: 'Manage Assessment Invigilators', ASSESSMENT_MANAGE_VENUES: 'Manage Assessment Venues', ASSESSMENT_VIEW_ALL: 'View All Assessments', ASSESSMENT_MANAGE_PUBLIC_ACCESS: 'Manage Public Assessment Access', ASSESSMENT_SCHEDULE_VIEW: 'View Assessment Schedule'
+    ASSESSMENT_PUBLISH: 'Publish Assessments', ASSESSMENT_MANAGE_CANDIDATES: 'Manage Assessment Candidates', ASSESSMENT_MANAGE_INVIGILATORS: 'Manage Assessment Invigilators', ASSESSMENT_MANAGE_VENUES: 'Manage Assessment Venues', ASSESSMENT_VIEW_ALL: 'View All Assessments', ASSESSMENT_MANAGE_PUBLIC_ACCESS: 'Manage Public Assessment Access', ASSESSMENT_SCHEDULE_VIEW: 'View Assessment Schedule',
+    ASSIGNMENT_VIEW: 'View Assignments', ASSIGNMENT_CREATE: 'Create Assignments', ASSIGNMENT_UPDATE: 'Update Assignments', ASSIGNMENT_PUBLISH: 'Publish Assignments', ASSIGNMENT_TRACK: 'Track Assignments', ASSIGNMENT_SCORE: 'Score Assignments', ASSIGNMENT_ARCHIVE: 'Archive Assignments', ASSIGNMENT_VIEW_REPORTS: 'View Assignment Reports'
   };
 
   /** Display module for a permission code. Order matters: more specific prefixes first. */
@@ -120,10 +122,11 @@
     if (code.indexOf('LEGAL_') === 0) return 'Legal';
     if (code.indexOf('FORM_') === 0) return 'Forms';
     if (code.indexOf('TIMETABLE_') === 0) return 'Timetables';
+    if (code.indexOf('ASSIGNMENT_') === 0) return 'Assignments';
     return 'Other';
   };
 
-  DOCS.moduleOrder = ['Dashboard','Students','Parents','Staff','Users','Roles & access','Academics','Assessments & scheduling','Grading setup','Scores','Results','Attendance','Fee structures','Fees','Payments & receipts','Financial reports','Communication','Reports','Library','Organization','Calendar','Notifications','Audit','Support','Files & branding','Legal','Forms','Timetables','Other'];
+  DOCS.moduleOrder = ['Dashboard','Students','Parents','Staff','Users','Roles & access','Academics','Assessments & scheduling','Grading setup','Scores','Results','Attendance','Fee structures','Fees','Payments & receipts','Financial reports','Communication','Reports','Library','Organization','Calendar','Notifications','Audit','Support','Files & branding','Legal','Forms','Timetables','Assignments','Other'];
 
   DOCS.roleOrder = ['SCHOOL_OWNER','SCHOOL_ADMINISTRATOR','PRINCIPAL','VICE_PRINCIPAL','TEACHER','CLASS_TEACHER','ACCOUNTANT','FRONT_DESK','HR_MANAGER','LIBRARIAN','PARENT','STUDENT'];
 
@@ -142,8 +145,8 @@
     STUDENT: { name: 'Student', type: 'Built-in', guide: 'role-family', summary: 'Access to the student’s own academic and school information.', watch: 'The permission codes mirror the parent role; the server restricts records to the student’s own data.' }
   };
 
-  /* Default grants: V22 seeds plus later default grants from V34, V35, V38,
-     V42, V45, V46, V48, V50, V52, V53 and V56. Schools may edit built-in roles. */
+  /* Default grants: V22 seeds plus later default grants through V61, including
+     the eight assignment codes from V60. Schools may edit built-in roles. */
   DOCS.roleGrants = {
     SCHOOL_OWNER: ['*'],
     SCHOOL_ADMINISTRATOR: `
@@ -184,6 +187,7 @@
       FORM_VIEW FORM_CREATE FORM_UPDATE FORM_DELETE FORM_PUBLISH FORM_SUBMIT FORM_SUBMISSION_VIEW FORM_SUBMISSION_EXPORT FORM_SENSITIVE_VIEW
       TIMETABLE_VIEW TIMETABLE_CREATE TIMETABLE_UPDATE TIMETABLE_DELETE TIMETABLE_PUBLISH TIMETABLE_MANAGE_PERIODS TIMETABLE_MANAGE_ROOMS TIMETABLE_VIEW_ALL TIMETABLE_MANAGE_PUBLIC_ACCESS
       ASSESSMENT_PUBLISH ASSESSMENT_MANAGE_CANDIDATES ASSESSMENT_MANAGE_INVIGILATORS ASSESSMENT_MANAGE_VENUES ASSESSMENT_VIEW_ALL ASSESSMENT_MANAGE_PUBLIC_ACCESS ASSESSMENT_SCHEDULE_VIEW
+      ASSIGNMENT_VIEW ASSIGNMENT_CREATE ASSIGNMENT_UPDATE ASSIGNMENT_PUBLISH ASSIGNMENT_TRACK ASSIGNMENT_SCORE ASSIGNMENT_ARCHIVE ASSIGNMENT_VIEW_REPORTS
     `.trim().split(/\s+/),
     PRINCIPAL: `
       DASHBOARD_VIEW
@@ -213,6 +217,7 @@
       FORM_VIEW FORM_CREATE FORM_UPDATE FORM_DELETE FORM_PUBLISH FORM_SUBMIT FORM_SUBMISSION_VIEW FORM_SUBMISSION_EXPORT FORM_SENSITIVE_VIEW
       TIMETABLE_VIEW TIMETABLE_CREATE TIMETABLE_UPDATE TIMETABLE_DELETE TIMETABLE_PUBLISH TIMETABLE_MANAGE_PERIODS TIMETABLE_MANAGE_ROOMS TIMETABLE_VIEW_ALL TIMETABLE_MANAGE_PUBLIC_ACCESS
       ASSESSMENT_PUBLISH ASSESSMENT_MANAGE_CANDIDATES ASSESSMENT_MANAGE_INVIGILATORS ASSESSMENT_MANAGE_VENUES ASSESSMENT_VIEW_ALL ASSESSMENT_MANAGE_PUBLIC_ACCESS ASSESSMENT_SCHEDULE_VIEW
+      ASSIGNMENT_VIEW ASSIGNMENT_CREATE ASSIGNMENT_UPDATE ASSIGNMENT_PUBLISH ASSIGNMENT_TRACK ASSIGNMENT_SCORE ASSIGNMENT_ARCHIVE ASSIGNMENT_VIEW_REPORTS
     `.trim().split(/\s+/),
     VICE_PRINCIPAL: `
       DASHBOARD_VIEW
@@ -244,6 +249,7 @@
       ANNOUNCEMENT_VIEW MESSAGE_VIEW MESSAGE_SEND REPORT_VIEW NOTIFICATION_VIEW
       ACADEMIC_SESSION_VIEW TERM_VIEW
       TIMETABLE_VIEW ASSESSMENT_SCHEDULE_VIEW
+      ASSIGNMENT_VIEW ASSIGNMENT_CREATE ASSIGNMENT_UPDATE ASSIGNMENT_PUBLISH ASSIGNMENT_TRACK ASSIGNMENT_SCORE
     `.trim().split(/\s+/),
     CLASS_TEACHER: `
       DASHBOARD_VIEW STUDENT_VIEW STUDENT_UPDATE PARENT_VIEW
@@ -258,6 +264,7 @@
       NOTIFICATION_VIEW NOTIFICATION_SEND
       ACADEMIC_SESSION_VIEW TERM_VIEW
       TIMETABLE_VIEW ASSESSMENT_SCHEDULE_VIEW
+      ASSIGNMENT_VIEW ASSIGNMENT_CREATE ASSIGNMENT_UPDATE ASSIGNMENT_PUBLISH ASSIGNMENT_TRACK ASSIGNMENT_SCORE
     `.trim().split(/\s+/),
     ACCOUNTANT: `
       DASHBOARD_VIEW STUDENT_VIEW PARENT_VIEW
@@ -424,6 +431,7 @@
     <tr><td>Refund or reverse payments</td><td>Yes</td><td>Reverse only</td><td>No</td><td>No</td></tr>
     <tr><td>View sensitive staff data</td><td>Yes</td><td>No by default</td><td>Yes</td><td>No</td></tr>
     <tr><td>View audit history</td><td>Yes</td><td>Yes</td><td>Yes</td><td>No</td></tr>
+    <tr><td>Create, publish and report on assignments</td><td>Yes</td><td>Yes</td><td>Yes</td><td>No</td></tr>
     <tr><td>Export or delete the school</td><td>Yes</td><td>No</td><td>No</td><td>No</td></tr>
   </tbody>
 </table>
@@ -522,11 +530,13 @@
     <tr><td>View, export and print results</td><td>Yes</td><td>Yes</td></tr>
     <tr><td>Create announcements</td><td>No</td><td>Yes</td></tr>
     <tr><td>Send notifications</td><td>No</td><td>Yes</td></tr>
+    <tr><td>Create, publish, track and score assignments</td><td>Yes</td><td>Yes</td></tr>
+    <tr><td>Archive assignments or view assignment reports</td><td>No</td><td>No</td></tr>
     <tr><td>Generate reports</td><td>View only</td><td>Generate and export</td></tr>
   </tbody>
 </table>
 </div>
-<p class="small muted">Both roles also receive <code>ACADEMIC_SESSION_VIEW</code> and <code>TERM_VIEW</code>, <code>TIMETABLE_VIEW</code> and <code>ASSESSMENT_SCHEDULE_VIEW</code> through later migrations.</p>
+<p class="small muted">Both roles also receive <code>ACADEMIC_SESSION_VIEW</code> and <code>TERM_VIEW</code>, <code>TIMETABLE_VIEW</code> and <code>ASSESSMENT_SCHEDULE_VIEW</code> through later migrations. <code>V60</code> adds the teaching subset of assignment permissions: view, create, update, publish, track and score; archiving and oversight reports stay with owner, administrator and principal.</p>
 
 <h2 id="teacher">Teacher</h2>
 <div class="role-card">
@@ -540,6 +550,7 @@
   <li><strong>Take the register.</strong><p>Open <a href="#/module-attendance">Attendance</a>, choose the section and date, and save. Daily and subject registers are separate; a subject register needs a subject.</p></li>
   <li><strong>Enter scores when the setup is locked.</strong><p>Open <a href="#/module-grading">Scores &amp; grading</a> and the <strong>Enter scores</strong> tab. If score entry is unavailable, the assessment configuration is not locked yet.</p></li>
   <li><strong>Submit, then check.</strong><p>Submitting marks the scores ready for processing. It does not publish results. Report cards are generated and finalised separately by someone with result permissions.</p></li>
+  <li><strong>Record assignment completion.</strong><p>Open <a href="#/module-assignments">Assignments</a>, publish prepared work, then mark students submitted or pending and add optional marks and feedback.</p></li>
   <li><strong>Read the news and your alerts.</strong><p>Announcements and notifications carry timetable changes, deadlines and cover arrangements.</p></li>
 </ol>
 
@@ -685,6 +696,7 @@
     <tr><td>Admissions and guardian records</td><td>Front desk</td><td>HR manager</td></tr>
     <tr><td>Staff accounts and role assignment</td><td>HR manager</td><td>School administrator as a shortcut</td></tr>
     <tr><td>Books and loans</td><td>Librarian</td><td>Any teaching role</td></tr>
+    <tr><td>Setting and tracking classwork</td><td>Teacher or class teacher (V60 subset)</td><td>Accountant or front desk; neither operations role receives assignment codes by default</td></tr>
   </tbody>
 </table>
 </div>
@@ -713,6 +725,7 @@
     <tr><td>Bills and payments</td><td>Linked children; online checkout</td><td>Own bills, where the school enables it</td></tr>
     <tr><td>Receipts</td><td>View and print</td><td>View and print</td></tr>
     <tr><td>News and announcements</td><td>Yes</td><td>Yes</td></tr>
+    <tr><td>Assignments</td><td>Linked children, read only</td><td>No separate assignments page</td></tr>
     <tr><td>Messages</td><td>Read and send</td><td>Read and send</td></tr>
     <tr><td>Forms</td><td>Fill in published forms</td><td>Fill in published forms</td></tr>
     <tr><td>Notifications</td><td>Yes</td><td>Yes</td></tr>
@@ -778,7 +791,7 @@
     summary: 'Every permission code in the frontend catalogue, with its label, module, risk level and the seeded roles that hold it.',
     evidence: 'Generated from codes.ts; role grants merged from V22 and later migrations',
     body: `
-<p class="lead">There are <strong>172 permission codes</strong> in the frontend catalogue. Each one is a single capability. This page is the reference: search by code or name, filter by module, and see which built-in roles receive it by default.</p>
+<p class="lead">There are <strong>180 permission codes</strong> in the frontend catalogue. Each one is a single capability. This page is the reference: search by code or name, filter by module, and see which built-in roles receive it by default.</p>
 
 <div class="callout note">
   <p class="callout-title">How to read a code</p>
@@ -837,7 +850,7 @@
 <h2 id="db-only">One database permission is not in this catalogue</h2>
 <div class="callout warning">
   <p class="callout-title">Known discrepancy: NOTIFICATION_ADMIN_MANAGE</p>
-  <p>Migration <code>V48</code> adds <code>NOTIFICATION_ADMIN_MANAGE</code> ("Manage Administrative Notifications") and grants it to the School Owner. It is not present in the frontend permission catalogue (<code>codes.ts</code>), so it does not appear in the 172-row table. It is included in the owner's effective set and in the role counts on this site, but it cannot be ticked in the role editor until the catalogue is regenerated.</p>
+  <p>Migration <code>V48</code> adds <code>NOTIFICATION_ADMIN_MANAGE</code> ("Manage Administrative Notifications") and grants it to the School Owner. It is not present in the frontend permission catalogue (<code>codes.ts</code>), so it does not appear in the 180-row table. It is included in the owner's effective set and in the role counts on this site, but it cannot be ticked in the role editor until the catalogue is regenerated.</p>
 </div>
 
 <h2 id="using-the-dictionary">Using the dictionary in practice</h2>
@@ -886,6 +899,10 @@
 </table>
 </div>
 <p>The database enforces the consistency rule: an organisation-scoped assignment has no branch, and a branch-scoped assignment must name one. The same user cannot hold the same role twice in the same scope.</p>
+<div class="callout note">
+  <p class="callout-title">Manual and derived resource limits</p>
+  <p>Each resource limit row has a source. <strong>MANUAL</strong> means a school administrator granted it in the assignment dialog; <strong>DERIVED</strong> means it was backfilled from a teacher's real homeroom section, taught section, class or subject (<code>V61</code>). Later scope synchronisation can refresh derived rows when teaching assignments change, but it never removes manual rows. If a teacher loses access to a class they still teach, check both the curriculum assignment and the assignment's limits.</p>
+</div>
 
 <h2 id="assigning">Assigning a role in the product</h2>
 <ol class="steps">
