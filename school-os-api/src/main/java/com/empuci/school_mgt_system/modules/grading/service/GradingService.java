@@ -282,7 +282,8 @@ public class GradingService {
         // 2. Fetch the exact grading configuration rule to extract the score upper boundary
         com.empuci.school_mgt_system.modules.grading.entity.AssessmentConfig config = configRepository.findById(configId)
                 .orElseThrow(() -> new RuntimeException("Assessment configuration rule missing"));
-        requireCatalogAccess("SCORE_UPLOAD", ResourceType.ASSESSMENT_CONFIG, config.getId());
+        // Section access plus the association check below is the authority here.
+        // ASSESSMENT_CONFIG scopes are for catalog administration, not score entry.
 
         if (!Boolean.TRUE.equals(config.getIsLocked())) {
             throw new IllegalStateException("Assessment '" + config.getName() + "' is not confirmed (locked). Scores can only be entered against locked assessments.");
@@ -451,7 +452,6 @@ public class GradingService {
 
         AssessmentConfig config = configRepository.findById(configId)
                 .orElseThrow(() -> new RuntimeException("Assessment configuration rule missing"));
-        requireCatalogAccess("SCORE_UPLOAD", ResourceType.ASSESSMENT_CONFIG, config.getId());
 
         ClassSection section = classSectionRepository.findByIdAndBranchId(classSectionId, branchId)
                 .orElseThrow(() -> new RuntimeException("Target classroom arm section does not exist on this campus branch context"));
@@ -785,13 +785,6 @@ public class GradingService {
         return hasResourceAccess(permissionCode, resourceType, resourceId);
     }
 
-    private void requireCatalogAccess(String permissionCode, ResourceType resourceType, UUID resourceId) {
-        if (!hasCatalogAccess(permissionCode, resourceType, resourceId)) {
-            throw new org.springframework.web.server.ResponseStatusException(
-                    org.springframework.http.HttpStatus.NOT_FOUND, "Grading resource not found");
-        }
-    }
-
     private void requireResourceAccess(String permissionCode, ResourceType resourceType, UUID resourceId) {
         if (!hasResourceAccess(permissionCode, resourceType, resourceId)) {
             throw new org.springframework.web.server.ResponseStatusException(
@@ -864,6 +857,53 @@ public class GradingService {
         return null;
     }
 
+    /** Human-readable download name: session-section-term-subject-Scores.xlsx. */
+    @Transactional(readOnly = true)
+    public String subjectTemplateFilename(UUID classSectionId, UUID subjectId, UUID termId) {
+        String sectionName = classSectionRepository.findById(classSectionId)
+                .map(section -> section.getName())
+                .orElse("Section");
+        String subjectName = subjectRepository.findById(subjectId)
+                .map(subject -> subject.getName())
+                .orElse("Subject");
+        String sessionName = termRepository.findById(termId)
+                .map(term -> term.getAcademicSession() == null ? "" : term.getAcademicSession().getName())
+                .orElse("");
+        String termName = termRepository.findById(termId)
+                .map(term -> term.getName())
+                .orElse("Term");
+        return buildTemplateFilename(sessionName, sectionName, termName, subjectName);
+    }
+
+    /** Single-assessment variant of the same naming scheme. */
+    @Transactional(readOnly = true)
+    public String templateFilename(UUID classSectionId, UUID configId) {
+        String sectionName = classSectionRepository.findById(classSectionId)
+                .map(section -> section.getName())
+                .orElse("Section");
+        var config = configRepository.findById(configId);
+        String subjectName = config.map(c -> c.getSubject() == null ? "Subject" : c.getSubject().getName()).orElse("Subject");
+        String sessionName = config.map(c -> c.getTerm() == null || c.getTerm().getAcademicSession() == null
+                ? "" : c.getTerm().getAcademicSession().getName()).orElse("");
+        String termName = config.map(c -> c.getTerm() == null ? "Term" : c.getTerm().getName()).orElse("Term");
+        return buildTemplateFilename(sessionName, sectionName, termName, subjectName);
+    }
+
+    private static String buildTemplateFilename(String session, String section, String term, String subject) {
+        String cleaned = java.util.stream.Stream.of(session, section, term, subject, "Scores")
+                .map(GradingService::safeFilePart)
+                .filter(part -> !part.isEmpty())
+                .reduce((a, b) -> a + "-" + b)
+                .orElse("Scores");
+        return cleaned + ".xlsx";
+    }
+
+    /** Slashes in session names such as 2025/2026 are illegal in Windows filenames. */
+    private static String safeFilePart(String value) {
+        if (value == null) return "";
+        return value.replaceAll("[\\\\/:*?\"<>|]", "-").replaceAll("\\s+", " ").trim();
+    }
+
     @Transactional(readOnly = true)
     public byte[] generateSubjectExcelTemplate(UUID activeBranchId, UUID classSectionId, UUID subjectId, UUID termId) throws IOException {
         UUID branchId = activeBranchId != null ? activeBranchId : BranchContext.getBranchId();
@@ -897,7 +937,6 @@ public class GradingService {
             if (violation != null) {
                 throw new IllegalStateException("Assessment '" + c.getName() + "' does not belong to the selected " + violation + ".");
             }
-            requireCatalogAccess("SCORE_UPLOAD", ResourceType.ASSESSMENT_CONFIG, c.getId());
         }
 
         List<StudentProfile> students =
@@ -1054,9 +1093,6 @@ public class GradingService {
 
         if (allowedConfigs.isEmpty()) {
             throw new ResourceNotFoundException("No assessment configuration found for this subject, class and term");
-        }
-        for (AssessmentConfig c : allowedConfigs.values()) {
-            requireCatalogAccess("SCORE_UPLOAD", ResourceType.ASSESSMENT_CONFIG, c.getId());
         }
 
         // Pre-fetch to avoid N+1

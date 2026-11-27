@@ -13,6 +13,7 @@ import { scope } from '@/lib/tenant/scope'
 
 const SLUG = 'greenfield-academy'
 let perms: string[] = []
+let roleName = 'Anything'
 let seen: { method: string; url: string; body?: any; params?: any }[] = []
 let pollCount = 0
 const page = (content: unknown[]) => ({ content, page: { totalElements: content.length, totalPages: 1, number: 0, size: 20 } })
@@ -26,7 +27,7 @@ function backend() {
     seen.push({ method, url, params: cfg.params, body: cfg.data && typeof cfg.data === 'string' ? JSON.parse(cfg.data) : undefined })
     const ok = (data: unknown = {}) => ({ data, status: 200, statusText: 'OK', headers: {}, config: cfg })
     switch (`${method} ${url}`) {
-      case 'post /auth/login': return ok({ accessToken: 'A1', refreshToken: 'R1', user: { id: 'me', email: 'ada@school.edu', firstName: 'Ada', lastName: 'Obi', organizationId: 'o1', assignments: [{ assignmentId: 'x', role: { id: 'rr', name: 'Anything' }, scope: { type: 'ORGANIZATION' }, permissions: perms }] } })
+      case 'post /auth/login': return ok({ accessToken: 'A1', refreshToken: 'R1', user: { id: 'me', email: 'ada@school.edu', firstName: 'Ada', lastName: 'Obi', organizationId: 'o1', assignments: [{ assignmentId: 'x', role: { id: 'rr', name: roleName }, scope: { type: 'ORGANIZATION' }, permissions: perms }] } })
       case 'get /branches': return ok([{ id: 'b1', name: 'Main Campus', isDefault: true }])
       case 'get /organizations/me': return ok({ id: 'o1', name: 'Greenfield Academy', slug: SLUG, brandingConfig: {} })
       case 'get /academic-sessions': return ok([{ id: 'x', name: '2026/2027', isCurrent: true }])
@@ -92,8 +93,9 @@ function backend() {
   }
 }
 
-async function go(permissions: string[], path: string) {
+async function go(permissions: string[], path: string, role = 'Anything') {
   perms = permissions
+  roleName = role
   const { router } = await import('./router')
   render(<QueryClientProvider client={bootstrapClient}><RouterProvider router={router} /></QueryClientProvider>)
   await act(async () => { await new Promise((r) => setTimeout(r, 60)) })
@@ -463,7 +465,7 @@ describe('announcements (broadcasts)', () => {
 
 describe('delivery settings', () => {
   const open = async (permissions: string[] = ['NOTIFICATION_VIEW', 'ANNOUNCEMENT_VIEW', 'ANNOUNCEMENT_PUBLISH']) => {
-    const user = await go(permissions, '/notifications')
+    const user = await go(permissions, '/notifications', 'SCHOOL_OWNER')
     await user.click(await screen.findByRole('tab', { name: 'Delivery settings' }))
     await screen.findByRole('heading', { name: 'Delivery settings' })
     return user
@@ -478,7 +480,12 @@ describe('delivery settings', () => {
     await user.click(await screen.findByRole('button', { name: /Show additional settings/ }))
     expect(await screen.findByLabelText('SMTP_HOST')).toHaveValue('mail.x.com')
   }
-  it('is only offered to people who can read notifications and announcements', async () => {
+  it('is hidden from non-owners even when they can read and publish announcements', async () => {
+    await go(['NOTIFICATION_VIEW', 'ANNOUNCEMENT_VIEW', 'ANNOUNCEMENT_PUBLISH'], '/notifications')
+    expect(await screen.findByRole('tab', { name: 'My alerts' })).toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: 'Delivery settings' })).toBeNull()
+  })
+  it('is not offered with NOTIFICATION_SEND alone', async () => {
     await go(['NOTIFICATION_SEND'], '/notifications')
     expect(await screen.findByRole('tab', { name: 'Send & sent' })).toBeInTheDocument()
     expect(screen.queryByRole('tab', { name: 'Delivery settings' })).toBeNull()
@@ -488,7 +495,7 @@ describe('delivery settings', () => {
     expect(await screen.findByRole('tab', { name: 'My alerts' })).toBeInTheDocument()
     expect(screen.queryByRole('tab', { name: 'Delivery settings' })).toBeNull()
   })
-  it('lets someone without ANNOUNCEMENT_PUBLISH read the settings but not change them or send a test', async () => {
+  it('lets an owner without ANNOUNCEMENT_PUBLISH read the settings but not change them or send a test', async () => {
     const user = await open(['NOTIFICATION_VIEW', 'ANNOUNCEMENT_VIEW'])
     await loaded()
     expect(screen.getByLabelText(/^SMTP Host/)).toHaveAttribute('readonly')

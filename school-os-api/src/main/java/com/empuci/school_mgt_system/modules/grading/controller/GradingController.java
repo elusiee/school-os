@@ -21,6 +21,8 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.UUID;
 
@@ -72,9 +74,10 @@ public class GradingController {
             @RequestParam UUID assessmentConfigId
     ) throws IOException {
         byte[] excelBytes = gradingService.generateExcelTemplate(activeBranchId, classSectionId, assessmentConfigId);
+        String filename = gradingService.templateFilename(classSectionId, assessmentConfigId);
 
         return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=grading_template.xlsx")
+                .header(HttpHeaders.CONTENT_DISPOSITION, attachment(filename))
                 .contentType(MediaType.APPLICATION_OCTET_STREAM)
                 .body(excelBytes);
     }
@@ -120,9 +123,10 @@ public class GradingController {
             @RequestParam UUID termId
     ) throws IOException {
         byte[] excelBytes = gradingService.generateSubjectExcelTemplate(activeBranchId, classSectionId, subjectId, termId);
+        String filename = gradingService.subjectTemplateFilename(classSectionId, subjectId, termId);
 
         return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=subject_grading_template.xlsx")
+                .header(HttpHeaders.CONTENT_DISPOSITION, attachment(filename))
                 .contentType(MediaType.APPLICATION_OCTET_STREAM)
                 .body(excelBytes);
     }
@@ -140,6 +144,10 @@ public class GradingController {
         String response = gradingService.uploadSubjectBulkScores(
                 activeBranchId, classSectionId, subjectId, termId, file, currentStaffUserId);
         return ResponseEntity.ok(response);
+    }
+
+    private static String attachment(String filename) {
+        return "attachment; filename*=UTF-8''" + URLEncoder.encode(filename, StandardCharsets.UTF_8).replace("+", "%20");
     }
 
 }

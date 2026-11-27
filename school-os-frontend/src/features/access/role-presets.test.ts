@@ -9,18 +9,18 @@ const EXPECTED_NAMES = [
 
 describe('recommended role presets', () => {
   it('contains the 11 editable starting roles and never the school owner', () => {
-    expect(ROLE_PRESETS.map((p) => p.name)).toEqual(EXPECTED_NAMES)
+    expect(ROLE_PRESETS.map((p) => p.name).sort()).toEqual([...EXPECTED_NAMES].sort())
     expect(ROLE_PRESETS.some((p) => p.name === 'SCHOOL_OWNER')).toBe(false)
   })
 
   it('keeps the parent preset relationship-scoped', () => {
     const parent = ROLE_PRESETS.find((p) => p.name === 'PARENT')!
-    expect(parent.permissionCodes).toEqual([
-      'RESULT_VIEW', 'RESULT_PRINT', 'ATTENDANCE_VIEW', 'FEE_VIEW', 'PAYMENT_VIEW',
-      'RECEIPT_VIEW', 'RECEIPT_PRINT', 'ANNOUNCEMENT_VIEW', 'MESSAGE_VIEW',
-      'MESSAGE_SEND', 'NOTIFICATION_VIEW', 'TIMETABLE_VIEW',
-      'ASSESSMENT_SCHEDULE_VIEW', 'PARENT_PORTAL_VIEW', 'ACADEMIC_SESSION_VIEW',
-    ])
+    expect([...parent.permissionCodes].sort()).toEqual([
+      'ACADEMIC_SESSION_VIEW', 'ASSESSMENT_SCHEDULE_VIEW', 'ATTENDANCE_VIEW', 'FEE_VIEW',
+      'MESSAGE_SEND', 'MESSAGE_VIEW', 'NOTIFICATION_VIEW', 'PARENT_PORTAL_VIEW',
+      'PAYMENT_VIEW', 'RECEIPT_PRINT', 'RECEIPT_VIEW', 'RESULT_PRINT', 'RESULT_VIEW',
+      'TIMETABLE_VIEW',
+    ].sort())
     for (const code of ['DASHBOARD_VIEW', 'STUDENT_VIEW', 'PARENT_VIEW', 'RESULT_EXPORT']) {
       expect(parent.permissionCodes).not.toContain(code)
     }

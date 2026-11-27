@@ -162,7 +162,7 @@ export function platformThemeCssVars(theme: PlatformThemeResponse, mode: ThemeMo
     '--brand-soft': rgbToHex(mix(primary, softBase, mode === 'dark' ? 0.82 : 0.88)),
     '--accent': values.accentColor,
     '--secondary': values.secondaryColor,
-    '--bg': values.backgroundColor,
+    '--bg': mode === 'dark' ? '#0d1117' : values.backgroundColor,
     '--sidebar-bg': values.sidebarColor,
     '--sidebar-ink': rgbToHex(sidebarInk),
     '--sidebar-ink-2': rgbToHex(readableMutedInk(sidebar)),

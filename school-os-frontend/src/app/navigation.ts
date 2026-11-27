@@ -1,7 +1,7 @@
 import {
   BookOpen, Building2, CalendarDays, CalendarClock, ClipboardCheck, ClipboardList, DoorOpen, FileBarChart, FileText, Globe2, GraduationCap, History, KeyRound,
   LayoutDashboard, Library, Megaphone, Newspaper, MessageSquare, Bell, Receipt, Settings, ShieldCheck, Table2, Users, UserCog, Wallet,
-  Landmark, School, Layers, LifeBuoy, FolderOpen, Baby, ListPlus, CreditCard, type LucideIcon,
+  Landmark, School, Layers, LifeBuoy, FolderOpen, Baby, ListPlus, CreditCard, UserRound, type LucideIcon,
 } from 'lucide-react'
 import type { Rule } from '@/lib/permissions/use-permissions'
 import type { PermissionCode } from '@/lib/permissions/codes'
@@ -124,6 +124,7 @@ export const NAV: NavGroup[] = [
   {
     label: 'Account',
     items: [
+      { label: 'My profile', path: '/account/profile', icon: UserRound, purpose: 'Your identity, roles and permissions in this school.' },
       { label: 'Security', path: '/account/security', icon: ShieldCheck, purpose: 'Two-factor authentication and recovery codes.' },
     ],
   },

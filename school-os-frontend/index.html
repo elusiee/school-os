@@ -4,14 +4,33 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
+    <script>
+      // Apply the saved light/dark mode before the stylesheet loads so the page never paints white first.
+      ;(function () {
+        try {
+          var choice = localStorage.getItem('aula:theme')
+          var dark = choice === 'dark' || (choice !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches)
+          document.documentElement.classList.toggle('dark', dark)
+        } catch (error) {
+          // Keep the light default if storage or matchMedia is unavailable.
+        }
+      })()
+    </script>
+    <style>
+      /* Paint the canvas before the stylesheet arrives; body stays transparent so
+         the real stylesheet can apply the configured platform background. */
+      html { background: #F4FAF9; }
+      html.dark { background: #0d1117; }
+      body { margin: 0; background: transparent; }
+    </style>
     <meta name="theme-color" content="#039C88" />
     <meta name="description" content="School OS by Empuci is one platform for every school: students, classes, attendance, results, fees and more, with access controlled by role and branch." />
     <meta name="application-name" content="School OS" />
     <meta name="apple-mobile-web-app-title" content="School OS" />
-    <link rel="icon" type="image/svg+xml" sizes="any" href="/favicon.svg?v=2" />
-    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png?v=2" />
-    <link rel="icon" type="image/png" sizes="512x512" href="/icon-512.png?v=2" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="icon" type="image/svg+xml" sizes="any" href="/favicon.svg?v=3" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png?v=3" />
+    <link rel="icon" type="image/png" sizes="512x512" href="/icon-512.png?v=3" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=3" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="School OS" />
     <meta property="og:title" content="School OS — One Platform, Every School" />

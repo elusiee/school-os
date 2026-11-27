@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AuthorizationAssignment } from '@/lib/api/generated/model'
-import { computeAccess, hasAllPermissions, hasAnyPermission, hasAnyWithPrefix, hasBroadPermission, hasPermission, hasSchoolWidePermission } from './effective'
+import { computeAccess, hasAllPermissions, hasAnyPermission, hasAnyWithPrefix, hasBroadPermission, hasPermission, hasSchoolWidePermission, visibleAssignments } from './effective'
 
 const org = (permissions: string[]): AuthorizationAssignment => ({ assignmentId: 'o', role: { name: 'Anything' }, scope: { type: 'ORGANIZATION' }, permissions })
 const branch = (id: string, permissions: string[]): AuthorizationAssignment => ({ assignmentId: id, role: { name: 'Anything' }, scope: { type: 'BRANCH', branch: { id, name: id } }, permissions })
@@ -56,6 +56,25 @@ describe('school-wide permissions', () => {
   })
   it('a campus-only role never satisfies a school-wide check', () => {
     expect(hasSchoolWidePermission(computeAccess([branch('b1', ['ROLE_UPDATE'])], 'b1'), 'ROLE_UPDATE')).toBe(false)
+  })
+})
+
+describe('role focus (UI only)', () => {
+  const assignments = [org(['USER_VIEW']), branch('b1', ['STUDENT_VIEW'])]
+  it('shows every assignment when nothing is focused', () => {
+    expect(visibleAssignments(assignments, null)).toBe(assignments)
+  })
+  it('shows only the selected assignment', () => {
+    expect(visibleAssignments(assignments, 'o')).toEqual([assignments[0]])
+  })
+  it('an unknown assignment id leaves the portal with no permissions rather than leaking others', () => {
+    expect(visibleAssignments(assignments, 'missing')).toEqual([])
+  })
+  it('filtered access only grants the focused role, but server enforcement is unchanged', () => {
+    const a = computeAccess(visibleAssignments(assignments, 'b1'), 'b1')
+    expect(hasPermission(a, 'STUDENT_VIEW')).toBe(true)
+    expect(hasPermission(a, 'USER_VIEW')).toBe(false)
+    expect(hasPermission(computeAccess(assignments, 'b1'), 'USER_VIEW')).toBe(true)
   })
 })
 

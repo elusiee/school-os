@@ -114,6 +114,20 @@ public class AuthorizationEvaluator {
     }
 
 
+    /** Gateway settings expose SMTP/SMS/WhatsApp secrets: only the school owner may read or change them. */
+    public boolean hasSchoolOwnerRole(Authentication authentication) {
+        if (authentication == null || !authentication.isAuthenticated()) {
+            return false;
+        }
+        AuthenticatedUser user = securityContextHelper.getAuthenticatedUser();
+        if (user == null) {
+            return false;
+        }
+        return authorizationService.getUserRoles(user.userId(), user.organizationId())
+                .stream()
+                .anyMatch(role -> "SCHOOL_OWNER".equalsIgnoreCase(role));
+    }
+
     public boolean hasOrganizationPermission(
             Authentication authentication,
             String permission

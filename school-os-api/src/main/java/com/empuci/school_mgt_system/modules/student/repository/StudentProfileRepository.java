@@ -21,6 +21,7 @@ import java.util.UUID;
 public interface StudentProfileRepository extends BranchScopedRepository<StudentProfile, UUID>, JpaSpecificationExecutor<StudentProfile> {
     long countByOrganizationId(UUID organizationId);
     long countByOrganizationIdAndBranchId(UUID organizationId, UUID branchId);
+    long countByCurrentClassSectionIdIn(Collection<UUID> sectionIds);
     org.springframework.data.domain.Page<StudentProfile> findByBranchId(UUID branchId, org.springframework.data.domain.Pageable pageable);
     org.springframework.data.domain.Page<StudentProfile> findByBranchIdAndCurrentClassSectionId(UUID branchId, UUID sectionId, org.springframework.data.domain.Pageable pageable);
     java.util.Optional<StudentProfile> findByIdAndBranchId(UUID id, UUID branchId);

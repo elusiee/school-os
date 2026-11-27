@@ -19,6 +19,19 @@ export interface Access {
 
 export const NO_ACCESS: Access = { all: new Set(), broad: new Set(), org: new Set() }
 
+/**
+ * UI-only role focus. Selecting an assignment narrows what this portal shows and
+ * navigates to; it never narrows what the server enforces. A null selection keeps
+ * the union of every assignment, which is today's behaviour.
+ */
+export function visibleAssignments(
+  assignments: readonly AuthorizationAssignment[],
+  activeAssignmentId: string | null
+): readonly AuthorizationAssignment[] {
+  if (!activeAssignmentId) return assignments
+  return assignments.filter((assignment) => assignment.assignmentId === activeAssignmentId)
+}
+
 export function assignmentAppliesToBranch(a: AuthorizationAssignment, branchId: string | null): boolean {
   const scope = a.scope
   if (!scope) return false

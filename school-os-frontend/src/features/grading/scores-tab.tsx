@@ -58,6 +58,14 @@ export function ScoresTab({ goToSetup }: { goToSetup: () => void }) {
   const existing = useListSubjectScores(ctx, { query: { enabled: ready, retry: false } })
   const roster = useLoadDirectory({ criteria: { classSectionId: sectionId, enrollmentStatus: 'ACTIVE' }, page: 0, size: 300 }, { query: { enabled: ready } })
   const students = useMemo(() => [...(roster.data?.content ?? [])].filter((s) => s.id).sort((a, b) => (a.lastName ?? '').localeCompare(b.lastName ?? '')), [roster.data])
+  const sheetName = useMemo(() => {
+    const safe = (value?: string) => (value ?? '').replace(/[\\/:*?"<>|]/g, '-').replace(/\s+/g, ' ').trim()
+    const section = sections.sections.find((s) => s.id === sectionId)
+    const sectionPart = [section?.className, section?.name].filter(Boolean).join(' ')
+    const subjectPart = (subjects.data ?? []).find((s) => s.subjectId === subjectId)?.subjectName
+    return [st.currentSession?.name, sectionPart, st.currentTerm?.name, subjectPart, 'Scores']
+      .map(safe).filter(Boolean).join('-') + '.xlsx'
+  }, [sections.sections, sectionId, subjects.data, subjectId, st.currentSession?.name, st.currentTerm?.name])
   const configs = useMemo(() => [...(assess.data?.assessments ?? [])].sort((a, b) => (a.sequence ?? 0) - (b.sequence ?? 0)), [assess.data])
   const saved = useMemo(() => new Map<string, ScoreResponse>((existing.data ?? []).map((s) => [key(s.studentProfileId!, s.assessmentConfigId!), s])), [existing.data])
 
@@ -226,7 +234,7 @@ export function ScoresTab({ goToSetup }: { goToSetup: () => void }) {
           {excelKind === 'single' && <Field id="ex-cfg" label="Assessment" required>{(a) => <Combobox id={a.id} value={singleCfg} onChange={setSingleCfg} options={configs.map((c) => ({ value: c.id!, label: `${c.name} (out of ${c.maxScore})` }))} placeholder="Choose an assessment" />}</Field>}
           <p className="text-sm text-ink-2">{excelKind === 'subject' ? 'One sheet with a column for every assessment of this subject, each limited to its own maximum.' : 'A sheet for just one assessment, for example only the exam.'}</p>
           <div className="flex flex-wrap gap-3">
-            <Button variant="secondary" disabled={excelKind === 'single' && !singleCfg} onClick={() => run(() => downloadFile(excelKind === 'subject' ? `/grading/templates/subject/download?classSectionId=${sectionId}&subjectId=${subjectId}&termId=${st.termId}` : `/grading/templates/download?classSectionId=${sectionId}&assessmentConfigId=${singleCfg}`, `scores-${excelKind}.xlsx`))}><Download className="h-4 w-4" aria-hidden />Download sheet</Button>
+            <Button variant="secondary" disabled={excelKind === 'single' && !singleCfg} onClick={() => run(() => downloadFile(excelKind === 'subject' ? `/grading/templates/subject/download?classSectionId=${sectionId}&subjectId=${subjectId}&termId=${st.termId}` : `/grading/templates/download?classSectionId=${sectionId}&assessmentConfigId=${singleCfg}`, sheetName))}><Download className="h-4 w-4" aria-hidden />Download sheet</Button>
             {has('SCORE_UPLOAD') && !closed && <>
               <input ref={fileRef} type="file" accept=".xlsx,.xls" hidden aria-label="Choose the filled Excel sheet" onChange={(e) => onFile(e.target.files?.[0], excelKind === 'single')} />
               <Button disabled={excelKind === 'single' && !singleCfg} loading={uploadSubject.isPending || uploadSingle.isPending} onClick={() => fileRef.current?.click()}><Upload className="h-4 w-4" aria-hidden />Upload filled sheet</Button>

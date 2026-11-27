@@ -31,6 +31,8 @@ interface AuthState {
   completeTwoFactorLogin: (code: string) => Promise<void>
   cancelTwoFactor: () => void
   restore: () => Promise<void>
+  /** Re-read /auth/me so recent role edits show up without signing out. */
+  refreshAssignments: () => Promise<void>
   logout: () => Promise<void>
   expire: () => void
 }
@@ -185,6 +187,18 @@ export const useAuth = create<AuthState>((set, get) => ({
       } else {
         set({ status: 'error', error: err }) // offline or server down: keep the session, offer retry
       }
+    }
+  },
+
+  async refreshAssignments() {
+    const slug = get().tenantSlug
+    if (!slug || get().status !== 'authenticated') return
+    try {
+      const me = await getCurrentUserInfo()
+      if (get().tenantSlug !== slug) return
+      set({ assignments: (me.assignments as AuthorizationAssignment[] | undefined) ?? [] })
+    } catch {
+      // Keep the assignments we already have; the next restore will try again.
     }
   },
 

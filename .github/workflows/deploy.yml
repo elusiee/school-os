@@ -16,9 +16,16 @@ name: Build, stage and verify ARM64 image
 on:
   push:
     branches: [main]
-  # A successful push to main deploys to staging automatically. Manual dispatch
-  # remains only for re-promoting the immutable digest of an earlier successful
-  # run, without rebuilding it.
+    # Only backend, deployment-infrastructure or security-policy changes need a
+    # new image build and staging redeploy. Frontend and handbook pushes are
+    # handled by their own Cloudflare Pages projects.
+    paths:
+      - 'school-os-api/**'
+      - '.github/workflows/**'
+      - '.gitleaks.toml'
+  # A successful backend-related push to main deploys to staging automatically.
+  # Manual dispatch remains only for re-promoting the immutable digest of an
+  # earlier successful run, without rebuilding it.
   workflow_dispatch:
     inputs:
       staging_run_id:

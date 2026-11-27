@@ -213,20 +213,20 @@ public class NotificationController {
     }
 
     @GetMapping("/settings/{group}")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ANNOUNCEMENT_VIEW')")
+    @PreAuthorize("@authorizationEvaluator.hasSchoolOwnerRole(authentication)")
     public ResponseEntity<Map<String, String>> getSettings(@PathVariable String group) {
         return ResponseEntity.ok(settingsService.getSettingsForGroup(group));
     }
 
     @PostMapping("/settings")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ANNOUNCEMENT_PUBLISH')")
+    @PreAuthorize("@authorizationEvaluator.hasSchoolOwnerRole(authentication)")
     public ResponseEntity<Void> saveSettings(@Valid @RequestBody OrganizationNotificationSettingRequest request) {
         settingsService.saveSettings(request);
         return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/test/email")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ANNOUNCEMENT_PUBLISH')")
+    @PreAuthorize("@authorizationEvaluator.hasSchoolOwnerRole(authentication)")
     public ResponseEntity<String> testEmailConfiguration() {
         settingsService.testSmtpConnection();
         return ResponseEntity.ok("SMTP gateway validation check completed successfully.");

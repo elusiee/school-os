@@ -1,7 +1,7 @@
 import { useMemo, type ReactNode } from 'react'
 import { useAuth } from '@/stores/auth'
 import { useWorkspace } from '@/stores/workspace'
-import { computeAccess, hasAllPermissions, hasAnyPermission, hasAnyWithPrefix, hasBroadPermission, hasPermission, hasSchoolWidePermission } from './effective'
+import { computeAccess, hasAllPermissions, hasAnyPermission, hasAnyWithPrefix, hasBroadPermission, hasPermission, hasSchoolWidePermission, visibleAssignments } from './effective'
 
 export interface Rule {
   /** needs this exact permission */
@@ -17,7 +17,12 @@ export interface Rule {
 export function usePermissions() {
   const assignments = useAuth((s) => s.assignments)
   const branchId = useWorkspace((s) => s.activeBranchId)
-  const access = useMemo(() => computeAccess(assignments, branchId), [assignments, branchId])
+  const activeAssignmentId = useWorkspace((s) => s.activeAssignmentId)
+  const focused = useMemo(
+    () => visibleAssignments(assignments, activeAssignmentId),
+    [assignments, activeAssignmentId]
+  )
+  const access = useMemo(() => computeAccess(focused, branchId), [focused, branchId])
   return useMemo(() => {
     const has = (code: string) => hasPermission(access, code)
     const hasAny = (codes: readonly string[]) => hasAnyPermission(access, codes)
@@ -29,6 +34,8 @@ export function usePermissions() {
       hasBroad: (code: string) => hasBroadPermission(access, code),
       /** true when the permission comes from a school-wide role (the backend ignores campus-only roles for a few operations) */
       hasSchoolWide: (code: string) => hasSchoolWidePermission(access, code),
+      /** Based on real assignments, not the UI-only role focus. */
+      isSchoolOwner: assignments.some((a) => a.role?.name === 'SCHOOL_OWNER'),
       /** A rule with no conditions is open to any signed-in user. An empty rule never hides anything by accident. */
       allows: (rule?: Rule) => {
         if (!rule) return true

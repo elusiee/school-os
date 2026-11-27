@@ -2,7 +2,7 @@ import { useState, useEffect, type ReactNode } from 'react'
 import { Link, Outlet, useNavigate, useRouterState } from '@tanstack/react-router'
 import * as Dialog from '@radix-ui/react-dialog'
 import { useQuery } from '@tanstack/react-query'
-import { Bell, Building2, Check, ChevronDown, ChevronRight, LogOut, Menu as MenuIcon, Monitor, Moon, PanelLeftClose, PanelLeftOpen, ShieldCheck, Sun, X, AlertTriangle, Download } from 'lucide-react'
+import { Bell, Building2, Check, ChevronDown, ChevronRight, KeyRound, LogOut, Menu as MenuIcon, Monitor, Moon, PanelLeftClose, PanelLeftOpen, ShieldCheck, Sun, UserRound, X, AlertTriangle, Download } from 'lucide-react'
 import { NAV, ALL_ITEMS, navItemApplies, type NavItem } from '@/app/navigation'
 import { useBranches } from '@/app/workspace'
 import { usePermissions } from '@/lib/permissions/use-permissions'
@@ -160,6 +160,43 @@ function BranchSwitcher({ isParentPortal }: { isParentPortal: boolean }) {
   )
 }
 
+function RoleSwitcher({ isParentPortal }: { isParentPortal: boolean }) {
+  const { roles, activeRole, switchRole } = useBranches()
+  // Parent access is relationship-scoped, not role-scoped. One role needs no switcher.
+  if (isParentPortal || roles.length < 2) return null
+  const label = activeRole?.roleName ?? 'All roles'
+  return (
+    <Menu>
+      <MenuTrigger
+        className="hidden h-9 items-center gap-2 rounded-lg border border-line bg-surface px-3 hover:bg-surface-2 lg:flex"
+        aria-label={`Active role: ${label}. Change role focus`}
+      >
+        <span className="flex items-center gap-2">
+          <KeyRound className="h-4 w-4 text-ink-3" aria-hidden />
+          <span className="max-w-32 truncate text-sm font-medium">{label}</span>
+        </span>
+        <ChevronDown className="h-4 w-4 text-ink-3" aria-hidden />
+      </MenuTrigger>
+      <MenuContent>
+        <MenuLabel>Role focus (this screen only)</MenuLabel>
+        <MenuItem onSelect={() => switchRole(null)}>
+          <span className="flex-1">All roles</span>
+          {!activeRole && <Check className="h-4 w-4 text-brand" aria-hidden />}
+        </MenuItem>
+        {roles.map((role) => (
+          <MenuItem key={role.id} onSelect={() => switchRole(role.id)}>
+            <span className="flex flex-1 flex-col">
+              <span className="truncate">{role.roleName}</span>
+              <span className="text-xs text-ink-3">{role.scopeLabel}</span>
+            </span>
+            {activeRole?.id === role.id && <Check className="h-4 w-4 text-brand" aria-hidden />}
+          </MenuItem>
+        ))}
+      </MenuContent>
+    </Menu>
+  )
+}
+
 function UserMenu() {
   const user = useAuth((s) => s.user)!
   const logout = useAuth((s) => s.logout)
@@ -186,6 +223,9 @@ function UserMenu() {
         </MenuRadioGroup>
         <MenuSeparator />
         <GuideMenuItem />
+        <MenuItem onSelect={() => navigate({ to: to(slug, '/account/profile') })}>
+          <UserRound className="h-4 w-4" aria-hidden />My profile
+        </MenuItem>
         <MenuItem onSelect={() => navigate({ to: to(slug, '/account/security') })}>
           <ShieldCheck className="h-4 w-4" aria-hidden />Security
         </MenuItem>
@@ -377,6 +417,7 @@ export function AppShell({ children }: { children?: ReactNode }) {
           <Breadcrumbs orgName={orgName} />
           <div className="ml-auto flex items-center gap-2">
             <BranchSwitcher isParentPortal={isParentPortal} />
+            <RoleSwitcher isParentPortal={isParentPortal} />
             {canViewNotifications && (
               <Link
                 to={to(slug, '/notifications')}

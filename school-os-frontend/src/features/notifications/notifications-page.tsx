@@ -108,11 +108,12 @@ function SendTab() {
 
 type Tab = 'alerts' | 'send' | 'delivery'
 export function NotificationsPage() {
-  const { has, hasAny } = usePermissions()
+  const { has, hasAny, isSchoolOwner } = usePermissions()
   const tabs = ([
     has('NOTIFICATION_VIEW') && { value: 'alerts' as Tab, label: 'My alerts' },
     hasAny(['NOTIFICATION_SEND', 'NOTIFICATION_MANAGE']) && { value: 'send' as Tab, label: 'Send & sent' },
-    (has('NOTIFICATION_VIEW') && has('ANNOUNCEMENT_VIEW')) && { value: 'delivery' as Tab, label: 'Delivery settings' },
+    // Gateway settings contain secrets and are an owner-only operation, enforced by the API too.
+    isSchoolOwner && { value: 'delivery' as Tab, label: 'Delivery settings' },
   ].filter(Boolean)) as { value: Tab; label: string }[]
   const [tab, setTab] = useState<Tab>('alerts')
   const current = tabs.some((t) => t.value === tab) ? tab : tabs[0]?.value
