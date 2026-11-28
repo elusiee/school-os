@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { useNavigate } from '@tanstack/react-router'
 import {
   Building2,
   Plus,
@@ -45,8 +46,12 @@ import { useToasts } from '@/stores/toast'
 import { queryClient } from '@/lib/api/query-client'
 import { listAdminTenantExports, requestAdminTenantExport, downloadAdminTenantExport, requestAdminTenantDeletion, cancelAdminTenantDeletion, forcePurgeAdminTenant } from '@/lib/api/tenant-lifecycle'
 import { getGetAllQueryKey } from '@/lib/api/generated/endpoints/platform-organization-manager-controller/platform-organization-manager-controller'
+import { useGetByOrganizationId } from '@/lib/api/generated/endpoints/platform-subscription-manager-controller/platform-subscription-manager-controller'
+import { useGetByOrganizationId1 } from '@/lib/api/generated/endpoints/platform-payment-manager-controller/platform-payment-manager-controller'
+import { useInstalments, useOverrides, type AdminSubscription } from '@/lib/api/commercial'
 
 export function OrganizationsPage() {
+  const navigate = useNavigate()
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'SUSPENDED'>('ALL')
   const [createOpen, setCreateOpen] = useState(false)
@@ -97,6 +102,17 @@ export function OrganizationsPage() {
     query: { enabled: !!detailOrgId && activeSegment === 'usage' },
   })
   const usageData = usageQuery.data
+
+  // Structured commercial context for the organisation detail modal.
+  const orgSubscriptionQuery = useGetByOrganizationId(detailOrgId ?? '', {
+    query: { enabled: !!detailOrgId && (activeSegment === 'billing' || activeSegment === 'limits') },
+  })
+  const orgSubscription = orgSubscriptionQuery.data as AdminSubscription | null | undefined
+  const orgPaymentsQuery = useGetByOrganizationId1(detailOrgId ?? '', {
+    query: { enabled: !!detailOrgId && activeSegment === 'billing' },
+  })
+  const orgInstalmentsQuery = useInstalments({ organizationId: detailOrgId ?? '' }, { enabled: !!detailOrgId && activeSegment === 'billing' })
+  const orgOverridesQuery = useOverrides(detailOrgId ?? undefined, !!detailOrgId && activeSegment === 'limits')
 
   // Danger zone: exports for this organization
   const { data: dangerExports, refetch: refetchDangerExports } = useQuery({
@@ -659,11 +675,66 @@ export function OrganizationsPage() {
                 </div>
               )}
             </div>
+          ) : activeSegment === 'billing' ? (
+            <div className="space-y-4">
+              {orgSubscriptionQuery.isError ? (
+                <ErrorState error={orgSubscriptionQuery.error} onRetry={() => orgSubscriptionQuery.refetch()} />
+              ) : !orgSubscription ? (
+                <p className="text-sm text-ink-3">This organisation has no subscription recorded.</p>
+              ) : (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="rounded-lg border border-line bg-surface-2 p-3"><span className="text-xs text-ink-3">Current plan</span><p className="font-semibold text-ink">{orgSubscription.planName ?? detailQuery.data?.activePlanName ?? '-'}</p></div>
+                  <div className="rounded-lg border border-line bg-surface-2 p-3"><span className="text-xs text-ink-3">Status</span><p className="font-semibold text-ink">{orgSubscription.status ?? detailQuery.data?.subscriptionStatus ?? '-'}</p></div>
+                  <div className="rounded-lg border border-line bg-surface-2 p-3"><span className="text-xs text-ink-3">Start / end</span><p className="text-sm text-ink">{orgSubscription.startDate ? new Date(orgSubscription.startDate).toLocaleDateString() : '-'} → {orgSubscription.endDate ? new Date(orgSubscription.endDate).toLocaleDateString() : 'no end date'}</p></div>
+                  <div className="rounded-lg border border-line bg-surface-2 p-3"><span className="text-xs text-ink-3">Trial dates</span><p className="text-sm text-ink">{orgSubscription.trialStartedAt ? new Date(orgSubscription.trialStartedAt).toLocaleDateString() : '-'} → {orgSubscription.trialEndsAt ? new Date(orgSubscription.trialEndsAt).toLocaleDateString() : '-'}</p></div>
+                  <div className="rounded-lg border border-line bg-surface-2 p-3"><span className="text-xs text-ink-3">Billing arrangement</span><p className="text-sm text-ink">{orgSubscription.billingArrangement?.replaceAll('_', ' ') ?? '-'}</p></div>
+                  <div className="rounded-lg border border-line bg-surface-2 p-3"><span className="text-xs text-ink-3">Instalments</span><p className="text-sm text-ink">{(orgInstalmentsQuery.data ?? []).length} scheduled · {orgSubscription.instalmentCount ?? '-'} planned</p></div>
+                </div>
+              )}
+              <div>
+                <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-3">Payment history</h4>
+                {(orgPaymentsQuery.data ?? []).length === 0 ? <p className="text-sm text-ink-3">No payments recorded.</p> : (
+                  <ul className="divide-y divide-line">
+                    {(orgPaymentsQuery.data ?? []).slice(0, 20).map((p) => (
+                      <li key={p.id} className="flex justify-between py-1.5 text-sm"><span>{p.providerReference ?? p.id?.slice(0, 8)}</span><Badge tone={p.status === 'SUCCESS' ? 'ok' : p.status === 'FAILED' ? 'danger' : 'warn'}>{p.status}</Badge></li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+              <Button variant="secondary" size="sm" onClick={() => navigate({ to: '/subscriptions', search: { organizationId: detailOrgId } } as never)}>
+                Open subscription detail
+              </Button>
+            </div>
+          ) : activeSegment === 'limits' ? (
+            <div className="space-y-4">
+              <div>
+                <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-3">Plan limits and resource usage</h4>
+                {usageData ? (
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="rounded-lg border border-line bg-surface-2 p-3"><span className="text-xs text-ink-3">Branches</span><p className="text-lg font-semibold text-ink">{usageData.totalBranchesCount ?? 0}</p></div>
+                    <div className="rounded-lg border border-line bg-surface-2 p-3"><span className="text-xs text-ink-3">Active users</span><p className="text-lg font-semibold text-ink">{usageData.activeUsersCount ?? 0}</p></div>
+                  </div>
+                ) : (
+                  <Button variant="secondary" size="sm" onClick={() => setActiveSegment('usage')}>Load usage telemetry</Button>
+                )}
+              </div>
+              <div>
+                <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-3">Active overrides</h4>
+                {(orgOverridesQuery.data ?? []).filter((o) => o.active !== false).length === 0 ? (
+                  <p className="text-sm text-ink-3">No active overrides.</p>
+                ) : (
+                  <ul className="divide-y divide-line">
+                    {(orgOverridesQuery.data ?? []).filter((o) => o.active !== false).map((o) => (
+                      <li key={o.id} className="flex justify-between py-1.5 text-sm"><span>{o.resourceCode} = {o.value}</span><span className="text-xs text-ink-3">{o.expiresAt ? new Date(o.expiresAt).toLocaleDateString() : '-'}</span></li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+              <Button variant="secondary" size="sm" onClick={() => navigate({ to: '/subscription-overrides' } as never)}>Manage entitlement overrides</Button>
+            </div>
           ) : (
             <div className="space-y-3">
-              <p className="text-xs text-ink-3">
-                Live segment payload fetched from platform backend:
-              </p>
+              <p className="text-xs text-ink-3">Live segment payload fetched from platform backend:</p>
               <pre className="max-h-60 overflow-auto rounded-lg border border-line bg-surface-2 p-3 text-xs text-ink">
                 {JSON.stringify(segmentQuery.data ?? { status: 'Segment data is empty or defaults applied.' }, null, 2)}
               </pre>

@@ -3,7 +3,7 @@ import { Link, Outlet, useNavigate, useRouterState } from '@tanstack/react-route
 import * as Dialog from '@radix-ui/react-dialog'
 import { useQuery } from '@tanstack/react-query'
 import { Bell, Building2, Check, ChevronDown, ChevronRight, KeyRound, LogOut, Menu as MenuIcon, Monitor, Moon, PanelLeftClose, PanelLeftOpen, ShieldCheck, Sun, UserRound, X, AlertTriangle, Download } from 'lucide-react'
-import { NAV, ALL_ITEMS, navItemApplies, type NavItem } from '@/app/navigation'
+import { NAV, ALL_ITEMS, itemEntitlements, navItemApplies, type NavItem } from '@/app/navigation'
 import { useBranches } from '@/app/workspace'
 import { usePermissions } from '@/lib/permissions/use-permissions'
 import { useIsParentPortal } from '@/lib/permissions/use-parent-portal'
@@ -19,6 +19,7 @@ import { listTenantExports, cancelTenantDeletion, downloadTenantExport, tenantLi
 import { useToasts } from '@/stores/toast'
 import { normalizeError } from '@/lib/api/errors'
 import { useUnreadNotificationCount } from '@/lib/api/notifications'
+import { useSchoolEntitlements } from '@/lib/api/subscription'
 
 const to = (slug: string, path: string) => `/${slug}${path}` as never
 
@@ -33,9 +34,19 @@ const schoolLogo = (logo: string | null | undefined) => {
 function useVisibleNav() {
   const { allows } = usePermissions()
   const isParentPortal = useIsParentPortal()
+  const entitlements = useSchoolEntitlements()
+  const planAllowed = (item: NavItem) => {
+    const codes = itemEntitlements(item)
+    if (codes.length === 0) return true
+    // Loading or failed entitlement data never reveals a restricted item.
+    return entitlements.ready && codes.every((code) => entitlements.allows(code))
+  }
   return NAV.map((g) => ({
     ...g,
-    items: g.items.filter((i) => navItemApplies(i, isParentPortal) && (i.audience === 'parent' || allows(i.rule))),
+    items: g.items.filter((i) =>
+      navItemApplies(i, isParentPortal)
+      && (i.audience === 'parent' || allows(i.rule))
+      && planAllowed(i)),
   })).filter((g) => g.items.length > 0)
 }
 

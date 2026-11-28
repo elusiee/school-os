@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import {
   CreditCard,
   Plus,
@@ -34,16 +34,21 @@ import { PageHeader, EmptyState, ErrorState } from '@/components/ui/states'
 import { useToasts } from '@/stores/toast'
 import { queryClient } from '@/lib/api/query-client'
 import { useCurrency, SUPPORTED_CURRENCIES } from '@/stores/currency'
+import { useAdminPermissions } from '@/lib/permissions/use-admin-permissions'
 import {
   assignPlanResource,
   listPlanResources,
   removePlanResource,
+  createPlanResource,
   subscriptionBillingKeys,
 } from '@/lib/api/subscription-billing'
+import { useAdminSubscriptions } from '@/lib/api/commercial'
 
 export function PlansPage() {
   const currentCurrency = useCurrency((s) => s.currency)
   const formatCurrency = useCurrency((s) => s.format)
+  const { has } = useAdminPermissions()
+  const canManage = has('PLAN_MANAGE')
   const [search, setSearch] = useState('')
   const [modalMode, setModalMode] = useState<'create' | 'edit' | null>(null)
   const [activePlanId, setActivePlanId] = useState<string | null>(null)
@@ -52,6 +57,9 @@ export function PlansPage() {
   const [restrictions, setRestrictions] = useState<Record<string, string>>({})
   const [originalRestrictions, setOriginalRestrictions] = useState<Record<string, string>>({})
   const [newRestrictionCode, setNewRestrictionCode] = useState('')
+  const [detailPlanId, setDetailPlanId] = useState<string | null>(null)
+  const [catalogForm, setCatalogForm] = useState({ code: '', name: '', type: 'FLAG', unit: '', description: '', defaultValue: 'true' })
+  const [catalogError, setCatalogError] = useState<string | null>(null)
 
   const { push: toast } = useToasts()
 
@@ -66,6 +74,29 @@ export function PlansPage() {
     enabled: modalMode !== null,
   })
   const catalog = catalogQuery.data ?? []
+  const detailDataQuery = useGetPlanById(detailPlanId ?? '', { query: { enabled: !!detailPlanId } })
+  const subscriptionsQuery = useAdminSubscriptions()
+  const subscriptionCounts = new Map<string, number>()
+  for (const sub of subscriptionsQuery.data ?? []) {
+    if (sub.planId) subscriptionCounts.set(sub.planId, (subscriptionCounts.get(sub.planId) ?? 0) + 1)
+  }
+  const createResourceMutation = useMutation({
+    mutationFn: () => createPlanResource({
+      code: catalogForm.code.trim(),
+      name: catalogForm.name.trim(),
+      type: catalogForm.type as 'FLAG' | 'LIMIT',
+      unit: catalogForm.unit.trim() || null,
+      description: catalogForm.description.trim() || null,
+      defaultValue: catalogForm.defaultValue.trim() || null,
+    }),
+    onSuccess: async () => {
+      toast('Entitlement catalogue entry created.', 'ok')
+      setCatalogForm({ code: '', name: '', type: 'FLAG', unit: '', description: '', defaultValue: 'true' })
+      setCatalogError(null)
+      await queryClient.invalidateQueries({ queryKey: subscriptionBillingKeys.resources(activePlanId ?? undefined) })
+    },
+    onError: (error: Error) => setCatalogError(error.message || 'Could not create the catalogue entry.'),
+  })
 
   // Load assigned restrictions whenever the editor opens for a plan.
   useEffect(() => {
@@ -100,12 +131,20 @@ export function PlansPage() {
     maxBranches: 2,
     storageLimitMb: 10240,
     aiCredits: 100,
+    isPublic: true,
+    supportLevel: 'STANDARD',
+    trialEligible: false,
+    prices: {},
+    academicSessionMonths: 12,
+    billingArrangement: 'FULL_UPFRONT',
   }
   const [formData, setFormData] = useState<PlatformPlanRequest>(initialForm)
+  const [pricesText, setPricesText] = useState('{}')
   const [formError, setFormError] = useState<string | null>(null)
 
   const handleOpenCreate = () => {
     setFormData(initialForm)
+    setPricesText('{}')
     setFormError(null)
     setActivePlanId(null)
     setRestrictions({})
@@ -127,7 +166,14 @@ export function PlansPage() {
       maxBranches: plan.maxBranches ?? 2,
       storageLimitMb: plan.storageLimitMb ?? 10240,
       aiCredits: plan.aiCredits ?? 100,
+      isPublic: plan.isPublic ?? true,
+      supportLevel: plan.supportLevel ?? 'STANDARD',
+      trialEligible: plan.trialEligible ?? false,
+      prices: plan.prices ?? {},
+      academicSessionMonths: plan.academicSessionMonths ?? 12,
+      billingArrangement: plan.billingArrangement ?? 'FULL_UPFRONT',
     })
+    setPricesText(JSON.stringify(plan.prices ?? {}, null, 2))
     setActivePlanId(plan.id ?? null)
     setFormError(null)
     setModalMode('edit')
@@ -170,14 +216,30 @@ export function PlansPage() {
       return
     }
 
+    let prices: Record<string, number>
+    try {
+      const parsed = JSON.parse(pricesText || '{}')
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Prices must be a JSON object.')
+      prices = Object.fromEntries(Object.entries(parsed).map(([code, amount]) => {
+        const value = Number(amount)
+        if (!Number.isFinite(value) || value < 0) throw new Error(`Invalid price for ${code}.`)
+        return [code.toUpperCase(), value]
+      }))
+    } catch (error: any) {
+      setFormError(error?.message ?? 'Additional prices must be a valid JSON object.')
+      return
+    }
+
+    const payload: PlatformPlanRequest = { ...formData, prices }
+
     try {
       let savedPlanId: string | undefined
       if (modalMode === 'create') {
-        const created = await createMutation.mutateAsync({ data: formData })
+        const created = await createMutation.mutateAsync({ data: payload })
         savedPlanId = created?.id
         toast(`Plan "${formData.name}" created successfully.`, 'ok')
       } else if (modalMode === 'edit' && activePlanId) {
-        await updateMutation.mutateAsync({ id: activePlanId, data: formData })
+        await updateMutation.mutateAsync({ id: activePlanId, data: payload })
         savedPlanId = activePlanId
         toast(`Plan "${formData.name}" updated successfully.`, 'ok')
       }
@@ -238,7 +300,7 @@ export function PlansPage() {
       cell: (row) => (
         <div>
           <span className="font-semibold text-ink">{row.name}</span>
-          <p className="text-xs text-ink-3">code: {row.code}</p>
+          <p className="text-xs text-ink-3">code: {row.code} · {subscriptionCounts.get(row.id ?? '') ?? 0} subscriptions</p>
         </div>
       ),
     },
@@ -275,16 +337,17 @@ export function PlansPage() {
       className: 'text-right',
       cell: (row) => (
         <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
-          <Button
+          <Button variant="ghost" size="sm" onClick={() => setDetailPlanId(row.id ?? null)} title="View plan details"><Eye className="h-4 w-4" /></Button>
+          {canManage && <Button
             variant="ghost"
             size="sm"
             onClick={() => handleOpenEdit(row)}
             title="Edit Plan"
           >
             <Edit2 className="h-4 w-4" />
-          </Button>
+          </Button>}
 
-          <Button
+          {canManage && <Button
             variant="ghost"
             size="sm"
             onClick={() => setToggleTarget(row)}
@@ -292,9 +355,9 @@ export function PlansPage() {
             className={row.isActive ? 'text-warn' : 'text-ok'}
           >
             {row.isActive ? <XCircle className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />}
-          </Button>
+          </Button>}
 
-          <Button
+          {canManage && <Button
             variant="ghost"
             size="sm"
             onClick={() => setDeleteTarget(row)}
@@ -302,7 +365,7 @@ export function PlansPage() {
             className="text-danger hover:text-danger"
           >
             <Trash2 className="h-4 w-4" />
-          </Button>
+          </Button>}
         </div>
       ),
     },
@@ -313,12 +376,10 @@ export function PlansPage() {
       <PageHeader
         title="Subscription Plans & Pricing"
         description="Define commercial SaaS pricing tiers, student enrollment ceilings, storage quotas, and platform features."
-        actions={
-          <Button onClick={handleOpenCreate}>
-            <Plus className="h-4 w-4 mr-1.5" />
-            Create Plan
-          </Button>
-        }
+        actions={canManage ? <Button onClick={handleOpenCreate}>
+          <Plus className="h-4 w-4 mr-1.5" />
+          Create Plan
+        </Button> : undefined}
       />
 
       {error && <ErrorState error={error} onRetry={() => refetch()} />}
@@ -335,16 +396,41 @@ export function PlansPage() {
         </div>
       </Card>
 
+      <Card className="p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-sm font-semibold text-ink">Entitlement catalogue</h3>
+            <p className="text-xs text-ink-3">{catalog.length} resources. Codes are enforced by the backend; no new codes are invented here.</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Input value={catalogForm.code} onChange={(e) => setCatalogForm((p) => ({ ...p, code: e.target.value }))} placeholder="code" aria-label="Resource code" className="w-40" />
+            <Input value={catalogForm.name} onChange={(e) => setCatalogForm((p) => ({ ...p, name: e.target.value }))} placeholder="Label" aria-label="Resource label" className="w-40" />
+            <Select value={catalogForm.type} onChange={(e) => setCatalogForm((p) => ({ ...p, type: e.target.value }))} className="w-28">
+              <option value="FLAG">Flag</option>
+              <option value="LIMIT">Limit</option>
+            </Select>
+            <Input value={catalogForm.defaultValue} onChange={(e) => setCatalogForm((p) => ({ ...p, defaultValue: e.target.value }))} placeholder="Default" aria-label="Default value" className="w-24" />
+            {canManage && <Button size="sm" loading={createResourceMutation.isPending} onClick={() => {
+              if (!catalogForm.code.trim() || !catalogForm.name.trim()) { setCatalogError('Code and label are required.'); return }
+              createResourceMutation.mutate()
+            }}>Add resource</Button>}
+          </div>
+        </div>
+        {catalogError && <p role="alert" className="mt-2 text-xs text-danger">{catalogError}</p>}
+        <div className="mt-3 flex flex-wrap gap-2">
+          {catalog.map((r) => <Badge key={r.code} tone={r.active ? 'brand' : 'neutral'}>{r.code} · {r.type}</Badge>)}
+        </div>
+        <p className="mt-2 text-xs text-ink-3">Catalogue deactivation is not exposed by the current backend API.</p>
+      </Card>
+
       {filteredPlans.length === 0 && !isLoading ? (
         <EmptyState
           title="No subscription plans configured"
           description="Create your first billing plan to begin onboarding schools into commercial tiers."
-          action={
-            <Button onClick={handleOpenCreate} size="sm">
-              <Plus className="h-4 w-4 mr-1.5" />
-              Create Plan
-            </Button>
-          }
+          action={canManage ? <Button onClick={handleOpenCreate} size="sm">
+            <Plus className="h-4 w-4 mr-1.5" />
+            Create Plan
+          </Button> : undefined}
         />
       ) : (
         <DataTable
@@ -354,6 +440,32 @@ export function PlansPage() {
           rowKey={(r) => r.id ?? r.code ?? Math.random().toString()}
         />
       )}
+
+      {/* Plan detail — uses GET /plans/{id} */}
+      <Modal
+        open={!!detailPlanId}
+        onOpenChange={(open) => !open && setDetailPlanId(null)}
+        title="Plan details"
+        description={detailDataQuery.data?.description ?? 'Commercial configuration from the platform plan catalogue.'}
+        footer={<Button variant="secondary" onClick={() => setDetailPlanId(null)}>Close</Button>}
+      >
+        {detailDataQuery.isError ? (
+          <ErrorState error={detailDataQuery.error} onRetry={() => detailDataQuery.refetch()} />
+        ) : (
+          <dl className="grid gap-3 sm:grid-cols-2">
+            <div><dt className="text-xs text-ink-3">Name / code</dt><dd className="text-sm text-ink">{detailDataQuery.data?.name} ({detailDataQuery.data?.code})</dd></div>
+            <div><dt className="text-xs text-ink-3">Visibility / status</dt><dd className="text-sm text-ink">{detailDataQuery.data?.isPublic ? 'Public' : 'Hidden'} · {detailDataQuery.data?.isActive ? 'Active' : 'Archived'}</dd></div>
+            <div><dt className="text-xs text-ink-3">Default price</dt><dd className="text-sm text-ink">{formatCurrency(detailDataQuery.data?.price, detailDataQuery.data?.currency)} / {detailDataQuery.data?.billingInterval?.toLowerCase()}</dd></div>
+            <div><dt className="text-xs text-ink-3">Prices by currency</dt><dd className="font-mono text-xs text-ink">{JSON.stringify(detailDataQuery.data?.prices ?? {})}</dd></div>
+            <div><dt className="text-xs text-ink-3">Support level</dt><dd className="text-sm text-ink">{detailDataQuery.data?.supportLevel ?? '-'}</dd></div>
+            <div><dt className="text-xs text-ink-3">Trial eligible</dt><dd className="text-sm text-ink">{detailDataQuery.data?.trialEligible ? 'Yes' : 'No'}</dd></div>
+            <div><dt className="text-xs text-ink-3">Academic session</dt><dd className="text-sm text-ink">{detailDataQuery.data?.academicSessionMonths ?? '-'} months</dd></div>
+            <div><dt className="text-xs text-ink-3">Billing arrangement</dt><dd className="text-sm text-ink">{detailDataQuery.data?.billingArrangement?.replaceAll('_', ' ') ?? '-'}</dd></div>
+            <div><dt className="text-xs text-ink-3">Capacity</dt><dd className="text-sm text-ink">{detailDataQuery.data?.maxStudents ?? 'unlimited'} students · {detailDataQuery.data?.maxUsers ?? 'unlimited'} users · {detailDataQuery.data?.maxBranches ?? 'unlimited'} branches</dd></div>
+            <div><dt className="text-xs text-ink-3">Storage</dt><dd className="text-sm text-ink">{detailDataQuery.data?.storageLimitMb ?? 'unlimited'} MB</dd></div>
+          </dl>
+        )}
+      </Modal>
 
       {/* Plan Form Modal (Create / Edit) */}
       <Modal
@@ -457,13 +569,92 @@ export function PlansPage() {
                   onChange={(e) => setFormData((p) => ({ ...p, billingInterval: e.target.value }))}
                 >
                   <option value="MONTHLY">Monthly</option>
-                  <option value="ANNUALLY">Annually</option>
-                  <option value="TERMLY">Termly (3x/yr)</option>
+                  <option value="YEARLY">Yearly</option>
                   <option value="LIFETIME">One-time / Lifetime</option>
+                  <option value="CUSTOM">Custom (configured duration)</option>
                 </Select>
               )}
             </Field>
           </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field id="planVisibility" label="School-facing visibility">
+              {(a) => (
+                <Select
+                  {...a}
+                  value={formData.isPublic === false ? 'false' : 'true'}
+                  onChange={(e) => setFormData((p) => ({ ...p, isPublic: e.target.value === 'true' }))}
+                >
+                  <option value="true">Visible to schools</option>
+                  <option value="false">Hidden (internal only)</option>
+                </Select>
+              )}
+            </Field>
+
+            <Field id="planSupport" label="Support level">
+              {(a) => (
+                <Select
+                  {...a}
+                  value={formData.supportLevel ?? 'STANDARD'}
+                  onChange={(e) => setFormData((p) => ({ ...p, supportLevel: e.target.value }))}
+                >
+                  <option value="COMMUNITY">Community</option>
+                  <option value="STANDARD">Standard</option>
+                  <option value="PRIORITY">Priority</option>
+                  <option value="DEDICATED">Dedicated</option>
+                </Select>
+              )}
+            </Field>
+
+            <Field id="planTrial" label="Trial eligible">
+              {(a) => (
+                <Select
+                  {...a}
+                  value={formData.trialEligible ? 'true' : 'false'}
+                  onChange={(e) => setFormData((p) => ({ ...p, trialEligible: e.target.value === 'true' }))}
+                >
+                  <option value="false">No</option>
+                  <option value="true">Yes</option>
+                </Select>
+              )}
+            </Field>
+
+            <Field id="planSessionMonths" label="Academic session length" hint="Months. Blank uses the school's own sessions.">
+              {(a) => (
+                <Input
+                  {...a}
+                  type="number"
+                  min="1"
+                  value={formData.academicSessionMonths ?? ''}
+                  onChange={(e) => setFormData((p) => ({ ...p, academicSessionMonths: e.target.value ? Number(e.target.value) : undefined }))}
+                />
+              )}
+            </Field>
+
+            <Field id="planArrangement" label="Billing arrangement">
+              {(a) => (
+                <Select
+                  {...a}
+                  value={formData.billingArrangement ?? 'FULL_UPFRONT'}
+                  onChange={(e) => setFormData((p) => ({ ...p, billingArrangement: e.target.value }))}
+                >
+                  <option value="FULL_UPFRONT">Full academic-session payment</option>
+                  <option value="MONTHLY_INSTALMENTS">Monthly instalments</option>
+                </Select>
+              )}
+            </Field>
+          </div>
+
+          <Field id="planOtherPrices" label="Additional currency prices" hint='JSON object, for example {"USD": 49, "NGN": 18000}.'>
+            {(a) => (
+              <Textarea
+                {...a}
+                value={pricesText}
+                onChange={(e) => setPricesText(e.target.value)}
+                className="min-h-20 font-mono text-xs"
+              />
+            )}
+          </Field>
 
           <div className="border-t border-line pt-3">
             <div className="mb-3">

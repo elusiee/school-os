@@ -1,11 +1,16 @@
 package com.empuci.school_mgt_system.common.notification;
 
+import com.empuci.school_mgt_system.common.notification.dto.EmailContext;
 import com.empuci.school_mgt_system.common.notification.model.NotificationModel;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.service.PlanEntitlementService;
+import com.empuci.school_mgt_system.security.TenantContext;
 import jakarta.annotation.PostConstruct;
 import jakarta.mail.internet.MimeMessage;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.scheduling.annotation.Async;
@@ -14,21 +19,38 @@ import org.thymeleaf.TemplateEngine;
 import org.thymeleaf.context.Context;
 
 import java.nio.charset.StandardCharsets;
+import java.util.EnumSet;
+import java.util.Set;
+import java.util.UUID;
 
 /**
- * Fire-and-forget transactional e-mail (receipts, password resets, onboarding...).
+ * Transactional e-mail delivery (receipts, password resets, onboarding...).
  *
- * Announcement broadcasting is NOT here any more. It lives in
- * {@link AnnouncementBroadcastService} (API) and {@link AnnouncementWorker}
- * (delivery) so that every send is tracked, retried and recorded.
+ * <p>Essential account/security messages are always delivered. School-initiated
+ * external communications are gated by the organisation's {@code external_notifications}
+ * entitlement on the calling request thread, before the work is handed to the
+ * asynchronous sender. Announcement broadcasting is NOT here any more: it lives
+ * in {@link AnnouncementBroadcastService} and {@link AnnouncementWorker}.</p>
  */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class NotificationService {
 
+    private static final Set<EmailContext> ESSENTIAL_CONTEXTS = EnumSet.of(
+            EmailContext.PASSWORD_RESET,
+            EmailContext.ACCOUNT_CREATION,
+            EmailContext.SCHOOL_REGISTRATION_CONFIRMED
+    );
+
     private final JavaMailSender mailSender;
     private final TemplateEngine templateEngine;
+    private final PlanEntitlementService entitlementService;
+
+    // Call through the proxy so @Async is applied; self-invocation would be synchronous.
+    @Autowired
+    @Lazy
+    private NotificationService self;
 
     @Value("${notification.active.provider:TWILIO}")
     private String activeProvider;
@@ -43,12 +65,35 @@ public class NotificationService {
     public void verifyActiveGatewayOnBoot() {
         log.info("========== NOTIFICATION GATEWAY CHECK ==========");
         log.info("The actual active provider string loaded by the JVM is: [{}]", activeProvider);
-        log.info("================================================");
+        log.info("================================================================");
     }
 
-    @Async // Dispatches the email on a separate background thread
+    /** Entry point used by all callers. Essential security mail bypasses subscription gating. */
     public void sendEmailNotification(NotificationModel model, String ccEmail) {
+        UUID organizationId = ESSENTIAL_CONTEXTS.contains(model.context())
+                ? null : TenantContext.getOrganizationId();
+        if (organizationId != null) {
+            entitlementService.assertFeatureAllowed(
+                    organizationId,
+                    PlanEntitlementService.EXTERNAL_NOTIFICATIONS,
+                    "external notification delivery");
+        }
+        self.deliverAsync(model, ccEmail, organizationId);
+    }
+
+    /**
+     * Worker-side delivery. The entitlement is checked again at execution time so a
+     * subscription change after queuing cannot let a school send external messages.
+     */
+    @Async
+    public void deliverAsync(NotificationModel model, String ccEmail, UUID organizationId) {
         try {
+            if (organizationId != null) {
+                entitlementService.assertFeatureAllowed(
+                        organizationId,
+                        PlanEntitlementService.EXTERNAL_NOTIFICATIONS,
+                        "external notification delivery");
+            }
             MimeMessage message = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(
                     message,
@@ -81,7 +126,7 @@ public class NotificationService {
             mailSender.send(message);
             log.info("-> NOTIFICATION SUCCESS: Asynchronously dispatched [{}] email to {}", model.context(), model.recipientEmail());
             if (ccEmail != null && !ccEmail.isBlank()) {
-                log.info("-> NOTIFICATION CC: Additional CC recipient added: {}", ccEmail);
+                log.info("-> NOTIFICATION CC: Additional CC recipient added to {}", model.recipientEmail());
             }
 
         } catch (Exception e) {

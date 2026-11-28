@@ -4,6 +4,7 @@ import { Plus, Search } from 'lucide-react'
 import { useDebounced } from '@/hooks/use-debounced'
 import { usePermissions } from '@/lib/permissions/use-permissions'
 import { usePlan } from '@/lib/api/subscription'
+import { ENTITLEMENTS } from '@/lib/permissions/entitlements'
 import { useLocale } from '@/features/settings/brand-context'
 import { RowMenu, useRefresh, useRun } from '@/features/shared/actions'
 import { formatBytes } from '@/features/support/support-model'
@@ -28,12 +29,15 @@ function StorageCard() {
   const f = usedFraction(used, limit)
   if (q.isError || (!q.isPending && used == null)) return null
   const tone = f == null ? 'bg-brand' : usageTone(f) === 'danger' ? 'bg-danger' : usageTone(f) === 'warn' ? 'bg-warn' : 'bg-brand'
+  // Both figures come from the backend /assets/usage response; no separate frontend calculation.
+  const available = used != null && limit != null ? Math.max(0, limit - used) : null
   return (
     <Card className="mb-4 p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="text-sm font-medium text-ink">Storage</p>
         <p className="text-sm text-ink-2">{q.isPending ? 'Checking...' : limit ? `${formatBytes(used)} of ${formatBytes(limit)} used` : `${formatBytes(used)} used`}</p>
       </div>
+      {!q.isPending && available != null && <p className="mt-1 text-xs text-ink-3">{formatBytes(available)} available</p>}
       {f != null && <div className="mt-2 h-2 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-label="Storage used" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(f * 100)}><div className={`h-full rounded-full ${tone}`} style={{ width: `${Math.round(f * 100)}%` }} /></div>}
     </Card>
   )
@@ -48,7 +52,9 @@ export function FilesPage() {
   const [search, setSearch] = useState(''), [category, setCategory] = useState(''), [page, setPage] = useState(0)
   const [uploading, setUploading] = useState(false), [viewing, setViewing] = useState<string | null>(null), [removing, setRemoving] = useState<AssetResponse | null>(null)
   const q = useDebounced(search.trim())
-  const canUpload = has('ASSET_UPLOAD'), canDelete = has('ASSET_DELETE')
+  const storageFull = plan.remaining(ENTITLEMENTS.STORAGE_LIMIT_MB) === 0
+  const canUpload = has('ASSET_UPLOAD') && plan.allows(ENTITLEMENTS.ASSET_UPLOAD) && !storageFull
+  const canDelete = has('ASSET_DELETE')
 
   const params: ListAssetParams = {
     ...(q ? { q } : {}),
@@ -79,9 +85,12 @@ export function FilesPage() {
   return (
     <>
       <PageHeader title="Files" description="Documents and images stored for your school."
-        actions={canUpload && plan.allows('asset_upload') ? <Button onClick={() => setUploading(true)}><Plus className="h-4 w-4" aria-hidden />Upload a file</Button> : undefined} />
-      {canUpload && !plan.allows('asset_upload') && (
+        actions={canUpload ? <Button onClick={() => setUploading(true)}><Plus className="h-4 w-4" aria-hidden />Upload a file</Button> : undefined} />
+      {has('ASSET_UPLOAD') && !plan.allows(ENTITLEMENTS.ASSET_UPLOAD) && (
         <p className="mb-3 rounded-lg bg-warn-soft px-3 py-2 text-sm text-warn">File uploads are not included in your plan. Upgrade to unlock them.</p>
+      )}
+      {has('ASSET_UPLOAD') && plan.allows(ENTITLEMENTS.ASSET_UPLOAD) && storageFull && (
+        <p className="mb-3 rounded-lg bg-warn-soft px-3 py-2 text-sm text-warn">Your plan's file storage is full. Free up space or view your plan for more capacity.</p>
       )}
       <StorageCard />
       <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_14rem]">

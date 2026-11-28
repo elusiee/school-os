@@ -1,4 +1,5 @@
 package com.empuci.school_mgt_system.modules.academic.controller;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement;
 
 import com.empuci.school_mgt_system.modules.academic.dto.request.AttendanceSyncRequest;
 import com.empuci.school_mgt_system.modules.academic.dto.response.AttendanceSyncResponse;
@@ -14,6 +15,7 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/attendance/sync")
 @RequiredArgsConstructor
+@com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "attendance", displayName = "attendance")
 public class AttendanceSyncController {
     private final AttendanceSyncService syncService;
 

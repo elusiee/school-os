@@ -1,4 +1,5 @@
 package com.empuci.school_mgt_system.modules.library.controller;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement;
 
 import com.empuci.school_mgt_system.modules.library.dto.*;
 import com.empuci.school_mgt_system.modules.library.service.LibraryService;
@@ -14,6 +15,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/library")
 @RequiredArgsConstructor
+@com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "library", displayName = "library")
 public class LibraryController {
     private final LibraryService service;
 

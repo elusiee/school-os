@@ -1,4 +1,5 @@
 package com.empuci.school_mgt_system.modules.media.controller;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement;
 
 import com.empuci.school_mgt_system.modules.media.dto.response.AssetResponse;
 import com.empuci.school_mgt_system.modules.media.dto.response.StorageUsageResponse;
@@ -27,6 +28,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/assets")
 @RequiredArgsConstructor
+@com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "file_management", displayName = "file management")
 public class AssetController {
 
     private final AssetService assetService;
@@ -34,6 +36,7 @@ public class AssetController {
     /** multipart/form-data: file (required), category (default DOCUMENT), name (optional), branchId (optional). */
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ASSET_UPLOAD')")
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "asset_upload", displayName = "asset upload")
     public ResponseEntity<AssetResponse> upload(
             @RequestParam("file") MultipartFile file,
             @RequestParam(value = "category", defaultValue = "DOCUMENT") AssetCategory category,

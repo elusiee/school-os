@@ -2,7 +2,6 @@ import { useEffect, useMemo, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { getGetThemeQueryKey, useGetTheme } from '@/lib/api/generated/endpoints/platform-setting-controller/platform-setting-controller'
 import { fetchPublicConfig, publicConfigQueryKey } from '@/lib/api/platform-theme'
-import { tokens } from '@/lib/auth/tokens'
 import {
   applyPlatformTheme,
   DEFAULT_PLATFORM_THEME,
@@ -28,10 +27,10 @@ export function AdminPlatformThemeProvider({ children }: { children: ReactNode }
   const resolvedMode = useTheme((state) => state.resolved)
   const preview = usePlatformThemePreview((state) => state.preview)
 
-  const hasAdminSession =
-    authStatus === 'authenticated' ||
-    authStatus === 'restoring' ||
-    (authStatus === 'idle' && (Boolean(tokens.getAccess()) || Boolean(tokens.readSession())))
+  // The access token lives only in memory until restore() finishes. Calling the
+  // authenticated theme endpoint before that produces a 401, which can trigger
+  // session expiry and clear the whole query cache. Wait for 'authenticated'.
+  const hasAdminSession = authStatus === 'authenticated'
 
   const themeQuery = useGetTheme({
     query: {

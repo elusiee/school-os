@@ -1,4 +1,5 @@
 package com.empuci.school_mgt_system.modules.student.controller;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement;
 
 import com.empuci.school_mgt_system.modules.student.dto.response.LinkedChildResponse;
 import com.empuci.school_mgt_system.modules.student.dto.response.ParentChildSummaryResponse;
@@ -27,6 +28,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/parents")
 @RequiredArgsConstructor
+@com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "guardian_records", displayName = "guardian records")
 public class ParentLifecycleController {
 
     private final StudentLifecycleService service;
@@ -61,6 +63,7 @@ public class ParentLifecycleController {
     // --- NEW: CROSS-BRANCH MULTI-CHILD DASHBOARD (No X-Active-Branch Required) ---
     @GetMapping("/me/children")
     @PreAuthorize("@authorizationEvaluator.hasParentPortalPermission(authentication)")
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "parent_portal", displayName = "parent portal")
     public ResponseEntity<List<ChildSummaryResponse>> getMyChildrenCrossBranch() {
         // Extract parent user id from active thread authorization context
         AuthenticatedUser principal = (AuthenticatedUser) Objects.requireNonNull(SecurityContextHolder.getContext().getAuthentication()).getPrincipal();
@@ -73,6 +76,7 @@ public class ParentLifecycleController {
     /** Rich relationship-scoped snapshot for the dashboard and My Children. */
     @GetMapping("/me/children/summary")
     @PreAuthorize("@authorizationEvaluator.hasParentPortalPermission(authentication)")
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "parent_portal", displayName = "parent portal")
     public ResponseEntity<List<ParentChildSummaryResponse>> getMyChildSummariesCrossBranch() {
         AuthenticatedUser principal = (AuthenticatedUser) Objects.requireNonNull(
                 SecurityContextHolder.getContext().getAuthentication()).getPrincipal();

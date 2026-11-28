@@ -155,8 +155,20 @@ export function platformThemeCssVars(theme: PlatformThemeResponse, mode: ThemeMo
   const activeBackground = mode === 'dark' ? mix(primary, sidebar, 0.18) : primary
   const softBase: Rgb = mode === 'dark' ? [13, 17, 23] : WHITE
   const font = isPlatformThemeFont(values.fontFamily) ? values.fontFamily : DEFAULT_PLATFORM_FONT
+  // The platform background can itself be dark even while the personal theme is
+  // light. In that case the CSS `:root` ink/surface colours are unreadable, so
+  // derive them from the actual configured background instead of the mode flag.
+  const darkBackground = mode === 'dark' || luminance(hexToRgb(values.backgroundColor)) < 0.35
 
   return {
+    ...(darkBackground ? {
+      '--ink': '#e8ecf2',
+      '--ink-2': '#a9b3c1',
+      '--ink-3': '#8592a3',
+      '--surface': '#151b23',
+      '--surface-2': '#1c2430',
+      '--line': '#28313d',
+    } : {}),
     '--brand': rgbToHex(primary),
     '--brand-ink': rgbToHex(readableInk(primary)),
     '--brand-soft': rgbToHex(mix(primary, softBase, mode === 'dark' ? 0.82 : 0.88)),

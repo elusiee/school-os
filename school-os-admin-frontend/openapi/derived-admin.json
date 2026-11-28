@@ -5011,6 +5011,28 @@
           "aiCredits": {
             "type": "integer",
             "format": "int32"
+          },
+          "isPublic": {
+            "type": "boolean"
+          },
+          "supportLevel": {
+            "type": "string"
+          },
+          "trialEligible": {
+            "type": "boolean"
+          },
+          "prices": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
+          },
+          "academicSessionMonths": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "billingArrangement": {
+            "type": "string"
           }
         },
         "required": [
@@ -5071,6 +5093,25 @@
           },
           "isPublic": {
             "type": "boolean"
+          },
+          "supportLevel": {
+            "type": "string"
+          },
+          "trialEligible": {
+            "type": "boolean"
+          },
+          "prices": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
+          },
+          "academicSessionMonths": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "billingArrangement": {
+            "type": "string"
           },
           "createdAt": {
             "type": "string",
@@ -8675,6 +8716,21 @@
           },
           "externalSubscriptionId": {
             "type": "string"
+          },
+          "trialStartedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "trialEndsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "billingArrangement": {
+            "type": "string"
+          },
+          "instalmentCount": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },

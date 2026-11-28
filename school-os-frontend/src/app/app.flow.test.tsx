@@ -10,6 +10,9 @@ import { tokens } from '@/lib/auth/tokens'
 import { useAuth } from '@/stores/auth'
 import { useWorkspace } from '@/stores/workspace'
 import { scope } from '@/lib/tenant/scope'
+import { activeSubscription, entitledResources, inactiveSubscription } from '@/testing/subscription-fixtures'
+import type { TenantPlanResource } from '@/lib/api/subscription'
+import { ENTITLEMENTS } from '@/lib/permissions/entitlements'
 
 const SLUG = 'greenfield-academy'
 const orgWide = { assignmentId: 'a1', role: { id: 'r', name: 'Whatever it is called', systemRole: false }, scope: { type: 'ORGANIZATION' }, permissions: ['DASHBOARD_VIEW', 'STUDENT_VIEW', 'USER_VIEW'] }
@@ -17,6 +20,17 @@ let seen: { url: string; uri?: string; branch?: string; auth?: string; base?: st
 let loginPermissions: string[] | null = null
 let automaticNumbering = true
 const storedBranding = () => ({ ...STORED_BRANDING, admissionConfig: { ...STORED_BRANDING.admissionConfig, enabled: automaticNumbering } })
+const defaultPlanResources: TenantPlanResource[] = [
+  { code: 'student_bulk_import', name: 'Bulk student import', type: 'FLAG', limit: null, used: 0, remaining: null, allowed: true },
+  { code: 'report_generation', name: 'Report generation', type: 'FLAG', limit: null, used: 0, remaining: null, allowed: true },
+  { code: 'report_card_generation', name: 'Report card generation', type: 'FLAG', limit: null, used: 0, remaining: null, allowed: true },
+  { code: 'asset_upload', name: 'File uploads', type: 'FLAG', limit: null, used: 0, remaining: null, allowed: true },
+  { code: 'max_users', name: 'Maximum users', type: 'LIMIT', limit: 100, used: 2, remaining: 98, allowed: true },
+  { code: 'max_students', name: 'Maximum students', type: 'LIMIT', limit: 500, used: 10, remaining: 490, allowed: true },
+  { code: 'max_branches', name: 'Maximum branches', type: 'LIMIT', limit: 5, used: 1, remaining: 4, allowed: true },
+]
+let planResources = defaultPlanResources
+let subscription = activeSubscription
 const STORED_BRANDING = { theme: { primaryColor: '#1e3a8a', accentColor: '#f59e0b', secondaryColor: '#10b981', sidebarColor: '#0f172a', backgroundColor: '#f1f5f9' }, school: { name: 'Greenfield Academy', shortName: 'GA' }, admissionConfig: { format: '{PREFIX}{SEPARATOR}{YEAR}{SEPARATOR}{SEQ}', prefix: 'GA', separator: '/', paddingLength: 4, enabled: true, sequenceReset: 'YEARLY', currentSequenceCounter: 41 }, futureFeature: { keepMe: true } }
 
 function backend() {
@@ -36,6 +50,8 @@ function backend() {
     if (url === '/dashboard/summary') return ok(cfg.headers.get('X-Active-Branch') === 'b2' ? { students: 45, users: 6 } : { students: 120, users: 14 })
     if (url === '/organizations/me') return ok({ id: 'o1', name: 'Greenfield Academy', slug: SLUG, brandingConfig: storedBranding() })
     if (url === '/notifications/unread-count') return ok({ count: 0 })
+    if (url === '/subscription/current') return ok(subscription)
+    if (url === '/subscription/resources') return ok(entitledResources(planResources))
     if (url === '/organizations/settings' && cfg.method === 'patch') return ok({ id: 'o1', name: 'Greenfield Academy', slug: SLUG, brandingConfig: JSON.parse(cfg.data).brandingConfig })
     if (url === '/students' && cfg.method === 'post') return ok({ id: 's9', admissionNumber: 'GA/2026/0042' })
     if (url === '/students') return ok({ content: [{ id: 's1', firstName: 'Ada', lastName: 'Obi', admissionNumber: 'GA/2026/0001', gender: 'FEMALE', enrollmentStatus: 'ACTIVE', admissionDate: '2026-09-01' }], page: { totalElements: 1, totalPages: 1, number: 0, size: 20 } })
@@ -64,6 +80,8 @@ beforeAll(async () => { await import('./router') })
 
 beforeEach(() => {
   seen = []
+  planResources = defaultPlanResources
+  subscription = activeSubscription
   loginPermissions = null
   automaticNumbering = true
   sessionStorage.clear(); localStorage.clear()
@@ -151,6 +169,55 @@ describe('sign in to dashboard', () => {
     expect(await screen.findByText(/don't have access to this page/i)).toBeInTheDocument()
     await router.navigate({ to: `/${SLUG}/students` as never })
     expect(await screen.findByRole('heading', { name: 'Students' })).toBeInTheDocument()
+  })
+})
+
+describe('subscription-aware navigation', () => {
+  const permissions = ['DASHBOARD_VIEW', 'STUDENT_VIEW', 'USER_VIEW', 'SCHOOL_SETTINGS_UPDATE', 'SCHOOL_VIEW', 'REPORT_VIEW']
+
+  async function signIn() {
+    loginPermissions = [...permissions]
+    const user = userEvent.setup()
+    await boot(`/${SLUG}/login`)
+    await user.type(await screen.findByLabelText(/email/i), 'ada@school.edu')
+    await user.type(screen.getByLabelText(/^password/i), 'correct-horse')
+    await user.click(screen.getByRole('button', { name: 'Sign in' }))
+    await screen.findByText('120')
+    return screen.getByRole('navigation', { name: 'Main' })
+  }
+
+  it('hides a nav item whose plan flag is disabled but keeps the plan link reachable', async () => {
+    planResources = [{ code: ENTITLEMENTS.STUDENT_RECORDS, name: 'Student records', type: 'FLAG', limit: null, used: 0, remaining: null, allowed: false }]
+    const nav = await signIn()
+    await waitFor(() => expect(within(nav).getByText('Subscription & limits')).toBeInTheDocument())
+    expect(within(nav).queryByText('Students')).toBeNull()
+    expect(within(nav).getByText('Dashboard')).toBeInTheDocument()
+    expect(within(nav).getByText('Users')).toBeInTheDocument()
+  })
+
+  it('hides restricted items when the subscription is inactive, but keeps ungated and data-owner routes', async () => {
+    subscription = inactiveSubscription
+    const nav = await signIn()
+    await waitFor(() => expect(within(nav).getByText('Subscription & limits')).toBeInTheDocument())
+    expect(within(nav).queryByText('Students')).toBeNull()
+    expect(within(nav).queryByText('Reports')).toBeNull()
+    expect(within(nav).getByText('Organization settings')).toBeInTheDocument()
+    expect(within(nav).getByText('Security')).toBeInTheDocument()
+  })
+
+  it('shows a subscription restriction when a restricted route is entered directly', async () => {
+    subscription = inactiveSubscription
+    await signIn()
+    const { router } = await import('./router')
+    await router.navigate({ to: `/${SLUG}/reports` as never })
+    expect(await screen.findByText(/Reports is locked by your plan/i)).toBeInTheDocument()
+  })
+
+  it('still shows an RBAC denial when RBAC is the actual reason', async () => {
+    await signIn()
+    const { router } = await import('./router')
+    await router.navigate({ to: `/${SLUG}/finance/payments` as never })
+    expect(await screen.findByText(/don't have access to this page/i)).toBeInTheDocument()
   })
 })
 

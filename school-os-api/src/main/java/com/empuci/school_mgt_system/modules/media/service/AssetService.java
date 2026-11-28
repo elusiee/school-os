@@ -119,6 +119,10 @@ public class AssetService {
     @Transactional
     public void archiveImport(MultipartFile file, String label, UUID requestedBranchId) {
         AuthenticatedUser user = securityHelper.getAuthenticatedUser();
+        // The import endpoint already authorised the user; subscription is a
+        // separate layer and must still allow the upload itself.
+        planEntitlementService.assertFeatureAllowed(
+                user.organizationId(), PlanEntitlementService.ASSET_UPLOAD, "file uploads");
         if (file == null || file.isEmpty() || file.getSize() > maxFileBytes) {
             return;
         }

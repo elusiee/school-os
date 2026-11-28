@@ -23,4 +23,10 @@ export interface PlatformPlanRequest {
   maxStudents?: number;
   storageLimitMb?: number;
   aiCredits?: number;
+  isPublic?: boolean;
+  supportLevel?: string;
+  trialEligible?: boolean;
+  prices?: Record<string, number>;
+  academicSessionMonths?: number;
+  billingArrangement?: string;
 }

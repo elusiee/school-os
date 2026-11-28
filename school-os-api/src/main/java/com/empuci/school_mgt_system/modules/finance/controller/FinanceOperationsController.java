@@ -1,4 +1,5 @@
 package com.empuci.school_mgt_system.modules.finance.controller;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement;
 
 import com.empuci.school_mgt_system.modules.finance.dto.*;
 import com.empuci.school_mgt_system.modules.finance.service.FinanceOperationsService;
@@ -13,6 +14,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/finance")
 @RequiredArgsConstructor
+@com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "payments", displayName = "payments")
 public class FinanceOperationsController {
     private final FinanceOperationsService service;
 
@@ -23,15 +25,18 @@ public class FinanceOperationsController {
     }
     @PostMapping("/payments/{id}/reverse")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'PAYMENT_REVERSE')")
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "refunds", displayName = "refunds")
     public PaymentResponse reverse(@PathVariable UUID id, @Valid @RequestBody PaymentAdjustmentRequest request) {
         return service.reverse(id, request);
     }
     @PostMapping("/payments/{id}/refund")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'PAYMENT_REFUND')")
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "refunds", displayName = "refunds")
     public PaymentResponse refund(@PathVariable UUID id, @Valid @RequestBody PaymentAdjustmentRequest request) {
         return service.refund(id, request);
     }
     @GetMapping("/reports")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'FINANCIAL_REPORT_VIEW')")
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "financial_reports", displayName = "financial reports")
     public FinancialReportResponse report() { return service.report(); }
 }

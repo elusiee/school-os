@@ -1,4 +1,5 @@
 package com.empuci.school_mgt_system.modules.identity.controller;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement;
 
 import com.empuci.school_mgt_system.modules.identity.dto.request.RoleUpsertRequest;
 import com.empuci.school_mgt_system.modules.identity.dto.response.PermissionResponse;
@@ -17,6 +18,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/roles")
 @RequiredArgsConstructor
+@com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "roles_permissions", displayName = "roles permissions")
 public class RoleController {
     private final RoleService roleService;
 

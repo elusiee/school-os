@@ -11,12 +11,11 @@ import {
   Terminal,
 } from 'lucide-react'
 import {
-  useGetPlatformLogs,
   useGetSchoolTenantLogs,
-  useGetTenantAuditLogs,
 } from '@/lib/api/generated/endpoints/platform-audit-log-controller/platform-audit-log-controller'
+import { useCommercialAudit, type CommercialAuditLog } from '@/lib/api/commercial'
 import { useGetAll } from '@/lib/api/generated/endpoints/platform-organization-manager-controller/platform-organization-manager-controller'
-import type { PlatformAuditLogResponse } from '@/lib/api/generated/model'
+type AuditLog = CommercialAuditLog
 import { DataTable, type Column } from '@/components/ui/data-table'
 import { Card, Badge, Input } from '@/components/ui/primitives'
 import { Select } from '@/components/ui/controls'
@@ -27,7 +26,14 @@ import { PageHeader, EmptyState, ErrorState } from '@/components/ui/states'
 export function AuditLogsPage() {
   const [search, setSearch] = useState('')
   const [selectedOrgId, setSelectedOrgId] = useState<string>('ALL')
-  const [selectedLog, setSelectedLog] = useState<PlatformAuditLogResponse | null>(null)
+  const [selectedLog, setSelectedLog] = useState<AuditLog | null>(null)
+  const [adminFilter, setAdminFilter] = useState('')
+  const [actionFilter, setActionFilter] = useState('')
+  const [resourceTypeFilter, setResourceTypeFilter] = useState('')
+  const [resourceIdFilter, setResourceIdFilter] = useState('')
+  const [outcomeFilter, setOutcomeFilter] = useState('ALL')
+  const [fromDate, setFromDate] = useState('')
+  const [toDate, setToDate] = useState('')
 
   const { data: orgs } = useGetAll()
   const orgMap = new Map((orgs ?? []).map((o) => [o.id, o.name]))
@@ -35,9 +41,16 @@ export function AuditLogsPage() {
   const isFiltered = selectedOrgId !== 'ALL'
 
   // Queries
-  const platformLogsQuery = useGetPlatformLogs(undefined, {
-    query: { enabled: !isFiltered },
-  })
+  const platformLogsQuery = useCommercialAudit({
+    ...(selectedOrgId !== 'ALL' ? { organizationId: selectedOrgId } : {}),
+    ...(adminFilter ? { adminId: adminFilter } : {}),
+    ...(actionFilter ? { action: actionFilter } : {}),
+    ...(resourceTypeFilter ? { resourceType: resourceTypeFilter } : {}),
+    ...(resourceIdFilter ? { resourceId: resourceIdFilter } : {}),
+    ...(outcomeFilter === 'SUCCESS' ? { success: true } : outcomeFilter === 'FAILED' ? { success: false } : {}),
+    ...(fromDate ? { from: new Date(fromDate).toISOString() } : {}),
+    ...(toDate ? { to: new Date(toDate).toISOString() } : {}),
+  }, !isFiltered)
   const schoolLogsQuery = useGetSchoolTenantLogs(selectedOrgId, {
     query: { enabled: isFiltered },
   })
@@ -58,7 +71,7 @@ export function AuditLogsPage() {
     )
   })
 
-  const columns: Column<PlatformAuditLogResponse>[] = [
+  const columns: Column<AuditLog>[] = [
     {
       header: 'Timestamp',
       primary: true,
@@ -163,6 +176,27 @@ export function AuditLogsPage() {
             </Select>
           </div>
         </div>
+        {isFiltered ? (
+          <div className="mt-3 rounded-lg border border-line bg-surface-2 p-3 text-xs text-ink-3">
+            Platform commercial filters apply only to the all-organisations view. Select “All Events” to filter by
+            administrator, action, resource or date range. School-owned tenant audit records use their own access rules.
+          </div>
+        ) : (
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Input value={adminFilter} onChange={(e) => setAdminFilter(e.target.value)} placeholder="Administrator ID" className="w-44" aria-label="Administrator ID" />
+            <Input value={actionFilter} onChange={(e) => setActionFilter(e.target.value)} placeholder="Action (e.g. PAYMENT_VERIFY)" className="w-56" aria-label="Action" />
+            <Input value={resourceTypeFilter} onChange={(e) => setResourceTypeFilter(e.target.value)} placeholder="Resource type" className="w-40" aria-label="Resource type" />
+            <Input value={resourceIdFilter} onChange={(e) => setResourceIdFilter(e.target.value)} placeholder="Resource ID" className="w-40" aria-label="Resource ID" />
+            <Select value={outcomeFilter} onChange={(e) => setOutcomeFilter(e.target.value)} className="w-32">
+              <option value="ALL">All outcomes</option>
+              <option value="SUCCESS">Success</option>
+              <option value="FAILED">Failed</option>
+            </Select>
+            <Input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} aria-label="From date" className="w-40" />
+            <Input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} aria-label="To date" className="w-40" />
+          </div>
+        )}
+        <p className="mt-2 text-xs text-ink-3">Platform commercial audit records are separate from school-owned tenant audit records.</p>
       </Card>
 
       {filteredLogs.length === 0 && !isLoading ? (

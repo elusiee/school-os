@@ -1,4 +1,5 @@
 package com.empuci.school_mgt_system.modules.staff.controller;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement;
 
 import com.empuci.school_mgt_system.modules.staff.dto.*;
 import com.empuci.school_mgt_system.modules.staff.service.StaffService;
@@ -16,6 +17,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/staff")
 @RequiredArgsConstructor
+@com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "user_management", displayName = "user management")
 public class StaffController {
     private final StaffService staffService;
 

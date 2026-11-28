@@ -1,4 +1,5 @@
 package com.empuci.school_mgt_system.modules.audit.controller;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement;
 
 import com.empuci.school_mgt_system.modules.audit.dto.AuditLogResponse;
 import com.empuci.school_mgt_system.modules.audit.service.AuditService;
@@ -13,6 +14,7 @@ import java.time.Instant;
 @RestController
 @RequestMapping("/audit")
 @RequiredArgsConstructor
+@com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "audit_history", displayName = "audit history")
 public class AuditController {
     private final AuditService service;
 

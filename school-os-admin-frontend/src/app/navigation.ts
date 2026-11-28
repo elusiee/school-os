@@ -19,6 +19,7 @@ import {
   Scale,
   BookOpen,
   Archive,
+  CalendarClock,
   type LucideIcon,
 } from 'lucide-react'
 import type { AdminRule } from '@/lib/permissions/use-admin-permissions'
@@ -108,6 +109,20 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         icon: Repeat,
         rule: any('SUBSCRIPTION_VIEW'),
         purpose: 'Active tenant subscription lifecycles and provisioning.',
+      },
+      {
+        label: 'Subscription instalments',
+        path: '/subscription-instalments',
+        icon: CalendarClock,
+        rule: any('SUBSCRIPTION_VIEW'),
+        purpose: 'Academic-session instalment schedule, due dates and overdue monitoring.',
+      },
+      {
+        label: 'Entitlement overrides',
+        path: '/subscription-overrides',
+        icon: ShieldCheck,
+        rule: any('SUBSCRIPTION_VIEW'),
+        purpose: 'Temporary, auditable and expiring exceptions to a school’s entitlements.',
       },
       {
         label: 'Payments & Revenue',

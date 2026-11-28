@@ -10,6 +10,7 @@ import { tokens } from '@/lib/auth/tokens'
 import { useAuth } from '@/stores/auth'
 import { useWorkspace } from '@/stores/workspace'
 import { scope } from '@/lib/tenant/scope'
+import { activeSubscription, entitledResources } from '@/testing/subscription-fixtures'
 
 const SLUG = 'twofactor-academy'
 const assignment = {
@@ -35,6 +36,8 @@ function backend() {
     seen.push({ url, auth: cfg.headers.get('Authorization') as string | undefined, branch: cfg.headers.get('X-Active-Branch') as string | undefined, body: cfg.data ? JSON.parse(cfg.data) : undefined })
     const ok = (data: unknown) => ({ data, status: 200, statusText: 'OK', headers: {}, config: cfg })
     if (url === '/notifications/unread-count') return ok({ count: 0 })
+    if (url === '/subscription/current') return ok(activeSubscription)
+    if (url === '/subscription/resources') return ok(entitledResources())
     if (url === '/auth/login') {
       const body = JSON.parse(cfg.data)
       if (body.password !== 'correct-horse') {

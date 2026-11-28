@@ -63,6 +63,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -108,6 +109,8 @@ class StudentLifecycleServiceUpdateAndImportTest {
 
     @BeforeEach
     void setUp() {
+        when(organizationRepository.findByIdWithLock(any())).thenReturn(
+                Optional.of(Organization.builder().id(UUID.randomUUID()).name("Test School").build()));
         service = new StudentLifecycleService(
                 studentRepository,
                 historyRepository,
@@ -293,6 +296,7 @@ class StudentLifecycleServiceUpdateAndImportTest {
         assertTrue(summary.contains("1 processing passes successful, 0 failed"), summary);
         ArgumentCaptor<StudentProfile> captor = ArgumentCaptor.forClass(StudentProfile.class);
         verify(studentRepository).saveAndFlush(captor.capture());
+        verify(organizationRepository, atLeastOnce()).findByIdWithLock(any());
         assertEquals(LocalDate.of(2024, 2, 29), captor.getValue().getDateOfBirth());
     }
 
@@ -305,6 +309,7 @@ class StudentLifecycleServiceUpdateAndImportTest {
         assertTrue(summary.contains("1 processing passes successful, 0 failed"), summary);
         ArgumentCaptor<StudentProfile> captor = ArgumentCaptor.forClass(StudentProfile.class);
         verify(studentRepository).saveAndFlush(captor.capture());
+        verify(organizationRepository, atLeastOnce()).findByIdWithLock(any());
         assertEquals(LocalDate.of(2024, 2, 29), captor.getValue().getDateOfBirth());
     }
 

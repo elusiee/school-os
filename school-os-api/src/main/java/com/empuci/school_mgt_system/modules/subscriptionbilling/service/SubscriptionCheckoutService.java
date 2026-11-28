@@ -6,6 +6,7 @@ import com.empuci.school_mgt_system.modules.admin.entity.Payment;
 import com.empuci.school_mgt_system.modules.admin.entity.Plan;
 import com.empuci.school_mgt_system.modules.admin.repository.PaymentRepository;
 import com.empuci.school_mgt_system.modules.admin.repository.PlanRepository;
+import com.empuci.school_mgt_system.modules.admin.service.PlatformAuditLogService;
 import com.empuci.school_mgt_system.modules.subscriptionbilling.api.CheckoutRequest;
 import com.empuci.school_mgt_system.modules.subscriptionbilling.api.CheckoutSession;
 import com.empuci.school_mgt_system.modules.subscriptionbilling.api.SubscriptionPaymentProvider;
@@ -31,9 +32,14 @@ public class SubscriptionCheckoutService {
     private final PlanRepository planRepository;
     private final SubscriptionPaymentProviderRegistry providerRegistry;
     private final SubscriptionBillingSettingsService settings;
+    private final PlatformAuditLogService auditLogService;
+
+    public SubscriptionCheckoutResponse checkout(SubscriptionCheckoutRequest request) {
+        return checkout(request, null);
+    }
 
     @Transactional(transactionManager = "adminTransactionManager")
-    public SubscriptionCheckoutResponse checkout(SubscriptionCheckoutRequest request) {
+    public SubscriptionCheckoutResponse checkout(SubscriptionCheckoutRequest request, UUID actorAdminId) {
         Plan plan = planRepository.findById(request.planId())
                 .orElseThrow(() -> new IllegalArgumentException("Subscription plan not found."));
         if (plan.getIsActive() == null || !plan.getIsActive()) {
@@ -44,7 +50,11 @@ public class SubscriptionCheckoutService {
         String reference = "SUB-" + UUID.randomUUID().toString().toUpperCase();
         int months = request.durationMonths() == null || request.durationMonths() <= 0
                 ? 1 : request.durationMonths();
-        BigDecimal amount = plan.getPrice().multiply(BigDecimal.valueOf(months));
+        String arrangement = plan.getBillingArrangement() == null ? "FULL_UPFRONT" : plan.getBillingArrangement();
+        boolean instalments = "MONTHLY_INSTALMENTS".equals(arrangement);
+        BigDecimal amount = instalments
+                ? plan.getPrice()
+                : plan.getPrice().multiply(BigDecimal.valueOf(months));
         String currency = plan.getCurrency() == null || plan.getCurrency().isBlank()
                 ? settings.currency() : plan.getCurrency();
         String email = request.billingEmail() == null || request.billingEmail().isBlank()
@@ -55,6 +65,8 @@ public class SubscriptionCheckoutService {
         metadata.put("organizationId", request.organizationId().toString());
         metadata.put("planId", plan.getId().toString());
         metadata.put("durationMonths", months);
+        metadata.put("billingArrangement", arrangement);
+        metadata.put("instalmentNumber", 1);
 
         CheckoutSession session = provider.initiate(new CheckoutRequest(
                 UUID.randomUUID(), reference, amount, currency, email,
@@ -73,6 +85,14 @@ public class SubscriptionCheckoutService {
                 .metadata(metadata)
                 .build();
         payment = paymentRepository.save(payment);
+
+        // Success audit joins this transaction: if the audit write fails, the
+        // payment creation is rolled back instead of committing without its audit.
+        auditLogService.record(actorAdminId, request.organizationId(), null, "SUBSCRIPTION_CHECKOUT_STARTED",
+                "PAYMENT", payment.getId(), "Started subscription checkout", null, null,
+                Map.of("organizationId", String.valueOf(request.organizationId()),
+                        "planId", String.valueOf(request.planId()),
+                        "durationMonths", months), true);
 
         return new SubscriptionCheckoutResponse(
                 payment.getId(), payment.getProviderReference(), provider.code(), "PENDING",

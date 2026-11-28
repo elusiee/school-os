@@ -46,6 +46,13 @@ const FRIENDLY: Record<ApiErrorKind, string> = {
   unknown: 'Something unexpected happened.',
 }
 
+/** Backend subscription error codes get their own explanation, independent of RBAC 403s. */
+const SUBSCRIPTION_CODE_MESSAGES: Record<string, string> = {
+  SUBSCRIPTION_INACTIVE: 'Your school does not have an active subscription. Renew or upgrade to continue using this feature.',
+  FEATURE_NOT_ENTITLED: 'Your current subscription does not include this feature. View your plan to see what is available.',
+  PLAN_LIMIT_REACHED: 'Your plan has reached its limit for this resource. View your plan to check your usage.',
+}
+
 function kindFromStatus(status: number | null): ApiErrorKind {
   if (status === null) return 'network'
   if (status === 400 || status === 422) return 'validation'
@@ -105,6 +112,9 @@ export function normalizeError(err: unknown): ApiError {
     const kind = kindFromStatus(status)
     const { message, fieldErrors, code } = readBody(err.response?.data)
     const retryAfter = kind === 'rate_limited' ? readRetryAfter(err.response?.headers) : null
+    if (code && SUBSCRIPTION_CODE_MESSAGES[code]) {
+      return new ApiError({ message: SUBSCRIPTION_CODE_MESSAGES[code], status, kind, fieldErrors, code })
+    }
     if (kind === 'rate_limited') {
       const text = retryAfter === null
         ? FRIENDLY.rate_limited

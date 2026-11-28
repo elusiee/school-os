@@ -1,4 +1,5 @@
 package com.empuci.school_mgt_system.modules.academic.controller;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement;
 
 import com.empuci.school_mgt_system.modules.academic.dto.response.MissedAttendanceResponse;
 import com.empuci.school_mgt_system.security.AuthenticatedUser;
@@ -26,6 +27,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/attendance")
 @RequiredArgsConstructor
+@com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "attendance", displayName = "attendance")
 public class AttendanceController {
 
     private final AttendanceService attendanceService;
@@ -101,6 +103,7 @@ public class AttendanceController {
 
     @GetMapping(value = "/report/export", produces = "text/csv")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ATTENDANCE_EXPORT')")
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "report_export", displayName = "report export")
     public ResponseEntity<String> export(
             @RequestParam(required = false) LocalDate from,
             @RequestParam(required = false) LocalDate to) {

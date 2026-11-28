@@ -16,4 +16,8 @@ export interface PlatformSubscriptionResponse {
   endDate?: string;
   autoRenew?: boolean;
   externalSubscriptionId?: string;
+  trialStartedAt?: string;
+  trialEndsAt?: string;
+  billingArrangement?: string;
+  instalmentCount?: number;
 }

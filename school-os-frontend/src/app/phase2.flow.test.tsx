@@ -10,6 +10,8 @@ import { tokens } from '@/lib/auth/tokens'
 import { useAuth } from '@/stores/auth'
 import { useWorkspace } from '@/stores/workspace'
 import { scope } from '@/lib/tenant/scope'
+import { activeSubscription, entitledResources } from '@/testing/subscription-fixtures'
+import type { TenantPlanResource } from '@/lib/api/subscription'
 import { resetGuide } from '@/features/onboarding/onboarding-store'
 
 const SLUG = 'greenfield-academy'
@@ -18,6 +20,7 @@ let seen: { method: string; url: string; body?: any; params?: any }[] = []
 let brandingLogo: Record<string, unknown> | null = null
 let parentLinks: { here: boolean; elsewhere: boolean } = { here: true, elsewhere: false }
 let guideNewSchool = false
+let guideWithBranches = false
 let guideFees = false
 const makeTicket = (over: Record<string, unknown> = {}) => ({
   id: 't1', ticketNumber: 'SUP-1001', subject: 'Cannot print report cards', description: 'The PDF is blank.\nPlease help.', category: 'TECHNICAL_ISSUE', priority: 'HIGH', status: 'WAITING_FOR_CUSTOMER',
@@ -57,6 +60,18 @@ const legalReqs = [
 
 const user1 = { id: 'u1', firstName: 'Tunde', lastName: 'Bello', email: 'tunde@school.edu', isActive: true, createdAt: '2026-09-01T09:00:00Z' }
 const page = (content: unknown[]) => ({ content, page: { totalElements: content.length, totalPages: 1, number: 0, size: 20 } })
+const planResources: TenantPlanResource[] = [
+  { code: 'academic_sessions', name: 'Academic sessions', type: 'FLAG', limit: null, used: 0, remaining: null, allowed: true },
+  { code: 'student_bulk_import', name: 'Bulk student import', type: 'FLAG', limit: null, used: 0, remaining: null, allowed: true },
+  { code: 'report_generation', name: 'Report generation', type: 'FLAG', limit: null, used: 0, remaining: null, allowed: true },
+  { code: 'report_card_generation', name: 'Report card generation', type: 'FLAG', limit: null, used: 0, remaining: null, allowed: true },
+  { code: 'report_export', name: 'Report export', type: 'FLAG', limit: null, used: 0, remaining: null, allowed: true },
+  { code: 'asset_upload', name: 'File uploads', type: 'FLAG', limit: null, used: 0, remaining: null, allowed: true },
+  { code: 'max_users', name: 'Maximum users', type: 'LIMIT', limit: 100, used: 2, remaining: 98, allowed: true },
+  { code: 'max_students', name: 'Maximum students', type: 'LIMIT', limit: 500, used: 10, remaining: 490, allowed: true },
+  { code: 'max_branches', name: 'Maximum branches', type: 'LIMIT', limit: 5, used: 1, remaining: 4, allowed: true },
+  { code: 'storage_limit_mb', name: 'Storage limit', type: 'LIMIT', limit: 1024, used: 50, remaining: 974, allowed: true },
+]
 const roles = [
   { id: 'r1', name: 'Teacher', description: 'Teaches classes', systemRole: true, active: true, permissionCodes: ['STUDENT_VIEW', 'ATTENDANCE_MARK'] },
   { id: 'r2', name: 'Accountant', description: 'Handles fees', systemRole: false, active: true, permissionCodes: ['PAYMENT_VIEW'] },
@@ -78,6 +93,8 @@ function backend() {
     switch (key) {
       case 'post /auth/login': return ok({ accessToken: 'A1', refreshToken: 'R1', user: { id: 'me', email: 'ada@school.edu', firstName: 'Ada', lastName: 'Obi', organizationId: 'o1', assignments: [{ assignmentId: 'x', role: { id: 'rr', name: 'Anything' }, scope: { type: 'ORGANIZATION' }, permissions: perms }] } })
       case 'get /notifications/unread-count': return ok({ count: 0 })
+      case 'get /subscription/current': return ok(activeSubscription)
+      case 'get /subscription/resources': return ok(entitledResources(planResources))
       case 'get /legal/requirements': return ok(legalReqs)
       case 'post /legal/acceptances': return ok({ id: 'ac1' })
       case 'get /legal/acceptances': return ok(page([{ id: 'ac0', documentKey: 'privacy', title: 'Privacy Policy', versionLabel: '1.4', userEmail: 'ada@school.edu', acceptedAt: '2026-10-05T09:00:00Z', ipAddress: '10.0.0.7' }]))
@@ -125,7 +142,7 @@ function backend() {
       case 'get /reports/jobs/j1/print': return ok(new Blob(['%PDF-1.4'], { type: 'application/pdf' }))
       case 'get /reports/jobs/j1/export': return ok(new Blob(['a,b'], { type: 'text/csv' }))
       case 'get /audit/logs': return ok(page(cfg.params?.action === 'NOPE' ? [] : auditRows))
-      case 'get /branches': return ok(guideNewSchool ? [] : [{ id: 'b1', name: 'Main Campus', isDefault: true, address: '1 School Rd', timezone: 'Africa/Lagos' }, { id: 'b2', name: 'Annex Campus' }])
+      case 'get /branches': return ok(guideNewSchool && !guideWithBranches ? [] : [{ id: 'b1', name: 'Main Campus', isDefault: true, address: '1 School Rd', timezone: 'Africa/Lagos' }, { id: 'b2', name: 'Annex Campus' }])
       case 'get /organizations/me': return ok({ id: 'o1', name: 'Greenfield Academy', slug: SLUG, brandingConfig: {} })
       case 'get /users/branch': return ok(page([user1]))
       case 'get /users': return ok(page([user1]))
@@ -196,13 +213,14 @@ beforeEach(() => {
   brandingLogo = null
   parentLinks = { here: true, elsewhere: false }
   guideNewSchool = false
+  guideWithBranches = false
   guideFees = false
   ticket = makeTicket()
   if (!URL.createObjectURL) URL.createObjectURL = () => 'blob:logo'
   if (!URL.revokeObjectURL) URL.revokeObjectURL = () => {}
   sessionStorage.clear(); localStorage.clear(); tokens.clearAccess(); scope.setSlug(null)
   useAuth.setState({ status: 'idle', tenantSlug: null, user: null, assignments: [], organizationId: null, error: null })
-  useWorkspace.setState({ activeBranchId: null })
+  useWorkspace.setState({ activeBranchId: 'b1' })
   bootstrapClient.clear()
   scope.setSlug(SLUG)
   useAuth.getState().switchTenant(SLUG)
@@ -1491,11 +1509,16 @@ describe('first-time setup guide', () => {
 
   it('shows a hint on the screen of the step and points at its button', async () => {
     guideNewSchool = true
+    guideWithBranches = true
     await go(SETUP, '/academics/sessions')
     const hint = await screen.findByRole('region', { name: 'Setup guide' })
     expect(within(hint).getByText(/step 2 of 9/)).toBeInTheDocument()
     expect(within(hint).getByRole('heading', { name: 'Create your academic session' })).toBeInTheDocument()
-    await waitFor(() => expect(document.querySelector('.guide-pulse')?.textContent).toContain('New session'), { timeout: 3000 })
+    const showButton = within(hint).queryByRole('button', { name: 'Show me the button' })
+    if (showButton) await userEvent.click(showButton)
+    // The guided target must exist on the page as a real control and be highlighted.
+    expect((await screen.findAllByRole('button', { name: 'New session' })).length).toBeGreaterThan(0)
+    expect(document.querySelector('.guide-pulse')?.textContent).toContain('New session')
   })
   it('says nothing on a screen that is not part of the setup', async () => {
     guideNewSchool = true

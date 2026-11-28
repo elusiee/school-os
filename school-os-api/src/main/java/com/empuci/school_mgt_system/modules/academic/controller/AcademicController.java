@@ -1,4 +1,5 @@
 package com.empuci.school_mgt_system.modules.academic.controller;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement;
 
 import com.empuci.school_mgt_system.modules.academic.dto.request.*;
 import com.empuci.school_mgt_system.modules.academic.dto.response.AcademicSessionResponse;
@@ -17,6 +18,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/academic-sessions")
 @RequiredArgsConstructor
+@com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "academic_sessions", displayName = "academic sessions")
 public class AcademicController {
 
     private final AcademicService academicService;

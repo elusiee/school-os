@@ -12,6 +12,8 @@ import { usePermissions } from '@/lib/permissions/use-permissions'
 import { useAuth } from '@/stores/auth'
 import { useToasts } from '@/stores/toast'
 import { normalizeError } from '@/lib/api/errors'
+import { useSchoolEntitlements } from '@/lib/api/subscription'
+import { ENTITLEMENTS } from '@/lib/permissions/entitlements'
 import { formatDate, formatDateTime, formatMoney } from '@/lib/format'
 import { getGetMyOrganizationQueryKey, useUpdateMyOrganization, useUpdateSettings } from '@/lib/api/generated/endpoints/organization-controller/organization-controller'
 import { listTenantExports, requestTenantExport, requestTenantDeletion, cancelTenantDeletion, downloadTenantExport, tenantLifecycleExportsKey } from '@/lib/api/tenant-lifecycle'
@@ -365,8 +367,11 @@ export function OrganizationPage() {
   const canDelete = has('SCHOOL_DELETE')
   const showDetails = has('SCHOOL_VIEW')
   const showBranding = has('SCHOOL_SETTINGS_VIEW')
-  const canEditDetails = has('SCHOOL_UPDATE')
-  const canEditBranding = has('SCHOOL_SETTINGS_UPDATE')
+  const entitlements = useSchoolEntitlements()
+  const planAllowsDetails = entitlements.allows(ENTITLEMENTS.ORGANIZATION_SETTINGS)
+  const planAllowsBranding = entitlements.allows(ENTITLEMENTS.BRANDING)
+  const canEditDetails = has('SCHOOL_UPDATE') && planAllowsDetails
+  const canEditBranding = has('SCHOOL_SETTINGS_UPDATE') && planAllowsBranding
   const tabs = useMemo(() => [
     ...(showDetails ? [{ value: 'details' as Tab, label: 'School details' }] : []),
     ...(showBranding ? [{ value: 'appearance' as Tab, label: 'Appearance' }, { value: 'documents' as Tab, label: 'Names & documents' }, { value: 'regional' as Tab, label: 'Language & region' }, { value: 'admissions' as Tab, label: 'Admissions' }] : []),
@@ -374,18 +379,27 @@ export function OrganizationPage() {
   ], [showDetails, showBranding, canExport, canDelete])
   const [tab, setTab] = useState<Tab>(tabs[0]?.value ?? 'details')
   if (tabs.length === 0) return <ForbiddenPage />
-  const readOnly = tab === 'details' ? !canEditDetails : !canEditBranding
+  const readOnly = tab === 'danger' ? false : tab === 'details' ? !canEditDetails : !canEditBranding
+  const planBlocked = entitlements.ready && tab !== 'danger'
+    && (tab === 'details' ? has('SCHOOL_UPDATE') && !planAllowsDetails : has('SCHOOL_SETTINGS_UPDATE') && !planAllowsBranding)
 
   return (
     <>
       <PageHeader title="Organization settings" description="Your school's identity, look and regional settings." actions={readOnly ? <Badge tone="warn">View only</Badge> : undefined} />
       <Tabs label="Settings sections" value={tab} onChange={setTab} tabs={tabs} />
       {loading ? <div className="space-y-4"><Skeleton className="h-40 w-full" /><Skeleton className="h-40 w-full" /></div>
-        : !organization && tab === 'details' ? <ErrorState error={null} />
+        : !organization && (tab === 'details' || tab === 'danger') ? (
+          <div className="rounded-lg border border-warn bg-warn-soft p-4 text-sm text-warn">
+            Organization details are unavailable right now. Data export and deletion rights are not affected by
+            subscription status; please retry or contact platform support if this persists.
+          </div>
+        )
         : tab === 'details' ? <IdentityForm key={organization?.id} canEdit={canEditDetails} />
         : tab === 'danger' ? <DangerZone slug={slug} organization={organization!} canExport={canExport} canDelete={canDelete} />
         : <BrandingEditor key={JSON.stringify(organization?.brandingConfig ?? null)} tab={tab} canEdit={canEditBranding} />}
-      {readOnly && <p className="mt-2 text-sm text-ink-3">You can see these settings but not change them. Ask a school administrator if something needs updating.</p>}
+      {planBlocked
+        ? <p className="mt-2 text-sm text-warn">Your school's current subscription does not include these settings. View your plan to see what is available.</p>
+        : readOnly && <p className="mt-2 text-sm text-ink-3">You can see these settings but not change them. Ask a school administrator if something needs updating.</p>}
     </>
   )
 }

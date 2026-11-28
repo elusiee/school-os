@@ -4,11 +4,13 @@ import com.empuci.school_mgt_system.modules.admin.dto.request.PlanResourceCreate
 import com.empuci.school_mgt_system.modules.admin.dto.request.PlanResourceValueRequest;
 import com.empuci.school_mgt_system.modules.admin.dto.response.PlanResourceResponse;
 import com.empuci.school_mgt_system.modules.admin.service.PlatformPlanResourceService;
+import com.empuci.school_mgt_system.modules.admin.security.AdminAuthenticatedUser;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -31,8 +33,9 @@ public class PlatformPlanResourceController {
 
     @PostMapping
     @PreAuthorize("hasAuthority('PLAN_MANAGE')")
-    public ResponseEntity<PlanResourceResponse> create(@Valid @RequestBody PlanResourceCreateRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(service.createResource(request));
+    public ResponseEntity<PlanResourceResponse> create(@Valid @RequestBody PlanResourceCreateRequest request,
+                                                       @AuthenticationPrincipal AdminAuthenticatedUser principal) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(service.createResource(request, adminId(principal)));
     }
 
     @PutMapping("/plans/{planId}/{code}")
@@ -40,14 +43,20 @@ public class PlatformPlanResourceController {
     public ResponseEntity<List<PlanResourceResponse>> assign(
             @PathVariable UUID planId,
             @PathVariable String code,
-            @Valid @RequestBody PlanResourceValueRequest request) {
-        return ResponseEntity.ok(service.setPlanResource(planId, code, request.value()));
+            @Valid @RequestBody PlanResourceValueRequest request,
+            @AuthenticationPrincipal AdminAuthenticatedUser principal) {
+        return ResponseEntity.ok(service.setPlanResource(planId, code, request.value(), adminId(principal)));
     }
 
     @DeleteMapping("/plans/{planId}/{code}")
     @PreAuthorize("hasAuthority('PLAN_MANAGE')")
     public ResponseEntity<List<PlanResourceResponse>> remove(
-            @PathVariable UUID planId, @PathVariable String code) {
-        return ResponseEntity.ok(service.removePlanResource(planId, code));
+            @PathVariable UUID planId, @PathVariable String code,
+            @AuthenticationPrincipal AdminAuthenticatedUser principal) {
+        return ResponseEntity.ok(service.removePlanResource(planId, code, adminId(principal)));
+    }
+
+    private static UUID adminId(AdminAuthenticatedUser principal) {
+        return principal == null ? null : principal.adminId();
     }
 }

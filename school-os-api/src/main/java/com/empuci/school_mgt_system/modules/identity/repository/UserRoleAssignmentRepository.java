@@ -12,6 +12,13 @@ import java.util.UUID;
 
 public interface UserRoleAssignmentRepository extends JpaRepository<UserRoleAssignment, UUID> {
     List<UserRoleAssignment> findByUserId(UUID userId);
+
+    @Query("""
+        select count(a) > 0 from UserRoleAssignment a
+        where a.user.id = :userId
+          and upper(a.role.name) in ('PARENT', 'STUDENT')
+        """)
+    boolean existsPortalRole(@Param("userId") UUID userId);
     Optional<UserRoleAssignment> findByIdAndUserIdAndBranchId(UUID id, UUID userId, UUID branchId);
     Optional<UserRoleAssignment> findByUserIdAndBranchIdAndRole(UUID userId, UUID branchId, Role role);
 

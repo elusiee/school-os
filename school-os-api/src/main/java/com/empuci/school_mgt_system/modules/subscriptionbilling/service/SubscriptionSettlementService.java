@@ -3,8 +3,10 @@ package com.empuci.school_mgt_system.modules.subscriptionbilling.service;
 import com.empuci.school_mgt_system.modules.admin.entity.Payment;
 import com.empuci.school_mgt_system.modules.admin.entity.Plan;
 import com.empuci.school_mgt_system.modules.admin.entity.Subscription;
+import com.empuci.school_mgt_system.modules.admin.entity.SubscriptionInstalment;
 import com.empuci.school_mgt_system.modules.admin.entity.SubscriptionPaymentEvent;
 import com.empuci.school_mgt_system.modules.admin.repository.PaymentRepository;
+import com.empuci.school_mgt_system.modules.admin.repository.SubscriptionInstalmentRepository;
 import com.empuci.school_mgt_system.modules.admin.repository.PlanRepository;
 import com.empuci.school_mgt_system.modules.admin.repository.SubscriptionPaymentEventRepository;
 import com.empuci.school_mgt_system.modules.admin.repository.SubscriptionRepository;
@@ -34,6 +36,7 @@ public class SubscriptionSettlementService {
     private final PlanRepository planRepository;
     private final SubscriptionRepository subscriptionRepository;
     private final SubscriptionPaymentEventRepository eventRepository;
+    private final SubscriptionInstalmentRepository instalmentRepository;
     private final SubscriptionPaymentProviderRegistry providerRegistry;
     private final PlanEntitlementService entitlementService;
 
@@ -90,16 +93,22 @@ public class SubscriptionSettlementService {
         OffsetDateTime now = OffsetDateTime.now();
         expireActiveSubscriptions(payment.getOrganizationId());
 
+        String arrangement = plan.getBillingArrangement() == null ? "FULL_UPFRONT" : plan.getBillingArrangement();
         Subscription subscription = Subscription.builder()
                 .organizationId(payment.getOrganizationId())
                 .plan(plan)
                 .status("ACTIVE")
                 .startDate(now)
                 .endDate(now.plusMonths(months))
+                .billingArrangement(arrangement)
+                .instalmentCount("MONTHLY_INSTALMENTS".equals(arrangement) ? months : null)
                 .autoRenew(true)
                 .externalSubscriptionId(reference)
                 .build();
         subscription = subscriptionRepository.save(subscription);
+        if ("MONTHLY_INSTALMENTS".equals(arrangement) && months > 1) {
+            createInstalments(subscription, plan, payment, months, now);
+        }
 
         payment.setStatus("SUCCESS");
         payment.setSubscription(subscription);
@@ -109,6 +118,22 @@ public class SubscriptionSettlementService {
         paymentRepository.save(payment);
         recordEvent(provider.code(), reference, "SUCCESS", payload.raw());
         entitlementService.evict(payment.getOrganizationId());
+    }
+
+    private void createInstalments(Subscription subscription, Plan plan, Payment payment, int months, OffsetDateTime start) {
+        BigDecimal monthlyAmount = plan.getPrice();
+        for (int sequence = 1; sequence <= months; sequence++) {
+            boolean paid = sequence == 1;
+            instalmentRepository.save(SubscriptionInstalment.builder()
+                    .subscription(subscription)
+                    .sequence(sequence)
+                    .dueDate(start.plusMonths(sequence - 1L))
+                    .amount(monthlyAmount)
+                    .currency(payment.getCurrency())
+                    .status(paid ? "PAID" : "PENDING")
+                    .paidAt(paid ? start : null)
+                    .build());
+        }
     }
 
     private void expireActiveSubscriptions(UUID organizationId) {

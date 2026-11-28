@@ -2,14 +2,15 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CreditCard, ExternalLink, Lock, Sparkles } from 'lucide-react'
 import {
-  getSubscription,
-  listPlanResources,
   listSubscriptionPayments,
   listSubscriptionPlans,
   listSubscriptionProviders,
   startTenantCheckout,
   subscriptionKeys,
+  useSubscription,
+  usePlan,
 } from '@/lib/api/subscription'
+import { normalizeError } from '@/lib/api/errors'
 import { Card, Badge, Field, Input } from '@/components/ui/primitives'
 import { Select } from '@/components/ui/controls'
 import { Button } from '@/components/ui/button'
@@ -24,9 +25,9 @@ export function SubscriptionPage() {
   const [providerCode, setProviderCode] = useState('')
   const [billingEmail, setBillingEmail] = useState('')
 
-  const currentQuery = useQuery({ queryKey: subscriptionKeys.current, queryFn: getSubscription, retry: false })
+  const currentQuery = useSubscription()
   const plansQuery = useQuery({ queryKey: subscriptionKeys.plans, queryFn: listSubscriptionPlans })
-  const resourcesQuery = useQuery({ queryKey: subscriptionKeys.resources, queryFn: listPlanResources })
+  const resourcesQuery = usePlan()
   const paymentsQuery = useQuery({ queryKey: subscriptionKeys.payments, queryFn: listSubscriptionPayments })
   const providersQuery = useQuery({ queryKey: subscriptionKeys.providers, queryFn: listSubscriptionProviders })
 
@@ -39,20 +40,27 @@ export function SubscriptionPage() {
     }),
     onSuccess: (result) => {
       toast('Checkout initialized', 'ok')
-      queryClient.invalidateQueries({ queryKey: subscriptionKeys.payments })
+      queryClient.invalidateQueries({ queryKey: subscriptionKeys.all })
       if (result.checkoutUrl) {
         window.location.assign(result.checkoutUrl)
       } else {
         toast('No redirect URL returned. Your payment is pending verification.', 'neutral')
       }
     },
-    onError: () => toast('Could not start checkout', 'danger'),
+    onError: (error) => toast(normalizeError(error).message, 'danger'),
   })
 
-  const subscription = currentQuery.data
+  const subscription = currentQuery.subscription
   const currentErrorKind = (currentQuery.error as { kind?: string } | null)?.kind
   const noSubscription = !subscription && (currentQuery.isError ? currentErrorKind === 'not_found' : !currentQuery.isLoading)
   const resources = resourcesQuery.data ?? []
+
+  const daysLeft = currentQuery.trialRemainingMs === null
+    ? null
+    : Math.ceil(currentQuery.trialRemainingMs / 86_400_000)
+  const hoursLeft = currentQuery.trialRemainingMs === null
+    ? null
+    : Math.ceil(currentQuery.trialRemainingMs / 3_600_000)
 
   return (
     <div>
@@ -69,20 +77,58 @@ export function SubscriptionPage() {
           <p className="mt-1 text-sm text-ink-2">Choose a plan below to unlock the full workspace.</p>
         </Card>
       )}
+      {subscription && currentQuery.isTrial && currentQuery.trialExpired && (
+        <Card className="mb-4 border-amber-300 bg-amber-50 p-5 text-sm text-amber-900">
+          <div className="flex items-center gap-2 font-semibold"><Lock className="h-4 w-4" /> Your trial has ended</div>
+          <p className="mt-1">Existing records remain available, but new or changed operational work is restricted until you choose a plan.</p>
+        </Card>
+      )}
+      {subscription && !currentQuery.isTrial && currentQuery.isInactive && (
+        <Card className="mb-4 border-amber-300 bg-amber-50 p-5 text-sm text-amber-900">
+          <div className="flex items-center gap-2 font-semibold"><Lock className="h-4 w-4" /> This subscription is {currentQuery.statusLabel.toLowerCase()}</div>
+          <p className="mt-1">
+            {currentQuery.isExpired
+              ? 'Your subscription has expired. Existing records remain available, but new or changed operational work is restricted until you renew or change plan.'
+              : 'Some features are limited while the subscription is not active. You can review plans and payment options below.'}
+          </p>
+        </Card>
+      )}
       {subscription && (
         <Card className="mb-4 flex flex-wrap items-center justify-between gap-3 p-5">
           <div>
             <div className="flex items-center gap-2">
               <h2 className="text-lg font-semibold text-ink">{subscription.planName ?? 'No plan'}</h2>
-              <Badge tone={subscription.active ? 'ok' : 'warn'}>{subscription.status}</Badge>
+              <Badge tone={currentQuery.isInactive ? 'warn' : 'ok'}>{currentQuery.statusLabel}</Badge>
             </div>
             <p className="mt-1 text-sm text-ink-2">
+              {subscription.planCode ? `Plan code ${subscription.planCode} · ` : ''}
+              {subscription.startDate
+                ? `Started ${new Date(subscription.startDate).toLocaleDateString()} · `
+                : ''}
               {subscription.endDate
                 ? `Valid until ${new Date(subscription.endDate).toLocaleDateString()}`
                 : 'No end date recorded'}
             </p>
+            {currentQuery.isTrial && (
+              <p className="mt-1 text-sm text-ink-2">
+                {currentQuery.trialStartDate
+                  ? `Trial started ${new Date(currentQuery.trialStartDate).toLocaleDateString()} · `
+                  : ''}
+                {currentQuery.trialEndDate
+                  ? `Trial ends ${new Date(currentQuery.trialEndDate).toLocaleDateString()}`
+                  : 'No trial end date recorded'}
+              </p>
+            )}
           </div>
-          {!subscription.active && <Badge tone="warn"><Lock className="mr-1 h-3 w-3" /> Some features may be limited</Badge>}
+          {currentQuery.isTrial && !currentQuery.trialExpired && daysLeft !== null && (
+            <Badge tone="brand">
+              {daysLeft > 0
+                ? `${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left in your trial${daysLeft === 1 ? ` · about ${hoursLeft} hours` : ''}`
+                : `Less than an hour left in your trial`}
+            </Badge>
+          )}
+          {currentQuery.isTrial && currentQuery.trialExpired && <Badge tone="warn">Trial ended</Badge>}
+          {!currentQuery.isTrial && currentQuery.isInactive && <Badge tone="warn"><Lock className="mr-1 h-3 w-3" /> Features limited</Badge>}
         </Card>
       )}
 
@@ -143,6 +189,9 @@ export function SubscriptionPage() {
                       : (resource.limit === null ? 'Unlimited' : `${resource.used} / ${resource.limit}`)}
                   </Badge>
                 </div>
+                {resource.type === 'LIMIT' && resource.remaining !== null && (
+                  <p className="mt-1 text-xs text-ink-3">{resource.remaining} remaining</p>
+                )}
                 {resource.type === 'LIMIT' && resource.limit !== null && (
                   <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-surface-2">
                     <div

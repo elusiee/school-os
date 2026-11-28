@@ -18,7 +18,7 @@ const SECOND_FACTOR_PATHS = ['/auth/2fa/confirm', '/auth/2fa/disable', '/auth/2f
 /** Creating a school happens before the school exists, so this call has no school in its path. */
 const TENANTLESS_PATHS = ['/auth/register']
 /** The public config (reCAPTCHA key) is asked for on the registration page too, where no school exists yet. */
-const isTenantless = (url?: string) => !!url && (TENANTLESS_PATHS.some((p) => url.startsWith(p)) || (url.startsWith('/public/') && !scope.getSlug()))
+const isTenantless = (url?: string) => !!url && (TENANTLESS_PATHS.some((p) => url.startsWith(p)) || url.startsWith('/public/'))
 
 const isPublic = (url?: string) => !!url && PUBLIC_PATHS.some((p) => url.startsWith(p))
 const isSecondFactorCheck = (url?: string) => !!url && SECOND_FACTOR_PATHS.some((p) => url.startsWith(p))

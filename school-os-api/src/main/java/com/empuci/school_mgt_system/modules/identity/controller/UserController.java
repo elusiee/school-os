@@ -1,4 +1,5 @@
 package com.empuci.school_mgt_system.modules.identity.controller;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement;
 
 import com.empuci.school_mgt_system.modules.identity.dto.request.RoleAssignRequest;
 import com.empuci.school_mgt_system.modules.identity.dto.request.UserCreateRequest;
@@ -32,6 +33,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/users")
 @RequiredArgsConstructor
+@com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "user_management", displayName = "user management")
 public class UserController {
 
     private final UserService userService;
@@ -92,6 +94,7 @@ public class UserController {
 
     @PostMapping("/{userId}/roles")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ROLE_ASSIGN')")
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "roles_permissions", displayName = "roles permissions")
     public ResponseEntity<UserRoleAssignmentResponse> assignRole(
             @PathVariable UUID userId,
             @Valid @RequestBody RoleAssignRequest request
@@ -140,6 +143,7 @@ public class UserController {
 
     @GetMapping("/{userId}/roles")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ROLE_VIEW')")
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "roles_permissions", displayName = "roles permissions")
     public ResponseEntity<List<UserRoleAssignmentResponse>> getUserRoles(
             @PathVariable UUID userId
     ) {
@@ -220,6 +224,7 @@ public class UserController {
 
     @DeleteMapping("/{userId}/roles/{assignmentId}")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ROLE_REVOKE')")
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "roles_permissions", displayName = "roles permissions")
     public ResponseEntity<Void> revokeRoleAssignment(
             @PathVariable UUID userId,
             @PathVariable UUID assignmentId
@@ -263,6 +268,7 @@ public class UserController {
 
     @GetMapping("/{userId}/roles/effective")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ROLE_VIEW')")
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "roles_permissions", displayName = "roles permissions")
     public ResponseEntity<List<UserRoleAssignmentResponse>> getEffectiveRoles(
             @PathVariable UUID userId
     ) {
@@ -386,6 +392,7 @@ public class UserController {
 
     @GetMapping("/branch/parents")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'PARENT_VIEW')")
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "guardian_records", displayName = "guardian records")
     public ResponseEntity<Page<UserResponse>> listParents(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size

@@ -1,4 +1,5 @@
 package com.empuci.school_mgt_system.modules.academic.scheduling.controller;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement;
 
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentSessionResponse;
 import com.empuci.school_mgt_system.modules.academic.scheduling.dto.response.PersonalTimetableResponse;
@@ -22,6 +23,7 @@ public class PersonalScheduleController {
 
     @GetMapping("/me/timetable")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'TIMETABLE_VIEW')")
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "timetables", displayName = "timetables")
     public ResponseEntity<List<PersonalTimetableResponse>> myTimetable(
             @RequestParam(required = false) UUID termId) {
         return ResponseEntity.ok(personalScheduleService.myTimetable(termId));
@@ -29,6 +31,7 @@ public class PersonalScheduleController {
 
     @GetMapping("/me/assessments")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ASSESSMENT_SCHEDULE_VIEW')")
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "assessments", displayName = "assessments")
     public ResponseEntity<List<AssessmentSessionResponse>> myAssessments(
             @RequestParam(required = false) UUID termId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
@@ -38,6 +41,7 @@ public class PersonalScheduleController {
 
     @GetMapping("/me/invigilation")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ASSESSMENT_SCHEDULE_VIEW')")
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "assessments", displayName = "assessments")
     public ResponseEntity<List<AssessmentSessionResponse>> myInvigilation(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
@@ -46,6 +50,7 @@ public class PersonalScheduleController {
 
     @GetMapping("/children/{studentId}/timetable")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'TIMETABLE_VIEW')")
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "parent_portal", displayName = "parent portal")
     public ResponseEntity<List<PersonalTimetableResponse>> childTimetable(
             @PathVariable UUID studentId,
             @RequestParam(required = false) UUID termId) {
@@ -54,6 +59,7 @@ public class PersonalScheduleController {
 
     @GetMapping("/children/{studentId}/assessments")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ASSESSMENT_SCHEDULE_VIEW')")
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "parent_portal", displayName = "parent portal")
     public ResponseEntity<StudentAssessmentScheduleResponse> childAssessments(
             @PathVariable UUID studentId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,

@@ -1,4 +1,5 @@
 package com.empuci.school_mgt_system.common.notification.controller;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement;
 
 import com.empuci.school_mgt_system.common.notification.AnnouncementBroadcastService;
 import com.empuci.school_mgt_system.common.notification.TenantNotificationSettingsService;
@@ -44,6 +45,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/notifications")
 @RequiredArgsConstructor
+@com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "in_app_notifications", displayName = "in app notifications")
 public class NotificationController {
 
     private final AnnouncementBroadcastService broadcastService;
@@ -53,6 +55,7 @@ public class NotificationController {
     /** Returns the new announcement's id (201 for a draft, 202 when queued for sending). */
     @PostMapping("/broadcast")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ANNOUNCEMENT_PUBLISH')")
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "announcements", displayName = "announcements")
     public ResponseEntity<UUID> broadcastSystemAlert(
             @Valid @RequestBody GlobalDispatchRequest request
     ) {
@@ -72,6 +75,7 @@ public class NotificationController {
 
     @PutMapping("/broadcasts/{broadcastId}")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ANNOUNCEMENT_PUBLISH')")
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "announcements", displayName = "announcements")
     public ResponseEntity<AnnouncementBroadcastResponse> updateDraft(
             @PathVariable UUID broadcastId,
             @Valid @RequestBody GlobalDispatchRequest request
@@ -86,6 +90,7 @@ public class NotificationController {
 
     @PostMapping("/broadcasts/{broadcastId}/send")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ANNOUNCEMENT_PUBLISH')")
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "external_notifications", displayName = "external notifications")
     public ResponseEntity<AnnouncementBroadcastResponse> sendDraft(
             @PathVariable UUID broadcastId
     ) {
@@ -98,6 +103,7 @@ public class NotificationController {
 
     @PostMapping("/broadcasts/{broadcastId}/retry")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ANNOUNCEMENT_PUBLISH')")
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "external_notifications", displayName = "external notifications")
     public ResponseEntity<AnnouncementBroadcastResponse> retry(
             @PathVariable UUID broadcastId
     ) {
@@ -110,6 +116,7 @@ public class NotificationController {
 
     @DeleteMapping("/broadcasts/{broadcastId}")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ANNOUNCEMENT_PUBLISH')")
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "announcements", displayName = "announcements")
     public ResponseEntity<Void> deleteDraft(@PathVariable UUID broadcastId) {
         broadcastService.deleteDraft(
                 TenantContext.getOrganizationId(),
@@ -121,6 +128,7 @@ public class NotificationController {
 
     @GetMapping("/broadcasts")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ANNOUNCEMENT_VIEW')")
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "announcements", displayName = "announcements")
     public ResponseEntity<Page<AnnouncementBroadcastResponse>> getBroadcasts(
             @RequestParam(required = false) BroadcastStatus status,
             @PageableDefault(
@@ -139,6 +147,7 @@ public class NotificationController {
 
     @GetMapping("/broadcasts/{broadcastId}")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ANNOUNCEMENT_VIEW')")
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "announcements", displayName = "announcements")
     public ResponseEntity<AnnouncementDetailResponse> getBroadcast(
             @PathVariable UUID broadcastId
     ) {
@@ -151,6 +160,7 @@ public class NotificationController {
 
     @GetMapping("/broadcasts/{broadcastId}/attachments/{attachmentId}")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ANNOUNCEMENT_VIEW')")
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "file_management", displayName = "file management")
     public ResponseEntity<byte[]> downloadAttachment(
             @PathVariable UUID broadcastId,
             @PathVariable UUID attachmentId
@@ -180,6 +190,7 @@ public class NotificationController {
 
     @DeleteMapping("/broadcasts/{broadcastId}/attachments/{attachmentId}")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ANNOUNCEMENT_PUBLISH')")
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "announcements", displayName = "announcements")
     public ResponseEntity<Void> deleteAttachment(
             @PathVariable UUID broadcastId,
             @PathVariable UUID attachmentId
@@ -196,6 +207,7 @@ public class NotificationController {
     /** Shows recipient addresses, so it needs the publish permission, not just view. */
     @GetMapping("/broadcasts/{broadcastId}/deliveries")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ANNOUNCEMENT_PUBLISH')")
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "announcements", displayName = "announcements")
     public ResponseEntity<List<AnnouncementDeliveryResponse>> getDeliveries(
             @PathVariable UUID broadcastId
     ) {
@@ -208,6 +220,7 @@ public class NotificationController {
 
     @GetMapping("/template-variables")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ANNOUNCEMENT_PUBLISH')")
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "announcements", displayName = "announcements")
     public ResponseEntity<TemplateVariableCatalogResponse> getTemplateVariables() {
         return ResponseEntity.ok(broadcastService.getTemplateVariableCatalog());
     }
@@ -220,6 +233,7 @@ public class NotificationController {
 
     @PostMapping("/settings")
     @PreAuthorize("@authorizationEvaluator.hasSchoolOwnerRole(authentication)")
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "external_notifications", displayName = "external notifications")
     public ResponseEntity<Void> saveSettings(@Valid @RequestBody OrganizationNotificationSettingRequest request) {
         settingsService.saveSettings(request);
         return ResponseEntity.noContent().build();
@@ -227,6 +241,7 @@ public class NotificationController {
 
     @PostMapping("/test/email")
     @PreAuthorize("@authorizationEvaluator.hasSchoolOwnerRole(authentication)")
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "external_notifications", displayName = "external notifications")
     public ResponseEntity<String> testEmailConfiguration() {
         settingsService.testSmtpConnection();
         return ResponseEntity.ok("SMTP gateway validation check completed successfully.");

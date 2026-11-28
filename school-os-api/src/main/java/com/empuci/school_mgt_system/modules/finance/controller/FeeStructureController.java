@@ -1,4 +1,5 @@
 package com.empuci.school_mgt_system.modules.finance.controller;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement;
 
 import com.empuci.school_mgt_system.modules.finance.dto.request.FeeStructureRequest;
 import com.empuci.school_mgt_system.modules.finance.dto.request.FeeStructureUpdateRequest;
@@ -27,6 +28,7 @@ import java.util.UUID;
 @RequestMapping("/fee-structures")
 @RequiredArgsConstructor
 @Slf4j
+@com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "fee_catalogue", displayName = "fee catalogue")
 public class FeeStructureController {
 
     private final FeeStructureRepository feeStructureRepository;

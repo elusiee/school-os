@@ -10,6 +10,7 @@ import { useDebounced } from '@/hooks/use-debounced'
 import { useToasts } from '@/stores/toast'
 import { normalizeError } from '@/lib/api/errors'
 import { usePlan } from '@/lib/api/subscription'
+import { ENTITLEMENTS } from '@/lib/permissions/entitlements'
 import { fullName } from '@/lib/format'
 import { saveBlob } from '@/lib/download'
 import { useLoadDirectory } from '@/lib/api/generated/endpoints/student-lifecycle-controller/student-lifecycle-controller'
@@ -65,6 +66,8 @@ export function ReportCardsPage() {
     return studentLabel && !list.some((o) => o.value === studentLabel.value) ? [studentLabel, ...list] : list
   }, [children.data, isParentPortal, students.data, studentLabel])
 
+  const canGenerateCard = plan.allows(ENTITLEMENTS.REPORT_CARD_GENERATION)
+  const canFinalize = plan.allows(ENTITLEMENTS.RESULT_FINALIZATION)
   const ready = !!studentId && !!st.termId
   const staffQ = useGetStaffReportCard(studentId, st.termId, { query: { enabled: ready && canViewStaff, retry: false } })
   const ownQ = useGetStudentReportCard(studentId, st.termId, { query: { enabled: ready && !canViewStaff, retry: false } })
@@ -132,18 +135,23 @@ export function ReportCardsPage() {
         </div>
         {isParentPortal && children.isError && <ErrorState error={children.error} onRetry={() => children.refetch()} />}
         {!isParentPortal && !canSearch && <p className="mt-3 text-sm text-ink-3">Your access doesn't include searching for students.</p>}
-        {!isParentPortal && has('RESULT_GENERATE') && !plan.allows('report_card_generation') && (
+        {!isParentPortal && has('RESULT_GENERATE') && !canGenerateCard && (
           <p className="mt-3 rounded-lg bg-warn-soft px-3 py-2 text-sm text-warn">
             Report card generation is not included in your plan. Upgrade to unlock it.
           </p>
         )}
-        {!isParentPortal && has('RESULT_GENERATE') && plan.allows('report_card_generation') && sectionId && st.termId && (
+        {!isParentPortal && has('RESULT_PUBLISH') && !canFinalize && (
+          <p className="mt-3 rounded-lg bg-warn-soft px-3 py-2 text-sm text-warn">
+            Result finalization is not included in your plan. Upgrade to unlock it.
+          </p>
+        )}
+        {!isParentPortal && has('RESULT_GENERATE') && canGenerateCard && sectionId && st.termId && (
           <div className="mt-4 flex items-center justify-between gap-3 border-t border-line pt-4">
             <p className="text-sm text-ink-2">Calculate this term's results for everyone in the selected class.</p>
             <Button variant="secondary" size="sm" onClick={() => setConfirm('generate')} loading={generate.isPending}><Sparkles className="h-4 w-4" aria-hidden />Generate class results</Button>
           </div>
         )}
-        {!isParentPortal && has('RESULT_PUBLISH') && plan.allows('report_card_generation') && st.termId && (
+        {!isParentPortal && has('RESULT_PUBLISH') && canFinalize && st.termId && (
           <div className="mt-4 flex items-center justify-between gap-3 border-t border-line pt-4">
             <p className="text-sm text-ink-2">Mark the generated results for this term as final.</p>
             <Button variant="secondary" size="sm" onClick={() => setConfirm('term')} loading={finalizeTerm.isPending}><ShieldCheck className="h-4 w-4" aria-hidden />Finalize term results</Button>
@@ -178,7 +186,7 @@ export function ReportCardsPage() {
                 <Button className="w-full" variant="secondary" disabled={pdf.status !== 'ready'} onClick={print}><Printer className="h-4 w-4" aria-hidden />Print</Button>
               </Card>
 
-              {!isParentPortal && (has('RESULT_PUBLISH') || has('RESULT_UPDATE')) && (
+              {!isParentPortal && (has('RESULT_PUBLISH') || has('RESULT_UPDATE')) && canFinalize && (
                 <Card className="p-4">
                   <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-ink-3"><ShieldCheck className="h-3.5 w-3.5" aria-hidden />Publishing</p>
                   {draft

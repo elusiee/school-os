@@ -1,4 +1,5 @@
 package com.empuci.school_mgt_system.modules.grading.controller;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement;
 
 import com.empuci.school_mgt_system.modules.grading.dto.*;
 import com.empuci.school_mgt_system.modules.grading.dto.request.AssessmentConfigCreateRequest;
@@ -41,6 +42,7 @@ public class GradingController {
      */
     @GetMapping("/assessments")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ASSESSMENT_VIEW')")
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "assessments", displayName = "assessments")
     public ResponseEntity<Page<AssessmentConfigResponse>> getAssessments(
             AssessmentSearchCriteria criteria, // Spring automatically binds matching query params directly into this DTO record
             @RequestParam(defaultValue = "0") int page,
@@ -68,6 +70,7 @@ public class GradingController {
 
     @GetMapping("/templates/download")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'SCORE_UPLOAD')")
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "score_entry", displayName = "score entry")
     public ResponseEntity<byte[]> downloadTemplate(
             @RequestHeader(name = "X-Active-Branch", required = false) UUID activeBranchId,
             @RequestParam UUID classSectionId,
@@ -84,6 +87,7 @@ public class GradingController {
 
     @PostMapping("/scores/upload")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'SCORE_UPLOAD')")
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "score_entry", displayName = "score entry")
     public ResponseEntity<String> uploadExcelScores(
             @RequestHeader(name = "X-Active-Branch", required = false) UUID activeBranchId,
             @RequestParam UUID classSectionId,
@@ -99,6 +103,7 @@ public class GradingController {
 
     @PutMapping("/scores/override")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'SCORE_UPDATE')")
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "score_entry", displayName = "score entry")
     public ResponseEntity<StudentScoreResponse> executeScoreOverride(
             @RequestParam UUID studentProfileId,
             @RequestParam UUID assessmentConfigId,
@@ -116,6 +121,7 @@ public class GradingController {
 
     @GetMapping("/templates/subject/download")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'SCORE_UPLOAD')")
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "score_entry", displayName = "score entry")
     public ResponseEntity<byte[]> downloadSubjectTemplate(
             @RequestHeader(name = "X-Active-Branch", required = false) UUID activeBranchId,
             @RequestParam UUID classSectionId,
@@ -133,6 +139,7 @@ public class GradingController {
 
     @PostMapping("/scores/subject/upload")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'SCORE_UPLOAD')")
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "score_entry", displayName = "score entry")
     public ResponseEntity<String> uploadSubjectExcelScores(
             @RequestHeader(name = "X-Active-Branch", required = false) UUID activeBranchId,
             @RequestParam UUID classSectionId,

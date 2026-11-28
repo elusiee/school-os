@@ -1,4 +1,5 @@
 package com.empuci.school_mgt_system.modules.academic.timetable.controller;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement;
 
 import com.empuci.school_mgt_system.modules.academic.scheduling.dto.response.ScheduleValidationResponse;
 import com.empuci.school_mgt_system.modules.academic.timetable.dto.request.BulkTimetableEntriesRequest;
@@ -24,6 +25,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/timetables")
 @RequiredArgsConstructor
+@com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "timetables", displayName = "timetables")
 public class TimetableController {
 
     private final TimetableService timetableService;

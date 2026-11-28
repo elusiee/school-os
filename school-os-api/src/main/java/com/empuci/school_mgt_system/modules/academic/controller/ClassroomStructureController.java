@@ -1,4 +1,5 @@
 package com.empuci.school_mgt_system.modules.academic.controller;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement;
 
 import com.empuci.school_mgt_system.modules.academic.dto.request.*;
 import com.empuci.school_mgt_system.modules.academic.dto.response.ClassesResponse;
@@ -49,24 +50,28 @@ public class ClassroomStructureController {
 
     @GetMapping("/subjects")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'SUBJECT_VIEW')")
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "subjects", displayName = "subjects")
     public ResponseEntity<List<SubjectResponse>> listSubjects(@RequestParam(defaultValue = "false") boolean includeArchived) {
         return ResponseEntity.ok(service.listSubjects(includeArchived));
     }
 
     @PostMapping("/subjects")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'SUBJECT_CREATE')")
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "subjects", displayName = "subjects")
     public ResponseEntity<SubjectResponse> createSubject(@Valid @RequestBody SubjectCreateRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(service.createSubject(request));
     }
 
     @PatchMapping("/subjects/{subjectId}")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'SUBJECT_UPDATE')")
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "subjects", displayName = "subjects")
     public ResponseEntity<SubjectResponse> patchSubject(@PathVariable UUID subjectId, @Valid @RequestBody SubjectPatchRequest request) {
         return ResponseEntity.ok(service.patchSubject(subjectId, request));
     }
 
     @DeleteMapping("/subjects/{subjectId}")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'SUBJECT_DELETE')")
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "subjects", displayName = "subjects")
     public ResponseEntity<Void> deleteSubject(@PathVariable UUID subjectId) {
         service.archiveSubject(subjectId);
         return ResponseEntity.noContent().build();
@@ -105,6 +110,7 @@ public class ClassroomStructureController {
 
     @PostMapping("/subjects/{subjectId}/reactivate")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'SUBJECT_UPDATE')")
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "subjects", displayName = "subjects")
     public ResponseEntity<SubjectResponse> reactivateSubject(@PathVariable UUID subjectId) {
         return ResponseEntity.ok(service.reactivateSubject(subjectId));
     }
@@ -117,12 +123,14 @@ public class ClassroomStructureController {
 
     @GetMapping("/class-sections/{sectionId}/subjects")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'CURRICULUM_VIEW')")
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "teaching_assignments", displayName = "teaching assignments")
     public ResponseEntity<List<ClassSectionSubjectResponse>> listAssignedSubjects(@PathVariable UUID sectionId) {
         return ResponseEntity.ok(service.listAssignedSubjects(sectionId));
     }
 
     @PostMapping("/class-sections/{sectionId}/subjects")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'CURRICULUM_MANAGE')")
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "teaching_assignments", displayName = "teaching assignments")
     public ResponseEntity<ClassSectionSubjectResponse> assignSubjectTeacher(
             @PathVariable UUID sectionId,
             @Valid @RequestBody ClassSectionSubjectMapRequest request) {

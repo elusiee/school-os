@@ -1,4 +1,5 @@
 package com.empuci.school_mgt_system.modules.academic.timetable.controller;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement;
 
 import com.empuci.school_mgt_system.modules.academic.scheduling.dto.response.TimetablePeriodResponse;
 import com.empuci.school_mgt_system.modules.academic.timetable.dto.request.TimetablePeriodRequest;
@@ -16,6 +17,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/timetable-periods")
 @RequiredArgsConstructor
+@com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "timetables", displayName = "timetables")
 public class TimetablePeriodController {
 
     private final TimetablePeriodService periodService;

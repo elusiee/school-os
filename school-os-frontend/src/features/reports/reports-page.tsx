@@ -3,6 +3,7 @@ import { keepPreviousData } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
 import { usePermissions } from '@/lib/permissions/use-permissions'
 import { usePlan } from '@/lib/api/subscription'
+import { ENTITLEMENTS } from '@/lib/permissions/entitlements'
 import { useLocale } from '@/features/settings/brand-context'
 import { RowMenu } from '@/features/shared/actions'
 import { useListReportJob } from '@/lib/api/generated/endpoints/report-job-controller/report-job-controller'
@@ -26,7 +27,9 @@ export function ReportsPage() {
   const [page, setPage] = useState(0), [adding, setAdding] = useState(false), [viewing, setViewing] = useState<string | null>(null)
   const list = useListReportJob({ page, size: PAGE }, { query: { placeholderData: keepPreviousData, retry: false, refetchInterval: (query) => (hasQueued(query.state.data?.content) ? 5000 : false) } })
   const rows = list.data?.content ?? []
-  const canPrint = has('REPORT_PRINT'), canExport = has('REPORT_EXPORT'), canGenerate = has('REPORT_GENERATE')
+  const canPrint = has('REPORT_PRINT'), canGenerate = has('REPORT_GENERATE')
+  // Both checks are required: RBAC for the user, entitlement for the organisation's plan.
+  const canExport = has('REPORT_EXPORT') && plan.allows(ENTITLEMENTS.REPORT_EXPORT)
 
   const columns: Column<ReportJobResponse>[] = [
     { header: 'Report', primary: true, cell: (j) => <span className="font-medium text-ink">{j.reportType}</span> },
@@ -49,10 +52,13 @@ export function ReportsPage() {
       <PageHeader title="Reports" description="Ask for a report, then print it or save it as a file once it is ready."
         actions={<>
           <Button variant="secondary" onClick={() => list.refetch()} loading={list.isFetching && !list.isPending}>Refresh</Button>
-          {canGenerate && plan.allows('report_generation') && <Button onClick={() => setAdding(true)}><Plus className="h-4 w-4" aria-hidden />Request report</Button>}
+          {canGenerate && plan.allows(ENTITLEMENTS.REPORT_GENERATION) && <Button onClick={() => setAdding(true)}><Plus className="h-4 w-4" aria-hidden />Request report</Button>}
         </>} />
-      {canGenerate && !plan.allows('report_generation') && (
+      {canGenerate && !plan.allows(ENTITLEMENTS.REPORT_GENERATION) && (
         <p className="mb-3 rounded-lg bg-warn-soft px-3 py-2 text-sm text-warn">Report generation is not included in your plan. Upgrade to unlock it.</p>
+      )}
+      {has('REPORT_EXPORT') && !plan.allows(ENTITLEMENTS.REPORT_EXPORT) && (
+        <p className="mb-3 rounded-lg bg-warn-soft px-3 py-2 text-sm text-warn">Report export is not included in your plan. Upgrade to unlock it.</p>
       )}
       {list.isError ? <ErrorState error={list.error} onRetry={() => list.refetch()} />
         : !list.isPending && rows.length === 0 ? <EmptyState title="No reports yet" description={canGenerate ? 'Request a report and it will be listed here.' : 'Reports that are requested will be listed here.'} />

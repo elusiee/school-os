@@ -1,4 +1,5 @@
 package com.empuci.school_mgt_system.modules.grading.controller;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement;
 
 import com.empuci.school_mgt_system.modules.grading.dto.ScoreCreateRequest;
 import com.empuci.school_mgt_system.modules.grading.dto.ScoreResponse;
@@ -19,6 +20,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/grading/scores")
 @RequiredArgsConstructor
+@com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "score_entry", displayName = "score entry")
 public class ScoreLifecycleController {
     private final ScoreLifecycleService service;
 

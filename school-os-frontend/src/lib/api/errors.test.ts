@@ -15,6 +15,31 @@ describe('machine-readable error codes', () => {
   })
 })
 
+describe('subscription restrictions', () => {
+  it('explains an inactive subscription instead of hiding it behind RBAC copy', () => {
+    const e = normalizeError(failed(403, {}, { status: 403, error: 'Forbidden', code: 'SUBSCRIPTION_INACTIVE' }))
+    expect(e.kind).toBe('forbidden')
+    expect(e.code).toBe('SUBSCRIPTION_INACTIVE')
+    expect(e.message).toMatch(/active subscription/i)
+    expect(e.message).not.toMatch(/don't have permission/i)
+  })
+  it('explains a feature that the plan does not include', () => {
+    const e = normalizeError(failed(403, {}, { status: 403, error: 'Forbidden', code: 'FEATURE_NOT_ENTITLED', resource: 'reports' }))
+    expect(e.code).toBe('FEATURE_NOT_ENTITLED')
+    expect(e.message).toMatch(/current subscription does not include this feature/i)
+  })
+  it('explains a reached plan limit', () => {
+    const e = normalizeError(failed(409, {}, { status: 409, error: 'Conflict', code: 'PLAN_LIMIT_REACHED' }))
+    expect(e.kind).toBe('conflict')
+    expect(e.code).toBe('PLAN_LIMIT_REACHED')
+    expect(e.message).toMatch(/reached its limit/i)
+  })
+  it('keeps the ordinary RBAC message for other 403s', () => {
+    const e = normalizeError(failed(403, {}, { status: 403, error: 'Forbidden', message: 'secret backend detail' }))
+    expect(e.message).toMatch(/don't have permission/i)
+  })
+})
+
 describe('rate limiting', () => {
   it('says how long to wait when the server does', () => {
     const e = normalizeError(failed(429, { 'retry-after': '12' }))

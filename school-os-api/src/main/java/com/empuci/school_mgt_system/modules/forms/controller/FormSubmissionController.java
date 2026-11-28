@@ -1,4 +1,5 @@
 package com.empuci.school_mgt_system.modules.forms.controller;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement;
 
 import com.empuci.school_mgt_system.modules.forms.dto.request.SubmissionRequest;
 import com.empuci.school_mgt_system.modules.forms.dto.response.SubmissionResponse;
@@ -17,6 +18,7 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/forms/{formId}/submissions")
+@com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "forms", displayName = "forms")
 public class FormSubmissionController {
 
     private final FormSubmissionService submissionService;

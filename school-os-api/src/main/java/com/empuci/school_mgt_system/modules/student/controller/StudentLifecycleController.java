@@ -1,4 +1,5 @@
 package com.empuci.school_mgt_system.modules.student.controller;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement;
 
 import com.empuci.school_mgt_system.modules.student.dto.request.*;
 import com.empuci.school_mgt_system.modules.student.dto.response.StudentEnrollmentHistoryResponse;
@@ -21,6 +22,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/students")
 @RequiredArgsConstructor
+@com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "student_records", displayName = "student records")
 public class StudentLifecycleController {
 
     private final StudentLifecycleService service;
@@ -39,6 +41,7 @@ public class StudentLifecycleController {
 
     @PostMapping
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'STUDENT_CREATE')")
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "admissions", displayName = "admissions")
     public ResponseEntity<StudentProfileResponse> enrollStudent(@Valid @RequestBody StudentCreateRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(service.admitStudent(request));
     }
@@ -73,6 +76,7 @@ public class StudentLifecycleController {
 
     @GetMapping("/templates/download")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'STUDENT_EXPORT')")
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "student_bulk_import", displayName = "student bulk import")
     public ResponseEntity<byte[]> downloadEnrollmentTemplate() throws IOException {
         byte[] excelTemplateBytes = service.generateOnboardingTemplate();
 
@@ -84,6 +88,7 @@ public class StudentLifecycleController {
 
     @PostMapping(value = "/upload/bulk", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'STUDENT_CREATE')")
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "student_bulk_import", displayName = "student bulk import")
     public ResponseEntity<String> uploadBulkStudents(
             @RequestParam UUID classSectionId,
             @RequestParam UUID termId,

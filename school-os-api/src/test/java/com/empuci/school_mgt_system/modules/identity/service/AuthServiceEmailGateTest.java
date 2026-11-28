@@ -61,12 +61,14 @@ class AuthServiceEmailGateTest {
     private final PortalUrlBuilder portalUrlBuilder = mock(PortalUrlBuilder.class);
     private final EmailVerificationTokenRepository tokenRepository = mock(EmailVerificationTokenRepository.class);
     private final PlatformThemeService platformThemeService = mock(PlatformThemeService.class);
+    private final com.empuci.school_mgt_system.modules.subscriptionbilling.service.TrialProvisioningService trialProvisioningService =
+            mock(com.empuci.school_mgt_system.modules.subscriptionbilling.service.TrialProvisioningService.class);
 
     private final AuthService service = new AuthService(
             userRepository, refreshTokenRepository, passwordEncoder, jwtService,
             passwordResetTokenRepository, organizationRepository, notificationService,
             assignmentRepository, permissionRepository, roleRepository, scopeRepository,
-            twoFactorAuthService, portalUrlBuilder, tokenRepository, platformThemeService);
+            twoFactorAuthService, portalUrlBuilder, tokenRepository, platformThemeService, trialProvisioningService);
 
     private final Organization organization = Organization.builder()
             .id(UUID.randomUUID()).name("Sunrise School").slug("sunrise").build();

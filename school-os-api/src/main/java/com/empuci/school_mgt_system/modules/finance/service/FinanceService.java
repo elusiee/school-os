@@ -981,6 +981,8 @@ public class FinanceService {
      */
     @Async
     @Transactional
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(
+            code = "mass_billing", displayName = "mass billing", skipWhenNoTenant = false)
     public void generateMassTermInvoices(MassInvoiceRequest request, UUID orgId, UUID branchId) {
         // orgId and branchId are passed in because this method runs @Async,
         // where the ThreadLocal tenant/branch contexts are empty.

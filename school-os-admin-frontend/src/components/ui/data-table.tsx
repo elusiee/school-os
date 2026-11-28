@@ -38,7 +38,7 @@ export function DataTable<T>({
 
   return (
     <Card className="overflow-hidden">
-      <table className={`hidden w-full text-left text-sm md:table${fixed ? ' table-fixed' : ''}`}>
+      <table className={fixed ? 'hidden w-full text-left text-sm table-fixed md:table' : 'hidden w-full text-left text-sm md:table'}>
         <thead className="border-b border-line bg-surface-2 text-xs uppercase tracking-wide text-ink-3">
           <tr>
             {columns.map((c) => (

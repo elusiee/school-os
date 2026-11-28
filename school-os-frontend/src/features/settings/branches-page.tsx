@@ -7,6 +7,7 @@ import { RowMenu, useRefresh, useRun } from '@/features/shared/actions'
 import { TIMEZONES } from './validate'
 import { usePermissions } from '@/lib/permissions/use-permissions'
 import { usePlan } from '@/lib/api/subscription'
+import { ENTITLEMENTS } from '@/lib/permissions/entitlements'
 import { getGetCampusesQueryKey, useGetCampuses, useProvisionCampus, useUpdateCampusDetails } from '@/lib/api/generated/endpoints/branch-controller/branch-controller'
 import type { BranchResponse as Branch } from '@/lib/api/generated/model'
 import { DataTable, type Column } from '@/components/ui/data-table'
@@ -61,7 +62,7 @@ export function BranchesPage() {
   const list = useGetCampuses()
   const [dialog, setDialog] = useState<{ item: Branch | null } | null>(null)
   const rows = list.data ?? []
-  const branchesAtLimit = plan.atLimit('max_branches') && rows.length > 0
+  const branchesAtLimit = plan.atLimit(ENTITLEMENTS.MAX_BRANCHES) && rows.length > 0
   const columns: Column<Branch>[] = [
     { header: 'Branch', primary: true, cell: (b) => <span className="flex items-center gap-2 font-medium text-ink">{b.name}{b.isDefault && <Badge tone="brand">Main</Badge>}</span> },
     { header: 'Code', cell: (b) => b.code ? <span className="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-xs font-medium text-ink">{b.code}</span> : <span className="text-ink-3">-</span> },

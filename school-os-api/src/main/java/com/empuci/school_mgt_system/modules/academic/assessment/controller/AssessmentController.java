@@ -1,4 +1,5 @@
 package com.empuci.school_mgt_system.modules.academic.assessment.controller;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement;
 
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.request.AssessmentInvigilatorRequest;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.request.AssessmentSessionRequest;
@@ -32,6 +33,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/assessments")
 @RequiredArgsConstructor
+@com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "assessments", displayName = "assessments")
 public class AssessmentController {
 
     private final AssessmentService assessmentService;

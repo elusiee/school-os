@@ -10,6 +10,7 @@ import { tokens } from '@/lib/auth/tokens'
 import { useAuth } from '@/stores/auth'
 import { useWorkspace } from '@/stores/workspace'
 import { scope } from '@/lib/tenant/scope'
+import { activeSubscription, entitledResources } from '@/testing/subscription-fixtures'
 
 const SLUG = 'greenfield-academy'
 let perms: string[] = []
@@ -50,6 +51,8 @@ function backend() {
       case 'get /branches': return ok([{ id: 'b1', name: 'Main Campus', isDefault: true }])
       case 'get /organizations/me': return ok({ id: 'o1', name: 'Greenfield Academy', slug: SLUG, brandingConfig: {} })
       case 'get /notifications/unread-count': return ok({ count: 0 })
+      case 'get /subscription/current': return ok(activeSubscription)
+      case 'get /subscription/resources': return ok(entitledResources())
       case 'get /custom-fields/user-registration': return ok(userDefinition)
       case 'get /users': case 'get /users/branch': return ok(page([u1]))
       case 'get /users/u1': return ok({ ...u1, customFields: { blood_group: 'O+', notes: 'Allergic to dust' } })

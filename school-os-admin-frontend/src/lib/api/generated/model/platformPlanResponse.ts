@@ -21,6 +21,11 @@ export interface PlatformPlanResponse {
   aiCredits?: number;
   isActive?: boolean;
   isPublic?: boolean;
+  supportLevel?: string;
+  trialEligible?: boolean;
+  prices?: Record<string, number>;
+  academicSessionMonths?: number;
+  billingArrangement?: string;
   createdAt?: string;
   updatedAt?: string;
 }

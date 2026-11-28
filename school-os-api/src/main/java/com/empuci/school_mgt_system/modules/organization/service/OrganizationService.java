@@ -22,7 +22,9 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -231,6 +233,8 @@ public class OrganizationService {
     @Transactional
     public BranchResponse createBranch(BranchCreateRequest request) {
         UUID orgId = TenantContext.getOrganizationId();
+        organizationRepository.findByIdWithLock(orgId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Organization not found"));
         boolean isFirstBranch = !branchRepository.existsByOrganizationIdAndIsDefault(orgId, true);
         // The default branch is always allowed so a new school can start.
         if (!isFirstBranch) {

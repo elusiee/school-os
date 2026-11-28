@@ -74,12 +74,14 @@ public class ReportJobService {
     @Transactional(readOnly = true)
     public ReportJobResponse get(UUID id) { return response(find(id, "REPORT_VIEW")); }
     @Transactional
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "report_export", displayName = "report export")
     public byte[] export(UUID id) {
         ReportJob job = find(id, "REPORT_EXPORT");
         audit.record(actor(), "EXPORT", "REPORT_JOB", job.getId(), "Report job exported");
         return csv(job);
     }
     @Transactional
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "report_export", displayName = "report export")
     public byte[] print(UUID id) {
         ReportJob job = find(id, "REPORT_PRINT");
         audit.record(actor(), "PRINT", "REPORT_JOB", job.getId(), "Report job printed");

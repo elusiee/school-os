@@ -162,6 +162,31 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 
     boolean existsByIdAndOrganizationId(UUID userId, UUID organizationId);
     long countByOrganizationId(UUID organizationId);
+    long countByOrganizationIdAndIsActiveTrue(UUID organizationId);
+
+    /**
+     * Counts billable staff accounts only. Parent-only and student-only login
+     * accounts are excluded; a user holding any non-portal role counts as staff,
+     * including a newly created account before its role is assigned.
+     */
+    @Query("""
+        select count(distinct u) from User u
+        where u.organization.id = :organizationId
+          and u.isActive = true
+          and (
+            not exists (
+              select 1 from UserRoleAssignment a
+              where a.user.id = u.id
+                and upper(a.role.name) in ('PARENT', 'STUDENT')
+            )
+            or exists (
+              select 1 from UserRoleAssignment a
+              where a.user.id = u.id
+                and upper(a.role.name) not in ('PARENT', 'STUDENT')
+            )
+          )
+        """)
+    long countActiveStaffByOrganizationId(@Param("organizationId") UUID organizationId);
 
     @Query("""
         select count(distinct u) from User u join UserRoleAssignment a on a.user.id = u.id

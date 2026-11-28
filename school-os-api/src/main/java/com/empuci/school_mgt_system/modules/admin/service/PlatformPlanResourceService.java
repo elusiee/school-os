@@ -9,6 +9,8 @@ import com.empuci.school_mgt_system.modules.admin.repository.PlanRepository;
 import com.empuci.school_mgt_system.modules.admin.repository.PlanResourceAssignmentRepository;
 import com.empuci.school_mgt_system.modules.admin.repository.PlanResourceRepository;
 import com.empuci.school_mgt_system.modules.subscriptionbilling.service.PlanEntitlementService;
+
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,6 +28,7 @@ public class PlatformPlanResourceService {
     private final PlanResourceRepository resourceRepository;
     private final PlanResourceAssignmentRepository assignmentRepository;
     private final PlanEntitlementService entitlementService;
+    private final PlatformAuditLogService auditLogService;
 
     @Transactional(readOnly = true, transactionManager = "adminTransactionManager")
     public List<PlanResourceResponse> catalog(UUID planId) {
@@ -41,49 +44,92 @@ public class PlatformPlanResourceService {
                 .toList();
     }
 
-    @Transactional(transactionManager = "adminTransactionManager")
     public PlanResourceResponse createResource(PlanResourceCreateRequest request) {
+        return createResource(request, null);
+    }
+
+    @Transactional(transactionManager = "adminTransactionManager")
+    public PlanResourceResponse createResource(PlanResourceCreateRequest request, UUID adminId) {
         String code = request.code().toLowerCase(Locale.ROOT);
-        if (resourceRepository.findByCode(code).isPresent()) {
-            throw new IllegalArgumentException("A resource with code '" + code + "' already exists.");
+        try {
+            if (resourceRepository.findByCode(code).isPresent()) {
+                throw new IllegalArgumentException("A resource with code '" + code + "' already exists.");
+            }
+            validateValue(request.type(), request.defaultValue());
+            PlanResource resource = PlanResource.builder()
+                    .code(code)
+                    .name(request.name())
+                    .type(request.type().toUpperCase(Locale.ROOT))
+                    .unit(request.unit())
+                    .description(request.description())
+                    .defaultValue(request.defaultValue())
+                    .isActive(true)
+                    .build();
+            resource = resourceRepository.save(resource);
+            entitlementService.evictAll();
+            auditLogService.record(adminId, null, null, "PLAN_RESOURCE_CREATED", "PLAN_RESOURCE",
+                    resource.getId(), "Created entitlement catalogue entry " + code, null, null,
+                    Map.of("code", code, "type", resource.getType()), true);
+            return map(resource, null);
+        } catch (RuntimeException ex) {
+            auditLogService.record(adminId, null, null, "PLAN_RESOURCE_CREATED", "PLAN_RESOURCE",
+                    null, "Failed to create entitlement catalogue entry " + code, null, null,
+                    Map.of("code", code, "error", ex.getMessage()), false);
+            throw ex;
         }
-        validateValue(request.type(), request.defaultValue());
-        PlanResource resource = PlanResource.builder()
-                .code(code)
-                .name(request.name())
-                .type(request.type().toUpperCase(Locale.ROOT))
-                .unit(request.unit())
-                .description(request.description())
-                .defaultValue(request.defaultValue())
-                .isActive(true)
-                .build();
-        resource = resourceRepository.save(resource);
-        entitlementService.evictAll();
-        return map(resource, null);
     }
 
-    @Transactional(transactionManager = "adminTransactionManager")
     public List<PlanResourceResponse> setPlanResource(UUID planId, String code, String value) {
-        Plan plan = planRepository.findById(planId)
-                .orElseThrow(() -> new IllegalArgumentException("Subscription plan not found."));
-        PlanResource resource = resourceRepository.findByCode(code.toLowerCase(Locale.ROOT))
-                .orElseThrow(() -> new IllegalArgumentException("Unknown plan resource: " + code));
-        validateValue(resource.getType(), value);
-
-        PlanResourceAssignment assignment = assignmentRepository
-                .findByPlan_IdAndResource_Code(planId, resource.getCode())
-                .orElseGet(() -> PlanResourceAssignment.builder().plan(plan).resource(resource).build());
-        assignment.setValue(value);
-        assignmentRepository.save(assignment);
-        entitlementService.evictAll();
-        return catalog(planId);
+        return setPlanResource(planId, code, value, null);
     }
 
     @Transactional(transactionManager = "adminTransactionManager")
+    public List<PlanResourceResponse> setPlanResource(UUID planId, String code, String value, UUID adminId) {
+        try {
+            Plan plan = planRepository.findById(planId)
+                    .orElseThrow(() -> new IllegalArgumentException("Subscription plan not found."));
+            PlanResource resource = resourceRepository.findByCode(code.toLowerCase(Locale.ROOT))
+                    .orElseThrow(() -> new IllegalArgumentException("Unknown plan resource: " + code));
+            validateValue(resource.getType(), value);
+
+            PlanResourceAssignment assignment = assignmentRepository
+                    .findByPlan_IdAndResource_Code(planId, resource.getCode())
+                    .orElseGet(() -> PlanResourceAssignment.builder().plan(plan).resource(resource).build());
+            String previous = assignment.getValue();
+            assignment.setValue(value);
+            assignmentRepository.save(assignment);
+            entitlementService.evictAll();
+            auditLogService.record(adminId, null, null, "PLAN_RESOURCE_ASSIGNED", "PLAN", planId,
+                    "Set " + resource.getCode() + " for plan " + plan.getCode(), null, null,
+                    Map.of("code", resource.getCode(), "previous", String.valueOf(previous), "value", value), true);
+            return catalog(planId);
+        } catch (RuntimeException ex) {
+            auditLogService.record(adminId, null, null, "PLAN_RESOURCE_ASSIGNED", "PLAN", planId,
+                    "Failed to set " + code + " for plan", null, null,
+                    Map.of("code", code, "error", ex.getMessage()), false);
+            throw ex;
+        }
+    }
+
     public List<PlanResourceResponse> removePlanResource(UUID planId, String code) {
-        assignmentRepository.deleteByPlan_IdAndResource_Code(planId, code.toLowerCase(Locale.ROOT));
-        entitlementService.evictAll();
-        return catalog(planId);
+        return removePlanResource(planId, code, null);
+    }
+
+    @Transactional(transactionManager = "adminTransactionManager")
+    public List<PlanResourceResponse> removePlanResource(UUID planId, String code, UUID adminId) {
+        try {
+            assignmentRepository.deleteByPlan_IdAndResource_Code(planId, code.toLowerCase(Locale.ROOT));
+            entitlementService.evictAll();
+            auditLogService.record(adminId, null, null, "PLAN_RESOURCE_REMOVED", "PLAN", planId,
+                    "Removed " + code + " assignment from plan", null, null,
+                    Map.of("code", code), true);
+            return catalog(planId);
+        } catch (RuntimeException ex) {
+            auditLogService.record(adminId, null, null, "PLAN_RESOURCE_REMOVED", "PLAN", planId,
+                    "Failed to remove " + code + " from plan", null, null,
+                    Map.of("code", code, "error", ex.getMessage()), false);
+            throw ex;
+        }
     }
 
     private void validateValue(String type, String value) {

@@ -161,6 +161,11 @@ public class GlobalExceptionHandler {
         return buildWithCode(HttpStatus.FORBIDDEN, ex.getMessage(), null, ex.code(), ex.resourceCode());
     }
 
+    @ExceptionHandler(SubscriptionInactiveException.class)
+    public ResponseEntity<Map<String, Object>> handleSubscriptionInactive(SubscriptionInactiveException ex) {
+        return buildWithCode(HttpStatus.FORBIDDEN, ex.getMessage(), null, ex.code(), null);
+    }
+
     @ExceptionHandler(EmailNotVerifiedException.class)
     public ResponseEntity<Map<String, Object>> handleEmailNotVerified(EmailNotVerifiedException ex) {
         return buildWithCode(HttpStatus.FORBIDDEN, ex.getMessage(), null, ex.code(), null);

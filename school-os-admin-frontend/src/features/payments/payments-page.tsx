@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useMutation } from '@tanstack/react-query'
 import {
   Receipt,
   Search,
@@ -11,13 +12,21 @@ import {
   TrendingUp,
   CreditCard,
   DollarSign,
+  History,
+  XCircle,
 } from 'lucide-react'
+import {
+  usePaymentEvents,
+  useReconciliation,
+  invalidateCommercial,
+  rejectPayment,
+  type PlatformPaymentEventResponse,
+} from '@/lib/api/commercial'
 import {
   useGetAllPayments,
   useGetById1,
   useGetByOrganizationId1,
   useGetStatistics,
-  useGetRevenueDataAlias,
   useVerifyPayment,
   useRefundPayment,
   getGetAllPaymentsQueryKey,
@@ -33,9 +42,12 @@ import { PageHeader, EmptyState, ErrorState } from '@/components/ui/states'
 import { useToasts } from '@/stores/toast'
 import { queryClient } from '@/lib/api/query-client'
 import { useCurrency } from '@/stores/currency'
+import { useAdminPermissions } from '@/lib/permissions/use-admin-permissions'
 
 export function PaymentsPage() {
   const formatCurrency = useCurrency((s) => s.format)
+  const { has } = useAdminPermissions()
+  const canManage = has('PAYMENT_MANAGE')
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<string>('ALL')
   const [selectedOrgId, setSelectedOrgId] = useState<string>('ALL')
@@ -47,6 +59,10 @@ export function PaymentsPage() {
     notes: '',
   })
   const [refundTarget, setRefundTarget] = useState<PlatformPaymentResponse | null>(null)
+  const [rejectTarget, setRejectTarget] = useState<PlatformPaymentResponse | null>(null)
+  const [rejectReason, setRejectReason] = useState('')
+  const [eventFilter, setEventFilter] = useState('ALL')
+  const [eventTarget, setEventTarget] = useState<PlatformPaymentEventResponse | null>(null)
 
   const { push: toast } = useToasts()
 
@@ -58,10 +74,14 @@ export function PaymentsPage() {
     query: { enabled: selectedOrgId !== 'ALL' },
   })
   const statsQuery = useGetStatistics()
-  const revenueQuery = useGetRevenueDataAlias()
   const detailQuery = useGetById1(detailPaymentId ?? '', {
     query: { enabled: !!detailPaymentId },
   })
+  const eventsQuery = usePaymentEvents({
+    ...(selectedOrgId !== 'ALL' ? { organizationId: selectedOrgId } : {}),
+    ...(eventFilter !== 'ALL' ? { status: eventFilter } : {}),
+  })
+  const reconciliationQuery = useReconciliation()
 
   const { data: orgs } = useGetAll()
 
@@ -73,6 +93,17 @@ export function PaymentsPage() {
   // Mutations
   const verifyMutation = useVerifyPayment()
   const refundMutation = useRefundPayment()
+  const rejectMutation = useMutation({
+    mutationFn: () => rejectPayment(rejectTarget!.id!, rejectReason),
+    onSuccess: async () => {
+      toast('Payment rejected and marked as failed.', 'ok')
+      setRejectTarget(null)
+      setRejectReason('')
+      await queryClient.invalidateQueries({ queryKey: getGetAllPaymentsQueryKey() })
+      await invalidateCommercial()
+    },
+    onError: (error: Error) => toast(error.message || 'Could not reject payment.', 'danger'),
+  })
 
   const orgMap = new Map((orgs ?? []).map((o) => [o.id, o.name]))
 
@@ -87,6 +118,7 @@ export function PaymentsPage() {
       })
       toast('Payment verified and confirmed successfully.', 'ok')
       queryClient.invalidateQueries({ queryKey: getGetAllPaymentsQueryKey() })
+      await invalidateCommercial()
       setVerifyTarget(null)
       setVerifyForm({ providerReference: '', notes: '' })
     } catch (err: any) {
@@ -100,6 +132,7 @@ export function PaymentsPage() {
       await refundMutation.mutateAsync({ paymentId: refundTarget.id })
       toast('Payment refunded and recorded.', 'ok')
       queryClient.invalidateQueries({ queryKey: getGetAllPaymentsQueryKey() })
+      await invalidateCommercial()
       setRefundTarget(null)
     } catch (err: any) {
       toast(err?.message ?? 'Failed to refund transaction.', 'danger')
@@ -191,7 +224,7 @@ export function PaymentsPage() {
             <Eye className="h-4 w-4" />
           </Button>
 
-          {row.status === 'PENDING' && (
+          {canManage && row.status === 'PENDING' && (
             <Button
               variant="ghost"
               size="sm"
@@ -206,7 +239,19 @@ export function PaymentsPage() {
             </Button>
           )}
 
-          {(row.status === 'COMPLETED' || row.status === 'SUCCESS' || row.status === 'PAID') && (
+          {canManage && row.status === 'PENDING' && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => { setRejectTarget(row); setRejectReason('') }}
+              title="Reject Payment"
+              className="text-danger hover:text-danger"
+            >
+              <XCircle className="h-4 w-4" />
+            </Button>
+          )}
+
+          {canManage && (row.status === 'COMPLETED' || row.status === 'SUCCESS' || row.status === 'PAID') && (
             <Button
               variant="ghost"
               size="sm"
@@ -268,6 +313,67 @@ export function PaymentsPage() {
           <p className="mt-1 text-xs text-ink-3">Reversed transactions</p>
         </Card>
       </div>
+
+      {/* Revenue by currency — never combine amounts across currencies */}
+      <Card className="p-4">
+        <h3 className="mb-3 text-sm font-semibold text-ink">Revenue by currency</h3>
+        {(stats?.revenueByCurrency && Object.keys(stats.revenueByCurrency).length > 0) ? (
+          <div className="flex flex-wrap gap-3">
+            {Object.entries(stats.revenueByCurrency).map(([currency, amount]) => (
+              <Badge key={currency} tone="brand">{currency} {formatCurrency(amount, currency)}</Badge>
+            ))}
+          </div>
+        ) : <p className="text-sm text-ink-3">No currency breakdown available.</p>}
+      </Card>
+
+      {/* Payment event history — investigation only; no replay */}
+      <Card className="p-4">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <h3 className="flex items-center gap-2 text-sm font-semibold text-ink"><History className="h-4 w-4" /> Payment event history</h3>
+          <Select value={eventFilter} onChange={(e) => setEventFilter(e.target.value)} className="w-40">
+            <option value="ALL">All events</option>
+            <option value="SUCCESS">Success</option>
+            <option value="FAILED">Failed</option>
+            <option value="IGNORED">Ignored</option>
+            <option value="ALREADY_SETTLED">Already settled</option>
+          </Select>
+        </div>
+        {(eventsQuery.data ?? []).length === 0 ? (
+          <p className="text-sm text-ink-3">No payment events recorded.</p>
+        ) : (
+          <ul className="divide-y divide-line">
+            {(eventsQuery.data ?? []).slice(0, 30).map((event) => (
+              <li key={event.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+                <button type="button" onClick={() => setEventTarget(event)} className="text-left font-mono text-xs text-brand hover:underline">
+                  {event.provider} · {event.providerReference}
+                </button>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs text-ink-3">{event.processedAt ? new Date(event.processedAt).toLocaleString() : 'Unprocessed'}</span>
+                  <Badge tone={event.status === 'SUCCESS' ? 'ok' : event.status === 'FAILED' ? 'danger' : 'warn'}>{event.status}</Badge>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+
+      {/* Reconciliation investigation */}
+      <Card className="p-4">
+        <h3 className="mb-3 text-sm font-semibold text-ink">Unsettled payments for investigation</h3>
+        {(reconciliationQuery.data ?? []).length === 0 ? (
+          <p className="text-sm text-ink-3">No unsettled or failed payments need investigation.</p>
+        ) : (
+          <ul className="divide-y divide-line">
+            {(reconciliationQuery.data ?? []).slice(0, 20).map((item) => (
+              <li key={item.paymentId} className="flex flex-wrap justify-between gap-2 py-2 text-sm">
+                <span>{item.providerReference ?? item.paymentId} · {formatCurrency(item.amount ?? 0, item.currency ?? 'NGN')}</span>
+                <span className="text-xs text-ink-2">{item.latestEventStatus ?? 'No event'} · {item.reason ?? 'Awaiting settlement'}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="mt-2 text-xs text-ink-3">Investigation only: automatic webhook replay is not supported by the current event model.</p>
+      </Card>
 
       <Card className="p-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -342,6 +448,15 @@ export function PaymentsPage() {
         }
       >
         <form onSubmit={handleVerifySubmit} className="space-y-4">
+          <div className="rounded-lg border border-line bg-surface-2 p-3 text-xs text-ink-2">
+            <p><strong>Payment:</strong> {verifyTarget?.id?.slice(0, 8)} · {formatCurrency(verifyTarget?.amount, verifyTarget?.currency)}</p>
+            <p><strong>Original provider reference:</strong> <span className="font-mono">{verifyTarget?.providerReference ?? 'not recorded'}</span></p>
+            {verifyTarget?.providerReference && verifyForm.providerReference !== verifyTarget.providerReference && (
+              <p className="mt-2 flex items-center gap-1.5 font-semibold text-danger">
+                <AlertTriangle className="h-4 w-4" /> The reference differs from the stored payment reference. Verification will be rejected.
+              </p>
+            )}
+          </div>
           <Field id="provRef" label="Provider Reference / Transaction Hash" required>
             {(a) => (
               <Input
@@ -408,6 +523,48 @@ export function PaymentsPage() {
             </div>
           </div>
         </div>
+      </Modal>
+
+      {/* Payment event detail — sanitized payload only */}
+      <Modal
+        open={!!eventTarget}
+        onOpenChange={(open) => !open && setEventTarget(null)}
+        title="Payment event"
+        description={`Event ID: ${eventTarget?.id}`}
+        footer={<Button variant="secondary" onClick={() => setEventTarget(null)}>Close</Button>}
+      >
+        <dl className="grid gap-3 sm:grid-cols-2">
+          <div><dt className="text-xs text-ink-3">Provider</dt><dd className="text-sm text-ink">{eventTarget?.provider ?? '-'}</dd></div>
+          <div><dt className="text-xs text-ink-3">Reference</dt><dd className="font-mono text-xs text-ink">{eventTarget?.providerReference ?? '-'}</dd></div>
+          <div><dt className="text-xs text-ink-3">Status</dt><dd className="text-sm text-ink">{eventTarget?.status ?? '-'}</dd></div>
+          <div><dt className="text-xs text-ink-3">Processed</dt><dd className="text-sm text-ink">{eventTarget?.processedAt ? new Date(eventTarget.processedAt).toLocaleString() : 'Not processed'}</dd></div>
+          <div><dt className="text-xs text-ink-3">Processing information</dt><dd className="text-sm text-ink">{eventTarget?.processingInfo ?? '-'}</dd></div>
+          <div><dt className="text-xs text-ink-3">Created</dt><dd className="text-sm text-ink">{eventTarget?.createdAt ? new Date(eventTarget.createdAt).toLocaleString() : '-'}</dd></div>
+          <div><dt className="text-xs text-ink-3">Payload</dt><dd className="text-sm text-ink">Sanitized allowlist only</dd></div>
+        </dl>
+        {eventTarget?.safePayload && (
+          <pre className="mt-3 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-surface-2 p-3 text-xs">
+            {JSON.stringify(eventTarget.safePayload, null, 2)}
+          </pre>
+        )}
+      </Modal>
+
+      {/* Reject pending manual payment */}
+      <Modal
+        open={!!rejectTarget}
+        onOpenChange={(open) => !open && setRejectTarget(null)}
+        title="Reject pending payment"
+        description={`${rejectTarget?.providerReference ?? 'This payment'} · ${formatCurrency(rejectTarget?.amount, rejectTarget?.currency)}`}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setRejectTarget(null)} disabled={rejectMutation.isPending}>Cancel</Button>
+            <Button variant="danger" onClick={() => rejectMutation.mutate()} disabled={!rejectReason.trim()} loading={rejectMutation.isPending}>Reject payment</Button>
+          </>
+        }
+      >
+        <Field id="rejectReason" label="Reason" required hint="Recorded in the commercial audit history.">
+          {(a) => <Input {...a} value={rejectReason} onChange={(e) => setRejectReason(e.target.value)} placeholder="e.g. Payment not found in bank statement" />}
+        </Field>
       </Modal>
 
       {/* Refund Confirmation */}

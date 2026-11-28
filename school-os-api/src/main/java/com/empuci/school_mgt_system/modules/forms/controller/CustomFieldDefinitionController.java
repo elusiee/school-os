@@ -1,4 +1,5 @@
 package com.empuci.school_mgt_system.modules.forms.controller;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement;
 
 import com.empuci.school_mgt_system.modules.forms.dto.response.FormResponse;
 import com.empuci.school_mgt_system.modules.forms.enums.FormPurpose;
@@ -15,6 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @RestController
 @RequestMapping("/custom-fields")
+@com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "custom_fields", displayName = "custom fields")
 public class CustomFieldDefinitionController {
 
     private final CustomFormService formService;

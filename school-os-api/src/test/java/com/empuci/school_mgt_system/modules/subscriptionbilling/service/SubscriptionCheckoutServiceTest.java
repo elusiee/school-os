@@ -6,6 +6,7 @@ import com.empuci.school_mgt_system.modules.admin.entity.Payment;
 import com.empuci.school_mgt_system.modules.admin.entity.Plan;
 import com.empuci.school_mgt_system.modules.admin.repository.PaymentRepository;
 import com.empuci.school_mgt_system.modules.admin.repository.PlanRepository;
+import com.empuci.school_mgt_system.modules.admin.service.PlatformAuditLogService;
 import com.empuci.school_mgt_system.modules.subscriptionbilling.api.CheckoutRequest;
 import com.empuci.school_mgt_system.modules.subscriptionbilling.api.CheckoutSession;
 import com.empuci.school_mgt_system.modules.subscriptionbilling.api.SubscriptionPaymentProvider;
@@ -33,6 +34,7 @@ class SubscriptionCheckoutServiceTest {
     @Mock private SubscriptionPaymentProviderRegistry providerRegistry;
     @Mock private SubscriptionPaymentProvider provider;
     @Mock private SubscriptionBillingSettingsService settings;
+    @Mock private PlatformAuditLogService auditLogService;
 
     private SubscriptionCheckoutService service;
 
@@ -57,7 +59,7 @@ class SubscriptionCheckoutServiceTest {
             return payment;
         });
         service = new SubscriptionCheckoutService(
-                paymentRepository, planRepository, providerRegistry, settings);
+                paymentRepository, planRepository, providerRegistry, settings, auditLogService);
     }
 
     @Test
@@ -87,6 +89,35 @@ class SubscriptionCheckoutServiceTest {
         assertEquals("TEST", payment.getValue().getProvider());
         assertEquals("SUB-REF-1", payment.getValue().getProviderReference());
         assertEquals("https://pay.test/session", payment.getValue().getMetadata().get("checkoutUrl"));
+    }
+
+    @Test
+    void checkoutWritesItsSuccessAuditInsideTheMutation() {
+        UUID actor = UUID.randomUUID();
+        when(provider.initiate(any(CheckoutRequest.class)))
+                .thenReturn(new CheckoutSession("SUB-REF-2", null, "PENDING"));
+
+        SubscriptionCheckoutResponse response = service.checkout(
+                new SubscriptionCheckoutRequest(ORG, PLAN_ID, 1, "TEST", null), actor);
+
+        verify(auditLogService).record(eq(actor), eq(ORG), isNull(), eq("SUBSCRIPTION_CHECKOUT_STARTED"),
+                eq("PAYMENT"), eq(response.paymentId()), anyString(), isNull(), isNull(),
+                argThat(metadata -> metadata.containsKey("organizationId")
+                        && metadata.containsKey("planId")
+                        && metadata.containsKey("durationMonths")), eq(true));
+    }
+
+    @Test
+    void auditFailurePropagatesSoCheckoutCannotCommitWithoutItsAudit() {
+        when(provider.initiate(any(CheckoutRequest.class)))
+                .thenReturn(new CheckoutSession("SUB-REF-3", null, "PENDING"));
+        doThrow(new IllegalStateException("audit unavailable")).when(auditLogService)
+                .record(any(), any(), any(), anyString(), anyString(), any(), anyString(), any(), any(), anyMap(), eq(true));
+
+        assertThrows(IllegalStateException.class, () -> service.checkout(
+                new SubscriptionCheckoutRequest(ORG, PLAN_ID, 1, "TEST", null)));
+        // The exception escapes the @Transactional method, so Spring rolls the
+        // payment insert back instead of leaving an unaudited checkout behind.
     }
 
     @Test

@@ -6,6 +6,7 @@ import com.empuci.school_mgt_system.modules.admin.entity.Subscription;
 import com.empuci.school_mgt_system.modules.admin.entity.SubscriptionPaymentEvent;
 import com.empuci.school_mgt_system.modules.admin.repository.PaymentRepository;
 import com.empuci.school_mgt_system.modules.admin.repository.PlanRepository;
+import com.empuci.school_mgt_system.modules.admin.repository.SubscriptionInstalmentRepository;
 import com.empuci.school_mgt_system.modules.admin.repository.SubscriptionPaymentEventRepository;
 import com.empuci.school_mgt_system.modules.admin.repository.SubscriptionRepository;
 import com.empuci.school_mgt_system.modules.subscriptionbilling.api.PaymentVerification;
@@ -37,6 +38,7 @@ class SubscriptionSettlementServiceTest {
     @Mock private PlanRepository planRepository;
     @Mock private SubscriptionRepository subscriptionRepository;
     @Mock private SubscriptionPaymentEventRepository eventRepository;
+    @Mock private SubscriptionInstalmentRepository instalmentRepository;
     @Mock private SubscriptionPaymentProviderRegistry registry;
     @Mock private SubscriptionPaymentProvider provider;
     @Mock private PlanEntitlementService entitlementService;
@@ -76,7 +78,7 @@ class SubscriptionSettlementServiceTest {
         });
         service = new SubscriptionSettlementService(
                 paymentRepository, planRepository, subscriptionRepository,
-                eventRepository, registry, entitlementService);
+                eventRepository, instalmentRepository, registry, entitlementService);
     }
 
     @Test

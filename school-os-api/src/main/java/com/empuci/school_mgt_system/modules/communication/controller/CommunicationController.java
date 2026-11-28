@@ -1,4 +1,5 @@
 package com.empuci.school_mgt_system.modules.communication.controller;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement;
 import com.empuci.school_mgt_system.modules.communication.dto.*;
 import com.empuci.school_mgt_system.modules.communication.service.CommunicationService;
 import jakarta.validation.Valid;
@@ -13,6 +14,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/communication")
 @RequiredArgsConstructor
+@com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "news", displayName = "news")
 public class CommunicationController {
     private final CommunicationService service;
     @GetMapping("/announcements")
@@ -38,9 +40,11 @@ public class CommunicationController {
     public AnnouncementResponse archive(@PathVariable UUID id) { return service.archive(id); }
     @PostMapping("/messages")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'MESSAGE_SEND')")
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "internal_messages", displayName = "internal messages")
     public ResponseEntity<MessageResponse> send(@Valid @RequestBody MessageRequest request) { return ResponseEntity.status(HttpStatus.ACCEPTED).body(service.send(request)); }
     @GetMapping("/messages")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'MESSAGE_VIEW')")
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "internal_messages", displayName = "internal messages")
     public Page<MessageResponse> messages(@RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
         validPage(page, size);
         return service.listMessages(PageRequest.of(page, Math.min(size, 100)));

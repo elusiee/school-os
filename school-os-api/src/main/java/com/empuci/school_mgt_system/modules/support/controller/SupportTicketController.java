@@ -1,4 +1,5 @@
 package com.empuci.school_mgt_system.modules.support.controller;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement;
 
 import com.empuci.school_mgt_system.modules.support.dto.request.CreateTicketRequest;
 import com.empuci.school_mgt_system.modules.support.dto.request.TicketReopenRequest;
@@ -34,6 +35,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/support/tickets")
 @RequiredArgsConstructor
+@com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "support", displayName = "support")
 public class SupportTicketController {
 
     private static final String CAN_VIEW =

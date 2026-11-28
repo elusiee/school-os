@@ -41,6 +41,19 @@ public class Subscription {
     @Column(name = "end_date")
     private OffsetDateTime endDate;
 
+    @Column(name = "trial_started_at")
+    private OffsetDateTime trialStartedAt;
+
+    @Column(name = "trial_ends_at")
+    private OffsetDateTime trialEndsAt;
+
+    @Builder.Default
+    @Column(name = "billing_arrangement", nullable = false, length = 40)
+    private String billingArrangement = "FULL_UPFRONT";
+
+    @Column(name = "instalment_count")
+    private Integer instalmentCount;
+
     @Builder.Default
     @Column(name = "auto_renew", nullable = false)
     private Boolean autoRenew = true;

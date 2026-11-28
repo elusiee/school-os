@@ -1,4 +1,5 @@
 package com.empuci.school_mgt_system.modules.grading.controller;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement;
 
 import com.empuci.school_mgt_system.security.AuthenticatedUser;
 import com.empuci.school_mgt_system.modules.grading.dto.request.ResultGenerateRequest;
@@ -23,6 +24,7 @@ import java.util.UUID;
 @RequestMapping("/report-card")
 @RequiredArgsConstructor
 @Slf4j
+@com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "report_card_generation", displayName = "report card generation")
 public class ReportCardController {
 
     private final ReportCardService reportCardService;
@@ -55,6 +57,7 @@ public class ReportCardController {
 
     @PatchMapping("/results/{resultId}/status")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'RESULT_PUBLISH') || @authorizationEvaluator.hasPermission(authentication, 'RESULT_UPDATE')")
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "result_finalization", displayName = "result finalization")
     public ResponseEntity<TermResultResponse> updateResultStatus(
             @PathVariable UUID resultId,
             @Valid @RequestBody ResultStatusUpdateRequest request) {
@@ -63,6 +66,7 @@ public class ReportCardController {
 
     @PatchMapping("/results/{resultId}/override")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'RESULT_OVERRIDE')")
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "result_finalization", displayName = "result finalization")
     public ResponseEntity<TermResultResponse> adminHistoricalOverride(
             @PathVariable UUID resultId,
             @Valid @RequestBody ResultOverrideRequest request) {

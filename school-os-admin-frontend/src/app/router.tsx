@@ -34,6 +34,8 @@ import { SettingsPage } from '@/features/settings/settings-page'
 import { LegalPage } from '@/features/legal/legal-page'
 import { DocsPage } from '@/features/docs/docs-page'
 import { BillingCheckoutPage } from '@/features/billing/billing-checkout-page'
+import { OverridesPage } from '@/features/overrides/overrides-page'
+import { InstalmentsPage } from '@/features/instalments/instalments-page'
 
 const PAGE_COMPONENTS: Record<string, React.ComponentType> = {
   '/': DashboardPage,
@@ -44,6 +46,8 @@ const PAGE_COMPONENTS: Record<string, React.ComponentType> = {
   '/plans': PlansPage,
   '/billing/checkout': BillingCheckoutPage,
   '/subscriptions': SubscriptionsPage,
+  '/subscription-instalments': InstalmentsPage,
+  '/subscription-overrides': OverridesPage,
   '/payments': PaymentsPage,
   '/credits': CreditsPage,
   '/support': SupportPage,

@@ -1,4 +1,5 @@
 package com.empuci.school_mgt_system.modules.media.controller;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement;
 
 import com.empuci.school_mgt_system.modules.media.dto.request.SetLogoRequest;
 import com.empuci.school_mgt_system.modules.media.dto.response.BrandingResponse;
@@ -17,6 +18,7 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/branding")
 @RequiredArgsConstructor
+@com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "branding", displayName = "branding")
 public class BrandingController {
 
     private final AssetService assetService;

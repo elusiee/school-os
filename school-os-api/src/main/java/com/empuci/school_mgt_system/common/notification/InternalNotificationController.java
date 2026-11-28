@@ -1,5 +1,6 @@
 
 package com.empuci.school_mgt_system.common.notification;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement;
 
 import com.empuci.school_mgt_system.common.notification.dto.PagedNotificationsResponse;
 import com.empuci.school_mgt_system.common.notification.dto.UnreadNotificationCountResponse;
@@ -30,6 +31,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/notifications")
 @RequiredArgsConstructor
+@com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "in_app_notifications", displayName = "in app notifications")
 public class InternalNotificationController {
 
     private static final String EMPTY_TARGET = "__NO_MATCHING_TARGET__";

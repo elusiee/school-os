@@ -1,4 +1,5 @@
 package com.empuci.school_mgt_system.modules.forms.controller;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement;
 
 import com.empuci.school_mgt_system.modules.forms.dto.request.FieldCreateRequest;
 import com.empuci.school_mgt_system.modules.forms.dto.request.FieldReorderRequest;
@@ -23,6 +24,7 @@ import java.util.UUID;
  */
 @RestController
 @RequestMapping("/forms")
+@com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "forms", displayName = "forms")
 public class FormController {
 
     private final CustomFormService formService;
@@ -91,12 +93,14 @@ public class FormController {
     @PostMapping("/{formId}/fields")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("@authorizationEvaluator.hasOrganizationPermission(authentication, 'FORM_UPDATE')")
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "custom_fields", displayName = "custom fields")
     public FormResponse addField(@PathVariable UUID formId, @Valid @RequestBody FieldCreateRequest request) {
         return formService.addField(formId, request);
     }
 
     @PutMapping("/{formId}/fields/{fieldId}")
     @PreAuthorize("@authorizationEvaluator.hasOrganizationPermission(authentication, 'FORM_UPDATE')")
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "custom_fields", displayName = "custom fields")
     public FormResponse updateField(@PathVariable UUID formId, @PathVariable UUID fieldId,
                                     @Valid @RequestBody FieldUpdateRequest request) {
         return formService.updateField(formId, fieldId, request);
@@ -104,6 +108,7 @@ public class FormController {
 
     @PostMapping("/{formId}/fields/{fieldId}/deactivate")
     @PreAuthorize("@authorizationEvaluator.hasOrganizationPermission(authentication, 'FORM_UPDATE')")
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "custom_fields", displayName = "custom fields")
     public FormResponse deactivateField(@PathVariable UUID formId, @PathVariable UUID fieldId) {
         return formService.setFieldActive(formId, fieldId, false);
     }
@@ -116,6 +121,7 @@ public class FormController {
 
     @PutMapping("/{formId}/field-order")
     @PreAuthorize("@authorizationEvaluator.hasOrganizationPermission(authentication, 'FORM_UPDATE')")
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "custom_fields", displayName = "custom fields")
     public FormResponse reorderFields(@PathVariable UUID formId, @Valid @RequestBody FieldReorderRequest request) {
         return formService.reorderFields(formId, request);
     }

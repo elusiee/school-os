@@ -10,6 +10,7 @@ import { tokens } from '@/lib/auth/tokens'
 import { useAuth } from '@/stores/auth'
 import { useWorkspace } from '@/stores/workspace'
 import { scope } from '@/lib/tenant/scope'
+import { activeSubscription, entitledResources } from '@/testing/subscription-fixtures'
 
 const SLUG = 'greenfield-academy'
 let perms: string[] = []
@@ -61,6 +62,8 @@ function backend() {
       case 'post /communication/messages': return ok({ id: 'm1' })
       case 'get /notifications': return ok({ content: [{ id: 'n1', title: 'Fee overdue', message: 'Check bills', createdAt: '2026-10-01T10:00:00Z' }], page: 0, size: 20, totalElements: 1, totalPages: 1 })
       case 'get /notifications/unread-count': return ok({ count: 1 })
+      case 'get /subscription/current': return ok(activeSubscription)
+      case 'get /subscription/resources': return ok(entitledResources())
       case 'patch /notifications/n1/read': return ok()
       case 'post /auth/forgot-password': return ok()
       case 'get /notifications/template-variables': return ok({ system: [{ name: 'school_name', label: 'School name' }], recipient: [{ name: 'first_name', label: 'First name' }], customVariablesSupported: true })

@@ -1,16 +1,40 @@
 import { Hammer } from 'lucide-react'
-import { navItemApplies, type NavItem } from '@/app/navigation'
+import { itemEntitlements, navItemApplies, type NavItem } from '@/app/navigation'
 import { usePermissions } from '@/lib/permissions/use-permissions'
 import { useIsParentPortal } from '@/lib/permissions/use-parent-portal'
+import { useSchoolEntitlements } from '@/lib/api/subscription'
+import type { EntitlementCode } from '@/lib/permissions/entitlements'
 import { ForbiddenPage } from '@/components/layout/forbidden'
+import { SubscriptionRestrictedPage } from '@/features/subscription/plan-gate'
 import { PageHeader } from '@/components/ui/states'
-import { Badge, Card } from '@/components/ui/primitives'
+import { Badge, Card, Skeleton } from '@/components/ui/primitives'
+
+/** Plan codes required by an item. Empty means the item is plan-independent. */
+function requiredCodes(item: NavItem): readonly EntitlementCode[] {
+  return itemEntitlements(item)
+}
+
+function planStatus(item: NavItem, entitlements: ReturnType<typeof useSchoolEntitlements>) {
+  const codes = requiredCodes(item)
+  if (codes.length === 0) return 'open' as const
+  if (entitlements.isLoading) return 'loading' as const
+  if (!entitlements.ready || !codes.every((code) => entitlements.allows(code))) return 'restricted' as const
+  return 'open' as const
+}
+
+function PlanLoading() {
+  return <Card className="p-5"><Skeleton className="h-40 w-full" /></Card>
+}
 
 /** Honest placeholder for screens that arrive in a later phase. Still permission-guarded. */
 export function PlannedPage({ item }: { item: NavItem }) {
   const { allows } = usePermissions()
   const isParentPortal = useIsParentPortal()
+  const entitlements = useSchoolEntitlements()
   if (!navItemApplies(item, isParentPortal) || (item.audience !== 'parent' && !allows(item.rule))) return <ForbiddenPage />
+  const status = planStatus(item, entitlements)
+  if (status === 'loading') return <PlanLoading />
+  if (status === 'restricted') return <SubscriptionRestrictedPage code={requiredCodes(item)[0]} />
   return (
     <>
       <PageHeader title={item.label} description={item.purpose} actions={<Badge tone="warn">Planned · Phase {item.phase}</Badge>} />
@@ -27,6 +51,11 @@ export function PlannedPage({ item }: { item: NavItem }) {
 export function RouteGuard({ item, children }: { item: NavItem; children: React.ReactNode }) {
   const { allows } = usePermissions()
   const isParentPortal = useIsParentPortal()
-  const allowed = navItemApplies(item, isParentPortal) && (item.audience === 'parent' || allows(item.rule))
-  return allowed ? <>{children}</> : <ForbiddenPage />
+  const entitlements = useSchoolEntitlements()
+  const rbacAllowed = navItemApplies(item, isParentPortal) && (item.audience === 'parent' || allows(item.rule))
+  if (!rbacAllowed) return <ForbiddenPage />
+  const status = planStatus(item, entitlements)
+  if (status === 'loading') return <PlanLoading />
+  if (status === 'restricted') return <SubscriptionRestrictedPage code={requiredCodes(item)[0]} />
+  return <>{children}</>
 }

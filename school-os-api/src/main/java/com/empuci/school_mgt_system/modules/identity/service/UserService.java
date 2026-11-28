@@ -123,10 +123,15 @@ public class UserService {
 
         UUID organizationId = getCurrentOrganizationId();
 
+        // Serialise limit checks for the same organisation so concurrent creates
+        // cannot both pass the same count-then-insert check.
+        organizationRepository.findByIdWithLock(organizationId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Organization not found"));
+
         planEntitlementService.assertWithinLimit(
                 organizationId,
                 PlanEntitlementService.MAX_USERS,
-                userRepository.countByOrganizationId(organizationId),
+                userRepository.countActiveStaffByOrganizationId(organizationId),
                 1,
                 "users"
         );
@@ -731,6 +736,18 @@ public class UserService {
         UUID organizationId = getCurrentOrganizationId();
         User user = userRepository.findByOrganizationIdAndId(organizationId, userId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+        if (active && !Boolean.TRUE.equals(user.getIsActive())
+                && !userRoleAssignmentRepository.existsPortalRole(userId)) {
+            organizationRepository.findByIdWithLock(organizationId)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Organization not found"));
+            planEntitlementService.assertWithinLimit(
+                    organizationId,
+                    PlanEntitlementService.MAX_USERS,
+                    userRepository.countActiveStaffByOrganizationId(organizationId),
+                    1,
+                    "staff accounts"
+            );
+        }
         user.setIsActive(active);
         if (!active) authService.revokeAllRefreshTokensForUser(userId);
         return toUserResponse(userRepository.save(user));

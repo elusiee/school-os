@@ -8,7 +8,6 @@ import com.empuci.school_mgt_system.modules.admin.entity.Subscription;
 import com.empuci.school_mgt_system.modules.admin.repository.PaymentRepository;
 import com.empuci.school_mgt_system.modules.admin.repository.PlanResourceRepository;
 import com.empuci.school_mgt_system.modules.admin.repository.PlanRepository;
-import com.empuci.school_mgt_system.modules.admin.repository.SubscriptionRepository;
 import com.empuci.school_mgt_system.modules.identity.repository.UserRepository;
 import com.empuci.school_mgt_system.modules.media.repository.AssetRepository;
 import com.empuci.school_mgt_system.modules.organization.repository.BranchRepository;
@@ -20,8 +19,8 @@ import com.empuci.school_mgt_system.modules.subscriptionbilling.dto.TenantPlanRe
 import com.empuci.school_mgt_system.modules.subscriptionbilling.dto.TenantSubscriptionResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -35,7 +34,6 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class TenantSubscriptionService {
 
-    private final SubscriptionRepository subscriptionRepository;
     private final PlanRepository planRepository;
     private final PaymentRepository paymentRepository;
     private final PlanResourceRepository resourceRepository;
@@ -47,9 +45,13 @@ public class TenantSubscriptionService {
     private final BranchRepository branchRepository;
     private final AssetRepository assetRepository;
 
+    /**
+     * Reads the same subscription the entitlement checks use, so a valid TRIAL is visible
+     * while EXPIRED, SUSPENDED and lapsed trials stay out of the "current" view.
+     */
+    @Transactional(readOnly = true, transactionManager = "adminTransactionManager")
     public Optional<TenantSubscriptionResponse> current(UUID organizationId) {
-        return subscriptionRepository
-                .findFirstByOrganizationIdAndStatusOrderByCreatedAtDesc(organizationId, "ACTIVE")
+        return Optional.ofNullable(entitlementService.currentSubscription(organizationId))
                 .map(this::toResponse);
     }
 
@@ -74,7 +76,7 @@ public class TenantSubscriptionService {
                     Optional<Long> limit = entitlementService.limit(organizationId, code);
                     long used = usage(organizationId, code);
                     boolean allowed = "FLAG".equalsIgnoreCase(resource.getType())
-                            ? entitlementService.flag(organizationId, code, true)
+                            ? entitlementService.flag(organizationId, code)
                             : limit.isEmpty() || used < limit.get();
                     Long remaining = limit.map(value -> Math.max(0, value - used)).orElse(null);
                     return new TenantPlanResourceResponse(
@@ -96,8 +98,10 @@ public class TenantSubscriptionService {
 
     private long usage(UUID organizationId, String code) {
         return switch (code) {
-            case PlanEntitlementService.MAX_USERS -> userRepository.countByOrganizationId(organizationId);
-            case PlanEntitlementService.MAX_STUDENTS -> studentProfileRepository.countByOrganizationId(organizationId);
+            case PlanEntitlementService.MAX_USERS -> userRepository.countActiveStaffByOrganizationId(organizationId);
+            case PlanEntitlementService.MAX_STUDENTS -> studentProfileRepository
+                    .countByOrganizationIdAndEnrollmentStatus(organizationId,
+                            com.empuci.school_mgt_system.modules.student.entity.EnrollmentStatus.ACTIVE);
             case PlanEntitlementService.MAX_BRANCHES -> branchRepository.findByOrganizationId(organizationId).size();
             case PlanEntitlementService.STORAGE_LIMIT_MB -> assetRepository.totalBytesForOrganization(organizationId) / (1024L * 1024L);
             default -> 0L;
@@ -106,8 +110,8 @@ public class TenantSubscriptionService {
 
     private TenantSubscriptionResponse toResponse(Subscription subscription) {
         Plan plan = subscription.getPlan();
-        boolean active = "ACTIVE".equalsIgnoreCase(subscription.getStatus())
-                && (subscription.getEndDate() == null || subscription.getEndDate().isAfter(OffsetDateTime.now()));
+        // The entitlement service only returns a subscription that is currently usable.
+        // The status is passed through unchanged: a TRIAL is never relabelled as ACTIVE.
         return new TenantSubscriptionResponse(
                 subscription.getId(),
                 subscription.getStatus(),
@@ -116,7 +120,9 @@ public class TenantSubscriptionService {
                 plan == null ? null : plan.getCode(),
                 subscription.getStartDate(),
                 subscription.getEndDate(),
-                active
+                true,
+                subscription.getTrialStartedAt(),
+                subscription.getTrialEndsAt()
         );
     }
 

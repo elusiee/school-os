@@ -64,6 +64,7 @@ public class AuthService {
     private final PortalUrlBuilder portalUrlBuilder;
     private final EmailVerificationTokenRepository emailVerificationTokenRepository;
     private final PlatformThemeService platformThemeService;
+    private final com.empuci.school_mgt_system.modules.subscriptionbilling.service.TrialProvisioningService trialProvisioningService;
 
     @Value("${app.token.expiration}")
     private int EXPIRATION_MINUTES; // Tokens expire rapidly for safety
@@ -90,6 +91,8 @@ public class AuthService {
                 .subscriptionTier(com.empuci.school_mgt_system.modules.organization.entity.SubscriptionTier.BASIC)
                 .build();
         organization = organizationRepository.save(organization);
+        trialProvisioningService.provisionTrial(organization.getId());
+        trialProvisioningService.assertOwnerSlotAvailable(organization.getId());
 
         User owner = User.builder()
                 .organization(organization)

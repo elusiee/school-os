@@ -49,6 +49,7 @@ class OrganizationServiceBranchCodeTest {
     @BeforeEach
     void setUp() {
         TenantContext.setOrganizationId(organizationId);
+        when(organizationRepository.findByIdWithLock(organizationId)).thenReturn(Optional.of(organization()));
         service = new OrganizationService(
                 branchRepository,
                 organizationRepository,
@@ -152,12 +153,14 @@ class OrganizationServiceBranchCodeTest {
 
     @Test
     void createAllowsAnEmptyCode() {
+        // The organisation row lock is required before the branch limit is read.
         stubCreate();
 
         BranchResponse response = service.createBranch(
                 new BranchCreateRequest("Main Campus", null, null, "   "));
 
         assertNull(response.code());
+        verify(organizationRepository).findByIdWithLock(organizationId);
     }
 
     @Test

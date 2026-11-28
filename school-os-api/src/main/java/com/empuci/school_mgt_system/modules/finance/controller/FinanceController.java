@@ -1,4 +1,5 @@
 package com.empuci.school_mgt_system.modules.finance.controller;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement;
 
 import com.empuci.school_mgt_system.modules.finance.dto.request.*;
 import com.empuci.school_mgt_system.modules.finance.dto.response.ReceiptResponse;
@@ -31,6 +32,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/finance")
 @RequiredArgsConstructor
+@com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "payments", displayName = "payments")
 public class FinanceController {
 
     private final FinanceService financeService;
@@ -56,6 +58,7 @@ public class FinanceController {
 
     @PostMapping("/transactions/initialize")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'PAYMENT_VIEW')")
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "online_checkout", displayName = "online checkout")
     public ResponseEntity<TransactionInitResponse> initializeCheckout(
             @Valid @RequestBody PaystackCheckoutRequest request,
             @RequestParam(defaultValue = "PAYSTACK") String gateway) {
@@ -148,6 +151,7 @@ public class FinanceController {
 
     @GetMapping("/transactions/{transactionId}/receipt")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'RECEIPT_VIEW')")
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "receipts", displayName = "receipts")
     public ResponseEntity<ReceiptResponse> generateReceipt(
             @PathVariable UUID transactionId) {
 
@@ -160,12 +164,14 @@ public class FinanceController {
 
     @PostMapping("/transactions/{transactionId}/receipt")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'RECEIPT_GENERATE')")
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "receipts", displayName = "receipts")
     public ResponseEntity<ReceiptResponse> generateReceiptDocument(@PathVariable UUID transactionId) {
         return ResponseEntity.ok(financeService.compileTransactionReceipt(transactionId, "RECEIPT_GENERATE"));
     }
 
     @GetMapping("/transactions/{transactionId}/receipt/print")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'RECEIPT_PRINT')")
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "receipts", displayName = "receipts")
     public ResponseEntity<String> printReceipt(@PathVariable UUID transactionId) {
         ReceiptResponse receipt = financeService.compileTransactionReceipt(transactionId, "RECEIPT_PRINT");
         String body = "Receipt " + receipt.paymentReference() + "\nAmount: " + receipt.amount()
@@ -190,6 +196,7 @@ public class FinanceController {
 
     @PostMapping("/bills/generate-mass")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'FEE_CREATE')")
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "mass_billing", displayName = "mass billing")
     public ResponseEntity<Map<String, String>> triggerMassInvoicing(@Valid @RequestBody MassInvoiceRequest request) {
         // Context is captured here, on the request thread. The service runs @Async,
         // where the ThreadLocal tenant/branch contexts are empty.
@@ -199,6 +206,7 @@ public class FinanceController {
 
     @GetMapping("/bills")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'FEE_VIEW')")
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "student_billing", displayName = "student billing")
     public ResponseEntity<List<StudentBillResponse>> getStudentBills(
             @RequestParam UUID studentProfileId) {
 

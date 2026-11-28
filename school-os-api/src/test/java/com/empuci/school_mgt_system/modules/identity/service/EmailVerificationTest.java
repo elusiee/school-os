@@ -53,7 +53,8 @@ class EmailVerificationTest {
             mock(TwoFactorAuthService.class),
             mock(PortalUrlBuilder.class),
             tokenRepository,
-            mock(PlatformThemeService.class));
+            mock(PlatformThemeService.class),
+            mock(com.empuci.school_mgt_system.modules.subscriptionbilling.service.TrialProvisioningService.class));
 
     private final Organization organization = Organization.builder()
             .id(UUID.randomUUID())

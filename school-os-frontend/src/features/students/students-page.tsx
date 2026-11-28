@@ -19,6 +19,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/primitives'
 import { Select } from '@/components/ui/controls'
 import { EmptyState, ErrorState, PageHeader } from '@/components/ui/states'
+import { ENTITLEMENTS } from '@/lib/permissions/entitlements'
 
 const PAGE_SIZE = 20
 interface Filters { search: string; classSectionId: string; enrollmentStatus: string; financialStatus: string; hasLinkedParent: '' | 'true' | 'false'; admissionDateFrom: string; admissionDateTo: string }
@@ -68,15 +69,17 @@ export function StudentsPage() {
       <PageHeader
         title="Students" description="Everyone enrolled in this branch. Search, filter and open a student to see their profile."
         actions={<>
-          {has('STUDENT_CREATE') && plan.allows('student_bulk_import') && !plan.atLimit('max_students') && <Button variant="secondary" onClick={() => setBulkOpen(true)}><Upload className="h-4 w-4" aria-hidden />Bulk upload</Button>}
-          {has('STUDENT_CREATE') && !plan.atLimit('max_students') && <Button onClick={() => setEnrollOpen(true)}><Plus className="h-4 w-4" aria-hidden />Enroll student</Button>}
+          {has('STUDENT_CREATE') && plan.allows(ENTITLEMENTS.STUDENT_BULK_IMPORT) && !plan.atLimit(ENTITLEMENTS.MAX_STUDENTS) && <Button variant="secondary" onClick={() => setBulkOpen(true)}><Upload className="h-4 w-4" aria-hidden />Bulk upload</Button>}
+          {has('STUDENT_CREATE') && plan.allows(ENTITLEMENTS.ADMISSIONS) && !plan.atLimit(ENTITLEMENTS.MAX_STUDENTS) && <Button onClick={() => setEnrollOpen(true)}><Plus className="h-4 w-4" aria-hidden />Enroll student</Button>}
         </>}
       />
-      {has('STUDENT_CREATE') && (plan.atLimit('max_students') || !plan.allows('student_bulk_import')) && (
+      {has('STUDENT_CREATE') && (plan.atLimit(ENTITLEMENTS.MAX_STUDENTS) || !plan.allows(ENTITLEMENTS.STUDENT_BULK_IMPORT) || !plan.allows(ENTITLEMENTS.ADMISSIONS)) && (
         <p className="mb-3 rounded-lg bg-warn-soft px-3 py-2 text-sm text-warn">
-          {plan.atLimit('max_students')
+          {plan.atLimit(ENTITLEMENTS.MAX_STUDENTS)
             ? 'Your plan’s student limit has been reached. Upgrade to enroll more students.'
-            : 'Bulk student import is not included in your plan. Upgrade to unlock it.'}
+            : !plan.allows(ENTITLEMENTS.ADMISSIONS)
+              ? 'Admissions are not included in your plan. Upgrade to enroll new students.'
+              : 'Bulk student import is not included in your plan. Upgrade to unlock it.'}
         </p>
       )}
 
@@ -115,7 +118,7 @@ export function StudentsPage() {
       {q.isError ? <ErrorState error={q.error} onRetry={() => q.refetch()} />
         : !q.isPending && (q.data?.content?.length ?? 0) === 0 ? (
           <EmptyState title={filtered ? 'No students match these filters' : 'No students yet'} description={filtered ? 'Try removing a filter or searching for something else.' : 'Enroll your first student, or upload a whole class at once.'}
-            action={filtered ? <Button variant="secondary" onClick={() => setFilters(EMPTY)}>Clear filters</Button> : has('STUDENT_CREATE') && !plan.atLimit('max_students') ? <Button onClick={() => setEnrollOpen(true)}><Plus className="h-4 w-4" aria-hidden />Enroll student</Button> : undefined} />
+            action={filtered ? <Button variant="secondary" onClick={() => setFilters(EMPTY)}>Clear filters</Button> : has('STUDENT_CREATE') && plan.allows(ENTITLEMENTS.ADMISSIONS) && !plan.atLimit(ENTITLEMENTS.MAX_STUDENTS) ? <Button onClick={() => setEnrollOpen(true)}><Plus className="h-4 w-4" aria-hidden />Enroll student</Button> : undefined} />
         ) : (
           <>
             <div className={q.isPlaceholderData ? 'opacity-60 transition-opacity' : ''} aria-busy={q.isFetching}>

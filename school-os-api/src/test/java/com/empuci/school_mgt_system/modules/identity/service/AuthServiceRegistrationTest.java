@@ -63,6 +63,8 @@ class AuthServiceRegistrationTest {
     private final EmailVerificationTokenRepository emailVerificationTokenRepository =
             mock(EmailVerificationTokenRepository.class);
     private final PlatformThemeService platformThemeService = mock(PlatformThemeService.class);
+    private final com.empuci.school_mgt_system.modules.subscriptionbilling.service.TrialProvisioningService trialProvisioningService =
+            mock(com.empuci.school_mgt_system.modules.subscriptionbilling.service.TrialProvisioningService.class);
 
     private final AuthService service = new AuthService(
             userRepository,
@@ -79,7 +81,8 @@ class AuthServiceRegistrationTest {
             twoFactorAuthService,
             portalUrlBuilder,
             emailVerificationTokenRepository,
-            platformThemeService);
+            platformThemeService,
+            trialProvisioningService);
 
     private final OrganizationRegistrationRequest request = new OrganizationRegistrationRequest(
             "Sunrise", "Sunrise School", "1 Main Street", "555-0100",

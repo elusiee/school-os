@@ -1,4 +1,5 @@
 package com.empuci.school_mgt_system.common.notification;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement;
 import com.empuci.school_mgt_system.common.notification.dto.*;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -10,6 +11,7 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/notifications/manage")
 @RequiredArgsConstructor
+@com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "external_notifications", displayName = "external notifications")
 public class NotificationManagementController {
     private final NotificationManagementService service;
     @PostMapping

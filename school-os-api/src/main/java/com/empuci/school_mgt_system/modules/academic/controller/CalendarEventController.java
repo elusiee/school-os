@@ -1,4 +1,5 @@
 package com.empuci.school_mgt_system.modules.academic.controller;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement;
 
 import com.empuci.school_mgt_system.modules.academic.dto.request.CalendarEventCreateRequest;
 import com.empuci.school_mgt_system.modules.academic.dto.request.CalendarEventUpdateRequest;
@@ -16,6 +17,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/calendar-events")
 @RequiredArgsConstructor
+@com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "calendar", displayName = "calendar")
 public class CalendarEventController {
 
     private final CalendarEventService service;

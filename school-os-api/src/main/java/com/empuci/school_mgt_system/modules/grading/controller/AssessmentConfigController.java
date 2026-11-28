@@ -1,4 +1,5 @@
 package com.empuci.school_mgt_system.modules.grading.controller;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement;
 
 import com.empuci.school_mgt_system.modules.grading.dto.request.AssessmentConfigBulkLockRequest;
 import com.empuci.school_mgt_system.modules.grading.dto.request.AssessmentConfigUpdateRequest;
@@ -18,6 +19,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/assessment-configs") // adjust if your other controllers use a different base path
 @RequiredArgsConstructor
+@com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "grading", displayName = "grading")
 public class AssessmentConfigController {
 
     private final AssessmentConfigService assessmentConfigService;

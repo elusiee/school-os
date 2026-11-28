@@ -11,6 +11,8 @@ public record TenantSubscriptionResponse(
         String planCode,
         OffsetDateTime startDate,
         OffsetDateTime endDate,
-        boolean active
+        boolean active,
+        OffsetDateTime trialStartedAt,
+        OffsetDateTime trialEndsAt
 ) {
 }

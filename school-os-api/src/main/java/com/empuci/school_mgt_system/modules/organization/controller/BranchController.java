@@ -1,4 +1,5 @@
 package com.empuci.school_mgt_system.modules.organization.controller;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement;
 
 import com.empuci.school_mgt_system.modules.organization.dto.request.BranchUpdateRequest;
 import com.empuci.school_mgt_system.modules.organization.dto.response.BranchResponse;
@@ -28,6 +29,7 @@ public class BranchController {
     }
 
     @PostMapping
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "branch_management", displayName = "branch management")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'BRANCH_CREATE')")
     public ResponseEntity<BranchResponse> provisionCampus(@Valid @RequestBody BranchCreateRequest request) {
 //        return ResponseEntity.status(HttpStatus.CREATED) // some logic;
@@ -40,6 +42,7 @@ public class BranchController {
         return ResponseEntity.ok(organizationService.getBranchById(branchId));
     }
 
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "branch_management", displayName = "branch management")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'BRANCH_UPDATE')")
     @PutMapping("/{branchId}")
     public ResponseEntity<BranchResponse> updateCampusDetails(

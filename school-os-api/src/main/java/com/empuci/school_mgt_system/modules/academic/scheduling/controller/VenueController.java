@@ -1,4 +1,5 @@
 package com.empuci.school_mgt_system.modules.academic.scheduling.controller;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement;
 
 import com.empuci.school_mgt_system.modules.academic.scheduling.dto.request.VenueRequest;
 import com.empuci.school_mgt_system.modules.academic.scheduling.dto.response.VenueResponse;
@@ -16,6 +17,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/venues")
 @RequiredArgsConstructor
+@com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "timetables", displayName = "timetables")
 public class VenueController {
 
     private final VenueService venueService;

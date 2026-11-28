@@ -1,4 +1,5 @@
 package com.empuci.school_mgt_system.modules.academic.scheduling.controller;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement;
 
 import com.empuci.school_mgt_system.modules.academic.scheduling.dto.request.UpdatePublicSettingsRequest;
 import com.empuci.school_mgt_system.modules.academic.scheduling.dto.response.PublicSettingsResponse;
@@ -12,6 +13,7 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/schedule-public-settings")
 @RequiredArgsConstructor
+@com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "timetables", displayName = "timetables")
 public class SchedulePublicSettingsController {
 
     private final SchedulePublicSettingsService settingsService;

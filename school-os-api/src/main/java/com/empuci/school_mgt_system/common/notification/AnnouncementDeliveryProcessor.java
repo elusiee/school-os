@@ -3,6 +3,7 @@ package com.empuci.school_mgt_system.common.notification;
 import com.empuci.school_mgt_system.common.notification.AnnouncementContentBuilder.PreparedContent;
 import com.empuci.school_mgt_system.common.notification.model.AnnouncementAttachment;
 import com.empuci.school_mgt_system.common.notification.model.AnnouncementBroadcast;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.service.PlanEntitlementService;
 import com.empuci.school_mgt_system.common.notification.model.AnnouncementDelivery;
 import com.empuci.school_mgt_system.common.notification.model.AnnouncementDelivery.DeliveryStatus;
 import com.empuci.school_mgt_system.security.TenantContext;
@@ -44,6 +45,7 @@ public class AnnouncementDeliveryProcessor {
     private final PhoneGatewayClient phoneGateway;
     private final TenantNotificationSettingsService settingsService;
     private final InternalNotificationRepository internalNotificationRepository;
+    private final PlanEntitlementService planEntitlementService;
 
     @Value("${app.notifications.worker.lease-minutes:5}")
     private long leaseMinutes;
@@ -71,6 +73,14 @@ public class AnnouncementDeliveryProcessor {
         }
         if (broadcast.getBranch() != null) {
             BranchContext.setBranchId(broadcast.getBranch().getId());
+        }
+
+        UUID organizationId = broadcast.getOrganization() == null ? null : broadcast.getOrganization().getId();
+        if (organizationId != null) {
+            planEntitlementService.assertFeatureAllowed(
+                    organizationId,
+                    PlanEntitlementService.EXTERNAL_NOTIFICATIONS,
+                    "external notification delivery");
         }
 
         try {

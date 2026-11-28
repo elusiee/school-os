@@ -12,5 +12,9 @@ public record PlatformSubscriptionResponse(
         OffsetDateTime startDate,
         OffsetDateTime endDate,
         boolean autoRenew,
-        String externalSubscriptionId
+        String externalSubscriptionId,
+        OffsetDateTime trialStartedAt,
+        OffsetDateTime trialEndsAt,
+        String billingArrangement,
+        Integer instalmentCount
 ) {}

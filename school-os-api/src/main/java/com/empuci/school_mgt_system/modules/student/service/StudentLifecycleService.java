@@ -222,14 +222,21 @@ public class StudentLifecycleService {
                     org.springframework.http.HttpStatus.NOT_FOUND, "Resource not found");
         }
     }
+    private void lockOrganization(UUID organizationId) {
+        organizationRepository.findByIdWithLock(organizationId)
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.NOT_FOUND, "Organization not found"));
+    }
+
     @Transactional
     public StudentProfileResponse admitStudent(StudentCreateRequest request) {
         UUID branchId = BranchContext.getBranchId();
         UUID organizationId = TenantContext.getOrganizationId();
+        lockOrganization(organizationId);
         planEntitlementService.assertWithinLimit(
                 organizationId,
                 PlanEntitlementService.MAX_STUDENTS,
-                studentRepository.countByOrganizationId(organizationId),
+                studentRepository.countByOrganizationIdAndEnrollmentStatus(organizationId, EnrollmentStatus.ACTIVE),
                 1,
                 "students"
         );
@@ -1209,6 +1216,7 @@ public class StudentLifecycleService {
      * Generates a clean Excel template containing sample headers for mass student onboarding.
      */
     @Transactional
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "student_bulk_import", displayName = "bulk student import")
     public byte[] generateOnboardingTemplate() throws IOException {
         try (Workbook workbook = new XSSFWorkbook()) {
             Sheet sheet = workbook.createSheet("Student Import Template");
@@ -1492,10 +1500,11 @@ public class StudentLifecycleService {
                         }
                     } else {
                         // 🆕 EXECUTE BRAND NEW STUDENT ADMISSION BLOCK
+                        lockOrganization(organizationId);
                         planEntitlementService.assertWithinLimit(
                                 organizationId,
                                 PlanEntitlementService.MAX_STUDENTS,
-                                studentRepository.countByOrganizationId(organizationId),
+                                studentRepository.countByOrganizationIdAndEnrollmentStatus(organizationId, EnrollmentStatus.ACTIVE),
                                 1,
                                 "students"
                         );

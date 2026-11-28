@@ -40,9 +40,15 @@ public class PlatformCreditManagerService {
     @Transactional(readOnly = true, transactionManager = "adminTransactionManager")
     public PlatformCreditWalletResponse getWalletByOrganizationId(UUID organizationId) {
         Subscription sub = adminEntityManager.createQuery(
-                        "SELECT s FROM Subscription s JOIN FETCH s.plan WHERE s.organizationId = :orgId", Subscription.class)
+                        "SELECT s FROM Subscription s JOIN FETCH s.plan WHERE s.organizationId = :orgId ORDER BY s.createdAt DESC", Subscription.class)
                 .setParameter("orgId", organizationId)
-                .getSingleResult();
+                .setMaxResults(1)
+                .getResultStream()
+                .findFirst()
+                .orElse(null);
+        if (sub == null) {
+            return new PlatformCreditWalletResponse(organizationId, 0, null);
+        }
 
         return new PlatformCreditWalletResponse(
                 sub.getOrganizationId(),
@@ -54,9 +60,12 @@ public class PlatformCreditManagerService {
     @Transactional(transactionManager = "adminTransactionManager")
     public PlatformCreditWalletResponse topUpCredits(UUID organizationId, PlatformCreditTopUpRequest request) {
         Subscription sub = adminEntityManager.createQuery(
-                        "SELECT s FROM Subscription s JOIN FETCH s.plan WHERE s.organizationId = :orgId", Subscription.class)
+                        "SELECT s FROM Subscription s JOIN FETCH s.plan WHERE s.organizationId = :orgId ORDER BY s.createdAt DESC", Subscription.class)
                 .setParameter("orgId", organizationId)
-                .getSingleResult();
+                .setMaxResults(1)
+                .getResultStream()
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("No subscription found for this organisation."));
 
         Plan currentPlan = sub.getPlan();
         int currentCredits = currentPlan.getAiCredits() != null ? currentPlan.getAiCredits() : 0;

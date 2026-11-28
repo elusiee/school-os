@@ -1,4 +1,5 @@
 package com.empuci.school_mgt_system.modules.assignment.controller;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement;
 
 import com.empuci.school_mgt_system.modules.assignment.dto.request.CreateAssignmentRequest;
 import com.empuci.school_mgt_system.modules.assignment.dto.request.UpdateAssignmentRequest;
@@ -28,6 +29,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/assignments")
 @RequiredArgsConstructor
+@com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "assignments_tracking", displayName = "assignments tracking")
 public class AssignmentController {
 
     private final AssignmentService service;

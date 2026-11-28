@@ -11,6 +11,7 @@ import { SecretDialog } from '@/features/shared/secret-dialog'
 import { useLocale } from '@/features/settings/brand-context'
 import { usePermissions } from '@/lib/permissions/use-permissions'
 import { usePlan } from '@/lib/api/subscription'
+import { ENTITLEMENTS } from '@/lib/permissions/entitlements'
 import { useAuth } from '@/stores/auth'
 import { useDebounced } from '@/hooks/use-debounced'
 import { fullName } from '@/lib/format'
@@ -143,8 +144,8 @@ export function UsersPage() {
 
   return (
     <>
-      <PageHeader title="Users" description="Everyone with an account. Open a person to see and change what they can do." actions={has('USER_CREATE') && !plan.atLimit('max_users') ? <Button onClick={() => { setEditing(null); setFormOpen(true) }}><Plus className="h-4 w-4" aria-hidden />Add user</Button> : undefined} />
-      {has('USER_CREATE') && plan.atLimit('max_users') && (
+      <PageHeader title="Users" description="Everyone with an account. Open a person to see and change what they can do." actions={has('USER_CREATE') && !plan.atLimit(ENTITLEMENTS.MAX_USERS) ? <Button onClick={() => { setEditing(null); setFormOpen(true) }}><Plus className="h-4 w-4" aria-hidden />Add user</Button> : undefined} />
+      {has('USER_CREATE') && plan.atLimit(ENTITLEMENTS.MAX_USERS) && (
         <p className="mb-3 rounded-lg bg-warn-soft px-3 py-2 text-sm text-warn">Your plan's user limit has been reached. Upgrade to add more users.</p>
       )}
       <div className="mb-4 flex flex-wrap items-center gap-3">
