@@ -7,6 +7,7 @@ export interface SchoolPaymentSettings {
   accountName: string | null
   accountNumber: string | null
   paymentInstructions: string | null
+  bankDetails: string | null
   paymentProvider: string
   paystackSecretConfigured: boolean
   paystackPublicKey: string | null
@@ -18,13 +19,14 @@ export interface PaymentInstructions {
   accountName: string | null
   accountNumber: string | null
   paymentInstructions: string | null
+  bankDetails: string | null
   onlineCheckoutEnabled: boolean
 }
 
 export type PaymentSettingsInput = Pick<
   SchoolPaymentSettings,
   'manualPaymentEnabled' | 'bankName' | 'accountName' | 'accountNumber' |
-  'paymentInstructions' | 'paymentProvider' | 'paystackPublicKey'
+  'paymentInstructions' | 'bankDetails' | 'paymentProvider' | 'paystackPublicKey'
 > & { paystackSecretKey?: string }
 
 export const getSchoolPaymentSettings = () =>

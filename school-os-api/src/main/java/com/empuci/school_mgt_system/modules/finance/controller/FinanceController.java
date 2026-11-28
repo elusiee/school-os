@@ -224,6 +224,16 @@ public class FinanceController {
         return ResponseEntity.ok(financeService.verifyManualTransaction(transactionId, request, currentAccountantId));
     }
 
+    @PostMapping("/transactions/{transactionId}/reject-manual")
+    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'PAYMENT_UPDATE')")
+    public ResponseEntity<Void> rejectManualPayment(
+            @PathVariable UUID transactionId,
+            @Valid @RequestBody ManualVerifyRequest request) {
+        AuthenticatedUser principal = (AuthenticatedUser) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
+        financeService.rejectManualTransaction(transactionId, request.note(), principal.userId());
+        return ResponseEntity.ok().build();
+    }
+
     @PostMapping("/bills/generate-mass")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'FEE_CREATE')")
     @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "mass_billing", displayName = "mass billing")

@@ -7,5 +7,6 @@ public record PaymentInstructionsResponse(
         String accountName,
         String accountNumber,
         String paymentInstructions,
+        String bankDetails,
         boolean onlineCheckoutEnabled
 ) {}

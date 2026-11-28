@@ -41,6 +41,7 @@ public class SchoolPaymentSettingsService {
         settings.setAccountName(trimToNull(request.accountName()));
         settings.setAccountNumber(trimToNull(request.accountNumber()));
         settings.setPaymentInstructions(trimToNull(request.paymentInstructions()));
+        settings.setBankDetails(trimToNull(request.bankDetails()));
         settings.setPaymentProvider(
                 request.paymentProvider() == null || request.paymentProvider().isBlank()
                         ? "PAYSTACK" : request.paymentProvider().trim().toUpperCase());
@@ -63,6 +64,7 @@ public class SchoolPaymentSettingsService {
                 settings.getAccountName(),
                 settings.getAccountNumber(),
                 settings.getPaymentInstructions(),
+                settings.getBankDetails(),
                 online);
     }
 
@@ -100,7 +102,8 @@ public class SchoolPaymentSettingsService {
                 settings.getPaymentInstructions(),
                 settings.getPaymentProvider(),
                 configured,
-                settings.getPaystackPublicKey());
+                settings.getPaystackPublicKey(),
+                settings.getBankDetails());
     }
 
     private static String trimToNull(String value) {

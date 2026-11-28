@@ -12,5 +12,6 @@ public record SchoolPaymentSettingsResponse(
         String paymentInstructions,
         String paymentProvider,
         boolean paystackSecretConfigured,
-        String paystackPublicKey
+        String paystackPublicKey,
+        String bankDetails
 ) {}

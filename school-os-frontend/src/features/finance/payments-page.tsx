@@ -106,6 +106,32 @@ function VerifyDialog({ tx, onClose }: { tx: TransactionResponse | null; onClose
   )
 }
 
+function RejectDialog({ tx, onClose }: { tx: TransactionResponse | null; onClose: () => void }) {
+  const run = useRun(), refresh = useRefresh()
+  const [note, setNote] = useState(''), [touched, setTouched] = useState(false), [busy, setBusy] = useState(false)
+  useEffect(() => { if (tx) { setNote(''); setTouched(false) } }, [tx])
+  const go = async () => {
+    setTouched(true)
+    if (!tx?.id || !note.trim()) return
+    setBusy(true)
+    const ok = await run(async () => {
+      await api.post(`/finance/transactions/${tx.id}/reject-manual`, { note: note.trim() })
+      await refresh(getSearchTransactionsQueryKey())
+    }, 'Payment rejected.')
+    setBusy(false)
+    if (ok) onClose()
+  }
+  return (
+    <Modal open={!!tx} onOpenChange={(o) => !o && onClose()} size="sm" title="Reject this payment"
+      description="The payment stays recorded but will not count towards the bill."
+      footer={<><Button variant="secondary" onClick={onClose} disabled={busy}>Cancel</Button><Button variant="danger" onClick={() => void go()} loading={busy}>Reject payment</Button></>}>
+      <Field id="reject-note" label="Reason" required error={touched && !note.trim() ? 'Say why this payment was rejected' : undefined}>
+        {(a) => <Input {...a} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Receipt does not match the bank statement" />}
+      </Field>
+    </Modal>
+  )
+}
+
 function ReceiptDialog({ tx, onClose }: { tx: TransactionResponse | null; onClose: () => void }) {
   const { has } = usePermissions()
   const { brand } = useBrand()
@@ -144,6 +170,7 @@ function ReceiptDialog({ tx, onClose }: { tx: TransactionResponse | null; onClos
 
 export function PaymentsPage() {
   const { has } = usePermissions()
+  const run = useRun()
   const { money, dateTime } = useLocale()
   const [ref, setRef] = useState(''), [page, setPage] = useState(0)
   const [studentId, setStudentId] = useState('')
@@ -154,8 +181,14 @@ export function PaymentsPage() {
   const [recording, setRecording] = useState(false)
   const [receipt, setReceipt] = useState<TransactionResponse | null>(null)
   const [verify, setVerify] = useState<TransactionResponse | null>(null)
+  const [reject, setReject] = useState<TransactionResponse | null>(null)
   const [adjust, setAdjust] = useState<{ tx: TransactionResponse; kind: 'reverse' | 'refund' } | null>(null)
   const canPick = has('STUDENT_VIEW')
+  const viewProof = (t: TransactionResponse) => void run(async () => {
+    const res = await api.get(`/finance/manual-payments/${t.id}/receipt`, { responseType: 'blob' })
+    const url = URL.createObjectURL(res.data as Blob)
+    window.open(url, '_blank', 'noopener,noreferrer')
+  })
 
   const columns: Column<TransactionResponse>[] = useMemo(() => [
     { header: 'Reference', primary: true, cell: (t) => <div><p className="font-mono text-xs font-medium text-ink">{t.paymentReference}</p><p className="text-xs text-ink-3">{dateTime(t.createdAt)}</p></div> },
@@ -164,7 +197,9 @@ export function PaymentsPage() {
     { header: 'Status', cell: (t) => { const s = STATUS[t.status ?? ''] ?? { label: t.status ?? '', tone: 'neutral' as const }; return <Badge tone={s.tone}>{s.label}</Badge> } },
     { header: '', className: 'w-10 text-right', cell: (t) => <RowMenu label={t.paymentReference ?? 'payment'} actions={[
       { label: 'View receipt', hidden: !has('RECEIPT_VIEW'), onSelect: () => setReceipt(t) },
+      { label: 'View uploaded proof', hidden: !t.receiptUrl, onSelect: () => viewProof(t) },
       { label: 'Verify payment', hidden: !has('PAYMENT_UPDATE') || t.status !== 'PENDING', onSelect: () => setVerify(t) },
+      { label: 'Reject payment', hidden: !has('PAYMENT_UPDATE') || t.status !== 'PENDING', onSelect: () => setReject(t) },
       { label: 'Reverse payment', danger: true, separatorBefore: true, hidden: !has('PAYMENT_REVERSE') || !['SUCCESSFUL', 'MANUALLY_VERIFIED'].includes(t.status ?? ''), onSelect: () => setAdjust({ tx: t, kind: 'reverse' }) },
       { label: 'Refund', danger: true, hidden: !has('PAYMENT_REFUND') || !['SUCCESSFUL', 'MANUALLY_VERIFIED'].includes(t.status ?? ''), onSelect: () => setAdjust({ tx: t, kind: 'refund' }) },
     ]} /> },
@@ -186,6 +221,7 @@ export function PaymentsPage() {
       <RecordDialog open={recording} onOpenChange={setRecording} />
       <ReceiptDialog tx={receipt} onClose={() => setReceipt(null)} />
       <VerifyDialog tx={verify} onClose={() => setVerify(null)} />
+      <RejectDialog tx={reject} onClose={() => setReject(null)} />
       <AdjustDialog tx={adjust?.tx ?? null} kind={adjust?.kind ?? null} onClose={() => setAdjust(null)} />
     </>
   )

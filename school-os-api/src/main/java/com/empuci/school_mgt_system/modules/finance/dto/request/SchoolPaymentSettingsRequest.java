@@ -9,5 +9,6 @@ public record SchoolPaymentSettingsRequest(
         String paymentInstructions,
         String paymentProvider,
         String paystackSecretKey,
-        String paystackPublicKey
+        String paystackPublicKey,
+        String bankDetails
 ) {}

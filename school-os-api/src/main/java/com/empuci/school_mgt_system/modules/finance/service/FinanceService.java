@@ -414,6 +414,27 @@ public class FinanceService {
         return targetStrategy.initializeCheckout(savedTx, payer, amountInKobo);
     }
 
+    @org.springframework.transaction.annotation.Transactional(transactionManager = "schoolTransactionManager")
+    public void rejectManualTransaction(UUID transactionId, String note, UUID accountantUserId) {
+        if (note == null || note.isBlank()) {
+            throw new IllegalArgumentException("A rejection reason is required.");
+        }
+        Transaction tx = transactionRepository.findById(transactionId)
+                .orElseThrow(() -> new IllegalArgumentException("Transaction not found."));
+        if (!TransactionStatus.PENDING.equals(tx.getStatus())) {
+            throw new IllegalStateException("Only pending payments can be rejected.");
+        }
+        User accountant = userRepository.findById(accountantUserId)
+                .orElseThrow(() -> new IllegalArgumentException("Accountant not found."));
+        tx.setStatus(TransactionStatus.FAILED);
+        transactionRepository.save(tx);
+        manualPaymentAuditRepository.save(ManualPaymentAudit.builder()
+                .transaction(tx)
+                .accountant(accountant)
+                .note("REJECTED: " + note.trim())
+                .build());
+    }
+
     public String getTransactionReceiptPath(UUID transactionId) {
         return transactionRepository.findById(transactionId)
                 .orElseThrow(() -> new IllegalArgumentException("Transaction not found."))

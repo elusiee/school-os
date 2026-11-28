@@ -39,6 +39,10 @@ public class SchoolPaymentSettings {
     @Column(name = "payment_instructions", columnDefinition = "TEXT")
     private String paymentInstructions;
 
+    /** Free-form transfer details: bank, account, routing and any instructions. */
+    @Column(name = "bank_details", columnDefinition = "TEXT")
+    private String bankDetails;
+
     @Builder.Default
     @Column(name = "payment_provider", nullable = false, length = 30)
     private String paymentProvider = "PAYSTACK";

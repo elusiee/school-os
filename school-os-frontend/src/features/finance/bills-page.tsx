@@ -110,7 +110,11 @@ export function BillsPage() {
       {isParentPortal && instructions.data?.manualPaymentEnabled && (
         <Card className="mb-5 space-y-1 p-4 text-sm">
           <p className="font-semibold text-ink">Pay by bank transfer</p>
-          <p className="text-ink-2">{instructions.data.bankName} · {instructions.data.accountName} · {instructions.data.accountNumber}</p>
+          {instructions.data.bankDetails ? (
+            <pre className="whitespace-pre-wrap font-sans text-ink-2">{instructions.data.bankDetails}</pre>
+          ) : (
+            <p className="text-ink-2">{instructions.data.bankName} · {instructions.data.accountName} · {instructions.data.accountNumber}</p>
+          )}
           {instructions.data.paymentInstructions && <p className="text-ink-2">{instructions.data.paymentInstructions}</p>}
           <p className="text-xs text-ink-3">After transferring, upload your receipt below. The school will confirm it.</p>
         </Card>

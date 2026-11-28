@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Badge, Card, Field, Input, Skeleton } from '@/components/ui/primitives'
+import { Badge, Card, Field, Input, Skeleton, Textarea } from '@/components/ui/primitives'
 import { Select, Switch } from '@/components/ui/controls'
 import { Button } from '@/components/ui/button'
 import { PageHeader, ErrorState } from '@/components/ui/states'
@@ -30,6 +30,7 @@ export function PaymentSettingsPage() {
         accountName: d.accountName ?? '',
         accountNumber: d.accountNumber ?? '',
         paymentInstructions: d.paymentInstructions ?? '',
+        bankDetails: d.bankDetails ?? '',
         paymentProvider: d.paymentProvider || 'PAYSTACK',
         paystackPublicKey: d.paystackPublicKey ?? '',
       })
@@ -75,20 +76,21 @@ export function PaymentSettingsPage() {
                 onCheckedChange={(v) => update('manualPaymentEnabled', v)}
               />
             </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field id="bank-name" label="Bank name">
-                {(a) => <Input {...a} value={form.bankName ?? ''} onChange={(e) => update('bankName', e.target.value)} placeholder="e.g. Access Bank" />}
-              </Field>
-              <Field id="account-name" label="Account name">
-                {(a) => <Input {...a} value={form.accountName ?? ''} onChange={(e) => update('accountName', e.target.value)} placeholder="School official account name" />}
-              </Field>
-              <Field id="account-number" label="Account number">
-                {(a) => <Input {...a} value={form.accountNumber ?? ''} onChange={(e) => update('accountNumber', e.target.value)} placeholder="0123456789" />}
-              </Field>
-              <Field id="payment-instructions" label="Instructions for parents" hint="Shown above the receipt upload.">
-                {(a) => <Input {...a} value={form.paymentInstructions ?? ''} onChange={(e) => update('paymentInstructions', e.target.value)} placeholder="Include the student name as the transfer narrative." />}
-              </Field>
-            </div>
+            <Field
+              id="bank-details"
+              label="Transfer details"
+              hint="Write everything parents need: bank name, account name and number, routing/branch codes, and any instructions. Shown exactly as typed on the Bills page."
+            >
+              {(a) => (
+                <Textarea
+                  {...a}
+                  rows={7}
+                  value={form.bankDetails ?? ''}
+                  onChange={(e) => update('bankDetails', e.target.value)}
+                  placeholder={'Bank: Access Bank\nAccount name: Greenfield Academy\nAccount number: 0123456789\nBranch / routing code: …\nInstructions: use the student name as the transfer narrative.'}
+                />
+              )}
+            </Field>
           </Card>
 
           <Card className="space-y-4 p-5">
