@@ -42,7 +42,7 @@ describe('<PlanFeatureGate>', () => {
     expect(await screen.findByRole('button', { name: 'Request report' })).toBeInTheDocument()
   })
 
-  it('shows a subscription restriction when the plan flag is disabled', async () => {
+  it('allows the feature while the subscription is active even if the plan flag is off', async () => {
     api.defaults.adapter = async (cfg: InternalAxiosRequestConfig) => {
       const ok = (data: unknown) => ({ data, status: 200, statusText: 'OK', headers: {}, config: cfg })
       if (cfg.url === '/subscription/current') return ok(subscription)
@@ -52,10 +52,8 @@ describe('<PlanFeatureGate>', () => {
       throw new Error(`unmocked ${cfg.url}`)
     }
     render(<PlanFeatureGate resource={ENTITLEMENTS.REPORTS}><button>Request report</button></PlanFeatureGate>, { wrapper })
-    expect(await screen.findByText(/Reports is locked by your plan/i)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Request report' })).toBeNull()
-    expect(screen.getByText(/subscription does not include this feature/i)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /view plan/i })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Request report' })).toBeInTheDocument()
+    expect(screen.queryByText(/locked by your plan/i)).toBeNull()
   })
 
   it('distinguishes an inactive subscription from a missing user permission', async () => {

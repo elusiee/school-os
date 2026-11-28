@@ -28,6 +28,7 @@ import { StudentsPage } from '@/features/students/students-page'
 import { StudentDetailPage } from '@/features/students/student-detail-page'
 import { ReportCardsPage } from '@/features/report-cards/report-cards-page'
 import { OrganizationPage } from '@/features/settings/organization-page'
+import { PaymentSettingsPage } from '@/features/settings/payment-settings-page'
 import { BranchesPage } from '@/features/settings/branches-page'
 import { SecurityPage } from '@/features/settings/security-page'
 import { ProfilePage } from '@/features/settings/profile-page'
@@ -163,7 +164,7 @@ const BUILT: Record<string, ComponentType> = {
   '/finance/fees': FeesPage, '/finance/bills': BillsPage, '/finance/payments': PaymentsPage, '/finance/reports': FinancialReportsPage,
   '/communication/news': NewsPage, '/communication/broadcasts': BroadcastsPage, '/communication/messages': MessagesPage, '/forms': FormsPage, '/admin/custom-fields': CustomFieldsSettingsPage, '/notifications': NotificationsPage,
 
-  '/admin/users': UsersPage, '/admin/roles': RolesPage, '/admin/branches': BranchesPage, '/admin/organization': OrganizationPage, '/legal': LegalPage, '/support': SupportPage, '/library': LibraryPage, '/reports': ReportsPage, '/audit': AuditPage, '/files': FilesPage,
+  '/admin/users': UsersPage, '/admin/roles': RolesPage, '/admin/branches': BranchesPage, '/admin/organization': OrganizationPage, '/admin/payment-settings': PaymentSettingsPage, '/legal': LegalPage, '/support': SupportPage, '/library': LibraryPage, '/reports': ReportsPage, '/audit': AuditPage, '/files': FilesPage,
   '/account/profile': ProfilePage,
   '/account/security': SecurityPage,
   '/subscription': SubscriptionPage,

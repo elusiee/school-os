@@ -1,0 +1,47 @@
+package com.empuci.school_mgt_system.modules.finance.controller;
+
+import com.empuci.school_mgt_system.modules.finance.dto.request.SchoolPaymentSettingsRequest;
+import com.empuci.school_mgt_system.modules.finance.dto.response.PaymentInstructionsResponse;
+import com.empuci.school_mgt_system.modules.finance.dto.response.SchoolPaymentSettingsResponse;
+import com.empuci.school_mgt_system.modules.finance.service.SchoolPaymentSettingsService;
+import com.empuci.school_mgt_system.security.SecurityContextHelper;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.UUID;
+
+/** School-admin configuration and the parent-safe view of the same settings. */
+@RestController
+@RequiredArgsConstructor
+public class SchoolPaymentSettingsController {
+
+    private final SchoolPaymentSettingsService service;
+    private final SecurityContextHelper securityContext;
+
+    @GetMapping("/finance/payment-settings")
+    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'SCHOOL_SETTINGS_UPDATE')")
+    public ResponseEntity<SchoolPaymentSettingsResponse> get() {
+        return ResponseEntity.ok(service.get(organizationId()));
+    }
+
+    @PutMapping("/finance/payment-settings")
+    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'SCHOOL_SETTINGS_UPDATE')")
+    public ResponseEntity<SchoolPaymentSettingsResponse> save(
+            @Valid @RequestBody SchoolPaymentSettingsRequest request) {
+        return ResponseEntity.ok(service.save(organizationId(), request));
+    }
+
+    /** Parents see only the bank details they need to make a transfer. */
+    @GetMapping("/finance/payment-instructions")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<PaymentInstructionsResponse> instructions() {
+        return ResponseEntity.ok(service.instructions(organizationId()));
+    }
+
+    private UUID organizationId() {
+        return securityContext.getAuthenticatedOrganizationId();
+    }
+}

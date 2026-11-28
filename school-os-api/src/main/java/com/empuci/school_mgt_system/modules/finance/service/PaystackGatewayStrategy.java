@@ -5,6 +5,7 @@ import com.empuci.school_mgt_system.modules.finance.dto.response.TransactionInit
 import com.empuci.school_mgt_system.modules.finance.entity.Transaction;
 import com.empuci.school_mgt_system.modules.finance.model.PaymentGatewayStrategy;
 import com.empuci.school_mgt_system.modules.identity.entity.User;
+import com.empuci.school_mgt_system.security.TenantContext;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpEntity;
@@ -25,6 +26,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.HexFormat;
 import java.util.Map;
+import java.util.UUID;
 
 @Slf4j
 @Component
@@ -32,10 +34,11 @@ import java.util.Map;
 public class PaystackGatewayStrategy implements PaymentGatewayStrategy {
 
     private final PaystackConfig paystackConfig;
+    private final SchoolPaymentSettingsService paymentSettings;
     private final RestTemplate restTemplate = new RestTemplate();
 
-    private static final String INITIALIZE_URL = "https://paystack.co";
-    private static final String VERIFY_URL = "https://paystack.co";
+    private static final String INITIALIZE_URL = "https://api.paystack.co/transaction/initialize";
+    private static final String VERIFY_URL = "https://api.paystack.co/transaction/verify/";
 
     @Override
     public boolean supports(String gatewayName) {
@@ -45,7 +48,8 @@ public class PaystackGatewayStrategy implements PaymentGatewayStrategy {
     @Override
     public TransactionInitResponse initializeCheckout(Transaction transaction, User payer, long amountInKobo) {
         HttpHeaders headers = new HttpHeaders();
-        headers.setBearerAuth(paystackConfig.getSecretKey());
+        headers.setBearerAuth(secretKey(transaction.getOrganization() == null
+                ? null : transaction.getOrganization().getId()));
         headers.setContentType(MediaType.APPLICATION_JSON);
 
         Map<String, Object> body = Map.of(
@@ -99,7 +103,7 @@ public class PaystackGatewayStrategy implements PaymentGatewayStrategy {
         if (rawBody == null || signature == null || signature.isBlank()) return false;
         try {
             Mac mac = Mac.getInstance("HmacSHA512");
-            mac.init(new SecretKeySpec(paystackConfig.getSecretKey().getBytes(StandardCharsets.UTF_8), "HmacSHA512"));
+            mac.init(new SecretKeySpec(secretKey(TenantContext.getOrganizationId()).getBytes(StandardCharsets.UTF_8), "HmacSHA512"));
             String expected = HexFormat.of().formatHex(mac.doFinal(rawBody));
             return MessageDigest.isEqual(expected.getBytes(StandardCharsets.US_ASCII), signature.getBytes(StandardCharsets.US_ASCII));
         } catch (Exception ex) {
@@ -111,7 +115,8 @@ public class PaystackGatewayStrategy implements PaymentGatewayStrategy {
     @Override
     public boolean verifyTransactionSettlement(String paymentReference, Transaction pendingTx) {
         HttpHeaders headers = new HttpHeaders();
-        headers.setBearerAuth(paystackConfig.getSecretKey());
+        headers.setBearerAuth(secretKey(pendingTx.getOrganization() == null
+                ? null : pendingTx.getOrganization().getId()));
 
         try {
             ResponseEntity<Map<String, Object>> response = restTemplate.exchange(
@@ -143,5 +148,14 @@ public class PaystackGatewayStrategy implements PaymentGatewayStrategy {
             log.error("Error executing background transaction lookup step with Paystack for ref: {}", paymentReference, e);
             return false;
         }
+    }
+
+    /** School-owned credentials take precedence over the deployment-wide fallback key. */
+    private String secretKey(UUID organizationId) {
+        if (organizationId != null) {
+            String schoolKey = paymentSettings.paystackSecretKey(organizationId);
+            if (schoolKey != null && !schoolKey.isBlank()) return schoolKey;
+        }
+        return paystackConfig.getSecretKey() == null ? "" : paystackConfig.getSecretKey();
     }
 }

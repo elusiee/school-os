@@ -68,12 +68,11 @@ describe('RouteGuard entitlement checks', () => {
     expect(screen.queryByText('Protected content')).toBeNull()
   })
 
-  it('shows a subscription restriction when RBAC allows but the plan does not', async () => {
+  it('allows every feature while the organization subscription is active', async () => {
     resources = entitledResources([{ code: ENTITLEMENTS.REPORTS, name: 'Reports', type: 'FLAG', limit: null, used: 0, remaining: null, allowed: false }])
     renderRoute('/reports')
-    expect(await screen.findByText(/Reports is locked by your plan/i)).toBeInTheDocument()
-    expect(screen.queryByText("You don't have access to this page")).toBeNull()
-    expect(screen.queryByText('Protected content')).toBeNull()
+    expect(await screen.findByText('Protected content')).toBeInTheDocument()
+    expect(screen.queryByText(/locked by your plan/i)).toBeNull()
   })
 
   it('shows a subscription restriction when the subscription is inactive', async () => {

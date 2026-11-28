@@ -186,11 +186,11 @@ describe('subscription-aware navigation', () => {
     return screen.getByRole('navigation', { name: 'Main' })
   }
 
-  it('hides a nav item whose plan flag is disabled but keeps the plan link reachable', async () => {
+  it('keeps nav items visible while the organization subscription is active', async () => {
     planResources = [{ code: ENTITLEMENTS.STUDENT_RECORDS, name: 'Student records', type: 'FLAG', limit: null, used: 0, remaining: null, allowed: false }]
     const nav = await signIn()
     await waitFor(() => expect(within(nav).getByText('Subscription & limits')).toBeInTheDocument())
-    expect(within(nav).queryByText('Students')).toBeNull()
+    expect(within(nav).getByText('Students')).toBeInTheDocument()
     expect(within(nav).getByText('Dashboard')).toBeInTheDocument()
     expect(within(nav).getByText('Users')).toBeInTheDocument()
   })

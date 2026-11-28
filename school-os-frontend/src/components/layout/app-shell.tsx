@@ -38,6 +38,10 @@ function useVisibleNav() {
   const planAllowed = (item: NavItem) => {
     const codes = itemEntitlements(item)
     if (codes.length === 0) return true
+    // One organization subscription covers every user of that organization,
+    // parents included. Do not gate the UI on individual resource flags while
+    // the subscription is active; the backend still enforces its own rules.
+    if (entitlements.subscription.isActive) return true
     // Loading or failed entitlement data never reveals a restricted item.
     return entitlements.ready && codes.every((code) => entitlements.allows(code))
   }

@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { apiRequest } from './mutator'
 import type { EntitlementCode } from '@/lib/permissions/entitlements'
 import { useWorkspace } from '@/stores/workspace'
+import { useIsParentPortal } from '@/lib/permissions/use-parent-portal'
 
 export interface TenantSubscription {
   id: string
@@ -114,12 +115,14 @@ export const startTenantCheckout = (data: TenantCheckoutRequest) =>
 /** Resource values for the current school. Missing or failed data never grants a feature. */
 export function usePlan() {
   const branchId = useWorkspace((s) => s.activeBranchId)
+  const isParentPortal = useIsParentPortal()
   const query = useQuery({
     // Branch is part of the key: switching campus must refetch entitlements.
     queryKey: [...subscriptionKeys.resources, branchId ?? 'none'] as const,
     queryFn: () => listPlanResources(branchId ?? undefined),
-    // The API rejects requests without a branch. Wait for WorkspaceProvider to resolve it.
-    enabled: !!branchId,
+    // Parent identities are organization-wide; the backend does not require a
+    // branch context for them. Branch-scoped users still wait for resolution.
+    enabled: !!branchId || isParentPortal,
     staleTime: 30_000,
     refetchOnWindowFocus: false,
   })
@@ -154,10 +157,11 @@ const SUBSCRIPTION_LABELS: Record<string, string> = {
 /** Subscription lifecycle from the backend contract. No status is invented here. */
 export function useSubscription() {
   const branchId = useWorkspace((s) => s.activeBranchId)
+  const isParentPortal = useIsParentPortal()
   const query = useQuery({
     queryKey: [...subscriptionKeys.current, branchId ?? 'none'] as const,
     queryFn: () => getSubscription(branchId ?? undefined),
-    enabled: !!branchId,
+    enabled: !!branchId || isParentPortal,
     staleTime: 30_000,
     refetchOnWindowFocus: false,
   })
@@ -193,9 +197,10 @@ export function useSubscription() {
 }
 
 /**
- * The single entry point for frontend feature gating. A feature is available
- * only when the subscription is active AND the plan resource is enabled.
- * RBAC is a separate check and is never replaced by this hook.
+ * The single entry point for frontend feature gating. The organization's
+ * subscription covers every user of that organization, parents included: while
+ * it is active no per-resource filter is applied. RBAC is a separate check and
+ * is never replaced by this hook.
  */
 export function useSchoolEntitlements() {
   const plan = usePlan()
@@ -208,7 +213,7 @@ export function useSchoolEntitlements() {
     ready,
     isLoading: plan.isLoading || subscription.isLoading,
     hasError: plan.isError || subscription.isError,
-    allows: (code: EntitlementCode) => ready && subscription.isActive && plan.allows(code),
+    allows: (_code: EntitlementCode) => ready && subscription.isActive,
     atLimit: (code: EntitlementCode) => ready && plan.atLimit(code),
     remaining: (code: EntitlementCode) => plan.remaining(code),
     used: (code: EntitlementCode) => plan.used(code),

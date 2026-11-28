@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { FilePlus2 } from 'lucide-react'
 import { useRun } from '@/features/shared/actions'
 import { StudentPicker } from '@/features/shared/student-picker'
@@ -19,6 +20,7 @@ import { ConfirmDialog, Modal } from '@/components/ui/dialog'
 import { Badge, Card, Field, Input, Skeleton } from '@/components/ui/primitives'
 import { Combobox, Select } from '@/components/ui/controls'
 import { EmptyState, ErrorState, PageHeader } from '@/components/ui/states'
+import { getPaymentInstructions, submitManualPayment } from '@/lib/api/payment-settings'
 
 const STATUS: Record<string, { label: string; tone: 'ok' | 'warn' | 'neutral' }> = { PAID: { label: 'Paid', tone: 'ok' }, PARTIALLY_PAID: { label: 'Part paid', tone: 'warn' }, PENDING: { label: 'Unpaid', tone: 'neutral' }, UNPAID: { label: 'Unpaid', tone: 'neutral' } }
 
@@ -61,6 +63,20 @@ export function BillsPage() {
   const checkout = useInitializeCheckout()
   const [pay, setPay] = useState<Record<string, string>>({})
   const [invoicing, setInvoicing] = useState(false)
+  const [manualOpen, setManualOpen] = useState(false)
+  const [manualRef, setManualRef] = useState('')
+  const [receipt, setReceipt] = useState<File | null>(null)
+  const instructions = useQuery({ queryKey: ['finance', 'payment-instructions'], queryFn: getPaymentInstructions })
+  const manual = useMutation({
+    mutationFn: (form: FormData) => submitManualPayment(form),
+    onSuccess: () => {
+      setManualOpen(false)
+      setManualRef('')
+      setReceipt(null)
+      setPay({})
+      void refresh(getGetStudentBillsQueryKey({ studentProfileId: studentId }))
+    },
+  })
 
   const rows = bills.data ?? []
   const outstanding = rows.filter((b) => (b.balanceDue ?? 0) > 0)
@@ -76,9 +92,29 @@ export function BillsPage() {
     if (ok && url) window.location.assign(url)
   }
 
+  const goManual = async () => {
+    const first = selected[0]
+    if (!first || !receipt) return
+    const form = new FormData()
+    form.append('studentProfileId', studentId)
+    form.append('studentBillId', first[0])
+    form.append('amount', first[1])
+    form.append('paymentReference', manualRef)
+    form.append('receipt', receipt)
+    await run(() => manual.mutateAsync(form), 'Manual payment submitted for verification.')
+  }
+
   return (
     <>
       <PageHeader title="Bills" description={isParentPortal ? 'Bills for the children linked to your account.' : 'What each student owes, and what has been paid.'} actions={!isParentPortal && has('FEE_CREATE') ? <Button variant="secondary" onClick={() => setInvoicing(true)}><FilePlus2 className="h-4 w-4" aria-hidden />Generate bills</Button> : undefined} />
+      {isParentPortal && instructions.data?.manualPaymentEnabled && (
+        <Card className="mb-5 space-y-1 p-4 text-sm">
+          <p className="font-semibold text-ink">Pay by bank transfer</p>
+          <p className="text-ink-2">{instructions.data.bankName} · {instructions.data.accountName} · {instructions.data.accountNumber}</p>
+          {instructions.data.paymentInstructions && <p className="text-ink-2">{instructions.data.paymentInstructions}</p>}
+          <p className="text-xs text-ink-3">After transferring, upload your receipt below. The school will confirm it.</p>
+        </Card>
+      )}
       <div className="mb-5 max-w-sm">
         <Field id="bills-student" label={isParentPortal ? 'Child' : 'Student'}>
           {(a) => staffView
@@ -110,12 +146,30 @@ export function BillsPage() {
               })}
             </Card>
             {has('PAYMENT_VIEW') && outstanding.length > 0 && (
-              <div className="mt-4 flex items-center justify-between gap-3">
-                <p className="text-sm text-ink-2">{selected.length ? `Paying ${money(selected.reduce((s, [, v]) => s + Number(v), 0))} online` : 'Tick the bills you want to pay.'}</p>
-                <Button onClick={goPay} disabled={!canPay} loading={checkout.isPending}>Pay online</Button>
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                <p className="text-sm text-ink-2">{selected.length ? `Paying ${money(selected.reduce((s, [, v]) => s + Number(v), 0))}` : 'Tick the bills you want to pay.'}</p>
+                <div className="flex gap-2">
+                  {isParentPortal && instructions.data?.manualPaymentEnabled && (
+                    <Button variant="secondary" onClick={() => setManualOpen(true)} disabled={!canPay}>Pay by transfer</Button>
+                  )}
+                  <Button onClick={goPay} disabled={!canPay} loading={checkout.isPending}>Pay online</Button>
+                </div>
               </div>
             )}
           </>}
+      <Modal open={manualOpen} onOpenChange={setManualOpen} size="sm" title="Upload transfer receipt"
+        description="Send the proof of your bank transfer. An accountant will confirm it and update the bill."
+        footer={<><Button variant="secondary" onClick={() => setManualOpen(false)}>Cancel</Button><Button onClick={() => void goManual()} disabled={!receipt || !canPay} loading={manual.isPending}>Submit receipt</Button></>}>
+        <div className="space-y-4">
+          <Field id="manual-ref" label="Transfer reference" hint="Bank reference or teller number.">
+            {(a) => <Input {...a} value={manualRef} onChange={(e) => setManualRef(e.target.value)} placeholder="e.g. TRF-2026-001" />}
+          </Field>
+          <Field id="manual-receipt" label="Receipt" hint="PDF or image, up to 5 MB.">
+            {(a) => <Input {...a} id={a.id} type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" onChange={(e) => setReceipt(e.target.files?.[0] ?? null)} />}
+          </Field>
+          {selected.length > 1 && <p className="text-xs text-ink-3">Only the first selected bill is submitted for manual payment.</p>}
+        </div>
+      </Modal>
       <MassInvoiceDialog open={invoicing} onOpenChange={(o) => { setInvoicing(o); if (!o && studentId) void refresh(getGetStudentBillsQueryKey({ studentProfileId: studentId })) }} />
     </>
   )

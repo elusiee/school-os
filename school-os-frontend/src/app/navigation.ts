@@ -113,6 +113,7 @@ export const NAV: NavGroup[] = [
       { label: 'Branches', path: '/admin/branches', icon: Building2, entitlement: ENTITLEMENTS.BRANCH_MANAGEMENT, rule: any('BRANCH_VIEW') },
       // Intentionally plan-independent: this page also hosts tenant data export and deletion, which are data-owner rights.
       { label: 'Organization settings', path: '/admin/organization', icon: Settings, rule: any('SCHOOL_VIEW', 'SCHOOL_SETTINGS_VIEW') },
+      { label: 'Payment settings', path: '/admin/payment-settings', icon: Wallet, rule: any('SCHOOL_SETTINGS_UPDATE'), purpose: 'Bank details parents see and the school Paystack keys.' },
       { label: 'Subscription & limits', path: '/subscription', icon: CreditCard, rule: any('SCHOOL_SETTINGS_UPDATE'), purpose: 'Manage the school plan, payment and resource limits.' },
       { label: 'Custom fields', path: '/admin/custom-fields', icon: ListPlus, entitlement: ENTITLEMENTS.CUSTOM_FIELDS, rule: any('FORM_UPDATE'), purpose: 'Extra information collected when adding people and enrolling students.' },
       { label: 'Files', path: '/files', icon: FolderOpen, entitlement: ENTITLEMENTS.FILE_MANAGEMENT, rule: any('ASSET_VIEW') },

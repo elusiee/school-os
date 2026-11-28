@@ -414,6 +414,66 @@ public class FinanceService {
         return targetStrategy.initializeCheckout(savedTx, payer, amountInKobo);
     }
 
+    public String getTransactionReceiptPath(UUID transactionId) {
+        return transactionRepository.findById(transactionId)
+                .orElseThrow(() -> new IllegalArgumentException("Transaction not found."))
+                .getReceiptUrl();
+    }
+
+    /**
+     * Records a parent's manual bank transfer with its uploaded proof. The
+     * transaction stays PENDING until an accountant verifies it, and no bill
+     * balance changes here.
+     */
+    @org.springframework.transaction.annotation.Transactional(transactionManager = "schoolTransactionManager")
+    public void submitManualPayment(UUID parentUserId, UUID studentProfileId, UUID studentBillId,
+                                    BigDecimal amount, String paymentReference, String receiptPath) {
+        UUID orgId = TenantContext.getOrganizationId();
+        if (studentProfileId == null || studentBillId == null || amount == null
+                || amount.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException("Student, invoice and a positive amount are required.");
+        }
+
+        StudentBill bill = studentBillRepository.findById(studentBillId)
+                .orElseThrow(() -> new IllegalArgumentException("Invoice not found."));
+        StudentProfile student = bill.getStudentProfile();
+        if (student == null || !studentProfileId.equals(student.getId())
+                || student.getOrganization() == null
+                || !orgId.equals(student.getOrganization().getId())) {
+            throw new IllegalArgumentException("Invoice is outside the active organization or student.");
+        }
+        parentPortalAccess.requireChildAccess(parentUserId, orgId, studentProfileId);
+
+        BigDecimal outstanding = bill.getTotalAmount().subtract(
+                bill.getAmountPaid() == null ? BigDecimal.ZERO : bill.getAmountPaid());
+        if (amount.compareTo(outstanding) > 0) {
+            throw new IllegalArgumentException("Amount exceeds the invoice balance.");
+        }
+
+        String reference = paymentReference == null || paymentReference.isBlank()
+                ? "SCH-MANUAL-" + UUID.randomUUID().toString().substring(0, 18).toUpperCase(Locale.ROOT)
+                : paymentReference.trim();
+
+        Transaction tx = Transaction.builder()
+                .organization(student.getOrganization())
+                .branch(student.getBranch())
+                .studentProfile(student)
+                .amount(amount)
+                .status(TransactionStatus.PENDING)
+                .paymentMethod(PaymentMethod.BANK_TRANSFER)
+                .paymentReference(reference)
+                .receiptUrl(receiptPath)
+                .paidBy(parentUserId)
+                .build();
+        Transaction saved = transactionRepository.save(tx);
+        itemRepository.save(TransactionItem.builder()
+                .transaction(saved)
+                .studentBill(bill)
+                .feeStructure(bill.getFeeStructure())
+                .amountAllocated(amount)
+                .build());
+    }
+
 
     public boolean isValidPaystackSignature(byte[] rawBody, String signature) {
         try {

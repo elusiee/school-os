@@ -196,11 +196,11 @@ describe('useSchoolEntitlements', () => {
     expect(result.current.allows(ENTITLEMENTS.REPORTS)).toBe(false)
   })
 
-  it('denies when the plan flag is off even though the subscription is active', async () => {
+  it('allows every feature while the organization subscription is active', async () => {
     resources = entitledResources([{ code: ENTITLEMENTS.REPORTS, name: 'Reports', type: 'FLAG', limit: null, used: 0, remaining: null, allowed: false }])
     const { result } = renderHook(() => useSchoolEntitlements(), { wrapper })
     await waitFor(() => expect(result.current.ready).toBe(true))
-    expect(result.current.allows(ENTITLEMENTS.REPORTS)).toBe(false)
+    expect(result.current.allows(ENTITLEMENTS.REPORTS)).toBe(true)
   })
 
   it('denies when the tenant has no subscription at all', async () => {

@@ -23,6 +23,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -36,6 +37,8 @@ import java.util.UUID;
 public class FinanceController {
 
     private final FinanceService financeService;
+    private final com.empuci.school_mgt_system.modules.finance.service.ReceiptStorageService receiptStorage;
+    private final com.empuci.school_mgt_system.security.SecurityContextHelper securityContext;
 
     @GetMapping("/transactions")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'PAYMENT_VIEW')")
@@ -68,6 +71,33 @@ public class FinanceController {
         UUID currentParentUserId = principal.userId();
 
         return ResponseEntity.ok(financeService.initializeCheckoutPipeline(request, currentParentUserId, gateway));
+    }
+
+    /** Parent submits a manual bank transfer together with its proof of payment. */
+    @PostMapping(value = "/manual-payments", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'PAYMENT_VIEW')")
+    public ResponseEntity<Void> submitManualPayment(
+            @RequestParam("studentProfileId") UUID studentProfileId,
+            @RequestParam("studentBillId") UUID studentBillId,
+            @RequestParam("amount") BigDecimal amount,
+            @RequestParam(value = "paymentReference", required = false) String paymentReference,
+            @RequestPart("receipt") org.springframework.web.multipart.MultipartFile receipt) {
+        Object principal = SecurityContextHolder.getContext().getAuthentication().getPrincipal();
+        UUID parentUserId = ((com.empuci.school_mgt_system.security.AuthenticatedUser) principal).userId();
+        String path = receiptStorage.store(TenantContext.getOrganizationId(), receipt);
+        financeService.submitManualPayment(parentUserId, studentProfileId, studentBillId, amount, paymentReference, path);
+        return ResponseEntity.ok().build();
+    }
+
+    /** Accountants open the uploaded proof from the payment review screen. */
+    @GetMapping("/manual-payments/{transactionId}/receipt")
+    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'PAYMENT_VIEW')")
+    public ResponseEntity<byte[]> manualReceipt(@PathVariable UUID transactionId) {
+        String path = financeService.getTransactionReceiptPath(transactionId);
+        byte[] bytes = receiptStorage.load(path);
+        return ResponseEntity.ok()
+                .header("Content-Disposition", "inline; filename=receipt-" + transactionId + ".pdf")
+                .body(bytes);
     }
 
 
