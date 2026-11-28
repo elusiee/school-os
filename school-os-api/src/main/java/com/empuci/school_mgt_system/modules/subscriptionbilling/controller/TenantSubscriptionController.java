@@ -6,6 +6,7 @@ import com.empuci.school_mgt_system.modules.subscriptionbilling.dto.TenantPaymen
 import com.empuci.school_mgt_system.modules.subscriptionbilling.dto.TenantPlanResourceResponse;
 import com.empuci.school_mgt_system.modules.subscriptionbilling.dto.TenantPlanResponse;
 import com.empuci.school_mgt_system.modules.subscriptionbilling.dto.TenantSubscriptionResponse;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.service.SubscriptionCallbackVerificationService;
 import com.empuci.school_mgt_system.modules.subscriptionbilling.service.TenantSubscriptionService;
 import com.empuci.school_mgt_system.security.SecurityContextHelper;
 import jakarta.validation.Valid;
@@ -31,6 +32,7 @@ public class TenantSubscriptionController {
 
     private final TenantSubscriptionService service;
     private final SecurityContextHelper securityContext;
+    private final SubscriptionCallbackVerificationService callbackVerification;
 
     @GetMapping("/current")
     public ResponseEntity<TenantSubscriptionResponse> current() {
@@ -57,6 +59,16 @@ public class TenantSubscriptionController {
     @GetMapping("/providers")
     public ResponseEntity<Map<String, String>> providers() {
         return ResponseEntity.ok(service.providers());
+    }
+
+    /**
+     * Fallback settlement when a webhook was missed. The organization comes from
+     * the JWT; a reference belonging to another school is never settled here.
+     */
+    @PostMapping("/payments/{reference}/verify")
+    public ResponseEntity<Void> verifyPayment(@PathVariable String reference) {
+        callbackVerification.verify(securityContext.getAuthenticatedOrganizationId(), reference);
+        return ResponseEntity.ok().build();
     }
 
     @PostMapping("/checkout")

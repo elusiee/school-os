@@ -51,6 +51,16 @@ public class PortalUrlBuilder {
         return base + "/" + cleanSlug + subPath;
     }
 
+    /** Builds a URL under a tenant slug from a raw sub-path. */
+    public String buildSchoolUrl(String slug, String subPath) {
+        String base = cleanBaseUrl(portalBaseUrl);
+        if (slug == null || slug.isBlank()) {
+            return base + ensureLeadingSlash(subPath);
+        }
+        String cleanSlug = slug.trim().replaceAll("^/+|/+$", "");
+        return base + "/" + cleanSlug + ensureLeadingSlash(subPath);
+    }
+
     /**
      * Builds a URL for non-tenant administrative routes (such as platform admin login or reset).
      */

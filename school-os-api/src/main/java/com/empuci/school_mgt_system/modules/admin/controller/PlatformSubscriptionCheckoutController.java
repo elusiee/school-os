@@ -26,6 +26,8 @@ public class PlatformSubscriptionCheckoutController {
     private final SubscriptionCheckoutService checkoutService;
     private final SubscriptionPaymentProviderRegistry providerRegistry;
     private final PlatformAuditLogService auditLogService;
+    private final com.empuci.school_mgt_system.common.portal.PortalUrlBuilder portalUrlBuilder;
+    private final com.empuci.school_mgt_system.modules.subscriptionbilling.service.SubscriptionBillingSettingsService settings;
 
     @PostMapping
     @PreAuthorize("hasAuthority('SUBSCRIPTION_MANAGE')")
@@ -36,7 +38,11 @@ public class PlatformSubscriptionCheckoutController {
         // The success audit is written inside SubscriptionCheckoutService's transaction.
         // Only failure auditing stays here, using REQUIRES_NEW so it survives rollback.
         try {
-            SubscriptionCheckoutResponse result = checkoutService.checkout(request, adminId);
+            String callbackUrl = settings.callbackUrl();
+            if (callbackUrl == null || callbackUrl.isBlank()) {
+                callbackUrl = portalUrlBuilder.buildAdminUrl("/billing/callback");
+            }
+            SubscriptionCheckoutResponse result = checkoutService.checkout(request, adminId, callbackUrl);
             return ResponseEntity.status(HttpStatus.CREATED).body(result);
         } catch (RuntimeException ex) {
             recordFailureAudit(adminId, request, ex);

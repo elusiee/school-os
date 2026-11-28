@@ -42,6 +42,18 @@ class PaystackSubscriptionPaymentProviderTest {
     }
 
     @Test
+    void acceptsCurrentSigningSecretHeader() throws Exception {
+        byte[] body = "{\"event\":\"charge.success\"}".getBytes(StandardCharsets.UTF_8);
+        long t = System.currentTimeMillis() / 1000L;
+        String sig = hmac((t + ".").getBytes(StandardCharsets.UTF_8), body, SECRET);
+        String header = "t=" + t + ",v1=whk_test:" + sig;
+
+        assertTrue(provider.isValidWebhookSignature(body, header));
+        assertFalse(provider.isValidWebhookSignature(body, "t=" + (t - 1000) + ",v1=whk_test:" + sig));
+        assertFalse(provider.isValidWebhookSignature(body, "t=" + t + ",v1=whk_test:deadbeef"));
+    }
+
+    @Test
     void parsesProviderPayloadIntoNeutralEvent() {
         byte[] body = ("{\"event\":\"charge.success\",\"data\":{\"reference\":\"SUB-1\","
                 + "\"status\":\"success\",\"amount\":1000,\"currency\":\"NGN\"}}")
@@ -62,8 +74,13 @@ class PaystackSubscriptionPaymentProviderTest {
     }
 
     private String hmac(byte[] body, String secret) throws Exception {
+        return hmac(new byte[0], body, secret);
+    }
+
+    private String hmac(byte[] prefix, byte[] body, String secret) throws Exception {
         Mac mac = Mac.getInstance("HmacSHA512");
         mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA512"));
+        mac.update(prefix);
         StringBuilder result = new StringBuilder();
         for (byte b : mac.doFinal(body)) {
             result.append(String.format("%02x", b & 0xff));

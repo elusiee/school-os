@@ -99,10 +99,13 @@ public class PaystackSubscriptionPaymentProvider implements SubscriptionPaymentP
         if (rawBody == null || rawBody.length == 0 || signature == null || signature.isBlank()) {
             return false;
         }
-        String secret = settings.paystackWebhookSecret();
-        if (secret == null || secret.isBlank()) {
-            secret = settings.paystackSecretKey();
+        String supplied = signature.trim();
+        // Current Paystack signing secret: Paystack-Signature: t=<unix seconds>,v1=<kid>:<hex>
+        if (supplied.startsWith("t=")) {
+            return isValidSignedSecret(rawBody, supplied);
         }
+        // Deprecated X-Paystack-Signature: hex HMAC-SHA512 of raw body with the secret key.
+        String secret = settings.paystackSecretKey();
         if (secret == null || secret.isBlank()) {
             return false;
         }
@@ -112,11 +115,49 @@ public class PaystackSubscriptionPaymentProvider implements SubscriptionPaymentP
             String expected = hex(mac.doFinal(rawBody));
             return MessageDigest.isEqual(
                     expected.getBytes(StandardCharsets.UTF_8),
-                    signature.trim().getBytes(StandardCharsets.UTF_8)
+                    supplied.getBytes(StandardCharsets.UTF_8)
             );
         } catch (Exception ex) {
             return false;
         }
+    }
+
+    /** Verifies the current `whsec_` signing-secret format with a 300-second tolerance. */
+    private boolean isValidSignedSecret(byte[] rawBody, String header) {
+        String secret = settings.paystackWebhookSecret();
+        if (secret == null || secret.isBlank()) {
+            return false;
+        }
+        Long timestamp = null;
+        java.util.List<String> signatures = new java.util.ArrayList<>();
+        for (String part : header.split(",")) {
+            int eq = part.indexOf('=');
+            if (eq < 0) continue;
+            String key = part.substring(0, eq).trim();
+            String value = part.substring(eq + 1).trim();
+            if ("t".equals(key) && timestamp == null && value.matches("\\d+")) {
+                timestamp = Long.parseLong(value);
+            } else if ("v1".equals(key)) {
+                int colon = value.indexOf(':');
+                if (colon > 0) signatures.add(value.substring(colon + 1).trim());
+            }
+        }
+        if (timestamp == null || signatures.isEmpty()) return false;
+        if (Math.abs(System.currentTimeMillis() / 1000L - timestamp) > 300) return false;
+        try {
+            Mac mac = Mac.getInstance("HmacSHA512");
+            mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA512"));
+            mac.update((timestamp + ".").getBytes(StandardCharsets.UTF_8));
+            String expected = hex(mac.doFinal(rawBody));
+            for (String supplied : signatures) {
+                if (!supplied.matches("[0-9a-f]{128}")) continue;
+                if (MessageDigest.isEqual(expected.getBytes(StandardCharsets.UTF_8),
+                        supplied.getBytes(StandardCharsets.UTF_8))) return true;
+            }
+        } catch (Exception ex) {
+            return false;
+        }
+        return false;
     }
 
     @Override

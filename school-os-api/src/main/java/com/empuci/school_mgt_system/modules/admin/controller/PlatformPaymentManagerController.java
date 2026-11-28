@@ -6,6 +6,7 @@ import com.empuci.school_mgt_system.modules.admin.dto.response.PlatformPaymentRe
 import com.empuci.school_mgt_system.modules.admin.dto.response.PlatformRevenueStatisticsResponse;
 import com.empuci.school_mgt_system.modules.admin.security.AdminAuthenticatedUser;
 import com.empuci.school_mgt_system.modules.admin.service.PlatformPaymentManagerService;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.service.SubscriptionCallbackVerificationService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -22,6 +23,7 @@ import java.util.UUID;
 public class PlatformPaymentManagerController {
 
     private final PlatformPaymentManagerService paymentService;
+    private final SubscriptionCallbackVerificationService callbackVerification;
 
     @GetMapping
     @PreAuthorize("hasAuthority('PAYMENT_VIEW')")
@@ -55,6 +57,19 @@ public class PlatformPaymentManagerController {
             @RequestBody @Valid PlatformPaymentVerifyRequest request,
             @AuthenticationPrincipal AdminAuthenticatedUser principal) {
         return ResponseEntity.ok(paymentService.verifyPaymentManual(paymentId, request, adminId(principal)));
+    }
+
+    /**
+     * Fallback settlement for platform-admin checkouts whose webhook was missed.
+     * The provider verifies the reference server-side; this never trusts the browser.
+     */
+    @PostMapping("/callback/{reference}/verify")
+    @PreAuthorize("hasAuthority('PAYMENT_MANAGE')")
+    public ResponseEntity<Void> verifyCallbackPayment(
+            @PathVariable String reference,
+            @AuthenticationPrincipal AdminAuthenticatedUser principal) {
+        callbackVerification.verify(null, reference, adminId(principal));
+        return ResponseEntity.ok().build();
     }
 
     @PostMapping("/{paymentId}/reject")

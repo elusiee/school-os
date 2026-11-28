@@ -26,9 +26,14 @@ public class SubscriptionWebhookController {
             @PathVariable String providerCode,
             @RequestBody byte[] rawBody,
             @RequestHeader(value = "x-subscription-signature", required = false) String signature,
-            @RequestHeader(value = "x-paystack-signature", required = false) String paystackSignature) {
+            @RequestHeader(value = "x-paystack-signature", required = false) String paystackSignature,
+            @RequestHeader(value = "Paystack-Signature", required = false) String paystackSignatureV2) {
         SubscriptionPaymentProvider provider = providerRegistry.resolve(providerCode);
-        String supplied = signature != null && !signature.isBlank() ? signature : paystackSignature;
+        // Prefer the current signed-secret header; fall back to the deprecated headers.
+        String supplied = signature != null && !signature.isBlank()
+                ? signature
+                : (paystackSignatureV2 != null && !paystackSignatureV2.isBlank()
+                    ? paystackSignatureV2 : paystackSignature);
         if (rawBody.length == 0 || !provider.isValidWebhookSignature(rawBody, supplied)) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }

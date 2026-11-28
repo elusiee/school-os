@@ -6,6 +6,8 @@ import com.empuci.school_mgt_system.modules.admin.security.AdminAuthenticatedUse
 import com.empuci.school_mgt_system.modules.admin.service.PlatformAuditLogService;
 import com.empuci.school_mgt_system.modules.subscriptionbilling.service.SubscriptionCheckoutService;
 import com.empuci.school_mgt_system.modules.subscriptionbilling.service.SubscriptionPaymentProviderRegistry;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.service.SubscriptionBillingSettingsService;
+import com.empuci.school_mgt_system.common.portal.PortalUrlBuilder;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -28,33 +30,40 @@ class PlatformSubscriptionCheckoutControllerTest {
     @Mock private SubscriptionCheckoutService checkoutService;
     @Mock private SubscriptionPaymentProviderRegistry providerRegistry;
     @Mock private PlatformAuditLogService auditLogService;
+    @Mock private PortalUrlBuilder portalUrlBuilder;
+    @Mock private SubscriptionBillingSettingsService settings;
 
     private final UUID adminId = UUID.randomUUID();
     private final AdminAuthenticatedUser principal = new AdminAuthenticatedUser(adminId, "ops@platform.test");
 
+    @org.junit.jupiter.api.BeforeEach
+    void setUp() {
+        when(settings.callbackUrl()).thenReturn("http://localhost:5174/billing/callback");
+    }
+
     @Test
     void successDoesNotWriteASecondControllerLevelAudit() {
         PlatformSubscriptionCheckoutController controller = new PlatformSubscriptionCheckoutController(
-                checkoutService, providerRegistry, auditLogService);
+                checkoutService, providerRegistry, auditLogService, portalUrlBuilder, settings);
         SubscriptionCheckoutRequest request = request();
         SubscriptionCheckoutResponse response = new SubscriptionCheckoutResponse(
                 UUID.randomUUID(), "REF-1", "MANUAL", "PENDING", null, new BigDecimal("10"), "NGN");
-        when(checkoutService.checkout(request, adminId)).thenReturn(response);
+        when(checkoutService.checkout(eq(request), eq(adminId), anyString())).thenReturn(response);
 
         var result = controller.checkout(request, principal);
 
         assertEquals(HttpStatus.CREATED, result.getStatusCode());
-        verify(checkoutService).checkout(request, adminId);
+        verify(checkoutService).checkout(eq(request), eq(adminId), anyString());
         verifyNoInteractions(auditLogService);
     }
 
     @Test
     void failureAuditFailureDoesNotMaskTheOriginalExceptionAndMetadataIsSanitized() {
         PlatformSubscriptionCheckoutController controller = new PlatformSubscriptionCheckoutController(
-                checkoutService, providerRegistry, auditLogService);
+                checkoutService, providerRegistry, auditLogService, portalUrlBuilder, settings);
         SubscriptionCheckoutRequest request = request();
         IllegalArgumentException original = new IllegalArgumentException("secret=token-ABC provider-key=XYZ");
-        when(checkoutService.checkout(request, adminId)).thenThrow(original);
+        when(checkoutService.checkout(eq(request), eq(adminId), anyString())).thenThrow(original);
         doThrow(new RuntimeException("audit storage down")).when(auditLogService)
                 .record(any(), any(), any(), anyString(), anyString(), any(), anyString(), any(), any(), anyMap(), eq(false));
 

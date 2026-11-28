@@ -179,12 +179,12 @@ export function SubscriptionGatewaySection({ settings }: { settings: PlatformSet
           )}
         </Field>
 
-        <Field id="gateway-callback" label="Callback URL">
-          {(a) => <Input {...a} value={form.callbackUrl} onChange={(e) => update('callbackUrl', e.target.value)} placeholder="https://admin.example.com/billing/callback" disabled={!canManage} />}
+        <Field id="gateway-callback" label="Admin checkout callback URL" hint="Where platform-admin subscription payments redirect. Blank uses the admin portal's /billing/callback.">
+          {(a) => <Input {...a} value={form.callbackUrl} onChange={(e) => update('callbackUrl', e.target.value)} placeholder="http://localhost:5174/billing/callback" disabled={!canManage} />}
         </Field>
 
-        <Field id="gateway-return" label="Return URL">
-          {(a) => <Input {...a} value={form.returnUrl} onChange={(e) => update('returnUrl', e.target.value)} placeholder="https://school.example.com/subscription" disabled={!canManage} />}
+        <Field id="gateway-return" label="School portal base URL" hint="Base URL used to build each school's /{slug}/subscription/callback redirect. Blank uses the configured school portal base URL.">
+          {(a) => <Input {...a} value={form.returnUrl} onChange={(e) => update('returnUrl', e.target.value)} placeholder="http://localhost:5173" disabled={!canManage} />}
         </Field>
 
         <div className="flex items-end gap-2">

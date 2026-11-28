@@ -151,7 +151,12 @@ public class PlatformPaymentManagerService {
             Payment updated = adminEntityManager.merge(p);
             if (updated.getMetadata() != null && "SUBSCRIPTION".equalsIgnoreCase(
                     String.valueOf(updated.getMetadata().get("kind")))) {
-                settlementService.settle("MANUAL", new WebhookPayload(
+                // Settle with the payment's REAL provider. Using a hard-coded "MANUAL"
+                // here makes settlement look up (MANUAL, reference), find nothing and
+                // record an IGNORED event, leaving the payment permanently PENDING.
+                String providerCode = updated.getProvider() == null || updated.getProvider().isBlank()
+                        ? "MANUAL" : updated.getProvider();
+                settlementService.settle(providerCode, new WebhookPayload(
                         "manual.verify", updated.getProviderReference(), "success", Map.of()));
             }
 

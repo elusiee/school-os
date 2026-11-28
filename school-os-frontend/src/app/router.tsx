@@ -58,6 +58,7 @@ import { PublicAssessmentsPage, PublicTimetablePage } from '@/features/academics
 import { LegalPage } from '@/features/legal/legal-page'
 import { SupportPage } from '@/features/support/support-page'
 import { SubscriptionPage } from '@/features/subscription/subscription-page'
+import { PaymentCallbackPage } from '@/features/subscription/payment-callback-page'
 import { LibraryPage } from '@/features/library/library-page'
 import { ReportsPage } from '@/features/reports/reports-page'
 import { AuditPage } from '@/features/audit/audit-page'
@@ -147,6 +148,7 @@ const appRoute = createRoute({
   ),
 })
 const dashboardRoute = createRoute({ getParentRoute: () => appRoute, path: '/', component: DashboardPage })
+const subscriptionCallbackRoute = createRoute({ getParentRoute: () => appRoute, path: 'subscription/callback', component: PaymentCallbackPage })
 
 // Screens that are built. Everything else in the navigation opens a labelled placeholder until its phase lands.
 const BUILT: Record<string, ComponentType> = {
@@ -229,7 +231,7 @@ const formResponsesRoute = createRoute({ getParentRoute: () => appRoute, path: '
 const routeTree = root.addChildren([
   indexRoute,
   registerRoute, impersonateRoute, rootPoliciesRoute, rootPolicyRoute, rootPrivacyRoute,
-  schoolRoute.addChildren([loginRoute, forgotRoute, resetRoute, policiesRoute, policyRoute, privacyRoute, publicTimetableRoute, publicAssessmentsRoute, appRoute.addChildren([dashboardRoute, studentDetailRoute, userDetailRoute, ticketDetailRoute, timetableDetailRoute, assessmentDetailRoute, assignmentDetailRoute, formBuilderRoute, formFillRoute, formResponsesRoute, ...itemRoutes])]),
+  schoolRoute.addChildren([loginRoute, forgotRoute, resetRoute, policiesRoute, policyRoute, privacyRoute, publicTimetableRoute, publicAssessmentsRoute, appRoute.addChildren([dashboardRoute, subscriptionCallbackRoute, studentDetailRoute, userDetailRoute, ticketDetailRoute, timetableDetailRoute, assessmentDetailRoute, assignmentDetailRoute, formBuilderRoute, formFillRoute, formResponsesRoute, ...itemRoutes])]),
 ])
 
 export const router = createRouter({ routeTree, defaultPreload: 'intent', scrollRestoration: true })

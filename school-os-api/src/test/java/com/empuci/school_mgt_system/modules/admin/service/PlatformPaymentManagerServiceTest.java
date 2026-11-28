@@ -102,6 +102,20 @@ class PlatformPaymentManagerServiceTest {
     }
 
     @Test
+    void verificationSettlesWithThePaymentsRealProvider() {
+        Payment payment = payment("PENDING", "paystack-ref",
+                Map.of("kind", "SUBSCRIPTION", "planId", UUID.randomUUID().toString(), "durationMonths", 12));
+        payment.setProvider("PAYSTACK");
+        when(adminEntityManager.find(Payment.class, paymentId)).thenReturn(payment);
+        when(adminEntityManager.merge(any(Payment.class))).thenReturn(payment);
+
+        service.verifyPaymentManual(paymentId, new PlatformPaymentVerifyRequest("paystack-ref", "manual retry"), actor);
+
+        verify(settlementService).settle(eq("PAYSTACK"), any(WebhookPayload.class));
+        verify(settlementService, never()).settle(eq("MANUAL"), any(WebhookPayload.class));
+    }
+
+    @Test
     void eventPayloadIsStrictlySanitized() {
         Map<String, Object> payload = new java.util.LinkedHashMap<>();
         payload.put("kind", "SUBSCRIPTION");

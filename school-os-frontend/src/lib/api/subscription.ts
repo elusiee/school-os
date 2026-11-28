@@ -97,6 +97,17 @@ export const listSubscriptionPayments = () =>
 export const listSubscriptionProviders = () =>
   apiRequest<Record<string, string>>({ url: '/subscription/providers', method: 'GET' })
 
+/**
+ * Server-side fallback settlement: the backend re-checks the reference with the
+ * payment provider and settles it if the webhook was missed. Never called from
+ * a public route; the school is resolved from the authenticated session.
+ */
+export const verifySubscriptionPayment = (reference: string) =>
+  apiRequest<void>({
+    url: `/subscription/payments/${encodeURIComponent(reference)}/verify`,
+    method: 'POST',
+  })
+
 export const startTenantCheckout = (data: TenantCheckoutRequest) =>
   apiRequest<TenantCheckoutResponse>({ url: '/subscription/checkout', method: 'POST', data })
 

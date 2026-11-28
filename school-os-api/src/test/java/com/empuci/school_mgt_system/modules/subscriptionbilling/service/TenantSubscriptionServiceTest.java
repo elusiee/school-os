@@ -42,6 +42,9 @@ class TenantSubscriptionServiceTest {
     @Mock private StudentProfileRepository studentProfileRepository;
     @Mock private BranchRepository branchRepository;
     @Mock private AssetRepository assetRepository;
+    @Mock private com.empuci.school_mgt_system.modules.organization.repository.OrganizationRepository organizationRepository;
+    @Mock private com.empuci.school_mgt_system.common.portal.PortalUrlBuilder portalUrlBuilder;
+    @Mock private SubscriptionBillingSettingsService settings;
 
     private TenantSubscriptionService service;
 
@@ -51,7 +54,7 @@ class TenantSubscriptionServiceTest {
         service = new TenantSubscriptionService(
                 planRepository, paymentRepository, resourceRepository, entitlementService,
                 checkoutService, providerRegistry, userRepository, studentProfileRepository,
-                branchRepository, assetRepository);
+                branchRepository, assetRepository, organizationRepository, portalUrlBuilder, settings);
     }
 
     @Test

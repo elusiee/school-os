@@ -34,6 +34,7 @@ import { SettingsPage } from '@/features/settings/settings-page'
 import { LegalPage } from '@/features/legal/legal-page'
 import { DocsPage } from '@/features/docs/docs-page'
 import { BillingCheckoutPage } from '@/features/billing/billing-checkout-page'
+import { BillingCallbackPage } from '@/features/billing/billing-callback-page'
 import { OverridesPage } from '@/features/overrides/overrides-page'
 import { InstalmentsPage } from '@/features/instalments/instalments-page'
 
@@ -135,11 +136,17 @@ const itemRoutes = ALL_ADMIN_ITEMS.filter((i) => i.path !== '/').map((item) => {
   })
 })
 
+const billingCallbackRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: 'billing/callback',
+  component: BillingCallbackPage,
+})
+
 const routeTree = root.addChildren([
   loginRoute,
   forgotRoute,
   resetRoute,
-  appRoute.addChildren([dashboardRoute, ...itemRoutes]),
+  appRoute.addChildren([dashboardRoute, billingCallbackRoute, ...itemRoutes]),
 ])
 
 export const router = createRouter({

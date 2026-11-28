@@ -35,11 +35,15 @@ public class SubscriptionCheckoutService {
     private final PlatformAuditLogService auditLogService;
 
     public SubscriptionCheckoutResponse checkout(SubscriptionCheckoutRequest request) {
-        return checkout(request, null);
+        return checkout(request, null, null);
+    }
+
+    public SubscriptionCheckoutResponse checkout(SubscriptionCheckoutRequest request, UUID actorAdminId) {
+        return checkout(request, actorAdminId, null);
     }
 
     @Transactional(transactionManager = "adminTransactionManager")
-    public SubscriptionCheckoutResponse checkout(SubscriptionCheckoutRequest request, UUID actorAdminId) {
+    public SubscriptionCheckoutResponse checkout(SubscriptionCheckoutRequest request, UUID actorAdminId, String callbackUrl) {
         Plan plan = planRepository.findById(request.planId())
                 .orElseThrow(() -> new IllegalArgumentException("Subscription plan not found."));
         if (plan.getIsActive() == null || !plan.getIsActive()) {
@@ -68,9 +72,11 @@ public class SubscriptionCheckoutService {
         metadata.put("billingArrangement", arrangement);
         metadata.put("instalmentNumber", 1);
 
+        String effectiveCallback = callbackUrl == null || callbackUrl.isBlank()
+                ? settings.callbackUrl() : callbackUrl;
         CheckoutSession session = provider.initiate(new CheckoutRequest(
                 UUID.randomUUID(), reference, amount, currency, email,
-                settings.callbackUrl(), settings.returnUrl(), metadata));
+                effectiveCallback, settings.returnUrl(), metadata));
         if (session.checkoutUrl() != null && !session.checkoutUrl().isBlank()) {
             metadata.put("checkoutUrl", session.checkoutUrl());
         }

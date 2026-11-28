@@ -44,6 +44,9 @@ public class TenantSubscriptionService {
     private final StudentProfileRepository studentProfileRepository;
     private final BranchRepository branchRepository;
     private final AssetRepository assetRepository;
+    private final com.empuci.school_mgt_system.modules.organization.repository.OrganizationRepository organizationRepository;
+    private final com.empuci.school_mgt_system.common.portal.PortalUrlBuilder portalUrlBuilder;
+    private final SubscriptionBillingSettingsService settings;
 
     /**
      * Reads the same subscription the entitlement checks use, so a valid TRIAL is visible
@@ -60,13 +63,20 @@ public class TenantSubscriptionService {
     }
 
     public SubscriptionCheckoutResponse checkout(UUID organizationId, TenantCheckoutRequest request) {
+        String slug = organizationRepository.findById(organizationId)
+                .map(com.empuci.school_mgt_system.modules.organization.entity.Organization::getSlug)
+                .orElse(null);
+        String base = settings.returnUrl();
+        String callbackUrl = base == null || base.isBlank()
+                ? portalUrlBuilder.buildSchoolUrl(slug, "/subscription/callback")
+                : base.replaceAll("/+$", "") + "/" + (slug == null ? "" : slug) + "/subscription/callback";
         return checkoutService.checkout(new SubscriptionCheckoutRequest(
                 organizationId,
                 request.planId(),
                 request.durationMonths(),
                 request.providerCode(),
                 request.billingEmail()
-        ));
+        ), null, callbackUrl);
     }
 
     public List<TenantPlanResourceResponse> resources(UUID organizationId) {
