@@ -19,6 +19,8 @@ import java.util.UUID;
 /** School-admin configuration and the parent-safe view of the same settings. */
 @RestController
 @RequiredArgsConstructor
+@com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresActiveSubscription(
+        displayName = "payment settings")
 public class SchoolPaymentSettingsController {
 
     private final SchoolPaymentSettingsService service;
