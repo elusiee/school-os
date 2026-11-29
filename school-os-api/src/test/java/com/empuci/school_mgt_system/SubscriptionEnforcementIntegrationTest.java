@@ -62,9 +62,22 @@ class SubscriptionEnforcementIntegrationTest {
 
     @BeforeEach
     void setUp() {
-        organization = organizationRepository.findBySlug(SLUG).orElseThrow();
+        // CI databases start from migrations only, so seed the minimal tenant fixture.
+        organization = organizationRepository.findBySlug(SLUG).orElseGet(() ->
+                organizationRepository.save(Organization.builder()
+                        .name("Test School")
+                        .slug(SLUG)
+                        .subscriptionTier(com.empuci.school_mgt_system.modules.organization.entity.SubscriptionTier.BASIC)
+                        .hasBranches(false)
+                        .build()));
         branchId = branchRepository.findByOrganizationId(organization.getId()).stream()
-                .findFirst().map(Branch::getId).orElseThrow();
+                .findFirst().map(Branch::getId).orElseGet(() ->
+                        branchRepository.save(Branch.builder()
+                                .name("Main Campus")
+                                .code("MAIN")
+                                .isDefault(true)
+                                .organization(organization)
+                                .build()).getId());
         userId = UUID.randomUUID();
         when(planEntitlementService.enforcementEnabled()).thenReturn(true);
         when(authorizationService.getUserPermissions(eq(userId), eq(organization.getId()), any()))
