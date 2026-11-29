@@ -1,0 +1,20 @@
+# Local state and secrets
+.env
+*.env
+state/
+captures/
+*.db
+*.db-shm
+*.db-wal
+pairing-qr.txt
+
+# Build output
+/ops-assistant
+/ops-diagnostics
+/bin/
+/dist/
+
+# Go caches and coverage
+*.test
+*.out
+coverage.txt

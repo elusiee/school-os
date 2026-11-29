@@ -1,0 +1,148 @@
+# FUTURE REVIEW ONLY. Do not deploy without explicit approval.
+# This stack is independent of school-os-api/deploy/* and does not modify any
+# existing School OS service, network, secret or deployment workflow.
+name: school-os-ops-assistant
+
+services:
+  # AI-facing process. No Docker socket, no host mounts, no privileged ports.
+  # Attached ONLY to ops-data; it has no route to ops-socket-proxy.
+  ops-assistant:
+    build:
+      context: .
+      dockerfile: Dockerfile.assistant
+      args:
+        TARGETOS: linux
+        TARGETARCH: arm64
+    platform: linux/arm64
+    container_name: school-os-ops-assistant
+    restart: unless-stopped
+    env_file:
+      - .env
+    volumes:
+      - assistant-state:/app/state
+      - assistant-captures:/app/captures
+    networks:
+      - ops-data
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 160m
+    mem_reservation: 64m
+    depends_on:
+      - ops-diagnostics
+
+  # Read-only, fixed diagnostic API. Holds no Docker socket directly.
+  # Reads only the "logs" subpath of the existing backend data volume and
+  # fixed host /proc and /sys files mounted read-only.
+  ops-diagnostics:
+    container_name: school-os-ops-diagnostics
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      # The assistant reaches this service over the private ops-data network.
+      # No host port is published.
+      OPS_DIAG_LISTEN: "0.0.0.0:8081"
+    build:
+      context: .
+      dockerfile: Dockerfile.diagnostics
+      args:
+        TARGETOS: linux
+        TARGETARCH: arm64
+    platform: linux/arm64
+    volumes:
+      - type: volume
+        source: school-mgt-backend-data
+        target: /var/log/school-os
+        read_only: true
+        volume:
+          subpath: logs
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+    networks:
+      - ops-data
+      - ops-docker
+    read_only: true
+    tmpfs:
+      - /tmp:size=8m,mode=1777
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 96m
+    mem_reservation: 32m
+
+  # Filtered Docker API proxy. THE ONLY component with a docker.sock mount.
+  # GET only; POST=0; logs/exec/start/stop/restart/changes are all disabled.
+  # No published ports. Reachable only from ops-diagnostics on ops-docker.
+  ops-socket-proxy:
+    image: linuxserver/socket-proxy@sha256:6beb1743581ec3b2ed1a2bafd617e8c7a1d7ae2fe835293e333327618fc2b925
+    container_name: school-os-ops-socket-proxy
+    restart: unless-stopped
+    environment:
+      CONTAINERS: 1   # GET /containers/json, /containers/{id}/json, /stats
+      PING: 1         # GET /_ping (readiness)
+      SYSTEM: 1       # GET /system/df (Docker disk usage only)
+      INFO: 0
+      VERSION: 0
+      POST: 0
+      EVENTS: 0
+      EXEC: 0
+      IMAGES: 0
+      NETWORKS: 0
+      VOLUMES: 0
+      SECRETS: 0
+      CONFIGS: 0
+      BUILD: 0
+      COMMIT: 0
+      AUTH: 0
+      SESSION: 0
+      SWARM: 0
+      SERVICES: 0
+      TASKS: 0
+      NODES: 0
+      PLUGINS: 0
+      DISTRIBUTION: 0
+      ALLOW_LOGS: 0
+      ALLOW_CHANGES: 0
+      ALLOW_EXPORT: 0
+      ALLOW_TOP: 0
+      ALLOW_ARCHIVE: 0
+      ALLOW_START: 0
+      ALLOW_STOP: 0
+      ALLOW_RESTARTS: 0
+      ALLOW_PAUSE: 0
+      ALLOW_UNPAUSE: 0
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - ops-docker
+    read_only: true
+    tmpfs:
+      - /run:size=8m,mode=1777
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 64m
+    mem_reservation: 16m
+
+volumes:
+  assistant-state:
+  assistant-captures:
+  school-mgt-backend-data:
+    external: true
+
+networks:
+  # Normal bridge: the assistant needs outbound HTTPS for WhatsApp + LLM.
+  # No container ports are published to the host.
+  ops-data:
+    driver: bridge
+  # Internal-only network. There is no route from ops-assistant to this network.
+  ops-docker:
+    driver: bridge
+    internal: true
