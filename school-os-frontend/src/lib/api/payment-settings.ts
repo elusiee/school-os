@@ -13,6 +13,12 @@ export interface SchoolPaymentSettings {
   paystackPublicKey: string | null
 }
 
+export interface SchoolCurrency {
+  currency: string
+  symbol: string
+  locale: string
+}
+
 export interface PaymentInstructions {
   manualPaymentEnabled: boolean
   bankName: string | null
@@ -34,6 +40,12 @@ export const getSchoolPaymentSettings = () =>
 
 export const saveSchoolPaymentSettings = (data: PaymentSettingsInput) =>
   apiRequest<SchoolPaymentSettings>({ url: '/finance/payment-settings', method: 'PUT', data })
+
+export const getSchoolCurrency = () =>
+  apiRequest<SchoolCurrency>({ url: '/finance/school-currency', method: 'GET' })
+
+export const saveSchoolCurrency = (currency: string) =>
+  apiRequest<SchoolCurrency>({ url: '/finance/school-currency', method: 'PUT', data: { currency } })
 
 export const getPaymentInstructions = () =>
   apiRequest<PaymentInstructions>({ url: '/finance/payment-instructions', method: 'GET' })

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { keepPreviousData } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -9,10 +9,10 @@ import { StudentPicker } from '@/features/shared/student-picker'
 import { useBrand, useLocale } from '@/features/settings/brand-context'
 import { usePermissions } from '@/lib/permissions/use-permissions'
 import { useDebounced } from '@/hooks/use-debounced'
-import { getSearchTransactionsQueryKey, useGenerateReceipt, useGenerateReceiptDocument, useSearchTransactions, useVerifyManualPayment } from '@/lib/api/generated/endpoints/finance-controller/finance-controller'
+import { getSearchTransactionsQueryKey, useGenerateReceipt, useGenerateReceiptDocument, useVerifyManualPayment } from '@/lib/api/generated/endpoints/finance-controller/finance-controller'
 import { useRecord, useRefund, useReverse } from '@/lib/api/generated/endpoints/finance-operations-controller/finance-operations-controller'
 import { api } from '@/lib/api/client'
-import type { PaymentRecordRequestPaymentMethod, TransactionResponse } from '@/lib/api/generated/model'
+import type { PaymentRecordRequestPaymentMethod, PagedModelTransactionResponse, TransactionResponse } from '@/lib/api/generated/model'
 import { DataTable, Pagination, type Column } from '@/components/ui/data-table'
 import { Button } from '@/components/ui/button'
 import { Modal } from '@/components/ui/dialog'
@@ -174,9 +174,28 @@ export function PaymentsPage() {
   const { money, dateTime } = useLocale()
   const [ref, setRef] = useState(''), [page, setPage] = useState(0)
   const [studentId, setStudentId] = useState('')
+  const [status, setStatus] = useState('')
+  const [sortBy, setSortBy] = useState('createdAt')
+  const [direction, setDirection] = useState('desc')
   const reference = useDebounced(ref)
-  useEffect(() => setPage(0), [reference, studentId])
-  const list = useSearchTransactions({ reference: reference.trim() || undefined, studentProfileId: studentId || undefined, page, size: PAGE_SIZE }, { query: { placeholderData: keepPreviousData } })
+  useEffect(() => setPage(0), [reference, studentId, status, sortBy, direction])
+  const list = useQuery({
+    queryKey: ['/finance/transactions', {
+      reference: reference.trim() || undefined,
+      studentProfileId: studentId || undefined,
+      status: status || undefined,
+      page, size: PAGE_SIZE, sortBy, direction,
+    }] as const,
+    queryFn: () => api.get<PagedModelTransactionResponse>('/finance/transactions', {
+      params: {
+        reference: reference.trim() || undefined,
+        studentProfileId: studentId || undefined,
+        status: status || undefined,
+        page, size: PAGE_SIZE, sortBy, direction,
+      },
+    }).then((r) => r.data),
+    placeholderData: keepPreviousData,
+  })
   const rows = list.data?.content ?? []
   const [recording, setRecording] = useState(false)
   const [receipt, setReceipt] = useState<TransactionResponse | null>(null)
@@ -186,7 +205,12 @@ export function PaymentsPage() {
   const canPick = has('STUDENT_VIEW')
   const viewProof = (t: TransactionResponse) => void run(async () => {
     const res = await api.get(`/finance/manual-payments/${t.id}/receipt`, { responseType: 'blob' })
-    const url = URL.createObjectURL(res.data as Blob)
+    const ext = (t.receiptUrl ?? '').split('.').pop()?.toLowerCase() ?? 'pdf'
+    const type = ext === 'png' ? 'image/png'
+      : ext === 'jpg' || ext === 'jpeg' ? 'image/jpeg'
+        : ext === 'webp' ? 'image/webp' : 'application/pdf'
+    const blob = new Blob([res.data as Blob], { type })
+    const url = URL.createObjectURL(blob)
     window.open(url, '_blank', 'noopener,noreferrer')
   })
 
@@ -211,6 +235,29 @@ export function PaymentsPage() {
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <div className="relative min-w-56 flex-1"><Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-ink-3" aria-hidden /><Input aria-label="Search by reference" placeholder="Search by payment reference" className="pl-9" value={ref} onChange={(e) => setRef(e.target.value)} /></div>
         {canPick && <div className="w-64"><StudentPicker value={studentId} onChange={(id) => setStudentId(id)} /></div>}
+        <div className="w-44">
+          <Select aria-label="Filter by status" value={status} onChange={(e) => setStatus(e.target.value)}>
+            <option value="">All statuses</option>
+            {Object.entries(STATUS).map(([code, s]) => <option key={code} value={code}>{s.label}</option>)}
+          </Select>
+        </div>
+        <div className="w-44">
+          <Select
+            aria-label="Sort payments"
+            value={`${sortBy}:${direction}`}
+            onChange={(e) => {
+              const [by, dir] = e.target.value.split(':')
+              setSortBy(by)
+              setDirection(dir)
+            }}
+          >
+            <option value="createdAt:desc">Newest first</option>
+            <option value="createdAt:asc">Oldest first</option>
+            <option value="amount:desc">Highest amount</option>
+            <option value="amount:asc">Lowest amount</option>
+            <option value="status:asc">Status A–Z</option>
+          </Select>
+        </div>
       </div>
       {list.isError ? <ErrorState error={list.error} onRetry={() => list.refetch()} />
         : !list.isPending && rows.length === 0 ? <EmptyState title={reference || studentId ? 'No payments match' : 'No payments yet'} description={reference || studentId ? 'Try a different reference or student.' : 'Payments appear here as they are made or recorded.'} />

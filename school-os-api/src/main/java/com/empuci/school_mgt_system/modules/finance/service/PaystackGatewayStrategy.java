@@ -35,7 +35,10 @@ public class PaystackGatewayStrategy implements PaymentGatewayStrategy {
 
     private final PaystackConfig paystackConfig;
     private final SchoolPaymentSettingsService paymentSettings;
+    private final SchoolCurrencyService currencyService;
     private final RestTemplate restTemplate = new RestTemplate();
+    private final com.fasterxml.jackson.databind.ObjectMapper objectMapper =
+            new com.fasterxml.jackson.databind.ObjectMapper();
 
     private static final String INITIALIZE_URL = "https://api.paystack.co/transaction/initialize";
     private static final String VERIFY_URL = "https://api.paystack.co/transaction/verify/";
@@ -55,6 +58,8 @@ public class PaystackGatewayStrategy implements PaymentGatewayStrategy {
         Map<String, Object> body = Map.of(
                 "email", payer.getEmail(),
                 "amount", amountInKobo,
+                "currency", currencyCode(transaction.getOrganization() == null
+                        ? null : transaction.getOrganization().getId()),
                 "reference", transaction.getPaymentReference(),
                 "metadata", Map.of("transaction_id", transaction.getId().toString())
         );
@@ -92,7 +97,17 @@ public class PaystackGatewayStrategy implements PaymentGatewayStrategy {
                     transaction.getPaymentReference()
             );
         } catch (HttpClientErrorException e) {
-            throw new RuntimeException("Paystack initialization rejected: " + e.getResponseBodyAsString(), e);
+            String providerMessage = e.getResponseBodyAsString();
+            try {
+                Map<?, ?> parsed = objectMapper.readValue(providerMessage, Map.class);
+                Object message = parsed.get("message");
+                if (message != null) providerMessage = message.toString();
+            } catch (Exception ignored) {
+                // keep the raw provider body when it is not JSON
+            }
+            if (providerMessage.length() > 200) providerMessage = providerMessage.substring(0, 200);
+            throw new org.springframework.web.server.ResponseStatusException(
+                    e.getStatusCode(), "Paystack rejected checkout: " + providerMessage, e);
         } catch (RestClientException e) {
             throw new RuntimeException("Paystack provider API endpoint connectivity failed: " + e.getMessage(), e);
         }
@@ -142,12 +157,18 @@ public class PaystackGatewayStrategy implements PaymentGatewayStrategy {
 
             return "success".equalsIgnoreCase(String.valueOf(verifiedData.get("status")))
                     && paymentReference.equals(verifiedData.get("reference"))
-                    && "NGN".equalsIgnoreCase(String.valueOf(verifiedData.get("currency")))
+                    && currencyCode(pendingTx.getOrganization() == null
+                        ? null : pendingTx.getOrganization().getId())
+                        .equalsIgnoreCase(String.valueOf(verifiedData.get("currency")))
                     && rawAmount.compareTo(expectedKoboAmount) == 0;
         } catch (Exception e) {
             log.error("Error executing background transaction lookup step with Paystack for ref: {}", paymentReference, e);
             return false;
         }
+    }
+
+    private String currencyCode(UUID organizationId) {
+        return organizationId == null ? "NGN" : currencyService.code(organizationId);
     }
 
     /** School-owned credentials take precedence over the deployment-wide fallback key. */

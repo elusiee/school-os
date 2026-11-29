@@ -1240,11 +1240,19 @@ public class FinanceService {
     @Transactional(readOnly = true)
     public Page<TransactionResponse> searchBranchTransactions(String reference,
                                                               UUID studentProfileId,
+                                                              String status,
                                                               Pageable pageable) {
         UUID activeBranchId = BranchContext.getBranchId();
 
         String cleanReference = (reference != null && !reference.trim().isBlank())
                 ? reference.trim() : null;
+
+        boolean hasStatus = status != null && !status.isBlank();
+        TransactionStatus statusFilter = TransactionStatus.PENDING;
+        if (hasStatus) {
+            try { statusFilter = TransactionStatus.valueOf(status.trim().toUpperCase()); }
+            catch (IllegalArgumentException ignored) { hasStatus = false; }
+        }
 
         log.info("Bursary Node: Searching ledger index for Branch: [{}], Ref Query: [{}], Student filter: [{}]",
                 activeBranchId, cleanReference, studentProfileId);
@@ -1275,6 +1283,8 @@ public class FinanceService {
                 parentPortalUser ? null : activeBranchId,
                 cleanReference,
                 studentProfileId,
+                hasStatus,
+                statusFilter,
                 allStudents,
                 !accessibleStudentIds.isEmpty(),
                 students,

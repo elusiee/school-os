@@ -7,9 +7,13 @@ import { PageHeader, ErrorState } from '@/components/ui/states'
 import {
   getSchoolPaymentSettings,
   saveSchoolPaymentSettings,
+  getSchoolCurrency,
+  saveSchoolCurrency,
   type PaymentSettingsInput,
   type SchoolPaymentSettings,
 } from '@/lib/api/payment-settings'
+import { CURRENCIES } from '@/features/settings/validate'
+import { getGetMyOrganizationQueryKey } from '@/lib/api/generated/endpoints/organization-controller/organization-controller'
 import { useRun } from '@/features/shared/actions'
 
 const KEY = ['finance', 'payment-settings'] as const
@@ -20,6 +24,19 @@ export function PaymentSettingsPage() {
   const run = useRun()
   const query = useQuery({ queryKey: KEY, queryFn: getSchoolPaymentSettings })
   const [form, setForm] = useState<PaymentSettingsInput | null>(null)
+  const [currency, setCurrency] = useState('')
+  const currencyQuery = useQuery({ queryKey: ['finance', 'school-currency'], queryFn: getSchoolCurrency })
+  const currencySave = useMutation({
+    mutationFn: (code: string) => saveSchoolCurrency(code),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: getGetMyOrganizationQueryKey() })
+      await queryClient.invalidateQueries({ queryKey: ['finance', 'school-currency'] })
+    },
+  })
+
+  useEffect(() => {
+    if (currencyQuery.data && !currency) setCurrency(currencyQuery.data.currency)
+  }, [currencyQuery.data, currency])
 
   useEffect(() => {
     if (query.data && !form) {
@@ -91,6 +108,37 @@ export function PaymentSettingsPage() {
                 />
               )}
             </Field>
+          </Card>
+
+          <Card className="space-y-3 p-5">
+            <div>
+              <h2 className="font-semibold text-ink">Base currency</h2>
+              <p className="text-sm text-ink-2">One currency for the whole school. Fees, bills, payments, receipts and every parent screen use it automatically. Online checkout charges in this currency too.</p>
+            </div>
+            <div className="flex flex-wrap items-end gap-3">
+              <div className="w-64">
+                <Field id="school-currency" label="Currency">
+                  {(a) => (
+                    <Select {...a} value={currency} onChange={(e) => setCurrency(e.target.value)}>
+                      {!CURRENCIES.some((c) => c.code === currency) && <option>{currency}</option>}
+                      {CURRENCIES.map((c) => <option key={c.code} value={c.code}>{c.code} · {c.name}</option>)}
+                    </Select>
+                  )}
+                </Field>
+              </div>
+              <Button
+                variant="secondary"
+                disabled={!currency || currency === currencyQuery.data?.currency || currencySave.isPending}
+                onClick={() => void run(async () => {
+                  await currencySave.mutateAsync(currency)
+                }, 'School currency updated everywhere.')}
+              >
+                Save currency
+              </Button>
+            </div>
+            <Badge tone="ok">
+              Preview: {currencyQuery.data?.symbol ?? ''}{new Intl.NumberFormat(currencyQuery.data?.locale ?? 'en-NG').format(125000.5)}
+            </Badge>
           </Card>
 
           <Card className="space-y-4 p-5">

@@ -33,6 +33,7 @@ public interface TransactionRepository extends BranchScopedRepository<Transactio
     AND (:branchId IS NULL OR t.branch.id = :branchId)
     AND (:reference IS NULL OR LOWER(t.paymentReference) LIKE LOWER(CONCAT('%', CAST(:reference AS string), '%')))
     AND (:studentProfileId IS NULL OR t.studentProfile.id = :studentProfileId)
+    AND (:hasStatus = false OR t.status = :status)
     AND (:allStudents = true OR (:hasStudentIds = true AND t.studentProfile.id IN :studentIds) OR (:hasSectionIds = true AND t.studentProfile.currentClassSection.id IN :sectionIds))
 """)
     Page<Transaction> searchBranchTransactions(
@@ -40,6 +41,8 @@ public interface TransactionRepository extends BranchScopedRepository<Transactio
             @Param("branchId") UUID branchId,
             @Param("reference") String reference,
             @Param("studentProfileId") UUID studentProfileId,
+            @Param("hasStatus") boolean hasStatus,
+            @Param("status") com.empuci.school_mgt_system.modules.finance.entity.TransactionStatus status,
             @Param("allStudents") boolean allStudents,
             @Param("hasStudentIds") boolean hasStudentIds,
             @Param("studentIds") List<UUID> studentIds,

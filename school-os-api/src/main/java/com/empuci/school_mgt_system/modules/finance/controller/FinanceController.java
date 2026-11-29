@@ -46,14 +46,23 @@ public class FinanceController {
             @RequestParam(required = false) String reference,
             @RequestParam(required = false) UUID studentProfileId,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) String status,
+            @RequestParam(defaultValue = "createdAt") String sortBy,
+            @RequestParam(defaultValue = "desc") String direction) {
 
+        String property = java.util.List.of("createdAt", "amount", "paymentReference", "status")
+                .contains(sortBy) ? sortBy : "createdAt";
+        org.springframework.data.domain.Sort.Direction dir = "asc".equalsIgnoreCase(direction)
+                ? org.springframework.data.domain.Sort.Direction.ASC
+                : org.springframework.data.domain.Sort.Direction.DESC;
         org.springframework.data.domain.Pageable pageable =
-                PageRequest.of(page, size);
+                PageRequest.of(page, size, org.springframework.data.domain.Sort.by(dir, property));
 
+        String cleanStatus = status == null || status.isBlank() ? null : status.trim().toUpperCase();
         return ResponseEntity.ok(
                 financeService.searchBranchTransactions(
-                        reference, studentProfileId, pageable
+                        reference, studentProfileId, cleanStatus, pageable
                 )
         );
     }
@@ -95,8 +104,18 @@ public class FinanceController {
     public ResponseEntity<byte[]> manualReceipt(@PathVariable UUID transactionId) {
         String path = financeService.getTransactionReceiptPath(transactionId);
         byte[] bytes = receiptStorage.load(path);
+        String extension = path == null || !path.contains(".") ? "pdf"
+                : path.substring(path.lastIndexOf('.') + 1).toLowerCase();
+        String contentType = switch (extension) {
+            case "png" -> "image/png";
+            case "jpg", "jpeg" -> "image/jpeg";
+            case "webp" -> "image/webp";
+            default -> "application/pdf";
+        };
         return ResponseEntity.ok()
-                .header("Content-Disposition", "inline; filename=receipt-" + transactionId + ".pdf")
+                .header(org.springframework.http.HttpHeaders.CONTENT_TYPE, contentType)
+                .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION,
+                        "inline; filename=receipt-" + transactionId + "." + extension)
                 .body(bytes);
     }
 

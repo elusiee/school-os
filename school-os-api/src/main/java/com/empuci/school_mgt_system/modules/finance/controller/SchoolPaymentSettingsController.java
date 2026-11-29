@@ -1,8 +1,11 @@
 package com.empuci.school_mgt_system.modules.finance.controller;
 
+import com.empuci.school_mgt_system.modules.finance.dto.request.SchoolCurrencyRequest;
 import com.empuci.school_mgt_system.modules.finance.dto.request.SchoolPaymentSettingsRequest;
 import com.empuci.school_mgt_system.modules.finance.dto.response.PaymentInstructionsResponse;
+import com.empuci.school_mgt_system.modules.finance.dto.response.SchoolCurrencyResponse;
 import com.empuci.school_mgt_system.modules.finance.dto.response.SchoolPaymentSettingsResponse;
+import com.empuci.school_mgt_system.modules.finance.service.SchoolCurrencyService;
 import com.empuci.school_mgt_system.modules.finance.service.SchoolPaymentSettingsService;
 import com.empuci.school_mgt_system.security.SecurityContextHelper;
 import jakarta.validation.Valid;
@@ -19,6 +22,7 @@ import java.util.UUID;
 public class SchoolPaymentSettingsController {
 
     private final SchoolPaymentSettingsService service;
+    private final SchoolCurrencyService currencyService;
     private final SecurityContextHelper securityContext;
 
     @GetMapping("/finance/payment-settings")
@@ -39,6 +43,21 @@ public class SchoolPaymentSettingsController {
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<PaymentInstructionsResponse> instructions() {
         return ResponseEntity.ok(service.instructions(organizationId()));
+    }
+
+    @GetMapping("/finance/school-currency")
+    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'SCHOOL_SETTINGS_UPDATE')")
+    public ResponseEntity<SchoolCurrencyResponse> currency() {
+        SchoolCurrencyService.Currency c = currencyService.get(organizationId());
+        return ResponseEntity.ok(new SchoolCurrencyResponse(c.code(), c.symbol(), c.locale()));
+    }
+
+    @PutMapping("/finance/school-currency")
+    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'SCHOOL_SETTINGS_UPDATE')")
+    public ResponseEntity<SchoolCurrencyResponse> saveCurrency(
+            @Valid @RequestBody SchoolCurrencyRequest request) {
+        SchoolCurrencyService.Currency c = currencyService.save(organizationId(), request.currency());
+        return ResponseEntity.ok(new SchoolCurrencyResponse(c.code(), c.symbol(), c.locale()));
     }
 
     private UUID organizationId() {
