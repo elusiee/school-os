@@ -2,7 +2,9 @@
 #
 # Hardened PostgreSQL 18 image.
 # The official postgres:18-alpine3.23 image already ships brotli-libs 1.2.1-r0
-# and libcurl 8.23.0-r0 (the fixes for CVE-2026-111497 / CVE-2026-92392).
+# and libcurl 8.23.0-r0 (the fixes for CVE-2026-111497 / CVE-2026-92392), but
+# pins libxml2 2.13.9-r1, which CVE-2026-11979 and friends mark as vulnerable.
+# We upgrade libxml2 to the fixed 2.13.9-r2 from the same Alpine repository.
 # The only remaining fixable findings are the Go standard-library CVEs in the
 # bundled gosu 1.20 binary (built with Go 1.24.6). We rebuild ONLY that binary
 # with a patched Go toolchain and copy it over the official one. The upstream
@@ -40,7 +42,7 @@ COPY --from=gosu-build /gosu-buildinfo.txt /usr/local/share/gosu-buildinfo.txt
 # packages fixed if the base digest is ever bumped to a different snapshot.
 # Also smoke-test gosu so a broken rebuild fails the build instead of deploy.
 RUN set -eux; \
-    apk upgrade --no-cache brotli-libs libcurl; \
+    apk upgrade --no-cache brotli-libs libcurl libxml2; \
     chmod 0755 /usr/local/bin/gosu; \
     /usr/local/bin/gosu --version; \
     /usr/local/bin/gosu nobody true
