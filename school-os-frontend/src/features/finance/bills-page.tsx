@@ -11,6 +11,7 @@ import { useAuth } from '@/stores/auth'
 import { useToasts } from '@/stores/toast'
 import { fullName } from '@/lib/format'
 import { useGetStudentBills, useInitializeCheckout, useTriggerMassInvoicing } from '@/lib/api/generated/endpoints/finance-controller/finance-controller'
+import { listClasses, listSections } from '@/lib/api/generated/endpoints/classroom-structure-controller/classroom-structure-controller'
 import { useGetMyChildrenCrossBranch } from '@/lib/api/generated/endpoints/parent-lifecycle-controller/parent-lifecycle-controller'
 import { getGetStudentBillsQueryKey } from '@/lib/api/generated/endpoints/finance-controller/finance-controller'
 import { useRefresh } from '@/features/shared/actions'
@@ -56,6 +57,16 @@ export function BillsPage() {
   const run = useRun(), refresh = useRefresh()
   const isParentPortal = useIsParentPortal()
   const staffView = !isParentPortal
+  const st = useSessionTerm(true)
+  const [classId, setClassId] = useState('')
+  const [sectionId, setSectionId] = useState('')
+  const classesQ = useQuery({ queryKey: ['/academics/classes'], queryFn: () => listClasses(), staleTime: 60_000 })
+  const sectionsQ = useQuery({ queryKey: ['/academics/class-sections'], queryFn: () => listSections(), staleTime: 60_000 })
+  const sections = (sectionsQ.data ?? []).filter((s) => s.id && s.isActive !== false
+    && (!st.sessionId || !s.academicSessionId || s.academicSessionId === st.sessionId))
+  const classOptions = (classesQ.data ?? []).filter((c) => c.id && c.isActive !== false)
+    .filter((c) => !st.sessionId || sections.some((s) => s.classId === c.id))
+  const sectionOptions = sections.filter((s) => !classId || s.classId === classId)
   const children = useGetMyChildrenCrossBranch({ query: { enabled: !staffView, retry: false } })
   const [studentId, setStudentId] = useState('')
   const [studentName, setStudentName] = useState('')
@@ -104,6 +115,11 @@ export function BillsPage() {
     await run(() => manual.mutateAsync(form), 'Manual payment submitted for verification.')
   }
 
+  const clearSelection = () => { setStudentId(''); setStudentName(''); setPay({}) }
+  const chooseSession = (id: string) => { st.setSessionId(id); setClassId(''); setSectionId(''); clearSelection() }
+  const chooseClass = (id: string) => { setClassId(id); setSectionId(''); clearSelection() }
+  const chooseSection = (id: string) => { setSectionId(id); clearSelection() }
+
   return (
     <>
       <PageHeader title="Bills" description={isParentPortal ? 'Bills for the children linked to your account.' : 'What each student owes, and what has been paid.'} actions={!isParentPortal && has('FEE_CREATE') ? <Button variant="secondary" onClick={() => setInvoicing(true)}><FilePlus2 className="h-4 w-4" aria-hidden />Generate bills</Button> : undefined} />
@@ -119,10 +135,36 @@ export function BillsPage() {
           <p className="text-xs text-ink-3">After transferring, upload your receipt below. The school will confirm it.</p>
         </Card>
       )}
+      {staffView && (
+        <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Field id="bills-session" label="Session">
+            {(a) => <Select {...a} value={st.sessionId} onChange={(e) => chooseSession(e.target.value)}>
+              {st.sessionOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </Select>}
+          </Field>
+          <Field id="bills-term" label="Term">
+            {(a) => <Select {...a} value={st.termId} onChange={(e) => { st.setTermId(e.target.value); clearSelection() }}>
+              {st.termOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </Select>}
+          </Field>
+          <Field id="bills-class" label="Class">
+            {(a) => <Select {...a} value={classId} onChange={(e) => chooseClass(e.target.value)}>
+              <option value="">All classes</option>
+              {classOptions.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </Select>}
+          </Field>
+          <Field id="bills-section" label="Class section">
+            {(a) => <Select {...a} value={sectionId} onChange={(e) => chooseSection(e.target.value)}>
+              <option value="">All sections</option>
+              {sectionOptions.map((s) => <option key={s.id} value={s.id}>{s.name}{s.className ? ` · ${s.className}` : ''}</option>)}
+            </Select>}
+          </Field>
+        </div>
+      )}
       <div className="mb-5 max-w-sm">
         <Field id="bills-student" label={isParentPortal ? 'Child' : 'Student'}>
           {(a) => staffView
-            ? <StudentPicker id={a.id} value={studentId} onChange={(id, label) => { setStudentId(id); setStudentName(label); setPay({}) }} />
+            ? <StudentPicker key={`${classId}:${sectionId}`} id={a.id} value={studentId} classId={classId || undefined} classSectionId={sectionId || undefined} onChange={(id, label) => { setStudentId(id); setStudentName(label); setPay({}) }} />
             : <Select {...a} value={studentId} onChange={(e) => { setStudentId(e.target.value); setStudentName(fullName(children.data?.find((c) => c.studentProfileId === e.target.value))); setPay({}) }} placeholder={children.isPending ? 'Loading…' : 'Choose a child'}>{(children.data ?? []).map((c) => <option key={c.studentProfileId} value={c.studentProfileId}>{fullName(c)}{c.branchName ? ` · ${c.branchName}` : ''}</option>)}</Select>}
         </Field>
       </div>
