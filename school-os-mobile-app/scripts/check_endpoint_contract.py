@@ -1,0 +1,76 @@
+"""Validate the mobile EndpointAccess catalog against the backend OpenAPI contract.
+
+Usage: python scripts/check_endpoint_contract.py
+Exit code 1 means the catalog drifted from the OpenAPI spec.
+"""
+import json
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SPEC = ROOT.parent / "school-os-frontend" / "openapi" / "derived.json"
+CATALOG = ROOT / "shared/src/commonMain/kotlin/com/empuci/schoolmgt/core/security/EndpointAccess.kt"
+
+METHODS = {"get", "post", "put", "patch", "delete"}
+
+# Backend endpoints added after the web app's OpenAPI export; remove once the spec is refreshed.
+PENDING_CONTRACT = {
+    ("get", "/subscription/current"),
+    ("get", "/subscription/plans"),
+    ("get", "/subscription/resources"),
+    ("get", "/subscription/payments"),
+    ("get", "/subscription/providers"),
+    ("post", "/subscription/checkout"),
+    ("post", "/subscription/payments/{}/verify"),
+    ("get", "/finance/payment-settings"),
+    ("put", "/finance/payment-settings"),
+    ("get", "/finance/school-currency"),
+    ("put", "/finance/school-currency"),
+    ("get", "/finance/payment-instructions"),
+    ("post", "/finance/manual-payments"),
+    ("get", "/finance/manual-payments/{}/receipt"),
+    ("post", "/finance/transactions/{}/reject-manual"),
+}
+
+
+def normalize(path: str) -> str:
+    return re.sub(r"\{[^}]+\}", "{}", path.strip())
+
+
+def main() -> int:
+    if not SPEC.exists():
+        print(f"Missing OpenAPI spec: {SPEC}")
+        return 1
+    spec = json.loads(SPEC.read_text(encoding="utf-8"))
+    spec_ops = {
+        (method.lower(), normalize(path))
+        for path, item in spec.get("paths", {}).items()
+        for method in item
+        if method.lower() in METHODS
+    }
+
+    catalog = CATALOG.read_text(encoding="utf-8")
+    rules = re.findall(r'EndpointRule\("(\w+)",\s*"([^"]+)"', catalog)
+    if not rules:
+        print("No EndpointRule entries found in EndpointAccess.kt")
+        return 1
+
+    missing = [
+        (method, path)
+        for method, path in rules
+        if (method.lower(), normalize(path)) not in spec_ops
+        and (method.lower(), normalize(path)) not in PENDING_CONTRACT
+    ]
+    if missing:
+        print(f"EndpointAccess drift: {len(missing)} rule(s) not present in OpenAPI:")
+        for method, path in missing:
+            print(f"  {method} {path}")
+        return 1
+
+    print(f"EndpointAccess OK: {len(rules)} rules match the OpenAPI contract")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

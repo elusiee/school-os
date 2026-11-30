@@ -54,6 +54,12 @@ val appModule = module {
     single { com.empuci.schoolmgt.feature.finance.data.FinanceApi(get()) }
     single<com.empuci.schoolmgt.feature.finance.domain.FinanceRepository> { com.empuci.schoolmgt.feature.finance.domain.FinanceRepositoryImpl(get()) }
     viewModel { com.empuci.schoolmgt.feature.finance.presentation.FinanceViewModel(get(), get()) }
+
+    single { com.empuci.schoolmgt.feature.subscription.data.SubscriptionApi(get()) }
+    single<com.empuci.schoolmgt.feature.subscription.domain.SubscriptionRepository> {
+        com.empuci.schoolmgt.feature.subscription.domain.SubscriptionRepositoryImpl(get())
+    }
+    viewModel { com.empuci.schoolmgt.feature.subscription.presentation.SubscriptionViewModel(get()) }
     single { AssessmentApi(client = get()) }
     single<AssessmentRepository> { AssessmentRepositoryImpl(api = get()) }
     viewModel { AssessmentViewModel(repository = get(), sessionManager = get()) }

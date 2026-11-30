@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Android 12+ system splash: mode-aware background and logo (resources switch with the night qualifier). -->
-    <style name="Theme.Empuci" parent="android:Theme.Material.Light.NoActionBar">
+    <style name="Theme.SchoolOS" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@drawable/splash_window</item>
         <item name="android:colorBackground">@color/splash_background</item>
         <item name="android:windowSplashScreenBackground">@color/splash_background</item>

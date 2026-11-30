@@ -12,6 +12,22 @@ data class EndpointRule(
 )
 
 val ENDPOINT_RULES: List<EndpointRule> = listOf(
+    // Newer subscription/payment-settings endpoints (not yet in the exported OpenAPI file).
+    EndpointRule("GET", "/subscription/current", "SUBSCRIPTION", "View current subscription", any = listOf("SCHOOL_SETTINGS_UPDATE", "SCHOOL_VIEW")),
+    EndpointRule("GET", "/subscription/plans", "SUBSCRIPTION", "View available plans", any = listOf("SCHOOL_SETTINGS_UPDATE", "SCHOOL_VIEW")),
+    EndpointRule("GET", "/subscription/resources", "SUBSCRIPTION", "View plan resources", any = listOf("SCHOOL_SETTINGS_UPDATE", "SCHOOL_VIEW")),
+    EndpointRule("GET", "/subscription/payments", "SUBSCRIPTION", "View subscription payments", any = listOf("SCHOOL_SETTINGS_UPDATE", "SCHOOL_VIEW")),
+    EndpointRule("GET", "/subscription/providers", "SUBSCRIPTION", "View payment providers", any = listOf("SCHOOL_SETTINGS_UPDATE", "SCHOOL_VIEW")),
+    EndpointRule("POST", "/subscription/checkout", "SUBSCRIPTION", "Start a subscription checkout", all = listOf("SCHOOL_SETTINGS_UPDATE")),
+    EndpointRule("POST", "/subscription/payments/{reference}/verify", "SUBSCRIPTION", "Verify a subscription payment", any = listOf("SCHOOL_SETTINGS_UPDATE")),
+    EndpointRule("GET", "/finance/payment-settings", "FINANCE", "View school payment settings", all = listOf("SCHOOL_SETTINGS_UPDATE")),
+    EndpointRule("PUT", "/finance/payment-settings", "FINANCE", "Save school payment settings", all = listOf("SCHOOL_SETTINGS_UPDATE")),
+    EndpointRule("GET", "/finance/school-currency", "FINANCE", "View school currency", all = listOf("SCHOOL_SETTINGS_UPDATE")),
+    EndpointRule("PUT", "/finance/school-currency", "FINANCE", "Save school currency", all = listOf("SCHOOL_SETTINGS_UPDATE")),
+    EndpointRule("GET", "/finance/payment-instructions", "FINANCE", "View payment instructions", any = listOf("PAYMENT_VIEW", "FEE_VIEW", "PARENT_PORTAL_VIEW")),
+    EndpointRule("POST", "/finance/manual-payments", "FINANCE", "Submit a manual transfer receipt", all = listOf("PAYMENT_VIEW")),
+    EndpointRule("GET", "/finance/manual-payments/{transactionId}/receipt", "FINANCE", "View an uploaded receipt", all = listOf("PAYMENT_VIEW")),
+    EndpointRule("POST", "/finance/transactions/{transactionId}/reject-manual", "FINANCE", "Reject a pending payment", all = listOf("PAYMENT_UPDATE")),
     EndpointRule("GET", "/users/{userId}", "USERS", "View a user's profile", all = listOf("USER_VIEW")),
     EndpointRule("PUT", "/users/{userId}", "USERS", "Edit a user's profile", all = listOf("USER_VIEW", "USER_UPDATE")),
     EndpointRule("PUT", "/users/{userId}/organization", "USERS", "Edit a user (school-wide)", all = listOf("USER_VIEW", "USER_UPDATE"), schoolWide = true),

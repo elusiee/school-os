@@ -19,4 +19,5 @@ captures
 node_modules/
 .aurora-backup/
 backups/
+*.bak
 note.txt

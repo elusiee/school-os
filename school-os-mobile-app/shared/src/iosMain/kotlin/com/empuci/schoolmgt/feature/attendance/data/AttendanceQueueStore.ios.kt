@@ -5,7 +5,8 @@ import androidx.compose.runtime.remember
 import platform.Foundation.NSDate
 import platform.Foundation.NSUserDefaults
 
-actual fun nowAttendanceMillis(): Long = (NSDate().timeIntervalSince1970 * 1000.0).toLong()
+actual fun nowAttendanceMillis(): Long =
+    ((NSDate().timeIntervalSinceReferenceDate + 978_307_200.0) * 1000.0).toLong()
 
 @Composable
 actual fun rememberAttendanceQueueStore(): AttendanceQueueStore = remember { IosAttendanceStore() }

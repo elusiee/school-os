@@ -7,7 +7,7 @@
             android:label="@string/app_name"
             android:roundIcon="@mipmap/ic_launcher_round"
             android:supportsRtl="true"
-            android:theme="@style/Theme.Empuci"
+            android:theme="@style/Theme.SchoolOS"
             android:usesCleartextTraffic="true"
     >
         <activity

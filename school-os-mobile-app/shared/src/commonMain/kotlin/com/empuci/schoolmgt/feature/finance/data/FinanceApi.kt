@@ -2,6 +2,8 @@ package com.empuci.schoolmgt.feature.finance.data
 
 import com.empuci.schoolmgt.core.network.AuthenticatedSchoolApiClient
 import com.empuci.schoolmgt.core.network.SchoolRequestScope
+import io.ktor.client.call.body
+import io.ktor.client.request.header
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.*
@@ -50,13 +52,18 @@ class FinanceApi(private val client: AuthenticatedSchoolApiClient) {
         val raw = client.request("/finance/bills", HttpMethod.Get, scope) { url.parameters.append("studentProfileId", id(studentId)) }.bodyAsText()
         return financeArray(raw).map { it.jsonObject.let { r -> StudentInvoice(r.id(),r.obj("feeStructure")?.text("name") ?: "Fee", r.money("totalAmount"),r.money("amountPaid"),r.money("balanceDue"), r.text("status") ?: "UNKNOWN") } }
     }
-    suspend fun transactions(reference: String, studentId: String?, page: Int): FinancePage {
+    suspend fun transactions(reference: String, studentId: String?, page: Int,
+                             status: String? = null, sortBy: String = "createdAt",
+                             direction: String = "desc"): FinancePage {
         val raw = client.request("/finance/transactions", HttpMethod.Get, scope) {
-            url.parameters.append("page",page.toString()); url.parameters.append("size","20")
-            if (reference.isNotBlank()) url.parameters.append("reference",reference.trim())
-            studentId?.let { url.parameters.append("studentProfileId",id(it)) }
+            url.parameters.append("page", page.toString()); url.parameters.append("size", "20")
+            if (reference.isNotBlank()) url.parameters.append("reference", reference.trim())
+            studentId?.let { url.parameters.append("studentProfileId", id(it)) }
+            status?.takeIf { it.isNotBlank() }?.let { url.parameters.append("status", it) }
+            url.parameters.append("sortBy", sortBy)
+            url.parameters.append("direction", direction)
         }.bodyAsText()
-        return transactionPage(raw,page)
+        return transactionPage(raw, page)
     }
     suspend fun record(draft: PaymentDraft): FinanceTransaction {
         val amount = com.empuci.schoolmgt.feature.finance.domain.FinanceMoney.input(draft.amount) ?: error("Enter a positive amount with up to two decimal places")
@@ -89,4 +96,61 @@ class FinanceApi(private val client: AuthenticatedSchoolApiClient) {
     suspend fun receiptOrganization(): JsonObject = financeObject(client.get("/organizations/me", SchoolRequestScope.ORGANIZATION).bodyAsText())
     suspend fun printReceipt(tx: String) = get("/finance/transactions/${id(tx)}/receipt/print")
     suspend fun report(): FinanceReport = financeObject(get("/finance/reports")).let { FinanceReport((it["transactionCount"] as? JsonPrimitive)?.longOrNull,it.money("successfulAmount"),it.money("adjustedAmount"),it.text("generatedAt")) }
+
+    suspend fun paymentSettings(currency: String): PaymentSettings =
+        paymentSettings(financeObject(get("/finance/payment-settings")), currency)
+
+    suspend fun savePaymentSettings(draft: PaymentSettingsDraft, currency: String): PaymentSettings {
+        val saved = financeObject(send("/finance/payment-settings", HttpMethod.Put, buildJsonObject {
+            put("manualPaymentEnabled", draft.manualPaymentEnabled)
+            put("bankDetails", draft.bankDetails.trim().ifBlank { "" })
+            put("paymentInstructions", draft.paymentInstructions.trim().ifBlank { "" })
+            put("paymentProvider", draft.paymentProvider)
+            put("paystackPublicKey", draft.paystackPublicKey.trim().ifBlank { "" })
+            if (draft.paystackSecretKey.isNotBlank()) put("paystackSecretKey", draft.paystackSecretKey.trim())
+        }))
+        return paymentSettings(saved, currency)
+    }
+
+    suspend fun currency(): SchoolCurrency = schoolCurrency(financeObject(get("/finance/school-currency")))
+
+    suspend fun saveCurrency(code: String): SchoolCurrency = schoolCurrency(
+        financeObject(send("/finance/school-currency", HttpMethod.Put, buildJsonObject { put("currency", code) }))
+    )
+
+    suspend fun paymentInstructions(): PaymentInstructions =
+        paymentInstructions(financeObject(get("/finance/payment-instructions")))
+
+    suspend fun reject(tx: String, reason: String) {
+        require(reason.isNotBlank()) { "Enter a rejection reason" }
+        send("/finance/transactions/${id(tx)}/reject-manual", HttpMethod.Post,
+            buildJsonObject { put("note", reason.trim()) })
+    }
+
+    suspend fun submitManual(studentId: String, billId: String, amount: String, reference: String,
+                             fileName: String, bytes: ByteArray): FinanceTransaction {
+        val money = com.empuci.schoolmgt.feature.finance.domain.FinanceMoney.input(amount)
+            ?: error("Enter a positive amount")
+        // Build the multipart body explicitly so every KMP target can upload the receipt.
+        val suffix = kotlin.random.Random.nextBytes(8).joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
+        val boundary = "----SchoolOS$suffix"
+        fun field(name: String, value: String): String =
+            "--$boundary\r\nContent-Disposition: form-data; name=\"$name\"\r\n\r\n$value\r\n"
+        val head = (field("studentProfileId", id(studentId))
+            + field("studentBillId", id(billId))
+            + field("amount", money.number)
+            + field("paymentReference", reference.trim())
+            + "--$boundary\r\nContent-Disposition: form-data; name=\"receipt\"; "
+            + "filename=\"${fileName.replace("\"", "")}\"\r\n"
+            + "Content-Type: application/octet-stream\r\n\r\n").encodeToByteArray()
+        val tail = "\r\n--$boundary--\r\n".encodeToByteArray()
+        val raw = client.request("/finance/manual-payments", HttpMethod.Post, scope) {
+            header(HttpHeaders.ContentType, "multipart/form-data; boundary=$boundary")
+            setBody(head + bytes + tail)
+        }.bodyAsText()
+        return transaction(financeObject(raw))
+    }
+
+    suspend fun proof(tx: String): ByteArray =
+        client.get("/finance/manual-payments/${id(tx)}/receipt", scope).body()
 }

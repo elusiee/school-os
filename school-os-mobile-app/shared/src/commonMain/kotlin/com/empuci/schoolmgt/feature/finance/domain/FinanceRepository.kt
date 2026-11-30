@@ -13,7 +13,8 @@ interface FinanceRepository {
     suspend fun archive(id: String)
     suspend fun generate(sessionId: String, termId: String): String
     suspend fun bills(studentId: String): List<StudentInvoice>
-    suspend fun transactions(reference: String, studentId: String?, page: Int): FinancePage
+    suspend fun transactions(reference: String, studentId: String?, page: Int,
+                             status: String? = null, sortBy: String = "createdAt", direction: String = "desc"): FinancePage
     suspend fun record(draft: PaymentDraft): FinanceTransaction
     suspend fun adjust(tx: String, refund: Boolean, amount: String, reason: String)
     suspend fun verify(tx: String, note: String)
@@ -22,6 +23,15 @@ interface FinanceRepository {
     suspend fun receiptOrganization(): kotlinx.serialization.json.JsonObject
     suspend fun printReceipt(tx: String): String
     suspend fun report(): FinanceReport
+    suspend fun paymentSettings(currency: String): PaymentSettings
+    suspend fun savePaymentSettings(draft: PaymentSettingsDraft, currency: String): PaymentSettings
+    suspend fun currency(): SchoolCurrency
+    suspend fun saveCurrency(code: String): SchoolCurrency
+    suspend fun paymentInstructions(): PaymentInstructions
+    suspend fun reject(tx: String, reason: String)
+    suspend fun submitManual(studentId: String, billId: String, amount: String, reference: String,
+                             fileName: String, bytes: ByteArray): FinanceTransaction
+    suspend fun proof(tx: String): ByteArray
 }
 class FinanceRepositoryImpl(private val api: FinanceApi): FinanceRepository {
     override suspend fun sessions() = api.sessions()
@@ -34,7 +44,9 @@ class FinanceRepositoryImpl(private val api: FinanceApi): FinanceRepository {
     override suspend fun archive(id: String) = api.archive(id)
     override suspend fun generate(sessionId: String,termId: String) = api.generate(sessionId,termId)
     override suspend fun bills(studentId: String) = api.bills(studentId)
-    override suspend fun transactions(reference: String,studentId: String?,page: Int) = api.transactions(reference,studentId,page)
+    override suspend fun transactions(reference: String, studentId: String?, page: Int,
+                                      status: String?, sortBy: String, direction: String) =
+        api.transactions(reference, studentId, page, status, sortBy, direction)
     override suspend fun record(draft: PaymentDraft) = api.record(draft)
     override suspend fun adjust(tx: String,refund: Boolean,amount: String,reason: String) = api.adjust(tx,refund,amount,reason)
     override suspend fun verify(tx: String,note: String) = api.verify(tx,note)
@@ -43,4 +55,14 @@ class FinanceRepositoryImpl(private val api: FinanceApi): FinanceRepository {
     override suspend fun receiptOrganization() = api.receiptOrganization()
     override suspend fun printReceipt(tx: String) = api.printReceipt(tx)
     override suspend fun report() = api.report()
+    override suspend fun paymentSettings(currency: String) = api.paymentSettings(currency)
+    override suspend fun savePaymentSettings(draft: PaymentSettingsDraft, currency: String) = api.savePaymentSettings(draft, currency)
+    override suspend fun currency() = api.currency()
+    override suspend fun saveCurrency(code: String) = api.saveCurrency(code)
+    override suspend fun paymentInstructions() = api.paymentInstructions()
+    override suspend fun reject(tx: String, reason: String) = api.reject(tx, reason)
+    override suspend fun submitManual(studentId: String, billId: String, amount: String, reference: String,
+                                      fileName: String, bytes: ByteArray) =
+        api.submitManual(studentId, billId, amount, reference, fileName, bytes)
+    override suspend fun proof(tx: String) = api.proof(tx)
 }

@@ -2,4 +2,6 @@
 <resources>
     <!-- Matches the app's light background so the splash hands over to the first screen without a flash. -->
     <color name="splash_background">#F4F7F6</color>
+    <!-- School OS brand teal, from the canonical web brand assets. -->
+    <color name="school_os_teal">#039C88</color>
 </resources>

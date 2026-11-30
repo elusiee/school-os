@@ -41,6 +41,15 @@ kotlin {
     }
 
     sourceSets {
+        // Keep compiled source sets clean: orphan screens and editor backups are not part of the app.
+        all {
+            kotlin {
+                exclude("**/*.bak")
+                exclude("**/TeacherScoreScreen.kt")
+                exclude("**/BulkScoreScreen.kt")
+                exclude("**/ApiConnectionCheck.kt")
+            }
+        }
         androidMain.dependencies {
         implementation("androidx.activity:activity-compose:1.10.1")
             implementation(libs.compose.uiToolingPreview)
@@ -90,6 +99,21 @@ kotlin {
             implementation("io.ktor:ktor-client-mock:3.6.0")
         }
     }
+}
+
+tasks.register<Exec>("checkEndpointContract") {
+    group = "verification"
+    description = "Checks the mobile EndpointAccess catalog against the backend OpenAPI contract."
+    workingDir = rootProject.projectDir
+    if (System.getProperty("os.name").lowercase().contains("windows")) {
+        commandLine("cmd", "/c", "python", "scripts/check_endpoint_contract.py")
+    } else {
+        commandLine("python3", "scripts/check_endpoint_contract.py")
+    }
+}
+
+tasks.named("check") {
+    dependsOn("checkEndpointContract")
 }
 
 dependencies {

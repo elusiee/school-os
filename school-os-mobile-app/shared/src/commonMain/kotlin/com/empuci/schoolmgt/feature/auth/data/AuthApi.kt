@@ -29,7 +29,7 @@ class InvalidSessionException : Exception("Session is no longer valid")
 
 class AuthApi(private val client: HttpClient) {
     // DEVELOPMENT ONLY. Replace with platform configuration + HTTPS for production.
-    private val baseUrl = SchoolApiConfig.BASE_URL
+    private val baseUrl = SchoolApiConfig.baseUrl
 
     private fun path(schoolSlug: String, endpoint: String) =
         "$baseUrl/$schoolSlug/api/v1/auth/$endpoint"

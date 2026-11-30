@@ -22,6 +22,59 @@ data class FeeDraft(val id: String? = null, val name: String = "", val amount: S
 data class PaymentDraft(val studentId: String, val amount: String, val method: String, val reference: String = "", val note: String = "")
 data class BillAllocation(val billId: String, val amount: FinanceMoney)
 
+data class PaymentSettings(
+    val manualPaymentEnabled: Boolean,
+    val bankDetails: String?,
+    val paymentInstructions: String?,
+    val paymentProvider: String,
+    val paystackPublicKey: String?,
+    val paystackSecretConfigured: Boolean,
+    val currency: String
+)
+
+data class PaymentSettingsDraft(
+    val manualPaymentEnabled: Boolean,
+    val bankDetails: String,
+    val paymentInstructions: String,
+    val paymentProvider: String,
+    val paystackPublicKey: String,
+    val paystackSecretKey: String
+)
+
+data class SchoolCurrency(val code: String, val symbol: String, val locale: String)
+
+data class PaymentInstructions(
+    val manualPaymentEnabled: Boolean,
+    val bankDetails: String?,
+    val paymentInstructions: String?,
+    val onlineCheckoutEnabled: Boolean
+)
+
+internal fun paymentSettings(row: JsonObject, currency: String) = PaymentSettings(
+    row.boolValue("manualPaymentEnabled", true),
+    row.text("bankDetails"),
+    row.text("paymentInstructions"),
+    row.text("paymentProvider") ?: "PAYSTACK",
+    row.text("paystackPublicKey"),
+    row.boolValue("paystackSecretConfigured"),
+    currency
+)
+
+internal fun schoolCurrency(row: JsonObject) = SchoolCurrency(
+    row.text("currency") ?: "NGN",
+    row.text("symbol") ?: "₦",
+    row.text("locale") ?: "en-NG"
+)
+
+internal fun paymentInstructions(row: JsonObject) = PaymentInstructions(
+    row.boolValue("manualPaymentEnabled", true),
+    row.text("bankDetails"),
+    row.text("paymentInstructions"),
+    row.boolValue("onlineCheckoutEnabled")
+)
+
+internal fun JsonObject.boolValue(key: String, fallback: Boolean = false): Boolean =
+    (this[key] as? JsonPrimitive)?.booleanOrNull ?: fallback
 internal fun JsonObject.text(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
 internal fun JsonObject.obj(key: String): JsonObject? = this[key] as? JsonObject
 internal fun JsonObject.money(key: String): FinanceMoney? = text(key)?.let { FinanceMoney.parse(it) ?: error("Invalid monetary value in $key") }

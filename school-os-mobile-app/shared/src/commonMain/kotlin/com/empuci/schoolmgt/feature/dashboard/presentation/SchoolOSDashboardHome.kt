@@ -39,6 +39,7 @@ internal fun SchoolOSDashboardHome(
     activeBranchId: String?,
     onSelectBranch: (String?) -> Unit,
     modules: List<SchoolOSHomeModule>,
+    canViewTotals: Boolean,
     permissionCount: Int,
     assignmentCount: Int,
     onLogout: () -> Unit,
@@ -94,7 +95,8 @@ internal fun SchoolOSDashboardHome(
     val summaryVm: DashboardSummaryViewModel = org.koin.compose.viewmodel.koinViewModel()
     val summary by summaryVm.state.collectAsStateWithLifecycle()
     // Re-read the totals whenever Home appears, so a campus created a moment ago is counted straight away.
-    LaunchedEffect(Unit) { summaryVm.refresh() }
+    // Roles without DASHBOARD_VIEW (parents, for example) must never call the protected totals endpoint.
+    LaunchedEffect(canViewTotals) { if (canViewTotals) summaryVm.refresh() }
     val campusCount = summary.totals?.campuses?.toInt() ?: branchNames.size
     BoxWithConstraints(modifier.fillMaxSize().background(colors.background), contentAlignment = Alignment.TopCenter) {
         val contentWidth = minOf(maxWidth, SchoolOSSize.contentMax) - SchoolOSSpace.screen * 2
@@ -151,8 +153,8 @@ internal fun SchoolOSDashboardHome(
                     }
                 }
             }
-            // 3. Live school totals
-            item { DashboardSummaryCard() }
+            // 3. Live school totals (only for roles allowed to read the protected summary endpoint)
+            if (canViewTotals) item { DashboardSummaryCard() }
             // 4. Quick actions
             if (quickActions.isNotEmpty()) item {
                 Column(verticalArrangement = Arrangement.spacedBy(SchoolOSSpace.md)) {

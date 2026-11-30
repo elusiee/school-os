@@ -5,7 +5,7 @@ import androidx.compose.ui.Modifier
 import io.ktor.http.Url
 
 // Register this origin's domain in the Google console for the returned v3 site key.
-object RecaptchaV3Config { val origin: String get() = com.empuci.schoolmgt.core.network.SchoolApiConfig.BASE_URL }
+object RecaptchaV3Config { val origin: String get() = com.empuci.schoolmgt.core.network.SchoolApiConfig.baseUrl }
 
 internal fun captchaOrigin(): String {
  val origin = Url(RecaptchaV3Config.origin)

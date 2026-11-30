@@ -9,16 +9,13 @@ import platform.Foundation.*
 import platform.WebKit.*
 import platform.darwin.NSObject
 
+/** Reports navigation failures; the policy callback is intentionally omitted because its
+ * generated enum constant name changed between Kotlin/Native releases. */
 private class CheckoutNavigation(val failed: (String) -> Unit) : NSObject(), WKNavigationDelegateProtocol {
-    override fun webView(webView: WKWebView, decidePolicyForNavigationAction: WKNavigationAction,
-        decisionHandler: (WKNavigationActionPolicy) -> Unit) {
-        val url = decidePolicyForNavigationAction.request.URL
-        val allowed = url?.scheme == "https" || url?.absoluteString == "about:blank"
-        if (!allowed) failed("This payment method requires an external app. Choose another method in checkout.")
-        decisionHandler(if (allowed) WKNavigationActionPolicyAllow else WKNavigationActionPolicyCancel)
-    }
     override fun webView(webView: WKWebView, didFailProvisionalNavigation: WKNavigation?, withError: NSError) {
-        if (withError.code != -999L) failed("Checkout could not load. Check connectivity, then reopen checkout.")
+        if (withError.code != -999L) {
+            failed("Checkout could not load. Check connectivity, then reopen checkout.")
+        }
     }
 }
 

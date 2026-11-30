@@ -26,13 +26,13 @@ import kotlinx.serialization.json.*
 /** Public calls deliberately never attach the school session's bearer token. */
 class PublicAuthApi(private val client: HttpClient) {
  suspend fun config(): PublicAuthConfig {
-  val response = client.get("${SchoolApiConfig.BASE_URL}/api/v1/public/config") { expectSuccess = false }
+  val response = client.get("${SchoolApiConfig.baseUrl}/api/v1/public/config") { expectSuccess = false }
   check(response.status.value, response.bodyAsText())
   return response.body()
  }
  suspend fun forgot(slug: String, request: ForgotPasswordRequest) = post(SchoolApiConfig.schoolApiUrl(slug, "/auth/forgot-password"), request)
  suspend fun reset(slug: String, request: ResetPasswordRequest) = post(SchoolApiConfig.schoolApiUrl(slug, "/auth/reset-password"), request)
- suspend fun register(request: OrganizationRegistrationRequest) = post("${SchoolApiConfig.BASE_URL}/api/v1/auth/register", request)
+ suspend fun register(request: OrganizationRegistrationRequest) = post("${SchoolApiConfig.baseUrl}/api/v1/auth/register", request)
  private suspend inline fun <reified T> post(url: String, body: T) {
   val response = client.post(url) { expectSuccess = false; contentType(ContentType.Application.Json); setBody(body) }
   check(response.status.value, response.bodyAsText())

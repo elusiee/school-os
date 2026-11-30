@@ -86,6 +86,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.statusBars
 import com.empuci.schoolmgt.core.security.PermissionEvaluator
+import com.empuci.schoolmgt.core.navigation.AppRoute
 import com.empuci.schoolmgt.core.security.SessionManager
 import com.empuci.schoolmgt.core.security.UserSession
 import com.empuci.schoolmgt.feature.auth.data.AuthApi
@@ -101,6 +102,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveable
 
 private val Ink: Color @Composable get() = MaterialTheme.colorScheme.onSurface
 private val Navy: Color @Composable get() = MaterialTheme.colorScheme.primary
@@ -136,6 +138,8 @@ private val knownModules = listOf(
     ModuleEntry("Communication & notifications", "COMMUNICATION_MODULE", "Announcements, messages & alerts", Icons.Filled.Campaign),
     ModuleEntry("Calendar & events", "CALENDAR_MODULE", "Events & school closures", Icons.Filled.Event),
     ModuleEntry("School fees & finance", "FINANCE_MODULE", "Fees, invoices & payments", Icons.Filled.AccountBalance),
+    ModuleEntry("Payment settings", "PAYMENT_SETTINGS_MODULE", "Bank details, currency and Paystack keys", Icons.Filled.Payment),
+    ModuleEntry("Subscription & limits", "SUBSCRIPTION_MODULE", "School plan, entitlements and billing", Icons.Filled.CreditCard),
     ModuleEntry("Report cards", "RESULT_VIEW", "Review and download PDFs", Icons.Filled.DateRange)
 )
 
@@ -164,17 +168,9 @@ fun DashboardRoute(session: UserSession) {
     val scope = rememberCoroutineScope()
     var loggingOut by remember { mutableStateOf(false) }
     var remoteLogoutFailed by remember { mutableStateOf(false) }
-    var studentsOpen by remember { mutableStateOf(false) }
-    var accessAdminOpen by remember { mutableStateOf(false) }
-    var academicsOpen by remember { mutableStateOf(false) }
-    var academicSetupOpen by remember { mutableStateOf(false) }
-    var staffOpen by remember { mutableStateOf(false) }
-    var parentsOpen by remember { mutableStateOf(false) }
-    var attendanceOpen by remember { mutableStateOf(false) }
-    var reportCardsOpen by remember { mutableStateOf(false) }
-    var assessmentOpen by remember { mutableStateOf(false) }
-    var communicationEntry by remember { mutableIntStateOf(0) }
-    var communicationStart by remember { mutableStateOf(com.empuci.schoolmgt.feature.communication.CommTab.ANNOUNCEMENTS) }
+    var routeKey by rememberSaveable { mutableStateOf(AppRoute.Home.key) }
+    val route = AppRoute.fromKey(routeKey)
+    var communicationGeneration by remember { mutableIntStateOf(0) }
     val notificationCenter=org.koin.compose.koinInject<com.empuci.schoolmgt.feature.communication.NotificationCenter>()
     val notificationCount by notificationCenter.state.collectAsStateWithLifecycle()
     val notificationLifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current
@@ -183,81 +179,52 @@ fun DashboardRoute(session: UserSession) {
         notificationLifecycle.lifecycle.addObserver(observer)
         onDispose { notificationLifecycle.lifecycle.removeObserver(observer) }
     }
-    var broadcastOpen by remember { mutableStateOf(false) }
-    var campusesOpen by remember { mutableStateOf(false) }
-    var gradeScalesOpen by remember { mutableStateOf(false) }
-    var settingsOpen by remember { mutableStateOf(false) }
-    var reportsOpen by remember { mutableStateOf(false) }
-    var libraryOpen by remember { mutableStateOf(false) }
-    var communicationOpen by remember { mutableStateOf(false) }
-    var supportOpen by remember { mutableStateOf(false) }
-    var legalOpen by remember { mutableStateOf(false) }
     var guideOpen by remember { mutableStateOf(false) }
     var guideSheet by remember { mutableStateOf<String?>(null) }
     val guideVm: OnboardingViewModel = org.koin.compose.viewmodel.koinViewModel()
     val guide by guideVm.state.collectAsStateWithLifecycle()
-    var calendarOpen by remember { mutableStateOf(false) }
-    var financeOpen by remember { mutableStateOf(false) }
     var dashboardTab by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(0) }
     val menuPermissions = remember(session, activeBranchId) { PermissionEvaluator.visiblePermissionCodes(session, activeBranchId) }
     val menuDestinations = moduleMenuDestinations(menuPermissions)
-    val selectedModule = when {
-        broadcastOpen -> "ANNOUNCEMENT_VIEW"
-        campusesOpen -> "CAMPUSES_MODULE"
-        gradeScalesOpen -> "GRADE_SCALES_MODULE"
-        settingsOpen -> "SETTINGS_MODULE"
-        reportsOpen -> "REPORTS_AUDIT_MODULE"
-        libraryOpen -> "LIBRARY_MODULE"
-        communicationOpen -> "COMMUNICATION_MODULE"
-        calendarOpen -> "CALENDAR_MODULE"
-        financeOpen -> "FINANCE_MODULE"
-        studentsOpen -> "STUDENT_VIEW"
-        accessAdminOpen -> "MANAGE_ACCESS"
-        academicsOpen -> "ACADEMIC_SESSION_VIEW"
-        academicSetupOpen -> "CLASS_SECTION_VIEW"
-        staffOpen -> "STAFF_VIEW"
-        parentsOpen -> "PARENT_VIEW"
-        attendanceOpen -> "ATTENDANCE_VIEW"
-        assessmentOpen -> "ASSESSMENT_VIEW"
-        reportCardsOpen -> "RESULT_VIEW"
-        dashboardTab == 1 -> "MY_ACCESS"
-        dashboardTab == 2 -> "PROFILE"
-        dashboardTab == 3 -> "SCHOOL_VIEW"
-        else -> "HOME"
+    val selectedModule = route.moduleId.ifEmpty {
+        when (dashboardTab) {
+            1 -> "MY_ACCESS"
+            2 -> "PROFILE"
+            3 -> "SCHOOL_VIEW"
+            else -> "HOME"
+        }
     }
     androidx.compose.runtime.LaunchedEffect(selectedModule,activeBranchId) { notificationCenter.refresh() }
+    fun navigate(to: AppRoute) {
+        guideOpen = false
+        routeKey = to.key
+    }
+
+    fun navigateHome() {
+        routeKey = AppRoute.Home.key
+    }
+
     fun selectMenuModule(id: String) {
-        if (id!="NOTIFICATIONS_HISTORY" && menuDestinations.none { it.id == id }) return
-        guideOpen = false; campusesOpen = false; gradeScalesOpen = false; broadcastOpen = false; settingsOpen = false; reportsOpen = false; libraryOpen = false; communicationOpen = false; supportOpen = false; legalOpen = false; calendarOpen = false; financeOpen = false; studentsOpen = false; accessAdminOpen = false; academicsOpen = false
-        academicSetupOpen = false; staffOpen = false; parentsOpen = false
-        attendanceOpen = false; assessmentOpen = false; reportCardsOpen = false
+        if (id != "NOTIFICATIONS_HISTORY" && menuDestinations.none { it.id == id }) return
+        val target = when (id) {
+            "NOTIFICATIONS_HISTORY" -> AppRoute.Communication("INBOX", communicationGeneration + 1).also {
+                communicationGeneration++
+            }
+            "COMMUNICATION_MODULE" -> AppRoute.Communication("ANNOUNCEMENTS", communicationGeneration + 1).also {
+                communicationGeneration++
+            }
+            else -> AppRoute.fromModuleId(id) ?: AppRoute.Home
+        }
+        navigate(target)
         when (id) {
-            "ANNOUNCEMENT_VIEW" -> broadcastOpen = true
-            "CAMPUSES_MODULE" -> campusesOpen = true
-            "GRADE_SCALES_MODULE" -> gradeScalesOpen = true
-            "SETTINGS_MODULE" -> settingsOpen = true
-            "REPORTS_AUDIT_MODULE" -> reportsOpen = true
-            "LIBRARY_MODULE" -> libraryOpen = true
-            "NOTIFICATIONS_HISTORY" -> {communicationStart=com.empuci.schoolmgt.feature.communication.CommTab.INBOX;communicationEntry++;communicationOpen=true}
-            "COMMUNICATION_MODULE" -> {communicationStart=com.empuci.schoolmgt.feature.communication.CommTab.ANNOUNCEMENTS;communicationEntry++;communicationOpen=true}
-            "CALENDAR_MODULE" -> calendarOpen = true
-            "FINANCE_MODULE" -> financeOpen = true
-            "STUDENT_VIEW" -> studentsOpen = true
-            "MANAGE_ACCESS" -> accessAdminOpen = true
-            "ACADEMIC_SESSION_VIEW" -> academicsOpen = true
-            "CLASS_SECTION_VIEW" -> academicSetupOpen = true
-            "STAFF_VIEW" -> staffOpen = true
-            "PARENT_VIEW" -> parentsOpen = true
-            "ATTENDANCE_VIEW" -> attendanceOpen = true
-            "ASSESSMENT_VIEW" -> assessmentOpen = true
-            "RESULT_VIEW" -> reportCardsOpen = true
             "MY_ACCESS" -> dashboardTab = 1
             "PROFILE" -> dashboardTab = 2
             "SCHOOL_VIEW" -> dashboardTab = 3
-            else -> dashboardTab = 0
+            else -> Unit
         }
     }
-    BackHandler(enabled = studentsOpen && !accessAdminOpen) { studentsOpen = false }
+
+    BackHandler(enabled = route != AppRoute.Home) { routeKey = AppRoute.Home.key }
 
     fun logoutFromServer() {
         if (loggingOut) return
@@ -277,13 +244,13 @@ fun DashboardRoute(session: UserSession) {
     }
 
     val goToGuideStep: (GuideStep) -> Unit = { step ->
-        guideVm.startStep(step.id); guideOpen = false; guideSheet = null; selectMenuModule(step.target)
+        guideVm.startStep(step.id); guideSheet = null; selectMenuModule(step.target)
     }
     val guideCard: (@Composable () -> Unit)? = if (guide.eligible && !guide.cardHidden && !guide.allRequiredDone) ({
-        GuideHomeCard(guide, onContinue = { next -> if (next == null) guideOpen = true else goToGuideStep(next) },
-            onOpenGuide = { guideOpen = true }, onHide = guideVm::hideCard)
+        GuideHomeCard(guide, onContinue = { next -> if (next == null) navigate(AppRoute.Onboarding) else goToGuideStep(next) },
+            onOpenGuide = { navigate(AppRoute.Onboarding) }, onHide = guideVm::hideCard)
     }) else null
-    val openGuide: (() -> Unit)? = if (guide.eligible) ({ guideOpen = true }) else null
+    val openGuide: (() -> Unit)? = if (guide.eligible) ({ navigate(AppRoute.Onboarding) }) else null
     // Re-check progress whenever the person moves between screens while a step is active.
     LaunchedEffect(selectedModule, guideOpen, guide.active) { if (guide.active != null) guideVm.refresh() }
     CompositionLocalProvider(LocalGuideCard provides guideCard, LocalOpenGuide provides openGuide, LocalSchoolOSBell provides SchoolOSBellState(notificationCount.count,notificationCount.known,notificationCount.partial,notificationCenter::refresh)) {
@@ -293,84 +260,75 @@ fun DashboardRoute(session: UserSession) {
     if (coachShown) GuideCoachBar(guide, onHowTo = { guideSheet = guide.active }, onDone = { guide.active?.let(guideVm::confirm) },
         onCheck = guideVm::refresh, onClose = guideVm::stopCoach, onNext = goToGuideStep)
     Box(Modifier.weight(1f).then(if (coachShown) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier)) {
-    if (guideOpen) {
-        OnboardingRoute(guide, guideVm, onBack = { guideOpen = false }, onGo = goToGuideStep)
-    } else if (campusesOpen) {
-        com.empuci.schoolmgt.feature.branches.BranchRoute(onBack = { campusesOpen = false })
-    } else if (gradeScalesOpen) {
-        com.empuci.schoolmgt.feature.gradescales.GradeScaleRoute(onBack = { gradeScalesOpen = false })
-    } else if (settingsOpen) {
-        com.empuci.schoolmgt.feature.settings.SchoolSettingsRoute(onBack = { settingsOpen = false })
-    } else if (broadcastOpen) {
-        com.empuci.schoolmgt.feature.broadcast.presentation.AnnouncementBroadcastRoute(onBack = { broadcastOpen = false })
-    } else if (reportsOpen) {
-        com.empuci.schoolmgt.feature.reports.ReportsRoute(onBack = { reportsOpen = false })
-    } else if (libraryOpen) {
-        com.empuci.schoolmgt.feature.library.LibraryRoute(onBack = { libraryOpen = false })
-    } else if (legalOpen) {
-        com.empuci.schoolmgt.feature.legal.LegalRoute(onBack = { legalOpen = false })
-    } else if (supportOpen) {
-        com.empuci.schoolmgt.feature.support.SupportRoute(onBack = { supportOpen = false })
-    } else if (communicationOpen) {
-        key(communicationEntry) { com.empuci.schoolmgt.feature.communication.CommunicationRoute(onBack = { communicationOpen = false },initialTab=communicationStart) }
-    } else if (calendarOpen) {
-        com.empuci.schoolmgt.feature.calendar.CalendarRoute(onBack = { calendarOpen = false })
-    } else if (financeOpen) {
-        FinanceRoute(onBack = { financeOpen = false })
-    } else if (reportCardsOpen) {
-        com.empuci.schoolmgt.feature.reportcards.ReportCardsRoute(onBack = { reportCardsOpen = false })
-    } else if (assessmentOpen) {
-        AssessmentRoute(onBack = { assessmentOpen = false })
-    } else if (attendanceOpen) {
-        AttendanceRoute(onBack = { attendanceOpen = false })
-    } else if (parentsOpen) {
-        ParentRoute(onBack = { parentsOpen = false })
-    } else if (staffOpen) {
-        StaffRoute(onBack = { staffOpen = false })
-    } else if (academicSetupOpen) {
-        AcademicSetupRoute(onBack = { academicSetupOpen = false })
-    } else if (academicsOpen) {
-        AcademicRoute(onBack = { academicsOpen = false })
-    } else if (accessAdminOpen) {
-        AccessAdminRoute(onBack = { accessAdminOpen = false })
-    } else if (studentsOpen) {
-        StudentsRoute(onBack = { studentsOpen = false })
-    } else {
-        SchoolDashboard(
+    when (route) {
+        AppRoute.Onboarding -> OnboardingRoute(guide, guideVm, onBack = { navigate(AppRoute.Home) }, onGo = goToGuideStep)
+        AppRoute.Campuses -> com.empuci.schoolmgt.feature.branches.BranchRoute(onBack = ::navigateHome)
+        AppRoute.GradeScales -> com.empuci.schoolmgt.feature.gradescales.GradeScaleRoute(onBack = ::navigateHome)
+        AppRoute.Settings -> com.empuci.schoolmgt.feature.settings.SchoolSettingsRoute(onBack = ::navigateHome)
+        AppRoute.Broadcast -> com.empuci.schoolmgt.feature.broadcast.presentation.AnnouncementBroadcastRoute(onBack = ::navigateHome)
+        AppRoute.Reports -> com.empuci.schoolmgt.feature.reports.ReportsRoute(onBack = ::navigateHome)
+        AppRoute.Library -> com.empuci.schoolmgt.feature.library.LibraryRoute(onBack = ::navigateHome)
+        AppRoute.Legal -> com.empuci.schoolmgt.feature.legal.LegalRoute(onBack = ::navigateHome)
+        AppRoute.Support -> com.empuci.schoolmgt.feature.support.SupportRoute(onBack = ::navigateHome)
+        is AppRoute.Communication -> {
+            val tab = runCatching {
+                com.empuci.schoolmgt.feature.communication.CommTab.valueOf(route.tab)
+            }.getOrDefault(com.empuci.schoolmgt.feature.communication.CommTab.ANNOUNCEMENTS)
+            key(route.generation) {
+                com.empuci.schoolmgt.feature.communication.CommunicationRoute(
+                    onBack = ::navigateHome,
+                    initialTab = tab
+                )
+            }
+        }
+        AppRoute.Calendar -> com.empuci.schoolmgt.feature.calendar.CalendarRoute(onBack = ::navigateHome)
+        AppRoute.Finance -> FinanceRoute(onBack = ::navigateHome)
+        AppRoute.PaymentSettings -> FinanceRoute(onBack = ::navigateHome)
+        AppRoute.Subscription -> com.empuci.schoolmgt.feature.subscription.presentation.SubscriptionRoute(onBack = ::navigateHome)
+        AppRoute.ReportCards -> com.empuci.schoolmgt.feature.reportcards.ReportCardsRoute(onBack = ::navigateHome)
+        AppRoute.Assessment -> AssessmentRoute(onBack = ::navigateHome)
+        AppRoute.Attendance -> AttendanceRoute(onBack = ::navigateHome)
+        AppRoute.Parents -> ParentRoute(onBack = ::navigateHome)
+        AppRoute.Staff -> StaffRoute(onBack = ::navigateHome)
+        AppRoute.AcademicSetup -> AcademicSetupRoute(onBack = ::navigateHome)
+        AppRoute.Academics -> AcademicRoute(onBack = ::navigateHome)
+        AppRoute.AccessAdmin -> AccessAdminRoute(onBack = ::navigateHome)
+        AppRoute.Students -> StudentsRoute(onBack = ::navigateHome)
+        else -> SchoolDashboard(
             tab = dashboardTab, onTabChange = { dashboardTab = it },
             session = session,
             activeBranchId = activeBranchId,
             onSelectBranch = manager::selectBranch,
             onLogout = ::logoutFromServer,
             loggingOut = loggingOut,
-            onOpenStudents = { studentsOpen = true },
-            onOpenAccessAdmin = { accessAdminOpen = true },
-            onOpenAcademics = { academicsOpen = true },
-            onOpenAcademicSetup = { academicSetupOpen = true },
-            onOpenStaff = { staffOpen = true },
-            onOpenParents = { parentsOpen = true },
-            onOpenAttendance = { attendanceOpen = true },
-            onOpenAssessments = { assessmentOpen = true },
-            onOpenReportCards = { reportCardsOpen = true },
+            onOpenStudents = { navigate(AppRoute.Students) },
+            onOpenAccessAdmin = { navigate(AppRoute.AccessAdmin) },
+            onOpenAcademics = { navigate(AppRoute.Academics) },
+            onOpenAcademicSetup = { navigate(AppRoute.AcademicSetup) },
+            onOpenStaff = { navigate(AppRoute.Staff) },
+            onOpenParents = { navigate(AppRoute.Parents) },
+            onOpenAttendance = { navigate(AppRoute.Attendance) },
+            onOpenAssessments = { navigate(AppRoute.Assessment) },
+            onOpenReportCards = { navigate(AppRoute.ReportCards) },
             onOpenBroadcast = { selectMenuModule("ANNOUNCEMENT_VIEW") },
             onOpenCampuses = { selectMenuModule("CAMPUSES_MODULE") },
             onOpenGradeScales = { selectMenuModule("GRADE_SCALES_MODULE") },
             onOpenSettings = { selectMenuModule("SETTINGS_MODULE") },
-            onOpenSupport = { supportOpen = true },
-            onOpenLegal = { legalOpen = true },
+            onOpenSupport = { navigate(AppRoute.Support) },
+            onOpenLegal = { navigate(AppRoute.Legal) },
             onOpenReports = { selectMenuModule("REPORTS_AUDIT_MODULE") },
             onOpenLibrary = { selectMenuModule("LIBRARY_MODULE") },
             onOpenCommunication = { selectMenuModule("COMMUNICATION_MODULE") },
-            onOpenCalendar = { calendarOpen = true },
-            onOpenFinance = { financeOpen = true }
+            onOpenCalendar = { navigate(AppRoute.Calendar) },
+            onOpenFinance = { navigate(AppRoute.Finance) }
         )
     }
     }
     }
     }
-
     }
-    if (guide.welcome && !guideOpen) GuideWelcomeDialog(onStart = { guideVm.dismissWelcome(); guideOpen = true }, onLater = guideVm::dismissWelcome)
+
+    if (guide.welcome && !guideOpen) GuideWelcomeDialog(onStart = { guideVm.dismissWelcome(); navigate(AppRoute.Onboarding) }, onLater = guideVm::dismissWelcome)
     guideSheet?.let { id ->
         guideStep(id)?.let { step -> GuideStepSheet(step, guide, guideVm, onClose = { guideSheet = null }, onGo = { goToGuideStep(step) }) }
     }
@@ -493,6 +451,7 @@ private fun SchoolDashboard(
                 activeBranchId = activeBranchId,
                 onSelectBranch = onSelectBranch,
                 modules = modules,
+                canViewTotals = "DASHBOARD_VIEW" in permissions,
                 permissionCount = permissions.size,
                 assignmentCount = session.user.assignments.size,
                 onLogout = onLogout,
@@ -553,6 +512,7 @@ private fun HomeContent(
     activeBranchId: String?,
     onSelectBranch: (String?) -> Unit,
     modules: List<ModuleEntry>,
+    canViewTotals: Boolean,
     permissionCount: Int,
     assignmentCount: Int,
     onLogout: () -> Unit,
@@ -592,6 +552,7 @@ private fun HomeContent(
                 icon = it.icon
             )
         },
+        canViewTotals = canViewTotals,
         permissionCount = permissionCount,
         assignmentCount = assignmentCount,
         onLogout = onLogout,

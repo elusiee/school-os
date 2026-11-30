@@ -168,7 +168,7 @@ class LegalApi(private val client: AuthenticatedSchoolApiClient) : LegalReposito
 
 /** Public legal pages and the signed-out privacy request form. No sign-in needed. */
 class PublicLegalApi(private val client: HttpClient) {
-    private val base = "${SchoolApiConfig.BASE_URL}/api/v1/public/legal"
+    private val base = "${SchoolApiConfig.baseUrl}/api/v1/public/legal"
 
     private suspend fun checked(response: io.ktor.client.statement.HttpResponse): String {
         val text = response.bodyAsText()

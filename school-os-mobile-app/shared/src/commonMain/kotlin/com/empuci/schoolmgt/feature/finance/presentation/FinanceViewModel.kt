@@ -20,7 +20,11 @@ data class FinanceState(
     val report: FinanceReport? = null, val receipt: FinanceReceipt? = null, val printedReceipt: String? = null,
     val receiptTransaction: FinanceTransaction? = null, val receiptPdf: Boolean = false,
     val checkout: FinanceCheckout? = null, val loading: Boolean = false, val busy: Boolean = false,
-    val error: String? = null, val notice: String? = null, val completed: Int = 0, val uncertain: Boolean = false
+    val error: String? = null, val notice: String? = null, val completed: Int = 0, val uncertain: Boolean = false,
+    val statusFilter: String = "", val sortBy: String = "createdAt", val direction: String = "desc",
+    val currency: SchoolCurrency = SchoolCurrency("NGN", "NGN ", "en-NG"),
+    val paymentSettings: PaymentSettings? = null, val paymentInstructions: PaymentInstructions? = null,
+    val proof: ByteArray? = null
 ) { fun can(code: String) = code in permissions }
 
 class FinanceViewModel(private val repository: FinanceRepository, private val sessionManager: SessionManager): ViewModel() {
@@ -70,7 +74,8 @@ class FinanceViewModel(private val repository: FinanceRepository, private val se
         val s=_state.value
         if(!s.can(FinancePermissions.payments)) return
         requirePermission(FinancePermissions.payments)
-        val result=repository.transactions(s.reference,if(s.filterStudent)s.studentId else null,page)
+        val result=repository.transactions(s.reference,if(s.filterStudent)s.studentId else null,page,
+            s.statusFilter.ifBlank { null }, s.sortBy, s.direction)
         _state.value=_state.value.copy(transactions=if(page==0)result.rows else (_state.value.transactions+result.rows).distinctBy{it.id},transactionPage=result.page,transactionMore=result.hasMore)
     }
     private suspend fun loadReport() { if(_state.value.can(FinancePermissions.report)) { requirePermission(FinancePermissions.report);_state.value=_state.value.copy(report=repository.report()) } }
@@ -85,6 +90,17 @@ class FinanceViewModel(private val repository: FinanceRepository, private val se
         }
         if(s.can("CLASS_VIEW")) optional { requirePermission("CLASS_VIEW");_state.value=_state.value.copy(classes=repository.classes()) }
         optional { loadFees() };optional { loadBills() };optional { loadTransactions() };optional { loadReport() }
+        optional {
+            val loaded = repository.currency()
+            _state.value = _state.value.copy(currency = loaded)
+        }
+        optional {
+            _state.value = _state.value.copy(paymentInstructions = repository.paymentInstructions())
+        }
+        if (s.can("SCHOOL_SETTINGS_UPDATE")) optional {
+            requirePermission("SCHOOL_SETTINGS_UPDATE")
+            _state.value = _state.value.copy(paymentSettings = repository.paymentSettings(_state.value.currency.code))
+        }
         if(s.can("STUDENT_VIEW")) optional { requirePermission("STUDENT_VIEW");val rows=repository.students(studentQuery,0);studentPage=0;_state.value=_state.value.copy(students=rows.rows,studentMore=rows.hasMore) }
         else if(s.can("PARENT_VIEW")) optional { requirePermission("PARENT_VIEW");_state.value=_state.value.copy(students=repository.children().filter{it.branchId==s.branchId},studentMore=false) }
     }
@@ -192,4 +208,54 @@ class FinanceViewModel(private val repository: FinanceRepository, private val se
     fun checkoutClosed() { clearCheckout(); refresh() }
     fun clearNotice() { _state.value=_state.value.copy(notice=null) }
     fun acknowledgeReview() { if(!_state.value.busy && !_state.value.loading) { _state.value=_state.value.copy(uncertain=false,error=null);refresh() } }
+
+    fun filterTransactions(status: String) = run(FinancePermissions.payments) {
+        _state.value = _state.value.copy(statusFilter = status, transactions = emptyList(), transactionPage = 0)
+        loadTransactions(0)
+    }
+
+    fun sortTransactions(by: String, direction: String) = run(FinancePermissions.payments) {
+        require(by in setOf("createdAt", "amount", "status")) { "Unsupported sort" }
+        require(direction in setOf("asc", "desc")) { "Unsupported sort direction" }
+        _state.value = _state.value.copy(sortBy = by, direction = direction, transactions = emptyList(), transactionPage = 0)
+        loadTransactions(0)
+    }
+
+    fun reject(tx: FinanceTransaction, reason: String) = run(FinancePermissions.verify, true) {
+        require(tx.status == "PENDING") { "Only pending payments can be rejected" }
+        repository.reject(tx.id, reason)
+        completed("Payment rejected")
+        refreshMoney()
+    }
+
+    fun submitManual(bill: StudentInvoice, amount: String, reference: String, fileName: String, bytes: ByteArray) =
+        run(FinancePermissions.payments, true) {
+            val student = _state.value.studentId ?: error("Choose a student first")
+            val parsed = FinanceMoney.input(amount) ?: error("Enter a positive amount")
+            require(bill.balance == null || parsed <= bill.balance) { "Amount exceeds the invoice balance" }
+            repository.submitManual(student, bill.id, amount, reference, fileName, bytes)
+            completed("Transfer receipt submitted. The payment stays pending until an accountant verifies it.")
+            refreshMoney()
+        }
+
+    fun loadProof(tx: FinanceTransaction) = run(FinancePermissions.payments) {
+        _state.value = _state.value.copy(proof = repository.proof(tx.id))
+    }
+
+    fun clearProof() { _state.value = _state.value.copy(proof = null) }
+
+    fun saveCurrency(code: String) = run("SCHOOL_SETTINGS_UPDATE", true) {
+        require(Regex("[A-Z]{3}").matches(code)) { "Use a three-letter currency code" }
+        val saved = repository.saveCurrency(code)
+        _state.value = _state.value.copy(currency = saved,
+            paymentSettings = _state.value.paymentSettings?.copy(currency = saved.code))
+        completed("School currency updated")
+    }
+
+    fun savePaymentSettings(draft: PaymentSettingsDraft) = run("SCHOOL_SETTINGS_UPDATE", true) {
+        val saved = repository.savePaymentSettings(draft, _state.value.currency.code)
+        _state.value = _state.value.copy(paymentSettings = saved)
+        completed("Payment settings saved")
+        refresh()
+    }
 }

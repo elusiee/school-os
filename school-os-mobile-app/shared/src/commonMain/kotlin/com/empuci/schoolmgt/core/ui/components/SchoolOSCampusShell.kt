@@ -28,6 +28,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,6 +46,7 @@ import com.empuci.schoolmgt.core.network.SchoolRequestScope
 import io.ktor.client.call.body
 import kotlinx.serialization.Serializable
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
 internal data class SchoolOSCampusChoice(val branchId: String?, val label: String)
@@ -71,20 +73,29 @@ internal fun allowedCampusChoices(session: UserSession): List<SchoolOSCampusChoi
         .sortedWith(compareBy({ it.second.lowercase() }, { it.first }))
         .map { (id, name) -> SchoolOSCampusChoice(id, name) }
 
+/** Parent identities use relationship-scoped parent-portal endpoints and need no campus context. */
+internal fun requiresCampusDiscovery(session: UserSession): Boolean {
+    val isOwner = hasSchoolOwnerOrganizationRole(session)
+    val orgGrant = hasOrganizationAssignment(session)
+    val initialChoices = allowedCampusChoices(session)
+    val isParentPortal = session.user.assignments.any { "PARENT_PORTAL_VIEW" in it.permissions }
+    // Org-wide grants may not have branch IDs embedded in their JWT/login assignments.
+    return !isParentPortal && orgGrant && (isOwner || initialChoices.isEmpty() ||
+        (session.user.assignments.size > 1 && session.user.assignments.any {
+            "BRANCH_VIEW" in it.permissions && it.scope.type == "ORGANIZATION"
+        }))
+}
+
 /** One branch assignment = silent, explicit default context. School Owner always has a switcher. */
 @Composable
 fun SchoolOSCampusShell(session: UserSession, content: @Composable () -> Unit) {
     val manager = koinInject<SessionManager>()
     val api = koinInject<AuthenticatedSchoolApiClient>()
+    val scope = rememberCoroutineScope()
     val activeBranchId by manager.activeBranchId.collectAsStateWithLifecycle()
     val isOwner = remember(session) { hasSchoolOwnerOrganizationRole(session) }
-    val orgGrant = remember(session) { hasOrganizationAssignment(session) }
     val initialChoices = remember(session) { allowedCampusChoices(session) }
-    // Org-wide grants may not have branch IDs embedded in their JWT/login assignments.
-    val requiresDiscovery = orgGrant && (isOwner || initialChoices.isEmpty() ||
-        (session.user.assignments.size > 1 && session.user.assignments.any {
-            "BRANCH_VIEW" in it.permissions && it.scope.type == "ORGANIZATION"
-        }))
+    val requiresDiscovery = remember(session) { requiresCampusDiscovery(session) }
     var choices by remember(session.schoolSlug, session.user.id, session.refreshToken) {
         mutableStateOf(if (isOwner) emptyList() else initialChoices)
     }
@@ -161,16 +172,6 @@ fun SchoolOSCampusShell(session: UserSession, content: @Composable () -> Unit) {
     }
 
     val showSwitcher = isOwner || (session.user.assignments.size > 1 && choices.size > 1)
-    // Parent self-service and other organization-only features do not need a campus.
-    // Do not block them when no campus-discovery permission is available.
-    val needsBranchFeatures = session.user.assignments.any { assignment ->
-        assignment.permissions.any { code -> code in setOf(
-            "ASSESSMENT_VIEW", "ASSESSMENT_CONFIG_MANAGE", "SCORE_CREATE", "SCORE_VIEW",
-            "STUDENT_VIEW", "STUDENT_CREATE", "STUDENT_UPDATE",
-            "CLASS_VIEW", "CLASS_SECTION_VIEW", "SUBJECT_VIEW", "TERM_VIEW",
-            "ATTENDANCE_MARK", "ATTENDANCE_VIEW", "STAFF_VIEW", "STAFF_CREATE"
-        ) }
-    }
     Column(Modifier.fillMaxSize()) {
         if (showSwitcher) {
             val selected = choices.firstOrNull { it.branchId == activeBranchId }
@@ -210,21 +211,30 @@ fun SchoolOSCampusShell(session: UserSession, content: @Composable () -> Unit) {
                 }
             }
         }
-        val awaitingDefault = requiresDiscovery && activeBranchId == null &&
-            (isOwner || needsBranchFeatures)
-        when {
-            awaitingDefault && discovering -> Box(Modifier.weight(1f).fillMaxWidth(),
-                contentAlignment = Alignment.TopCenter) { androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth()) }
-            awaitingDefault && error != null -> Column(Modifier.weight(1f).fillMaxWidth()
-                .padding(SchoolOSSpace.xl), verticalArrangement = Arrangement.Center) {
-                Text("Campus setup needed", style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface)
-                Text(error.orEmpty(), color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodyMedium)
-                SchoolOSButton("Try again", { retryVersion++ }, style = SchoolOSButtonStyle.Secondary)
-            }
-            else -> Box(Modifier.weight(1f).fillMaxWidth()) { content() }
+        // Campus discovery is informational, never a login gate. A school with no branch yet
+        // must still be able to sign in and reach the screens that create/manage campuses.
+        if (requiresDiscovery && discovering && activeBranchId == null) {
+            androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
         }
+        if (requiresDiscovery && error != null) {
+            Surface(
+                Modifier.fillMaxWidth().padding(horizontal = SchoolOSSpace.screen, vertical = SchoolOSSpace.sm),
+                shape = SchoolOSShape.card,
+                color = MaterialTheme.colorScheme.surfaceVariant
+            ) {
+                Column(Modifier.padding(SchoolOSSpace.md), verticalArrangement = Arrangement.spacedBy(SchoolOSSpace.sm)) {
+                    Text("Campus setup needed", style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface)
+                    Text(error.orEmpty(), style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(horizontalArrangement = Arrangement.spacedBy(SchoolOSSpace.sm)) {
+                        SchoolOSButton("Try again", { retryVersion++ }, style = SchoolOSButtonStyle.Secondary)
+                        SchoolOSOutlinedButton({ scope.launch { manager.logout() } }) { Text("Sign out") }
+                    }
+                }
+            }
+        }
+        Box(Modifier.weight(1f).fillMaxWidth()) { content() }
     }
 
     pending?.let { choice ->

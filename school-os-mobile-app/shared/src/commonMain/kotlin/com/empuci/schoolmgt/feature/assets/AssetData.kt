@@ -172,7 +172,7 @@ class AssetApi(private val client: AuthenticatedSchoolApiClient) : AssetReposito
 class PublicBrandingApi(private val client: HttpClient) {
     suspend fun logo(schoolSlug: String): ByteArray? {
         require(Regex("[a-z0-9-]{3,63}").matches(schoolSlug)) { "Invalid school identifier" }
-        val response: HttpResponse = client.get("${SchoolApiConfig.BASE_URL}/$schoolSlug/api/v1/auth/branding/logo") { expectSuccess = false }
+        val response: HttpResponse = client.get("${SchoolApiConfig.baseUrl}/$schoolSlug/api/v1/auth/branding/logo") { expectSuccess = false }
         if (!response.status.isSuccess()) return null
         return response.body<ByteArray>().takeIf { it.isNotEmpty() && it.size <= 2 * 1024 * 1024 }
     }

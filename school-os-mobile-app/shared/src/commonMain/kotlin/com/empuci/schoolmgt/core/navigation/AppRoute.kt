@@ -1,0 +1,191 @@
+package com.empuci.schoolmgt.core.navigation
+
+/**
+ * Typed top-level destinations for the school workspace.
+ *
+ * The route key is persisted with rememberSaveable so process recreation restores
+ * the same screen; navigation code never manipulates a bag of booleans again.
+ */
+sealed interface AppRoute {
+
+    val key: String
+    val moduleId: String
+
+    data object Home : AppRoute {
+        override val key = "HOME"
+        override val moduleId = "HOME"
+    }
+
+    data object Onboarding : AppRoute {
+        override val key = "ONBOARDING"
+        override val moduleId = "HOME"
+    }
+
+    data object Campuses : AppRoute {
+        override val key = "CAMPUSES"
+        override val moduleId = "CAMPUSES_MODULE"
+    }
+
+    data object GradeScales : AppRoute {
+        override val key = "GRADE_SCALES"
+        override val moduleId = "GRADE_SCALES_MODULE"
+    }
+
+    data object Settings : AppRoute {
+        override val key = "SETTINGS"
+        override val moduleId = "SETTINGS_MODULE"
+    }
+
+    data object Broadcast : AppRoute {
+        override val key = "BROADCAST"
+        override val moduleId = "ANNOUNCEMENT_VIEW"
+    }
+
+    data object Reports : AppRoute {
+        override val key = "REPORTS"
+        override val moduleId = "REPORTS_AUDIT_MODULE"
+    }
+
+    data object Library : AppRoute {
+        override val key = "LIBRARY"
+        override val moduleId = "LIBRARY_MODULE"
+    }
+
+    data object Legal : AppRoute {
+        override val key = "LEGAL"
+        override val moduleId = ""
+    }
+
+    data object Support : AppRoute {
+        override val key = "SUPPORT"
+        override val moduleId = ""
+    }
+
+    data class Communication(val tab: String, val generation: Int) : AppRoute {
+        override val key = "COMMUNICATION:$tab:$generation"
+        override val moduleId = "COMMUNICATION_MODULE"
+    }
+
+    data object Calendar : AppRoute {
+        override val key = "CALENDAR"
+        override val moduleId = "CALENDAR_MODULE"
+    }
+
+    data object Finance : AppRoute {
+        override val key = "FINANCE"
+        override val moduleId = "FINANCE_MODULE"
+    }
+
+    data object PaymentSettings : AppRoute {
+        override val key = "PAYMENT_SETTINGS"
+        override val moduleId = "PAYMENT_SETTINGS_MODULE"
+    }
+
+    data object Subscription : AppRoute {
+        override val key = "SUBSCRIPTION"
+        override val moduleId = "SUBSCRIPTION_MODULE"
+    }
+
+    data object ReportCards : AppRoute {
+        override val key = "REPORT_CARDS"
+        override val moduleId = "RESULT_VIEW"
+    }
+
+    data object Assessment : AppRoute {
+        override val key = "ASSESSMENT"
+        override val moduleId = "ASSESSMENT_VIEW"
+    }
+
+    data object Attendance : AppRoute {
+        override val key = "ATTENDANCE"
+        override val moduleId = "ATTENDANCE_VIEW"
+    }
+
+    data object Parents : AppRoute {
+        override val key = "PARENTS"
+        override val moduleId = "PARENT_VIEW"
+    }
+
+    data object Staff : AppRoute {
+        override val key = "STAFF"
+        override val moduleId = "STAFF_VIEW"
+    }
+
+    data object AcademicSetup : AppRoute {
+        override val key = "ACADEMIC_SETUP"
+        override val moduleId = "CLASS_SECTION_VIEW"
+    }
+
+    data object Academics : AppRoute {
+        override val key = "ACADEMICS"
+        override val moduleId = "ACADEMIC_SESSION_VIEW"
+    }
+
+    data object AccessAdmin : AppRoute {
+        override val key = "ACCESS_ADMIN"
+        override val moduleId = "MANAGE_ACCESS"
+    }
+
+    data object Students : AppRoute {
+        override val key = "STUDENTS"
+        override val moduleId = "STUDENT_VIEW"
+    }
+
+    data object MyAccess : AppRoute {
+        override val key = "MY_ACCESS"
+        override val moduleId = "MY_ACCESS"
+    }
+
+    data object Profile : AppRoute {
+        override val key = "PROFILE"
+        override val moduleId = "PROFILE"
+    }
+
+    data object School : AppRoute {
+        override val key = "SCHOOL"
+        override val moduleId = "SCHOOL_VIEW"
+    }
+
+    companion object {
+        fun fromKey(key: String): AppRoute = all.firstOrNull { it.key == key }
+            ?: key.takeIf { it.startsWith("COMMUNICATION:") }?.let {
+                val parts = it.split(":")
+                Communication(parts.getOrNull(1) ?: "ANNOUNCEMENTS", parts.getOrNull(2)?.toIntOrNull() ?: 0)
+            } ?: Home
+
+        fun fromModuleId(id: String): AppRoute? = when (id) {
+            "HOME" -> Home
+            "CAMPUSES_MODULE" -> Campuses
+            "GRADE_SCALES_MODULE" -> GradeScales
+            "SETTINGS_MODULE" -> Settings
+            "ANNOUNCEMENT_VIEW" -> Broadcast
+            "REPORTS_AUDIT_MODULE" -> Reports
+            "LIBRARY_MODULE" -> Library
+            "COMMUNICATION_MODULE" -> Communication("ANNOUNCEMENTS", 0)
+            "NOTIFICATIONS_HISTORY" -> Communication("INBOX", 0)
+            "CALENDAR_MODULE" -> Calendar
+            "FINANCE_MODULE" -> Finance
+            "PAYMENT_SETTINGS_MODULE" -> PaymentSettings
+            "SUBSCRIPTION_MODULE" -> Subscription
+            "STUDENT_VIEW" -> Students
+            "MANAGE_ACCESS" -> AccessAdmin
+            "ACADEMIC_SESSION_VIEW" -> Academics
+            "CLASS_SECTION_VIEW" -> AcademicSetup
+            "STAFF_VIEW" -> Staff
+            "PARENT_VIEW" -> Parents
+            "ATTENDANCE_VIEW" -> Attendance
+            "ASSESSMENT_VIEW" -> Assessment
+            "RESULT_VIEW" -> ReportCards
+            "MY_ACCESS" -> MyAccess
+            "PROFILE" -> Profile
+            "SCHOOL_VIEW" -> School
+            else -> null
+        }
+
+        private val all: List<AppRoute> = listOf(
+            Home, Onboarding, Campuses, GradeScales, Settings, Broadcast, Reports, Library,
+            Legal, Support, Calendar, Finance, PaymentSettings, Subscription, ReportCards, Assessment, Attendance, Parents,
+            Staff, AcademicSetup, Academics, AccessAdmin, Students, MyAccess, Profile, School
+        )
+    }
+}

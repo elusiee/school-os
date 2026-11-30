@@ -99,7 +99,11 @@ fun App() {
             }
 
             is SessionState.SignedIn -> {
-                SchoolOSCampusShell(session = current.session) { DashboardRoute(current.session) }
+                SchoolOSCampusShell(session = current.session) {
+                    com.empuci.schoolmgt.feature.subscription.presentation.SubscriptionGate {
+                        DashboardRoute(current.session)
+                    }
+                }
             }
 
 

@@ -17,6 +17,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.empuci.schoolmgt.core.ui.components.*
 import com.empuci.schoolmgt.core.ui.theme.*
+import com.empuci.schoolmgt.core.platform.ReceiptPicker
+import com.empuci.schoolmgt.core.platform.ReceiptPreview
 import com.empuci.schoolmgt.feature.finance.data.*
 import com.empuci.schoolmgt.feature.finance.domain.*
 import androidx.compose.ui.window.Dialog
@@ -28,7 +30,8 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 fun FinanceRoute(onBack: () -> Unit, vm: FinanceViewModel = koinViewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
-    key(state.branchId, state.permissions) { FinanceScreen(state,vm,onBack) }
+    displaySymbol = state.currency.symbol
+    key(state.branchId, state.permissions, state.currency.code) { FinanceScreen(state,vm,onBack) }
 }
 
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
@@ -40,6 +43,7 @@ internal fun FinanceScreen(s: FinanceState, vm: FinanceViewModel, onBack: () -> 
         if(s.can(FinancePermissions.bills)) add("Bills")
         if(s.can(FinancePermissions.payments)||s.can(FinancePermissions.record)) add("Payments")
         if(s.can(FinancePermissions.report)) add("Reports")
+        if(s.can("SCHOOL_SETTINGS_UPDATE")) add("Settings")
     }
     val active = tab.takeIf{it in tabs} ?: tabs.firstOrNull()
     var feeEditor by remember { mutableStateOf<FeeDraft?>(null) }
@@ -50,13 +54,15 @@ internal fun FinanceScreen(s: FinanceState, vm: FinanceViewModel, onBack: () -> 
     var selectedTx by remember { mutableStateOf<FinanceTransaction?>(null) }
     var action by remember { mutableStateOf<String?>(null) }
     var invoice by remember { mutableStateOf<StudentInvoice?>(null) }
+    var manualBill by remember { mutableStateOf<StudentInvoice?>(null) }
+    var settingsEditor by remember { mutableStateOf<PaymentSettingsDraft?>(null) }
     val snackbar = remember { SnackbarHostState() }
     val enabled = !s.busy && !s.loading && s.branchId!=null
     val uri = LocalUriHandler.current
     SchoolOSNavigationDraftGuard(false,s.busy)
-    BackHandler(enabled=feeEditor==null && feeArchive==null && !generate && !studentPicker && !record && selectedTx==null && invoice==null && s.receipt==null && s.printedReceipt==null && s.checkout==null) { if(!s.busy)onBack() }
+    BackHandler(enabled=feeEditor==null && feeArchive==null && !generate && !studentPicker && !record && selectedTx==null && invoice==null && manualBill==null && settingsEditor==null && s.proof==null && s.receipt==null && s.printedReceipt==null && s.checkout==null) { if(!s.busy)onBack() }
     LaunchedEffect(s.notice) { s.notice?.let { snackbar.showSnackbar(it);vm.clearNotice() } }
-    LaunchedEffect(s.completed) { feeEditor=null;record=false;action=null;feeArchive=null;generate=false;invoice=null }
+    LaunchedEffect(s.completed) { feeEditor=null;record=false;action=null;feeArchive=null;generate=false;invoice=null;manualBill=null;settingsEditor=null }
     Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {
         Scaffold(containerColor=MaterialTheme.colorScheme.background,snackbarHost={ SnackbarHost(snackbar) },topBar={
             SchoolOSTopBar("Finance",leading={SchoolOSIconAction(onClick=onBack,enabled=!s.busy,description="Back",icon=Icons.Default.ArrowBack)},actions={
@@ -115,6 +121,17 @@ internal fun FinanceScreen(s: FinanceState, vm: FinanceViewModel, onBack: () -> 
                             items(s.bills,key={it.id}) { bill ->
                                 SchoolOSListRow(bill.name,"Total ${money(bill.total)} · Paid ${money(bill.paid)}\nBalance ${money(bill.balance)}${if(s.can(FinancePermissions.payments) && bill.balance!=null && bill.balance>FinanceMoney.zero) " · Tap to pay" else ""}",onClick=if(enabled && s.can(FinancePermissions.payments) && bill.balance!=null && bill.balance>FinanceMoney.zero) {{invoice=bill}} else null,trailing={FinanceStatus(bill.status)})
                             }
+                            if (s.paymentInstructions?.manualPaymentEnabled == true && s.can(FinancePermissions.payments)) item {
+                                val info = s.paymentInstructions
+                                FinanceHint(listOfNotNull(info?.bankDetails, info?.paymentInstructions).joinToString("\n"))
+                                SchoolOSCenteredAction {
+                                    SchoolOSOutlinedButton(onClick = {
+                                        s.bills.firstOrNull { it.balance != null && it.balance > FinanceMoney.zero }?.let { manualBill = it }
+                                    }, enabled = enabled && s.bills.any { it.balance != null && it.balance > FinanceMoney.zero }) {
+                                        Text("Pay by bank transfer")
+                                    }
+                                }
+                            }
                         }
                         "Payments" -> {
                             item { FinanceSectionTitle("Payments & receipts","Tap a settled payment for receipt preview, PDF download and printing") }
@@ -126,6 +143,22 @@ internal fun FinanceScreen(s: FinanceState, vm: FinanceViewModel, onBack: () -> 
                                 SchoolOSTextField(reference,{reference=it},"Payment reference",enabled=enabled)
                                 Row(verticalAlignment=Alignment.CenterVertically){Checkbox(only,{only=it},enabled=enabled && s.studentId!=null);Text("Selected student only",style=MaterialTheme.typography.bodyMedium)}
                                 SchoolOSCenteredAction{SchoolOSOutlinedButton(onClick={vm.searchTransactions(reference,only)},enabled=enabled && (!only || s.studentId!=null)){Text("Search")}}
+                                SchoolOSDropdownField("Status", s.statusFilter.ifBlank { "All statuses" },
+                                    listOf("" to "All statuses", "PENDING" to "Waiting", "SUCCESSFUL" to "Paid",
+                                        "MANUALLY_VERIFIED" to "Verified by staff", "FAILED" to "Failed", "CANCELLED" to "Cancelled",
+                                        "REFUNDED" to "Refunded"), { vm.filterTransactions(it) }, enabled = enabled)
+                                SchoolOSDropdownField("Sort", when (s.sortBy to s.direction) {
+                                    "createdAt" to "desc" -> "Newest first"
+                                    "createdAt" to "asc" -> "Oldest first"
+                                    "amount" to "desc" -> "Highest amount"
+                                    "amount" to "asc" -> "Lowest amount"
+                                    else -> "${s.sortBy} ${s.direction}"
+                                }, listOf("createdAt:desc" to "Newest first", "createdAt:asc" to "Oldest first",
+                                    "amount:desc" to "Highest amount", "amount:asc" to "Lowest amount",
+                                    "status:asc" to "Status A–Z"), { selected ->
+                                    val parts = selected.split(":")
+                                    vm.sortTransactions(parts[0], parts.getOrNull(1) ?: "desc")
+                                }, enabled = enabled)
                             }
                             if(s.transactions.isEmpty() && !s.loading) item {FinanceHint(if(s.can(FinancePermissions.payments)) "No matching payments." else "Payment view permission is needed to search the ledger.")}
                             items(s.transactions,key={it.id}) { tx -> SchoolOSListRow(tx.reference.ifBlank{"Payment ${tx.id.take(8)}"},"${money(tx.amount)} · ${tx.studentName}\n${tx.method.replace('_',' ')} · ${readableFinanceDate(tx.createdAt)}",onClick=if(enabled){{selectedTx=tx}}else null,trailing={Row(verticalAlignment=Alignment.CenterVertically) {
@@ -135,6 +168,35 @@ internal fun FinanceScreen(s: FinanceState, vm: FinanceViewModel, onBack: () -> 
                                     description="View payment receipt",icon=Icons.Default.Receipt)
                             }}) }
                             if(s.transactionMore) item {SchoolOSCenteredAction{SchoolOSOutlinedButton(onClick=vm::moreTransactions,enabled=enabled){Text("Load more payments")}}}
+                        }
+                        "Settings" -> {
+                            item { FinanceSectionTitle("Payment settings", "Bank details, base currency and Paystack credentials") }
+                            item {
+                                SchoolOSDropdownField("Base currency", "${s.currency.code} · ${s.currency.symbol}",
+                                    listOf("NGN", "USD", "GBP", "EUR", "KES", "GHS", "ZAR", "CAD").map { it to it },
+                                    { vm.saveCurrency(it) }, enabled = enabled)
+                                FinanceHint("Applied across fees, bills, payments and receipts, including the parent portal.")
+                            }
+                            val settings = s.paymentSettings
+                            if (settings == null) item { FinanceHint("Payment settings are not available for this campus.") }
+                            else {
+                                item {
+                                    SchoolOSKeyValueRow("Provider", settings.paymentProvider)
+                                    SchoolOSKeyValueRow("Secret key", if (settings.paystackSecretConfigured) "Configured" else "Using deployment-wide key")
+                                    SchoolOSKeyValueRow("Manual bank payment", if (settings.manualPaymentEnabled) "Enabled" else "Disabled")
+                                    FinanceHint(settings.bankDetails?.takeIf { it.isNotBlank() } ?: "No bank details saved yet.")
+                                }
+                                item {
+                                    SchoolOSCenteredAction {
+                                        SchoolOSButton(onClick = { settingsEditor = PaymentSettingsDraft(
+                                            settings.manualPaymentEnabled, settings.bankDetails.orEmpty(),
+                                            settings.paymentInstructions.orEmpty(), settings.paymentProvider,
+                                            settings.paystackPublicKey.orEmpty(), "") }, enabled = enabled) {
+                                            Text("Edit payment settings")
+                                        }
+                                    }
+                                }
+                            }
                         }
                         "Reports" -> {
                             item {FinanceSectionTitle("Campus financial summary","Reported by the backend; no local balance estimates")}
@@ -158,6 +220,11 @@ internal fun FinanceScreen(s: FinanceState, vm: FinanceViewModel, onBack: () -> 
     if(studentPicker) StudentPicker(s,vm,{studentPicker=false})
     feeArchive?.let { fee -> FinanceConfirm("Archive ${fee.name}?","This retires the fee from future billing. Existing invoices remain on the server.",s.busy,{feeArchive=null}){vm.archive(fee.id)} }
     if(generate) FinanceConfirm("Generate term bills?","${s.sessions.find{it.id==s.sessionId}?.name} · ${s.terms.find{it.id==s.termId}?.name}\nThe server queues bill generation for this campus. Completion must be checked by refreshing student bills.",s.busy,{generate=false}){vm.generate()}
+    manualBill?.let { bill -> ManualTransferForm(bill, s, { manualBill = null }) { amount, reference, name, bytes ->
+        vm.submitManual(bill, amount, reference, name, bytes)
+    } }
+    settingsEditor?.let { draft -> PaymentSettingsForm(draft, s, { settingsEditor = null }, vm::savePaymentSettings) }
+    s.proof?.let { bytes -> FinanceDocumentWindow("Uploaded receipt", vm::clearProof) { ReceiptPreview(bytes) } }
     selectedTx?.let { original ->
         val tx=s.transactions.find{it.id==original.id} ?: original
         if(action==null && s.receipt==null && s.printedReceipt==null) SchoolOSSheet("Payment details",{selectedTx=null}) {
@@ -167,6 +234,8 @@ internal fun FinanceScreen(s: FinanceState, vm: FinanceViewModel, onBack: () -> 
             SchoolOSKeyValueRow("Created",readableFinanceDate(tx.createdAt))
             FinanceStatus(tx.status)
             if(s.can(FinancePermissions.verify)&&tx.status=="PENDING") SchoolOSListRow("Verify manually","Checks this pending payment and records it as cash",onClick=if(enabled){{action="verify"}}else null,icon=Icons.Default.CheckCircle)
+            if(s.can(FinancePermissions.verify)&&tx.status=="PENDING") SchoolOSListRow("Reject payment","Requires a reason recorded in the audit log",onClick=if(enabled){{action="reject"}}else null,icon=Icons.Default.Cancel)
+            if(tx.method=="BANK_TRANSFER") SchoolOSListRow("View uploaded proof",onClick=if(enabled){{vm.loadProof(tx)}}else null,icon=Icons.Default.Attachment)
             if(tx.settled && s.can(FinancePermissions.refund)) SchoolOSListRow("Record refund adjustment","Ledger adjustment; no gateway payout",onClick=if(enabled){{action="refund"}}else null,icon=Icons.Default.Undo)
             if(tx.settled && s.can(FinancePermissions.reverse)) SchoolOSListRow("Record reversal adjustment","Requires an amount and audit reason",onClick=if(enabled){{action="reverse"}}else null,icon=Icons.Default.Restore)
             if(tx.settled) {
@@ -176,7 +245,13 @@ internal fun FinanceScreen(s: FinanceState, vm: FinanceViewModel, onBack: () -> 
             } else FinanceHint("Receipts become available after server-confirmed settlement.")
             s.error?.let{FinanceError(it)}
         }
-        action?.let { mode -> AdjustmentForm(s,tx,mode,{action=null}) {amount,reason->if(mode=="verify")vm.verify(tx,reason) else vm.adjust(tx,mode=="refund",amount,reason)} }
+        action?.let { mode -> AdjustmentForm(s,tx,mode,{action=null}) {amount,reason->
+            when(mode) {
+                "verify" -> vm.verify(tx,reason)
+                "reject" -> vm.reject(tx,reason)
+                else -> vm.adjust(tx,mode=="refund",amount,reason)
+            }
+        } }
     }
     s.receipt?.takeIf { !s.receiptPdf }?.let { receipt -> SchoolOSSheet("Receipt",vm::clearReceipt) {
         if(s.can(FinancePermissions.receiptPrint)) SchoolOSCenteredAction {
@@ -217,7 +292,8 @@ internal fun readableFinanceDate(value: String?): String = value?.let {
     val date=it.take(10);val parts=date.split('-');val months=listOf("Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec")
     if(parts.size!=3) it else { val month=parts[1].toIntOrNull()?.minus(1);val day=parts[2].toIntOrNull();if(month==null || month !in months.indices || day==null)it else "$day ${months[month]} ${parts[0]}" }
 } ?: "—"
-private fun money(amount: FinanceMoney?) = amount?.let{"NGN ${it.display()}"} ?: "—"
+private var displaySymbol: String = "NGN "
+private fun money(amount: FinanceMoney?) = amount?.let{"$displaySymbol${it.display()}"} ?: "—"
 @Composable private fun FinanceHint(text: String) {Text(text,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
 @Composable private fun FinanceError(text: String) {SchoolOSErrorBanner(text)}
 @Composable private fun FinanceSectionTitle(title:String,subtitle:String){SchoolOSSectionHeading(title,subtitle)}
@@ -262,17 +338,66 @@ private fun money(amount: FinanceMoney?) = amount?.let{"NGN ${it.display()}"} ?:
 }
 @Composable private fun AdjustmentForm(s:FinanceState,tx:FinanceTransaction,mode:String,onClose:()->Unit,onSave:(String,String)->Unit){
     var amount by rememberSaveable{mutableStateOf("")};var reason by rememberSaveable{mutableStateOf("")};var confirm by remember{mutableStateOf(false)}
-    val verify=mode=="verify";val parsed=FinanceMoney.input(amount)
-    val title=if(verify)"Verify manual payment" else "Record $mode adjustment"
-    SchoolOSFormContainer(title,onClose,{confirm=true},valid=!s.uncertain && reason.isNotBlank() && (verify || parsed!=null && tx.amount!=null && parsed<=tx.amount),changed=amount.isNotBlank()||reason.isNotBlank(),busy=s.busy,error=s.error,saveLabel="Review"){
+    val verify=mode=="verify";val reject=mode=="reject";val parsed=FinanceMoney.input(amount)
+    val title=if(verify)"Verify manual payment" else if(reject)"Reject payment" else "Record $mode adjustment"
+    SchoolOSFormContainer(title,onClose,{confirm=true},valid=!s.uncertain && reason.isNotBlank() && (verify || reject || parsed!=null && tx.amount!=null && parsed<=tx.amount),changed=amount.isNotBlank()||reason.isNotBlank(),busy=s.busy,error=s.error,saveLabel="Review"){
         FinanceHint(tx.reference)
         SchoolOSKeyValueRow("Original amount",money(tx.amount))
-        if(!verify) SchoolOSTextField(amount,{amount=it},"Adjustment amount (NGN)",keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal))
-        SchoolOSTextField(reason,{reason=it},if(verify)"Verification note" else "Audit reason",singleLine=false,maxLines=4)
-        FinanceHint(if(verify)"The backend records verification as CASH and applies existing invoice allocations." else "Records an adjustment only. No Paystack payout is initiated. The server checks previous adjustments against the payment amount.")
+        if(!verify && !reject) SchoolOSTextField(amount,{amount=it},"Adjustment amount",keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal))
+        SchoolOSTextField(reason,{reason=it},if(verify)"Verification note" else if(reject)"Rejection reason" else "Audit reason",singleLine=false,maxLines=4)
+        FinanceHint(if(verify)"The backend records verification as CASH and applies existing invoice allocations." else if(reject)"The payment is marked FAILED and the reason is kept in the audit log." else "Records an adjustment only. No Paystack payout is initiated. The server checks previous adjustments against the payment amount.")
     }
     if(confirm) FinanceConfirm("Confirm $title?","${tx.reference}\n${if(verify)money(tx.amount) else "NGN $amount"}\n$reason",s.busy,{confirm=false}){confirm=false;onSave(amount,reason)}
 }
+@Composable
+private fun ManualTransferForm(bill: StudentInvoice, s: FinanceState, onClose: () -> Unit,
+                               onSubmit: (String, String, String, ByteArray) -> Unit) {
+    var amount by rememberSaveable { mutableStateOf(bill.balance?.number.orEmpty()) }
+    var reference by rememberSaveable { mutableStateOf("") }
+    var fileName by remember { mutableStateOf<String?>(null) }
+    var receiptBytes by remember { mutableStateOf<ByteArray?>(null) }
+    var pickerError by remember { mutableStateOf<String?>(null) }
+    SchoolOSFormContainer("Pay by bank transfer", onClose, {
+        receiptBytes?.let { onSubmit(amount, reference, fileName ?: "receipt.pdf", it) }
+    }, valid = !s.uncertain && FinanceMoney.input(amount) != null && receiptBytes != null && reference.isNotBlank(),
+        changed = amount != bill.balance?.number || reference.isNotBlank() || receiptBytes != null,
+        busy = s.busy, error = s.error, saveLabel = "Submit receipt") {
+        FinanceHint("${s.studentName} · ${bill.name}")
+        SchoolOSKeyValueRow("Outstanding", money(bill.balance))
+        SchoolOSTextField(reference, { reference = it }, "Transfer reference")
+        SchoolOSTextField(amount, { amount = it }, "Amount", keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+        Text("Upload the transfer receipt (PDF or image, up to 5 MB)", style = MaterialTheme.typography.bodySmall)
+        ReceiptPicker(enabled = !s.busy, onPicked = { name, bytes ->
+            fileName = name; receiptBytes = bytes; pickerError = null
+        }, onError = { pickerError = it })
+        pickerError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+        fileName?.let { Text("Selected: $it", style = MaterialTheme.typography.bodySmall) }
+        FinanceHint("The backend records this as a PENDING bank transfer. An accountant verifies it before the bill changes.")
+    }
+}
+
+@Composable
+private fun PaymentSettingsForm(initial: PaymentSettingsDraft, s: FinanceState, onClose: () -> Unit,
+                                onSave: (PaymentSettingsDraft) -> Unit) {
+    var draft by remember(initial) { mutableStateOf(initial) }
+    SchoolOSFormContainer("Payment settings", onClose, { onSave(draft) },
+        valid = !s.uncertain && draft.bankDetails.isNotBlank(), changed = draft != initial,
+        busy = s.busy, error = s.error) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Accept manual bank transfers", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+            Switch(draft.manualPaymentEnabled, { draft = draft.copy(manualPaymentEnabled = it) })
+        }
+        SchoolOSTextField(draft.bankDetails, { draft = draft.copy(bankDetails = it) },
+            "Bank name, account name/number, routing details…", singleLine = false, maxLines = 6)
+        SchoolOSTextField(draft.paymentInstructions, { draft = draft.copy(paymentInstructions = it) },
+            "Instructions for parents", singleLine = false, maxLines = 3)
+        SchoolOSTextField(draft.paystackPublicKey, { draft = draft.copy(paystackPublicKey = it) }, "Paystack public key")
+        SchoolOSTextField(draft.paystackSecretKey, { draft = draft.copy(paystackSecretKey = it) },
+            "Paystack secret key (leave blank to keep current)", singleLine = false, maxLines = 2)
+        FinanceHint("The secret key is encrypted on the server and never shown again after saving.")
+    }
+}
+
 @Composable private fun StudentPicker(s:FinanceState,vm:FinanceViewModel,onClose:()->Unit){
     var query by rememberSaveable{mutableStateOf("")}
     SchoolOSSheet("Choose student",onClose){
