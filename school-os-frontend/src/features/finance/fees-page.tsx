@@ -16,10 +16,12 @@ import { ConfirmDialog, Modal } from '@/components/ui/dialog'
 import { Badge, Field, Input } from '@/components/ui/primitives'
 import { Combobox, Select, Switch } from '@/components/ui/controls'
 import { EmptyState, ErrorState, PageHeader } from '@/components/ui/states'
+import { formatFeeCategory } from '@/lib/api/report-card-fee-policy'
 
 // Mirrors FeeStructureRequest / FeeStructureUpdateRequest: a blank class means the fee applies to every class.
 const schema = z.object({
   name: z.string().trim().min(1, 'Enter a name, like Tuition Fee'),
+  feeCategory: z.enum(['SCHOOL_FEES', 'OTHER_FEES']),
   amount: z.coerce.number({ error: 'Enter an amount' }).gt(0, 'The amount must be more than zero'),
   classId: z.string().optional(), isMandatory: z.boolean(),
 })
@@ -28,13 +30,23 @@ type Values = z.infer<typeof schema>
 function FeeDialog({ item, sessionId, open, onOpenChange }: { item: FeeStructureResponse | null; sessionId: string; open: boolean; onOpenChange: (o: boolean) => void }) {
   const classes = useListClasses(undefined, { query: { enabled: open, staleTime: 60_000 } })
   const create = useCreateCatalogItem(), update = useUpdateCatalogItem(), run = useRun(), refresh = useRefresh()
-  const { register, control, handleSubmit, reset, formState: { errors, isSubmitting } } = useForm<Values>({ resolver: zodResolver(schema) as never, defaultValues: { name: '', amount: '' as unknown as number, classId: '', isMandatory: true } })
-  useEffect(() => { if (open) reset({ name: item?.name ?? '', amount: (item?.amount ?? '') as number, classId: item?.classes?.id ?? '', isMandatory: item?.isMandatory ?? true }) }, [open, item, reset])
+  const { register, control, handleSubmit, reset, formState: { errors, isSubmitting } } = useForm<Values>({ resolver: zodResolver(schema) as never, defaultValues: { name: '', feeCategory: 'SCHOOL_FEES', amount: '' as unknown as number, classId: '', isMandatory: true } })
+  useEffect(() => {
+    if (open) {
+      reset({
+        name: item?.name ?? '',
+        feeCategory: item?.feeCategory === 'OTHER_FEES' ? 'OTHER_FEES' : 'SCHOOL_FEES',
+        amount: (item?.amount ?? '') as number,
+        classId: item?.classes?.id ?? '',
+        isMandatory: item?.isMandatory ?? true,
+      })
+    }
+  }, [open, item, reset])
   const classOptions = useMemo(() => (classes.data ?? []).filter((c) => c.id && c.isActive !== false).map((c) => ({ value: c.id!, label: c.name ?? 'Class' })), [classes.data])
   const submit = handleSubmit(async (v) => {
     const ok = await run(async () => {
-      if (item?.id) await update.mutateAsync({ feeId: item.id, data: { name: v.name, amount: v.amount, isMandatory: v.isMandatory, classId: v.classId || undefined } })
-      else await create.mutateAsync({ data: { academicSessionId: sessionId, name: v.name, amount: v.amount, isMandatory: v.isMandatory, classId: v.classId || undefined } })
+      if (item?.id) await update.mutateAsync({ feeId: item.id, data: { name: v.name, feeCategory: v.feeCategory, amount: v.amount, isMandatory: v.isMandatory, classId: v.classId || undefined } })
+      else await create.mutateAsync({ data: { academicSessionId: sessionId, name: v.name, feeCategory: v.feeCategory, amount: v.amount, isMandatory: v.isMandatory, classId: v.classId || undefined } })
       await refresh(getGetBranchCatalogQueryKey({ academicSessionId: sessionId }))
     }, item ? 'Fee saved.' : 'Fee added.')
     if (ok) onOpenChange(false)
@@ -44,6 +56,16 @@ function FeeDialog({ item, sessionId, open, onOpenChange }: { item: FeeStructure
       footer={<><Button variant="secondary" onClick={() => onOpenChange(false)}>Cancel</Button><Button form="fee-form" type="submit" loading={isSubmitting}>{item ? 'Save fee' : 'Add fee'}</Button></>}>
       <form id="fee-form" onSubmit={submit} noValidate className="space-y-4">
         <Field id="fee-name" label="Name" required error={errors.name?.message}>{(a) => <Input {...a} autoFocus placeholder="Tuition Fee" {...register('name')} />}</Field>
+        <Controller control={control} name="feeCategory" render={({ field }) => (
+          <Field id="fee-category" label="Fee category" hint="Used by report-card fee clearance policies to distinguish school fees from other fees.">
+            {(a) => (
+              <Select {...a} value={field.value} onChange={(e) => field.onChange(e.target.value as Values['feeCategory'])}>
+                <option value="SCHOOL_FEES">School fees</option>
+                <option value="OTHER_FEES">Other fees</option>
+              </Select>
+            )}
+          </Field>
+        )} />
         <Field id="fee-amount" label="Amount" required error={errors.amount?.message}>{(a) => <Input {...a} inputMode="decimal" type="number" step="0.01" min="0" {...register('amount')} />}</Field>
         <Controller control={control} name="classId" render={({ field }) => (
           <Field id="fee-class" label="Applies to" hint="Leave as every class for school-wide fees, or pick one class for fees like JSS 2 Tuition.">
@@ -70,6 +92,7 @@ export function FeesPage() {
 
   const columns: Column<FeeStructureResponse>[] = [
     { header: 'Fee', primary: true, cell: (f) => <div><p className="font-medium text-ink">{f.name}</p><p className="text-xs text-ink-3">{f.classes?.name ?? 'Every class'}</p></div> },
+    { header: 'Category', cell: (f) => <Badge tone={f.feeCategory === 'OTHER_FEES' ? 'neutral' : 'brand'}>{formatFeeCategory(f.feeCategory)}</Badge> },
     { header: 'Amount', cell: (f) => <span className="font-medium tabular-nums">{money(f.amount)}</span> },
     { header: 'Type', cell: (f) => <Badge tone={f.isMandatory ? 'brand' : 'neutral'}>{f.isMandatory ? 'Compulsory' : 'Optional'}</Badge> },
     { header: 'Status', cell: (f) => <Badge tone={f.isActive === false ? 'warn' : 'ok'}>{f.isActive === false ? 'Archived' : 'Active'}</Badge> },

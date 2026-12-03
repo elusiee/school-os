@@ -40,6 +40,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.regex.Pattern;
 import com.empuci.school_mgt_system.modules.forms.validation.CustomFieldValidationException;
+import com.empuci.school_mgt_system.modules.finance.dto.response.StudentFeeClearanceResponse;
 
 @RestControllerAdvice
 @Slf4j
@@ -169,6 +170,18 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(EmailNotVerifiedException.class)
     public ResponseEntity<Map<String, Object>> handleEmailNotVerified(EmailNotVerifiedException ex) {
         return buildWithCode(HttpStatus.FORBIDDEN, ex.getMessage(), null, ex.code(), null);
+    }
+
+    @ExceptionHandler(ReportCardFeeRestrictedException.class)
+    public ResponseEntity<Map<String, Object>> handleReportCardFeeRestricted(ReportCardFeeRestrictedException ex) {
+        ResponseEntity<Map<String, Object>> response =
+                buildWithCode(HttpStatus.FORBIDDEN, ex.getMessage(), null, "REPORT_CARD_FEE_RESTRICTED", null);
+        Map<String, Object> body = new LinkedHashMap<>(response.getBody());
+        StudentFeeClearanceResponse decision = ex.getDecision();
+        if (decision != null) {
+            body.put("accessDecision", decision);
+        }
+        return new ResponseEntity<>(body, HttpStatus.FORBIDDEN);
     }
 
     @ExceptionHandler(com.empuci.school_mgt_system.modules.academic.scheduling.validation.ScheduleValidationException.class)

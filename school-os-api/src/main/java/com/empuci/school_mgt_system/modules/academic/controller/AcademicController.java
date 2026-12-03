@@ -41,6 +41,14 @@ public class AcademicController {
         return ResponseEntity.ok(academicService.getSessionById(sessionId));
     }
 
+    @PatchMapping("/{sessionId}")
+    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ACADEMIC_SESSION_UPDATE')")
+    public ResponseEntity<AcademicSessionResponse> updateSession(
+            @PathVariable UUID sessionId,
+            @Valid @RequestBody AcademicSessionUpdateRequest request) {
+        return ResponseEntity.ok(academicService.updateSession(sessionId, request));
+    }
+
     @PostMapping("/{sessionId}/activate")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ACADEMIC_SESSION_UPDATE')")
     public ResponseEntity<AcademicSessionResponse> activateSession(@PathVariable UUID sessionId) {
@@ -72,6 +80,26 @@ public class AcademicController {
             @PathVariable UUID sessionId,
             @Valid @RequestBody TermCreateRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(academicService.createTerm(sessionId, request));
+    }
+
+    @PatchMapping("/terms/{termId}")
+    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'TERM_UPDATE')")
+    public ResponseEntity<TermResponse> updateTerm(
+            @PathVariable UUID termId,
+            @Valid @RequestBody TermUpdateRequest request) {
+        return ResponseEntity.ok(academicService.updateTerm(termId, request));
+    }
+
+    @PostMapping("/terms/{termId}/activate")
+    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'TERM_UPDATE')")
+    public ResponseEntity<TermResponse> activateTerm(@PathVariable UUID termId) {
+        return ResponseEntity.ok(academicService.activateTerm(termId));
+    }
+
+    @PostMapping("/terms/{termId}/restore")
+    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'TERM_UPDATE')")
+    public ResponseEntity<TermResponse> restoreTerm(@PathVariable UUID termId) {
+        return ResponseEntity.ok(academicService.restoreTerm(termId));
     }
 
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'TERM_UPDATE')")

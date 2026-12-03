@@ -23,6 +23,10 @@ public class FeeStructure {
     @Column(nullable = false)
     private String name;
 
+    @Column(name = "fee_category", nullable = false, length = 32)
+    @Builder.Default
+    private String feeCategory = "SCHOOL_FEES";
+
     @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal amount;
 

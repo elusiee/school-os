@@ -196,7 +196,7 @@ services:
     environment:
       APP_URL: ${BESZEL_HUB_URL:?BESZEL_HUB_URL must be set}
       DISABLE_SSH: "true"
-      CONTAINER_DETAILS: "false"
+      CONTAINER_DETAILS: "true"
       CHECK_UPDATES: "false"
     volumes:
       - school-mgt-beszel-data:/beszel_data
@@ -250,7 +250,7 @@ services:
       NODES: 0
       PLUGINS: 0
       DISTRIBUTION: 0
-      ALLOW_LOGS: 0
+      ALLOW_LOGS: 1
       ALLOW_CHANGES: 0
       ALLOW_EXPORT: 0
       ALLOW_TOP: 0
@@ -294,6 +294,7 @@ services:
       DISABLE_SSH: "true"
       DOCKER_IMAGE_CHECK: "false"
       SKIP_SYSTEMD_LOGS: "true"
+      NICS: "eth0,tailscale0"
     healthcheck:
       test: ["CMD", "/agent", "health"]
       start_period: 10s

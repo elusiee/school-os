@@ -1,15 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import type { ParentChildSummaryResponse } from '@/lib/api/generated/model'
-import { attendanceRate, feeStatus, isFirstPlace, positionText } from './parent-summary-model'
+import { attendanceRate, feeStatus, isFirstPlace, isPublishedReport, isRestrictedReport, positionText } from './parent-summary-model'
 
 describe('parent summary model', () => {
-  it('only shows a position for a published report', () => {
+  it('only shows a position for a published and unrestricted report', () => {
     const child: ParentChildSummaryResponse = { reportStatus: 'DRAFT', reportPosition: 1 }
     expect(positionText(child)).toBe('Not available')
     expect(isFirstPlace(child)).toBe(false)
     expect(positionText({ ...child, reportStatus: 'FINALIZED' })).toBe('1st')
     expect(isFirstPlace({ ...child, reportStatus: 'FINALIZED' })).toBe(true)
     expect(positionText({ ...child, reportStatus: 'FINALIZED', reportPosition: 23 })).toBe('23rd')
+    expect(isPublishedReport({ reportStatus: 'FINALIZED', reportAccessRestricted: true })).toBe(false)
+    expect(isRestrictedReport({ reportStatus: 'FINALIZED', reportAccessRestricted: true })).toBe(true)
+    expect(positionText({ reportStatus: 'FINALIZED', reportAccessRestricted: true })).toBe('Fee clearance required')
   })
 
   it('uses the backend attendance rate when available', () => {

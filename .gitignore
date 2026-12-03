@@ -1,6 +1,8 @@
 .idea
 .kilo
 backup-phase12-20261116-144622/
+node_modules/
+scripts/
 DOCUMENTATION-TASK.txt
 SCREENSHOT-AUTOMATION-TASK.txt
 Pipeline-Errors.txt
@@ -9,3 +11,5 @@ school-mgt-system/
 ASSIGNMENT-TASK.txt
 school-os-ops-assistant-patch-backup-20261127-210021/
 SUBSCRIPTION-TASK.txt
+semgrep-report.json
+gitleaks-report.json

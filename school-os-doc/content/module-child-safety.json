@@ -1,0 +1,232 @@
+{
+  "slug": "module-child-safety",
+  "title": "Child safety & pickup",
+  "group": "modules",
+  "order": 39,
+  "summary": "Parent presence and pickup authorizations: view a linked child, name a collector, save a one-time credential and cancel an active authorization.",
+  "evidence": "Verified in child-safety-page.tsx, ParentGateController.java and GatePickupService.java (V65)",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "Child safety & pickup is the parent-side view of presence and pickup. A guardian sees where a linked child is and can create a pickup authorization with a one-time credential; the school verifies that credential at the gate."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Navigation",
+      "id": "navigation"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Group",
+        "Label",
+        "Address"
+      ],
+      "rows": [
+        [
+          "**People** (parent portal)",
+          "Child safety & pickup",
+          "`/{schoolSlug}/child-safety`"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Access requirements",
+      "id": "access"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Action",
+        "Permission"
+      ],
+      "rows": [
+        [
+          "Open the page",
+          "`PARENT\\_PORTAL\\_VIEW` plus plan entitlement `parent\\_portal`"
+        ],
+        [
+          "Per-action checks in the page",
+          "Not shown by the page"
+        ],
+        [
+          "Links between a parent and a child, and portal access",
+          "Enforced by the backend, not by controls on the page"
+        ]
+      ]
+    },
+    {
+      "type": "paragraph",
+      "text": "There are no per-action permission checks in this page. The backend enforces parent-to-child links and parent portal access, so a guardian only works with children linked to their own account."
+    },
+    {
+      "type": "figure",
+      "src": "assets/screenshots/child-safety.png",
+      "alt": "Child safety and pickup page showing a linked child presence, authorizations and movement timeline",
+      "caption": "Child safety & pickup page showing a linked child’s presence, pickup authorizations and movement timeline."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Understanding the page",
+      "id": "understanding"
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Choosing a child",
+      "id": "selector"
+    },
+    {
+      "type": "paragraph",
+      "text": "The child selector is filled from `GET /parents/me/children/summary`. It crosses branches and shows each child as `fullName · branchName`. With no linked children the page says *No children linked yet* and asks you to have the school office link the account."
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Presence card",
+      "id": "presence"
+    },
+    {
+      "type": "paragraph",
+      "text": "The card shows a photo from `GET /parents/me/gate/children/{studentId}/photo` or initials, the child's name, admission number, class and branch, and an *On campus* or *Not on campus* badge. Arrival and departure times and the arrival classification are shown in the child's campus timezone."
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Authorizations and timeline",
+      "id": "history"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "**Authorizations list** is read from `GET /parents/me/gate/children/{studentId}/authorizations` and shows the collector, expiry and status.",
+        "**Recent movement & pickup history** is a timeline with classification, collector and status. Authorization and release appear as separate events.",
+        "Queries refresh after 15 seconds by default. There is no polling loop."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Using it",
+      "id": "using"
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Authorize a pickup",
+      "id": "authorize"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Choose a type.***I will collect* (`SELF`) or *A named collector* (`DELEGATED`).",
+        "**Enter the details.**For a delegated collector, give the full name (no more than 150 characters), relationship (no more than 80) and an optional phone (no more than 40). Choose a validity of 1 to 30 days.",
+        "**Submit.**The page posts to `POST /parents/me/gate/children/{studentId}/authorizations`.",
+        "**Save the credential.**The authorization code and QR `PICKUP:<credentialCode>:<credentialSecret>` are shown only immediately after creation."
+      ]
+    },
+    {
+      "type": "paragraph",
+      "text": "For `SELF`, the backend fills the parent's name, sets relationship `PARENT` and uses the parent's phone. The QR TTL comes from gate settings: the default is 30 minutes and it never extends beyond the authorization expiry."
+    },
+    {
+      "type": "callout",
+      "tone": "note",
+      "paragraphs": [
+        "**One-time display.** The code and QR appear only immediately after creation. The secret cannot be retrieved again."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Cancel an authorization",
+      "id": "cancel"
+    },
+    {
+      "type": "paragraph",
+      "text": "Only an `ACTIVE` authorization offers **Cancel**, which posts to `POST /parents/me/gate/authorizations/{id}/cancel`. Cancelling revokes the credential and deactivates the collector."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Fields and statuses",
+      "id": "fields"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Field or value",
+        "Rule"
+      ],
+      "rows": [
+        [
+          "Authorization type",
+          "`SELF` or `DELEGATED`."
+        ],
+        [
+          "Collector full name",
+          "Required for `DELEGATED`, no more than 150 characters."
+        ],
+        [
+          "Relationship",
+          "Required for `DELEGATED`, no more than 80 characters; `PARENT` is filled by the backend for `SELF`."
+        ],
+        [
+          "Phone",
+          "Optional, no more than 40 characters."
+        ],
+        [
+          "Validity",
+          "1 to 30 days."
+        ],
+        [
+          "Credential QR",
+          "`PICKUP:<credentialCode>:<credentialSecret>`; TTL from gate settings, default 30 minutes and never beyond the authorization expiry."
+        ],
+        [
+          "Authorization status",
+          "`ACTIVE`, `COMPLETED` or another status; only `ACTIVE` can be cancelled."
+        ],
+        [
+          "Timeline event",
+          "Classification, collector and status; authorization and release are separate events."
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Limits",
+      "id": "limits"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "There are no per-action permission checks in this page; backend checks govern what a guardian can see and do.",
+        "The credential is displayed once and the secret cannot be retrieved again.",
+        "Queries refresh after 15 seconds by default; there is no polling loop."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Related",
+      "id": "related"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "[Gate & student safety](#/module-gate) · [My children](#/module-children) · [Dashboard](#/module-dashboard)",
+        "[Users, roles & branches](#/module-access) · [Permissions](#/permissions)"
+      ]
+    }
+  ]
+}

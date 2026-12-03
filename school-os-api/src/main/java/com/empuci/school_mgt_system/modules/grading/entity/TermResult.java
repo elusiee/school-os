@@ -60,9 +60,29 @@ public class TermResult {
     @Column(name = "performance_metadata", columnDefinition = "jsonb")
     private Map<String, Object> performanceMetadata; // e.g., {"classAverage": 74.2, "classHighest": 92.5}
 
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "signatory_snapshot", columnDefinition = "jsonb")
+    private Map<String, Object> signatorySnapshot;
+
+    @Column(name = "teacher_signature_asset_id")
+    private UUID teacherSignatureAssetId;
+
+    @Column(name = "head_teacher_signature_asset_id")
+    private UUID headTeacherSignatureAssetId;
+
+    @Column(name = "school_stamp_asset_id")
+    private UUID schoolStampAssetId;
+
     @Column(name = "generated_at", nullable = false, updatable = false)
     @Builder.Default
     private Instant generatedAt = Instant.now();
+
+    @Column(name = "template_version_id")
+    private UUID templateVersionId;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "template_snapshot", columnDefinition = "jsonb")
+    private Map<String, Object> templateSnapshot;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "student_profile_id", nullable = false)

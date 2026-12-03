@@ -6,16 +6,22 @@ import com.empuci.school_mgt_system.modules.audit.repository.AuditLogRepository;
 import com.empuci.school_mgt_system.modules.identity.entity.User;
 import com.empuci.school_mgt_system.modules.organization.entity.Branch;
 import com.empuci.school_mgt_system.modules.organization.repository.BranchRepository;
-import com.empuci.school_mgt_system.security.*;
+import com.empuci.school_mgt_system.security.BranchContext;
+import com.empuci.school_mgt_system.security.TenantContext;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.*;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.context.request.RequestAttributes;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
+import java.util.Objects;
 import java.util.UUID;
 
 @Service
@@ -26,10 +32,14 @@ public class AuditService {
 
     @Transactional
     public void record(User actor, String action, String entityType, UUID entityId, String details) {
+        record(actor, BranchContext.getBranchId(), action, entityType, entityId, details);
+    }
+
+    @Transactional
+    public void record(User actor, UUID branchId, String action, String entityType, UUID entityId, String details) {
         if (actor == null || actor.getOrganization() == null) return;
         UUID tenantId = TenantContext.getOrganizationId();
         if (tenantId == null || !tenantId.equals(actor.getOrganization().getId())) return;
-        UUID branchId = BranchContext.getBranchId();
         Branch branch = branchId == null
                 ? null
                 : branches.findByIdAndOrganizationId(branchId, actor.getOrganization().getId()).orElse(null);
@@ -40,8 +50,25 @@ public class AuditService {
                 .action(normalize(action))
                 .entityType(normalize(entityType))
                 .entityId(entityId)
-                .details(details)
+                .details(withRequestMetadata(details))
                 .build());
+    }
+
+    private String withRequestMetadata(String details) {
+        RequestAttributes attributes = RequestContextHolder.getRequestAttributes();
+        if (!(attributes instanceof ServletRequestAttributes servletAttributes)) {
+            return details;
+        }
+        var request = servletAttributes.getRequest();
+        String remoteAddress = request.getRemoteAddr();
+        String userAgent = request.getHeader("User-Agent");
+        if (userAgent != null) {
+            userAgent = userAgent.replaceAll("[\\r\\n\\p{Cntrl}]", " ").trim();
+            if (userAgent.length() > 512) userAgent = userAgent.substring(0, 512);
+        }
+        String metadata = "request_ip=" + Objects.toString(remoteAddress, "unknown")
+                + "; user_agent=" + Objects.toString(userAgent, "unknown");
+        return details == null || details.isBlank() ? metadata : details + "; " + metadata;
     }
 
     @Transactional(readOnly = true)

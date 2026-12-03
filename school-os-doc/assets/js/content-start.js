@@ -378,7 +378,7 @@
     <tr><td><strong>API</strong></td><td><code>school-os-api</code> &mdash; Spring Boot, Flyway migrations</td><td>Owns authentication, authorization, validation, business rules and persistence. Every permission check that matters happens here.</td></tr>
     <tr><td><strong>Background worker</strong></td><td><code>AnnouncementWorker.java</code> and the <code>common/notification</code> package</td><td>Polls for due broadcasts, claims them safely across application instances, delivers each recipient once, recovers expired claims and finishes or retries a broadcast. It uses its own small scheduler so a long broadcast cannot block other scheduled jobs.</td></tr>
     <tr><td><strong>Database</strong></td><td>PostgreSQL schema in <code>V1__init_schema.sql</code> onward</td><td>Stores organisations, branches, users, students, academic structure, scores, results, finance, communication and audit records.</td></tr>
-    <tr><td><strong>API contract</strong></td><td><code>school-os-api-openapi_V18.json</code> / <code>.yaml</code></td><td>Defines the endpoints and payloads the frontend is generated against.</td></tr>
+    <tr><td><strong>API contract</strong></td><td><code>school-os-api-openapi_V19.json</code> / <code>.yaml</code></td><td>Defines the endpoints and payloads the frontend is generated against. V19 adds school currency, payment settings and manual-payment operations; newer school modules still use hand-written clients.</td></tr>
   </tbody>
 </table>
 </div>
@@ -418,7 +418,7 @@
 <h2 id="what-is-verified">What is and is not verified here</h2>
 <div class="callout evidence">
   <p class="callout-title">Evidence boundary</p>
-  <p><strong>Verified:</strong> repository structure, route table, navigation rules, permission catalogue (180 codes), role seeds, core schema, and the UI strings of the screens documented in the module guides. Backend behaviour verified in source includes the announcement worker lifecycle and claim/recovery logic (<code>AnnouncementWorker</code>, <code>V40</code>), the owner email-verification gate and resend rules (<code>AuthService</code>, <code>V57</code>), assignment tables and permissions (<code>V60</code>), and the structured one-shot administrator bootstrap diagnostics (<code>BootstrapDiagnostics</code>).</p>
+  <p><strong>Verified:</strong> repository structure, route table, navigation rules, permission catalogue (198 codes), role seeds, core schema, and the UI strings of the screens documented in the module guides. Backend behaviour verified in source includes the announcement worker lifecycle and claim/recovery logic (<code>AnnouncementWorker</code>, <code>V40</code>), the owner email-verification gate and resend rules (<code>AuthService</code>, <code>V57</code>), assignment tables and permissions (<code>V60</code>), the one-active-term rule and organization dashboard (<code>V64</code>), gate movements and verified pickup (<code>V65</code>), report-card designer templates and custom data (<code>V69</code>), report-card fee policies (<code>V70</code> and <code>V71</code>), and the structured one-shot administrator bootstrap diagnostics (<code>BootstrapDiagnostics</code>).</p>
   <p><strong>Not verified:</strong> hosting topology, SMS/WhatsApp provider configuration, payment gateway account setup, backup and disaster-recovery arrangements, and any screen not present in the frontend route table. The worker's runtime settings are read from configuration, so enabled state, poll interval and batch size in a particular deployment are not claimed here.</p>
 </div>
 `
@@ -441,16 +441,16 @@
   <tbody>
     <tr><td><code>school-os-frontend/src/app/navigation.ts</code></td><td>Exact sidebar groups, labels, paths and visibility rules.</td></tr>
     <tr><td><code>school-os-frontend/src/app/router.tsx</code></td><td>Every route, detail route, public page and which screens are built.</td></tr>
-    <tr><td><code>school-os-frontend/src/lib/permissions/codes.ts</code></td><td>The 180-code frontend permission catalogue, module grouping and human labels.</td></tr>
+    <tr><td><code>school-os-frontend/src/lib/permissions/codes.ts</code></td><td>The 198-code frontend permission catalogue, module grouping and human labels.</td></tr>
     <tr><td><code>school-os-frontend/src/features/onboarding/onboarding-model.ts</code></td><td>The 21-step setup order, its seven groups, exact button labels, role bundles and completion signals.</td></tr>
     <tr><td><code>school-os-frontend/src/features/auth/login-page.tsx</code></td><td>The sign-in email gate, the confirmation banners and <strong>Resend verification email</strong> action.</td></tr>
     <tr><td><code>school-os-api/src/main/resources/db/migration/V22__dynamic_rbac.sql</code></td><td>Tenant roles, permission seeds and default role grants.</td></tr>
-    <tr><td><code>V34</code> through <code>V61</code></td><td>Later permission codes and grants, the announcement worker lifecycle (<code>V40</code>), school registration email verification (<code>V57</code>), assignments (<code>V60</code>) and teacher-scope backfill (<code>V61</code>).</td></tr>
+    <tr><td><code>V34</code> through <code>V71</code></td><td>Later permission codes and grants, the announcement worker lifecycle (<code>V40</code>), school registration email verification (<code>V57</code>), assignments (<code>V60</code>), teacher-scope backfill (<code>V61</code>), the organization dashboard and one-active-term rule (<code>V64</code>), gate and pickup safety (<code>V65</code>), student ID cards (<code>V67</code> and <code>V68</code>), the report-card designer (<code>V69</code>) and report-card fee visibility and access policy (<code>V70</code> and <code>V71</code>).</td></tr>
     <tr><td><code>V1__init_schema.sql</code></td><td>Core entity relationships and foreign keys.</td></tr>
     <tr><td><code>AuthService.java</code> and <code>BootstrapDiagnostics.java</code></td><td>Owner email confirmation and resend rules; structured one-shot platform administrator bootstrap logs.</td></tr>
     <tr><td><code>AnnouncementWorker.java</code> and the <code>common/notification</code> package</td><td>Broadcast claiming, delivery, retry, recovery and worker shutdown behaviour.</td></tr>
     <tr><td>Feature pages under <code>src/features/</code></td><td>Screen titles, tabs, fields, actions, statuses, empty states and validation messages.</td></tr>
-    <tr><td><code>school-os-api-openapi_V18.json</code> / <code>.yaml</code></td><td>Endpoint and payload names used to confirm behaviour described in the UI.</td></tr>
+    <tr><td><code>school-os-api-openapi_V19.json</code> / <code>.yaml</code></td><td>Endpoint and payload names used to confirm behaviour described in the UI.</td></tr>
   </tbody>
 </table>
 </div>
@@ -466,13 +466,14 @@
 <h2 id="screenshots">Screenshot evidence</h2>
 <div class="callout note">
   <p class="callout-title">Genuine captures only</p>
-  <p>Thirty screenshots in this build were taken from the running application in the Greenfield Academy demo workspace, using the school owner account and a verified parent session. Captions state the school, role and state shown. Ten module slots remain pending where the demo tenant has no suitable data, including assignments and subscription; those slots were deliberately not filled with staged or unrelated images. The <a href="#/screenshots">screenshot coverage</a> page records the files and the remaining work.</p>
+  <p>Thirty screenshots in this build were taken from the running application in the Greenfield Academy demo workspace, using the school owner account and a verified parent session. Captions state the school, role and state shown. Ten module slots remain pending where the demo tenant has no suitable data, including assignments and subscription; the newer Gate, child safety, organization overview, designer and student ID card screens also have no genuine capture yet. Those slots were deliberately not filled with staged or unrelated images. The <a href="#/screenshots">screenshot coverage</a> page records the files and the remaining work.</p>
 </div>
 
 <h2 id="known-gaps">Known gaps and discrepancies</h2>
 <ul>
-  <li><strong>One database permission is not in the frontend catalogue.</strong> <code>NOTIFICATION_ADMIN_MANAGE</code> is seeded by <code>V48</code> and granted to the School Owner, but it does not appear in <code>codes.ts</code>. The dictionary documents the 180 frontend codes and calls out this extra code separately.</li>
-  <li><strong>Role grants change over time.</strong> The role matrix merges the original V22 seeds with later default grants, including the eight assignment codes from <code>V60</code>. Schools can edit built-in roles, so the matrix is a starting point, not a live view of any school.</li>
+  <li><strong>One database permission is not in the frontend catalogue.</strong> <code>NOTIFICATION_ADMIN_MANAGE</code> is seeded by <code>V48</code> and granted to the School Owner, but it does not appear in <code>codes.ts</code>. The dictionary documents the 198 frontend codes and calls out this extra code separately.</li>
+  <li><strong>Role grants change over time.</strong> The role matrix merges the original V22 seeds with later default grants: the eight assignment codes from <code>V60</code>, the organization dashboard code from <code>V64</code>, the gate and pickup codes from <code>V65</code>, and the report-card designer codes from <code>V69</code>. Schools can edit built-in roles, so the matrix is a starting point, not a live view of any school.</li>
+  <li><strong>Not every screen is in the exported contract.</strong> Gate, student ID cards, the report-card designer, signatories and the fee policy use hand-written API clients in the frontend; their paths and rules were read from the source modules and migrations rather than from the V19 export.</li>
   <li><strong>Backend-only behaviour.</strong> Some rules are enforced by the API without a dedicated screen. This handbook describes the user-visible consequence and labels the rule as server-enforced where the UI does not show it. The worker's poll interval, batch size and enabled flag are deployment settings, so exact runtime values are not claimed.</li>
   <li><strong>Remote content can replace this text.</strong> If the API publishes a handbook payload, <code>docs-remote.js</code> fetches <code>/api/v1/public/docs/articles</code> and swaps the articles after sanitising their HTML. If that request fails or the site is opened from disk, the bundled articles in these files remain the offline fallback.</li>
   <li><strong>Mobile and admin apps.</strong> Their screens are not documented here except where a public or platform endpoint is named. The web application is the reference.</li>

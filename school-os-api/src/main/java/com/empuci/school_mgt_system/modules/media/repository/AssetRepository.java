@@ -13,6 +13,20 @@ public interface AssetRepository extends JpaRepository<Asset, UUID> {
     /** The ONLY way the API loads an asset: the organization is part of the lookup. */
     Optional<Asset> findByIdAndOrganizationId(UUID id, UUID organizationId);
 
+    @Query(value = """
+        SELECT EXISTS (
+            SELECT 1 FROM report_card_branch_signatories WHERE signature_asset_id = :assetId
+            UNION ALL
+            SELECT 1 FROM report_card_user_signatures WHERE signature_asset_id = :assetId
+            UNION ALL
+            SELECT 1 FROM term_results
+             WHERE teacher_signature_asset_id = :assetId
+                OR head_teacher_signature_asset_id = :assetId
+                OR school_stamp_asset_id = :assetId
+        )
+        """, nativeQuery = true)
+    boolean isReferencedByReportCard(@Param("assetId") UUID assetId);
+
     @Query("SELECT COALESCE(SUM(a.sizeBytes), 0) FROM Asset a WHERE a.organizationId = :organizationId")
     long totalBytesForOrganization(@Param("organizationId") UUID organizationId);
 }

@@ -12,5 +12,6 @@ public record PlatformAdminSummaryResponse(
         String status,
         java.time.Instant lastLoginAt,
         Set<String> roleCodes,
-        OffsetDateTime createdAt
+        OffsetDateTime createdAt,
+        boolean twoFactorEnabled
 ) {}

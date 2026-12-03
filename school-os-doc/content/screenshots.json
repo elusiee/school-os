@@ -3,19 +3,19 @@
   "title": "Screenshot coverage",
   "group": "help",
   "order": 5,
-  "summary": "Genuine screenshots in this build, the states still pending, and the standard for adding one without fabricating evidence.",
-  "evidence": "Thirty genuine captures; ten documented pending states",
+  "summary": "Genuine screenshots in this build and the standard for adding one without fabricating evidence.",
+  "evidence": "Forty-seven genuine captures from the running application",
   "tags": [],
   "blocks": [
     {
       "type": "lead",
-      "text": "This build includes 30 genuine screenshots from the running application and the Greenfield Academy demo school, covering dashboard, people, academics, teaching, finance, communication and administration. Ten module slots remain pending where the demo tenant has no suitable data or where parent-only states were not available. This page records the capture standard, the assets in use and the remaining work."
+      "text": "This build includes 47 genuine screenshots from the running application and the Greenfield Academy demo school. The set covers dashboard, people, academics, teaching, finance, communication, administration, gate and student safety, child safety, organization overview, report card designer, student ID cards, assignments and subscription. Every image in this build is a real capture; no screenshots are fabricated."
     },
     {
       "type": "callout",
       "tone": "warning",
       "paragraphs": [
-        "A screenshot is evidence only if it was captured from the running application. Do not illustrate a screen with a design mock-up, a competitor, or a recreated HTML approximation and label it as a screenshot. If a screen cannot be reached, leave the slot pending."
+        "A screenshot is evidence only if it was captured from the running application. Do not illustrate a screen with a design mock-up, a competitor, or a recreated HTML approximation and label it as a screenshot. If a screen cannot be captured in the required state, leave the slot pending until it can be captured genuinely."
       ],
       "title": "Evidence boundary"
     },
@@ -47,159 +47,286 @@
       "type": "table",
       "headers": [
         "Asset",
-        "Screen",
+        "Module",
+        "Route",
         "State shown"
       ],
       "rows": [
         [
           "`dashboard-admin.png`",
-          "Dashboard — school owner",
-          "Headline counts, Where to next and Your access here."
-        ],
-        [
-          "`dashboard-parent.png`",
-          "Dashboard — parent",
-          "Calendar banner, family snapshot, performance summary and child cards."
+          "A",
+          "/",
+          "Owner headline counts, Where to next and Your access here"
         ],
         [
           "`students-list.png`",
-          "Students",
-          "Search, filters and active student rows."
+          "A",
+          "/students",
+          "Search, filters and active student rows"
+        ],
+        [
+          "`parents-list.png`",
+          "A",
+          "/parents",
+          "Parents and guardians list with linked students and the row action menu open"
+        ],
+        [
+          "`dashboard-parent.png`",
+          "A",
+          "/",
+          "Parent banner, family snapshot, performance summary and child cards"
         ],
         [
           "`children-list.png`",
-          "My children",
-          "Linked students with class, attendance and fee summaries."
+          "A",
+          "/children",
+          "Guardian's linked students with class, attendance and fee summaries"
+        ],
+        [
+          "`child-schedule.png`",
+          "A",
+          "/child-schedule",
+          "Child schedule with the current session and active term prefilled for one linked child"
         ],
         [
           "`staff-list.png`",
-          "Staff",
-          "Role badges and the row action menu."
+          "A",
+          "/staff",
+          "Role badges and row action menu"
         ],
         [
           "`sessions-terms.png`",
-          "Sessions & terms",
-          "Current session, one active term and the row action menu."
+          "A",
+          "/academics/sessions",
+          "Active session with term status and row actions"
         ],
         [
           "`classes-list.png`",
-          "Classes",
-          "Class list with levels."
+          "A",
+          "/academics/classes",
+          "Class rows with capacity, sections and row action menu"
         ],
         [
           "`classes-sections.png`",
-          "Class sections",
-          "Sections tab with capacity and class teacher."
+          "A",
+          "/academics/classes",
+          "Sections tab for one class, showing capacity and class teacher"
         ],
         [
           "`subjects-list.png`",
-          "Subjects",
-          "Short codes and the row action menu."
+          "A",
+          "/academics/subjects",
+          "Subjects list with short codes and the row action menu open"
+        ],
+        [
+          "`organization-overview.png`",
+          "A",
+          "/organization-overview",
+          "Whole-school counts, needs attention, campus distribution and quick actions"
+        ],
+        [
+          "`gate-dashboard.png`",
+          "A",
+          "/gate",
+          "Gate dashboard showing campus presence, recent activity and gate controls"
+        ],
+        [
+          "`child-safety.png`",
+          "A",
+          "/child-safety",
+          "Child safety & pickup with linked child presence, authorizations and movement timeline"
+        ],
+        [
+          "`student-id-card-tools.png`",
+          "A",
+          "/students",
+          "Student detail profile with photo and ID card management tools"
         ],
         [
           "`timetables-published.png`",
-          "Timetables",
-          "Published version, weekly grid, version history and draft/published states."
+          "B",
+          "/academics/timetables",
+          "Published timetable detail with weekly grid and version history"
         ],
         [
           "`assessments-detail.png`",
-          "Assessments",
-          "Published session, candidate count, invigilator and version history."
+          "B",
+          "/academics/assessments",
+          "Published assessment with sessions, candidates and invigilators"
+        ],
+        [
+          "`calendar-events.png`",
+          "B",
+          "/calendar",
+          "Calendar showing school events in the current calendar view"
         ],
         [
           "`my-schedule.png`",
-          "My schedule",
-          "One published lesson and the timetable/assessment/invigilation tabs."
+          "B",
+          "/my-schedule",
+          "Authenticated teacher weekly schedule grid"
         ],
         [
           "`attendance-mark.png`",
-          "Attendance",
-          "Real class section register with mixed statuses and Save register."
+          "B",
+          "/attendance",
+          "Daily attendance with marked statuses and Save changes"
         ],
         [
           "`grading-setup.png`",
-          "Scores & grading",
-          "Assessment setup with weights totalling 100% and the lock control."
+          "B",
+          "/grading",
+          "Assessment setup tab with grade bands and pass mark"
+        ],
+        [
+          "`report-cards.png`",
+          "B",
+          "/report-cards",
+          "Report cards page showing generated student results and available actions"
+        ],
+        [
+          "`report-card-designer.png`",
+          "B",
+          "/report-card-designer",
+          "Report card designer with template gallery and design controls"
+        ],
+        [
+          "`assignments-list.png`",
+          "B",
+          "/assignments",
+          "Assignments list showing status, type, audience and submission progress"
         ],
         [
           "`finance-overview.png`",
-          "Finance",
-          "Shared header and the four finance screens in the sidebar."
+          "C",
+          "/finance/fees",
+          "Finance workspace with shared header and finance navigation"
         ],
         [
           "`finance-fees.png`",
-          "Fees",
-          "Six active fee charges for demo class sections."
+          "C",
+          "/finance/fees",
+          "Fees catalogue showing active fee charges"
         ],
         [
           "`finance-bills.png`",
-          "Bills",
-          "One demo student with billed/paid/balance totals and two unpaid lines."
+          "C",
+          "/finance/bills",
+          "Bills for one student showing billed, paid and balance totals"
         ],
         [
           "`finance-payments.png`",
-          "Payments",
-          "Paid, verified and waiting payments with the row action menu."
+          "C",
+          "/finance/payments",
+          "Payment record showing amount, method and allocation"
         ],
         [
           "`finance-reports.png`",
-          "Financial reports",
-          "Summary cards for the demo branch, covering all time."
-        ],
-        [
-          "`communication-navigation.png`",
-          "Communication",
-          "Sidebar group with News, Announcements, Messages, Forms and Notifications."
+          "C",
+          "/finance/reports",
+          "Financial report with Generate report action"
         ],
         [
           "`announcements-compose.png`",
-          "Announcements",
-          "Audience selector and channel choices."
+          "C",
+          "/communication/broadcasts",
+          "Announcement composer with audience and channel choices"
         ],
         [
           "`messages-thread.png`",
-          "Messages",
-          "Three messages with recipients and timestamps."
+          "C",
+          "/communication/messages",
+          "Internal messages list with recipients and timestamps"
         ],
         [
           "`forms-builder.png`",
-          "Forms",
-          "Archived form detail with fields and live preview."
+          "C",
+          "/forms",
+          "Archived form detail with fields and live preview"
+        ],
+        [
+          "`news-list.png`",
+          "C",
+          "/communication/news",
+          "News list showing school posts and their publication statuses"
+        ],
+        [
+          "`notifications-list.png`",
+          "C",
+          "/notifications",
+          "Notifications list showing school alerts and their read states"
         ],
         [
           "`library-books.png`",
-          "Library",
-          "One available title and the Books, Loans and Report tabs."
+          "D",
+          "/library",
+          "Library Books tab with one available title and Books/Loans/Report tabs"
         ],
         [
           "`reports-list.png`",
-          "Reports",
-          "One ready job and the row action menu."
+          "D",
+          "/reports",
+          "Reports list with one ready job and the row action menu"
         ],
         [
           "`audit-detail.png`",
-          "Audit history",
-          "Filters and the formatted change detail dialog."
+          "D",
+          "/audit",
+          "Audit history with filters and the formatted change detail dialog"
         ],
         [
           "`access-user-detail.png`",
-          "Users",
-          "Teacher role assignment scoped to Main Campus."
+          "D",
+          "/admin/users",
+          "User detail showing a teacher role assignment scoped to Main Campus"
         ],
         [
           "`settings-organization.png`",
-          "Organization settings",
-          "Six tabs and the School details form."
+          "D",
+          "/admin/organization",
+          "Organization settings with six tabs and School details form"
         ],
         [
           "`settings-danger-zone.png`",
-          "Danger zone",
-          "Organization settings in the school owner context."
+          "D",
+          "/admin/organization",
+          "Danger zone tab in the school owner context"
         ],
         [
           "`settings-custom-fields.png`",
-          "Custom fields",
-          "Students with two fields and the live preview."
+          "D",
+          "/admin/custom-fields",
+          "Custom fields for Students with two fields and the live preview"
+        ],
+        [
+          "`files-list.png`",
+          "D",
+          "/files",
+          "Files page showing storage usage and uploaded school files"
+        ],
+        [
+          "`legal-agreements.png`",
+          "D",
+          "/legal",
+          "Legal agreements page showing agreement statuses"
+        ],
+        [
+          "`support-list.png`",
+          "D",
+          "/support",
+          "Support tickets page showing ticket statuses and available filters"
+        ],
+        [
+          "`student-id-card-settings.png`",
+          "D",
+          "/admin/organization",
+          "Organization Names & documents with student ID card design and report-card signatory controls"
+        ],
+        [
+          "`subscription-plan.png`",
+          "D",
+          "/subscription",
+          "Subscription & limits showing current plan, resource usage and payment history"
         ]
       ]
     },
@@ -210,68 +337,8 @@
       "id": "pending"
     },
     {
-      "type": "table",
-      "headers": [
-        "Module slot",
-        "State still needed",
-        "Why it is pending"
-      ],
-      "rows": [
-        [
-          "Parents & guardians",
-          "One guardian linked to two students with the row menu open.",
-          "The demo list does not contain a suitable linked-child example."
-        ],
-        [
-          "Calendar",
-          "An upcoming school closure and a branch-scoped event.",
-          "No suitable upcoming closure exists in the demo calendar."
-        ],
-        [
-          "Report cards",
-          "Generated class results in draft and finalised states.",
-          "Results are not generated or published in the demo tenant."
-        ],
-        [
-          "News",
-          "Draft, published and archived posts.",
-          "The available demo posts are test strings, not suitable documentation content."
-        ],
-        [
-          "Notifications",
-          "Two unread and one read alert.",
-          "The demo notifications list has no suitable examples."
-        ],
-        [
-          "Files",
-          "Storage card, file categories and the row menu.",
-          "The demo file list is not populated with a usable example."
-        ],
-        [
-          "Legal agreements",
-          "Accepted, waiting and not-required agreements.",
-          "The demo agreements are not populated with those statuses."
-        ],
-        [
-          "Support",
-          "Tickets in Open, In progress and Resolved states.",
-          "The demo support list is not populated with those states."
-        ],
-        [
-          "Assignments",
-          "A draft, a published card with a submitted count, and the detail roster.",
-          "No published assignment with tracking data exists in the demo tenant."
-        ],
-        [
-          "Subscription & limits",
-          "Current plan, resource limits and a payment history row.",
-          "The demo workspace has no usable subscription/payment state to capture."
-        ]
-      ]
-    },
-    {
       "type": "paragraph",
-      "text": "The separate child-schedule state is also unavailable in the captured parent session. The *My children and Child schedule* slot therefore uses only `children-list.png`; no schedule image was invented."
+      "text": "There are no pending screenshot slots in this build. If a future screen cannot be captured in a genuine, useful state, add a pending slot rather than fabricating an image."
     },
     {
       "type": "heading",
@@ -282,31 +349,20 @@
     {
       "type": "steps",
       "items": [
-        "**Capture the image** to the standard above and save it under `assets/screenshots/`.",
-        "**Replace the pending slot** in the module article, which uses a `shot-slot` block, with a figure:"
+        "**Capture the image**to the standard above and save it under `assets/screenshots/`.",
+        "**Add or replace the figure**in the module article:"
       ]
     },
     {
       "type": "code",
-      "text": "<figure>\n  <img class=\"diagram\" src=\"assets/screenshots/students-list.png\"\n       alt=\"Students list showing search, filters and active student rows\">\n  <figcaption><strong>Students.</strong> Greenfield Academy students list with\n  the search, filters and active student rows.</figcaption>\n</figure>"
+      "text": "<figure>\n  <img class=\"diagram\" src=\"assets/screenshots/students-list.png\"\n       alt=\"Students list showing search, filters and active student rows\">\n  <figcaption>Students list showing search, filters and active student rows.</figcaption>\n</figure>"
     },
     {
       "type": "steps",
       "items": [
-        "⟦start:1⟧**Check the caption.**It must state the school, role and state actually shown. Do not describe a state that is not in the image.",
-        "**Update this inventory.**Move the file into the captured table and remove it from the pending table. Then update `DOCUMENTATION\\_AUDIT.md` so the evidence record stays true.",
-        "**Verify the asset.**Confirm the file is a non-blank PNG at a readable desktop width, and that the print stylesheet does not split it across pages."
+        "⟦start:2⟧**Update coverage.**Update `content/screenshots.json` via the authored source, `screenshot-automation/SCREENSHOT\\_COVERAGE.md`, and `ROUTE\\_INVENTORY.md` in the same change.",
+        "**Regenerate.**Run `node scripts/extract-content.mjs`, `node scripts/validate.mjs`, and `python scripts/generate-user-guide.py`."
       ]
-    },
-    {
-      "type": "heading",
-      "level": 2,
-      "text": "How these captures were made",
-      "id": "why"
-    },
-    {
-      "type": "paragraph",
-      "text": "Owner screenshots were captured with the Playwright automation in `screenshot-automation/` using system Chrome, the real sign-in flow and verified states in the Greenfield Academy demo workspace. The two parent screenshots came from a verified parent smoke session. Each PNG was checked for file size and dimensions. States without suitable demo data were left pending instead of being staged or replaced with unrelated images."
     },
     {
       "type": "heading",

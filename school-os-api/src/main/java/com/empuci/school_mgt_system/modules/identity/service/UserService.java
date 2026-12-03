@@ -188,6 +188,7 @@ public class UserService {
                 user.getPhone(),
                 password,
                 user.getIsActive(),
+                Boolean.TRUE.equals(user.getIsArchived()),
                 user.getCreatedAt(),
                 customFieldService.visibleTo(FormPurpose.USER_REGISTRATION, user.getCustomFields())
         );
@@ -750,6 +751,30 @@ public class UserService {
         }
         user.setIsActive(active);
         if (!active) authService.revokeAllRefreshTokensForUser(userId);
+        return toUserResponse(userRepository.save(user));
+    }
+
+    /** Soft-archives a user account: hidden from normal lists and unable to sign in. */
+    @Transactional
+    public UserResponse archiveUser(UUID userId) {
+        UUID organizationId = getCurrentOrganizationId();
+        User user = userRepository.findByOrganizationIdAndId(organizationId, userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+        user.setIsArchived(true);
+        user.setIsActive(false);
+        authService.revokeAllRefreshTokensForUser(userId);
+        return toUserResponse(userRepository.save(user));
+    }
+
+    @Transactional
+    public UserResponse restoreUser(UUID userId) {
+        UUID organizationId = getCurrentOrganizationId();
+        User user = userRepository.findByOrganizationIdAndId(organizationId, userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+        if (!Boolean.TRUE.equals(user.getIsArchived())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This user account is not archived.");
+        }
+        user.setIsArchived(false);
         return toUserResponse(userRepository.save(user));
     }
 

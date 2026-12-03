@@ -27,10 +27,10 @@ export const trialSubscription: TenantSubscription = {
   status: 'TRIAL',
   planName: 'Trial Plan',
   planCode: 'TRIAL',
-  startDate: '2026-11-01T00:00:00Z',
-  endDate: '2026-12-01T00:00:00Z',
-  trialStartedAt: '2026-11-01T00:00:00Z',
-  trialEndsAt: '2026-12-01T00:00:00Z',
+  startDate: new Date(Date.now() - 7 * 86_400_000).toISOString(),
+  endDate: new Date(Date.now() + 30 * 86_400_000).toISOString(),
+  trialStartedAt: new Date(Date.now() - 7 * 86_400_000).toISOString(),
+  trialEndsAt: new Date(Date.now() + 30 * 86_400_000).toISOString(),
   active: true,
 }
 

@@ -47,4 +47,6 @@ RUN set -eux; \
     /usr/local/bin/gosu --version; \
     /usr/local/bin/gosu nobody true
 
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 CMD pg_isready -U postgres || exit 1
+
 USER postgres

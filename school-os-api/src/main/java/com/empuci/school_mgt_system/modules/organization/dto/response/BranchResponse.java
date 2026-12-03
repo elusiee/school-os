@@ -14,6 +14,7 @@ public record BranchResponse(
         String name,
         String code,
         Boolean isDefault,
+        Boolean isArchived,
         String address,
         String timezone,
         Ref organization
@@ -27,6 +28,7 @@ public record BranchResponse(
                 branch.getName(),
                 branch.getCode(),
                 branch.getIsDefault(),
+                Boolean.TRUE.equals(branch.getIsArchived()),
                 branch.getAddress(),
                 branch.getTimezone(),
                 organization == null ? null : new Ref(organization.getId(), organization.getName())

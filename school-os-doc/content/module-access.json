@@ -74,7 +74,7 @@
         ],
         [
           "Branches",
-          "`BRANCH\\_VIEW`, `BRANCH\\_CREATE`, `BRANCH\\_UPDATE`, `BRANCH\\_DELETE`"
+          "`BRANCH\\_VIEW`, `BRANCH\\_CREATE`, `BRANCH\\_UPDATE`, `BRANCH\\_DELETE` (archive is a branch action; the main branch cannot be archived)"
         ]
       ]
     },
@@ -205,7 +205,8 @@
       "items": [
         "**Add branch** defines a campus inside the organisation. It requires `BRANCH\\_CREATE` and appears on the Branches page.",
         "The dialog fields are **Name** (required), **Branch code** (optional, uppercased; letters, numbers and hyphens up to 20 characters, used in admission numbers when the `{BRANCH}` format is chosen), **Address** (optional) and **Time zone** (optional, used for dates and times in that branch). The existing branch can be edited with **Edit branch**.",
-        "The first branch you add becomes the active branch shown at the top of the page. The table marks it **Main**.",
+        "The table marks the default campus **Main**. **Set as main** changes which branch is the default and warns that the previous main loses the badge. Only one default branch is allowed per organisation.",
+        "Branches can be **Archived** and **Restored**. Archived branches are hidden from active lists; their records stay intact. The main branch cannot be archived — choose another main branch first.",
         "If your plan's branch limit is reached, the **Add branch** button is hidden and the page shows: *Your plan's branch limit has been reached. Upgrade to add more campuses.* See [Subscription & limits](#/module-subscription).",
         "The branch switcher in the top bar lists branches you can enter.",
         "Most operational records belong to a branch. Moving a record between branches is a deliberate operation, not a filter.",

@@ -81,12 +81,12 @@ export function LogoSection() {
       {problem && <p role="alert" className="text-sm font-medium text-danger">{problem}</p>}
       {canManage && (
         <div className="flex flex-wrap gap-2">
-          {canUpload && (
-            <>
-              <input ref={input} type="file" accept={LOGO_TYPES.join(',')} aria-label="Choose logo file" className="sr-only" onChange={(e) => void onFile(e.target.files?.[0])} />
-              <Button variant="secondary" loading={upload.isPending || setLogo.isPending} onClick={() => input.current?.click()}><ImageUp className="h-4 w-4" aria-hidden />{logo ? 'Replace logo' : 'Upload logo'}</Button>
-            </>
-          )}
+{canUpload && (
+              <>
+                <input ref={input} type="file" accept={LOGO_TYPES.join(',')} aria-label="Choose logo file" className="sr-only" onChange={(e) => void onFile(e.target.files?.[0])} />
+                <Button type="button" variant="secondary" loading={upload.isPending || setLogo.isPending} onClick={() => input.current?.click()}><ImageUp className="h-4 w-4" aria-hidden />{logo ? 'Replace logo' : 'Upload logo'}</Button>
+              </>
+            )}
           {logo && <Button variant="ghost" onClick={() => setConfirm(true)}><Trash2 className="h-4 w-4" aria-hidden />Remove logo</Button>}
         </div>
       )}

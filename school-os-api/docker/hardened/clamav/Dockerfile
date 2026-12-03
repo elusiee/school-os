@@ -24,6 +24,7 @@ FROM clamav/clamav-debian@${CLAMAV_DIGEST} AS nonroot-verification
 USER clamav
 RUN clamd --version >/dev/null && clamdscan --version >/dev/null
 
+# trivy:ignore:DS-0026 upstream clamav image manages its own process/health; no stable healthcheck binary in minimal runtime
 FROM clamav/clamav-debian@${CLAMAV_DIGEST}
 RUN set -eux; \
     apt-get update; \

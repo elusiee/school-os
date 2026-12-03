@@ -4,8 +4,8 @@ import com.empuci.school_mgt_system.modules.student.entity.EnrollmentStatus;
 import com.empuci.school_mgt_system.modules.student.entity.Gender;
 
 import java.time.LocalDate;
-import java.util.UUID;
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * Whitelisted response projection for student profiles.
@@ -24,17 +24,19 @@ public record StudentProfileResponse(
         LocalDate dateOfBirth,
         Gender gender,
         EnrollmentStatus enrollmentStatus,
+        Boolean isArchived,
         LocalDate admissionDate,
         Ref branch,
         Ref currentClassSection,
         UUID organizationId,
-        Map<String, Object> customFields
+        Map<String, Object> customFields,
+        String profilePhotoUrl
 ) {
     public record Ref(UUID id, String name) {}
 
     public StudentProfileResponse withCustomFields(Map<String, Object> customFields) {
         return new StudentProfileResponse(id, admissionNumber, firstName, lastName, otherNames, dateOfBirth,
-                gender, enrollmentStatus, admissionDate, branch, currentClassSection, organizationId,
-                customFields);
+                gender, enrollmentStatus, isArchived, admissionDate, branch, currentClassSection, organizationId,
+                customFields, profilePhotoUrl);
     }
 }

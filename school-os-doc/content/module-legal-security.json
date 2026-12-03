@@ -69,11 +69,10 @@
       ]
     },
     {
-      "type": "callout",
-      "tone": "note",
-      "paragraphs": [
-        "**Screenshot pending: Legal agreements with statuses**Capture one accepted agreement, one waiting for the signed-in user, and one not required. Use demo policy versions."
-      ]
+      "type": "figure",
+      "src": "assets/screenshots/legal-agreements.png",
+      "alt": "Legal agreements page showing agreement statuses",
+      "caption": "Legal agreements page showing the statuses of school legal documents."
     },
     {
       "type": "heading",

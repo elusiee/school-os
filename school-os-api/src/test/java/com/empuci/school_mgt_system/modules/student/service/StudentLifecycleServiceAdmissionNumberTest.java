@@ -104,7 +104,9 @@ class StudentLifecycleServiceAdmissionNumberTest {
                 gradeScaleRepository,
                 customFieldService,
                 portalUrlBuilder,
-                planEntitlementService
+                planEntitlementService,
+                mock(com.empuci.school_mgt_system.modules.media.service.AssetService.class),
+                mock(com.empuci.school_mgt_system.modules.audit.service.AuditService.class)
         );
     }
 

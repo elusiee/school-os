@@ -69,7 +69,7 @@
         ],
         [
           "**Names & documents**",
-          "How people's names are displayed and how documents such as report cards are headed."
+          "How people's names are displayed, how documents are headed, the school logo, student ID card design, report-card signatories and stamp, and a link to the report-card fee-clearance policy."
         ],
         [
           "**Language & region**",
@@ -111,6 +111,16 @@
         "**Upload the logo.**Use a clear image on a plain background. The logo is also available in [Files](#/module-files) and is marked there as the school logo.",
         "**Save.**Refresh a printed document to confirm the new identity appears."
       ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Names, documents and report-card controls",
+      "id": "documents"
+    },
+    {
+      "type": "paragraph",
+      "text": "The **Names & documents** tab also holds **Student ID card design** (layout, colours, branch/class visibility and back-of-card instructions) and the branch head-teacher signatory plus the organisation-wide report-card stamp. A locked head-teacher signature cannot be changed until the school owner or delegated branch head teacher unlocks it. A **Report card fee clearance policy** panel links to [Payment settings](#/module-report-cards), where only the School Owner can change the three fee-clearance switches. See [Student ID cards](#/module-student-id-cards) and [Report cards](#/module-report-cards)."
     },
     {
       "type": "heading",
@@ -171,7 +181,7 @@
       "type": "list",
       "ordered": false,
       "items": [
-        "[Files](#/module-files) · [Users, roles & branches](#/module-access) · [Leadership role guide](#/role-leadership)"
+        "[Files](#/module-files) · [Student ID cards](#/module-student-id-cards) · [Report cards](#/module-report-cards) · [Users, roles & branches](#/module-access) · [Leadership role guide](#/role-leadership)"
       ]
     }
   ]

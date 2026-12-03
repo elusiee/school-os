@@ -10,6 +10,7 @@ import { generatePassword, RowMenu, useRefresh, useRun } from '@/features/shared
 import { SecretDialog } from '@/features/shared/secret-dialog'
 import { useLocale } from '@/features/settings/brand-context'
 import { usePermissions } from '@/lib/permissions/use-permissions'
+import { api } from '@/lib/api/client'
 import { useAuth } from '@/stores/auth'
 import { fullName } from '@/lib/format'
 import { getListStaffQueryKey, useAssignRoleStaff, useCreateStaff, useDeactivate, useListStaff, useUpdateStaff } from '@/lib/api/generated/endpoints/staff-controller/staff-controller'
@@ -31,6 +32,7 @@ const schema = z.object({
   phone: z.string().trim().optional(), password: z.string().optional(),
 })
 type Values = z.infer<typeof schema>
+type StaffRow = StaffResponse & { isArchived?: boolean }
 
 function StaffForm({ person, open, onOpenChange, onCreated }: { person: StaffResponse | null; open: boolean; onOpenChange: (o: boolean) => void; onCreated: (name: string, password: string) => void }) {
   const create = useCreateStaff(), update = useUpdateStaff()
@@ -86,23 +88,26 @@ export function StaffPage() {
   const [editing, setEditing] = useState<StaffResponse | null>(null)
   const [assigning, setAssigning] = useState<StaffResponse | null>(null)
   const [deactivating, setDeactivating] = useState<StaffResponse | null>(null)
+  const [archiving, setArchiving] = useState<{ kind: 'archive' | 'restore'; person: StaffRow } | null>(null)
   const [secret, setSecret] = useState<{ name: string; value: string } | null>(null)
   const list = useListStaff({ page, size: PAGE_SIZE }, { query: { placeholderData: keepPreviousData } })
   const roles = useListRole({ query: { enabled: has('STAFF_ASSIGN_ROLE') && has('ROLE_VIEW'), staleTime: 60_000 } })
   const assign = useAssignRoleStaff(), deactivate = useDeactivate()
-  const rows = list.data?.content ?? []
+  const rows = (list.data?.content ?? []) as StaffRow[]
 
-  const columns: Column<StaffResponse>[] = [
+  const columns: Column<StaffRow>[] = [
     { header: 'Person', primary: true, cell: (s) => <div><p className="font-medium text-ink">{fullName(s)}</p><p className="text-xs text-ink-3">{s.email}</p></div> },
     { header: 'Roles', cell: (s) => (s.roles?.length ? <div className="flex flex-wrap gap-1">{s.roles.slice(0, 3).map((r) => <Badge key={r}>{r}</Badge>)}{s.roles.length > 3 && <Badge>+{s.roles.length - 3}</Badge>}</div> : <span className="text-ink-3">None yet</span>) },
-    { header: 'Status', cell: (s) => <Badge tone={s.active === false ? 'warn' : 'ok'}>{s.active === false ? 'Deactivated' : 'Active'}</Badge> },
+    { header: 'Status', cell: (s) => <div className="flex gap-1"><Badge tone={s.isArchived ? 'neutral' : s.active === false ? 'warn' : 'ok'}>{s.isArchived ? 'Archived' : s.active === false ? 'Deactivated' : 'Active'}</Badge></div> },
     { header: 'Added', cell: (s) => date(s.createdAt) },
     { header: '', className: 'w-10 text-right', cell: (s) => (
       <RowMenu label={fullName(s)} actions={[
         { label: 'Assign a role', hidden: !has('STAFF_ASSIGN_ROLE') || s.active === false, onSelect: () => setAssigning(s) },
         { label: 'See full access', hidden: !has('USER_VIEW') || !s.id, onSelect: () => navigate({ to: `/${slug}/admin/users/${s.id}` as never }) },
         { label: 'Edit details', hidden: !has('STAFF_UPDATE'), onSelect: () => { setEditing(s); setFormOpen(true) } },
-        { label: 'Deactivate', danger: true, separatorBefore: true, hidden: !has('STAFF_DELETE') || s.active === false, onSelect: () => setDeactivating(s) },
+        { label: 'Archive staff', danger: true, separatorBefore: true, hidden: !has('STAFF_DELETE') || !!s.isArchived, onSelect: () => setArchiving({ kind: 'archive', person: s }) },
+        { label: 'Restore staff', hidden: !has('STAFF_UPDATE') || !s.isArchived, onSelect: () => setArchiving({ kind: 'restore', person: s }) },
+        { label: 'Deactivate', danger: true, hidden: !has('STAFF_DELETE') || s.active === false || !!s.isArchived, onSelect: () => setDeactivating(s) },
       ]} />
     ) },
   ]
@@ -124,6 +129,18 @@ export function StaffPage() {
       <ConfirmDialog open={!!deactivating} onOpenChange={(o) => !o && setDeactivating(null)} danger title={`Deactivate ${deactivating ? fullName(deactivating) : ''}?`} confirmLabel="Deactivate"
         description="They will no longer be able to work in the system. Their records stay as they are."
         onConfirm={async () => { if (deactivating?.id) await run(async () => { await deactivate.mutateAsync({ id: deactivating.id! }); await refresh(getListStaffQueryKey()) }, 'Staff member deactivated.') }} />
+      <ConfirmDialog open={!!archiving} onOpenChange={(o) => !o && setArchiving(null)} danger={archiving?.kind === 'archive'}
+        title={archiving?.kind === 'archive' ? `Archive ${archiving ? fullName(archiving.person) : ''}?` : `Restore ${archiving ? fullName(archiving.person) : ''}?`}
+        confirmLabel={archiving?.kind === 'archive' ? 'Archive staff' : 'Restore staff'}
+        description="Archived staff are hidden from active lists and cannot sign in. Their records and history are kept."
+        onConfirm={async () => {
+          if (!archiving?.person.id) return
+          await run(async () => {
+            if (archiving.kind === 'archive') await api.post(`/users/${archiving.person.id}/archive`)
+            else await api.post(`/users/${archiving.person.id}/restore`)
+            await refresh(getListStaffQueryKey())
+          }, archiving.kind === 'archive' ? 'Staff member archived.' : 'Staff member restored.')
+        }} />
     </>
   )
 }

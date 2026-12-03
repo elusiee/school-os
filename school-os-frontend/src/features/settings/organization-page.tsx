@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Link } from '@tanstack/react-router'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -24,6 +25,8 @@ import { Button } from '@/components/ui/button'
 import { Modal } from '@/components/ui/dialog'
 import type { OrganizationUpdateRequest } from '@/lib/api/generated/model'
 import { LogoSection } from '@/features/branding/logo-section'
+import { ReportCardBrandingSettings } from './report-card-branding-settings'
+import { StudentIdCardSettings } from './student-id-card-settings'
 import { ForbiddenPage } from '@/components/layout/forbidden'
 
 type Tab = 'details' | 'appearance' | 'documents' | 'regional' | 'admissions' | 'danger'
@@ -138,6 +141,7 @@ function Preview({ draft }: { draft: BrandConfig }) {
 
 function BrandingEditor({ tab, canEdit }: { tab: Exclude<Tab, 'details'>; canEdit: boolean }) {
   const { brand, rawBranding, organization } = useBrand()
+  const slug = useAuth((s) => s.tenantSlug)!
   const { active, branches } = useBranches()
   const [draft, setDraft] = useState<BrandConfig>(() => {
     const b = structuredClone(brand)
@@ -253,6 +257,16 @@ function BrandingEditor({ tab, canEdit }: { tab: Exclude<Tab, 'details'>; canEdi
             </Section>
             <Section title="School logo" description="Shown on the sign-in page, in the sidebar and on report cards.">
               <LogoSection />
+            </Section>
+            <StudentIdCardSettings canEdit={canEdit} />
+            <ReportCardBrandingSettings branchId={active?.id} canEdit={canEdit} />
+            <Section title="Report card fee clearance policy" description="Control whether parents with unpaid or partially paid fees can view published report cards.">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-sm text-ink-2">Configured by the School Owner under Payment settings.</p>
+                <Button variant="secondary" size="sm" asChild>
+                  <Link to={`/${slug}/admin/payment-settings#report-card-fee-policy` as never}>Manage fee clearance policy</Link>
+                </Button>
+              </div>
             </Section>
           </>
         )}
@@ -377,7 +391,8 @@ export function OrganizationPage() {
     ...(showBranding ? [{ value: 'appearance' as Tab, label: 'Appearance' }, { value: 'documents' as Tab, label: 'Names & documents' }, { value: 'regional' as Tab, label: 'Language & region' }, { value: 'admissions' as Tab, label: 'Admissions' }] : []),
     ...((canExport || canDelete) ? [{ value: 'danger' as Tab, label: 'Danger zone' }] : []),
   ], [showDetails, showBranding, canExport, canDelete])
-  const [tab, setTab] = useState<Tab>(tabs[0]?.value ?? 'details')
+  const requestedTab = typeof window !== 'undefined' ? (new URLSearchParams(window.location.search).get('tab') as Tab | null) : null
+  const [tab, setTab] = useState<Tab>(() => (requestedTab && tabs.some((t) => t.value === requestedTab) ? requestedTab : tabs[0]?.value ?? 'details'))
   if (tabs.length === 0) return <ForbiddenPage />
   const readOnly = tab === 'danger' ? false : tab === 'details' ? !canEditDetails : !canEditBranding
   const planBlocked = entitlements.ready && tab !== 'danger'

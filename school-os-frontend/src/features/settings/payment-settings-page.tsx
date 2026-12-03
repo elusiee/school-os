@@ -15,6 +15,7 @@ import {
 import { CURRENCIES } from '@/features/settings/validate'
 import { getGetMyOrganizationQueryKey } from '@/lib/api/generated/endpoints/organization-controller/organization-controller'
 import { useRun } from '@/features/shared/actions'
+import { ReportCardFeePolicySettings } from './report-card-fee-policy-settings'
 
 const KEY = ['finance', 'payment-settings'] as const
 
@@ -169,6 +170,8 @@ export function PaymentSettingsPage() {
           <div className="flex justify-end">
             <Button onClick={onSave} disabled={save.isPending}>Save payment settings</Button>
           </div>
+
+          <ReportCardFeePolicySettings />
         </div>
       )}
     </>

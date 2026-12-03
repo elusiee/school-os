@@ -5,10 +5,11 @@ import com.empuci.school_mgt_system.common.repository.BranchScopedRepository;
 import com.empuci.school_mgt_system.modules.academic.entity.AttendanceStatus;
 import com.empuci.school_mgt_system.modules.student.entity.EnrollmentStatus;
 import com.empuci.school_mgt_system.modules.student.entity.StudentProfile;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -21,11 +22,30 @@ import java.util.UUID;
 public interface StudentProfileRepository extends BranchScopedRepository<StudentProfile, UUID>, JpaSpecificationExecutor<StudentProfile> {
     long countByOrganizationId(UUID organizationId);
     long countByOrganizationIdAndBranchId(UUID organizationId, UUID branchId);
+    long countByOrganizationIdAndBranchIdAndIsArchivedFalse(UUID organizationId, UUID branchId);
     long countByOrganizationIdAndEnrollmentStatus(UUID organizationId, EnrollmentStatus enrollmentStatus);
+
+    long countByOrganizationIdAndIsArchivedTrue(UUID organizationId);
     long countByCurrentClassSectionIdIn(Collection<UUID> sectionIds);
     org.springframework.data.domain.Page<StudentProfile> findByBranchId(UUID branchId, org.springframework.data.domain.Pageable pageable);
     org.springframework.data.domain.Page<StudentProfile> findByBranchIdAndCurrentClassSectionId(UUID branchId, UUID sectionId, org.springframework.data.domain.Pageable pageable);
     java.util.Optional<StudentProfile> findByIdAndBranchId(UUID id, UUID branchId);
+    java.util.Optional<StudentProfile> findByIdAndOrganizationId(UUID id, UUID organizationId);
+    java.util.Optional<StudentProfile> findByIdAndBranchIdAndOrganizationId(
+            UUID id, UUID branchId, UUID organizationId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            SELECT s
+            FROM StudentProfile s
+            WHERE s.id = :studentId
+              AND s.branch.id = :branchId
+              AND s.organization.id = :organizationId
+            """)
+    Optional<StudentProfile> findForGateMovement(
+            @Param("studentId") UUID studentId,
+            @Param("branchId") UUID branchId,
+            @Param("organizationId") UUID organizationId);
     java.util.List<StudentProfile> findByBranchId(UUID branchId);
     boolean existsByBranchIdAndAdmissionNumber(UUID branchId, String admissionNumber);
 

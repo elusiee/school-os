@@ -41,7 +41,10 @@ export function navItemApplies(item: NavItem, isParentPortal: boolean): boolean 
 }
 
 export const NAV: NavGroup[] = [
-  { label: 'Overview', items: [{ label: 'Dashboard', path: '', icon: LayoutDashboard }] },
+  { label: 'Overview', items: [
+    { label: 'Dashboard', path: '', icon: LayoutDashboard },
+    { label: 'Organization overview', path: '/organization-overview', icon: Building2, rule: any('ORGANIZATION_DASHBOARD_VIEW'), purpose: 'A whole-school summary for owners and anyone they grant this dashboard to.' },
+  ] },
   {
     label: 'People',
     items: [
@@ -49,6 +52,7 @@ export const NAV: NavGroup[] = [
       { label: 'Parents & guardians', path: '/parents', icon: Users, entitlement: ENTITLEMENTS.GUARDIAN_RECORDS, rule: all('USER_VIEW', 'PARENT_VIEW') },
       { label: 'Staff', path: '/staff', icon: UserCog, entitlement: ENTITLEMENTS.USER_MANAGEMENT, rule: any('STAFF_VIEW') },
       { label: 'My children', path: '/children', icon: Baby, entitlement: ENTITLEMENTS.PARENT_PORTAL, rule: any('PARENT_PORTAL_VIEW'), audience: 'parent', purpose: 'The children linked to your account, across every campus of this school.' },
+      { label: 'Child safety & pickup', path: '/child-safety', icon: ShieldCheck, entitlement: ENTITLEMENTS.PARENT_PORTAL, rule: any('PARENT_PORTAL_VIEW'), audience: 'parent', purpose: 'Review school-day movements and manage temporary pickup authorizations for your linked children.' },
       { label: 'Child schedule', path: '/child-schedule', icon: CalendarClock, entitlement: ENTITLEMENTS.PARENT_PORTAL, rule: any('TIMETABLE_VIEW', 'ASSESSMENT_SCHEDULE_VIEW'), audience: 'parent', purpose: 'Published timetable and assessment dates for one linked child.' },
       { label: 'Assignments', path: '/child-assignments', entitlement: ENTITLEMENTS.PARENT_PORTAL, icon: BookOpen, audience: 'parent', purpose: 'Assignments, marks and feedback for each linked child.' },
     ],
@@ -73,9 +77,11 @@ export const NAV: NavGroup[] = [
     items: [
       { label: 'My schedule', path: '/my-schedule', icon: CalendarClock, entitlement: ENTITLEMENTS.TIMETABLES, rule: any('TIMETABLE_VIEW', 'ASSESSMENT_SCHEDULE_VIEW'), audience: 'staff' },
       { label: 'Attendance', path: '/attendance', icon: ClipboardCheck, entitlement: ENTITLEMENTS.ATTENDANCE, rule: any('ATTENDANCE_VIEW'), purpose: 'Record daily and subject attendance, review reports.' },
+      { label: 'Gate & student safety', path: '/gate', icon: DoorOpen, entitlement: ENTITLEMENTS.GATE, rule: any('GATE_DASHBOARD_VIEW', 'GATE_CAMPUS_VIEW', 'GATE_HISTORY_VIEW', 'GATE_REPORT_VIEW'), purpose: 'Scan gate movements, watch who is on campus and release verified pickups.' },
       { label: 'Scores & grading', path: '/grading', icon: Layers, entitlement: ENTITLEMENTS.GRADING, rule: any('ASSESSMENT_VIEW', 'SCORE_VIEW', 'GRADE_SCALE_VIEW'), purpose: 'Assessment weights, score entry and uploads.' },
       { label: 'Assignments', path: '/assignments', icon: ClipboardList, entitlement: ENTITLEMENTS.ASSIGNMENTS_TRACKING, rule: any('ASSIGNMENT_VIEW', 'ASSIGNMENT_CREATE', 'ASSIGNMENT_TRACK', 'ASSIGNMENT_VIEW_REPORTS'), audience: 'staff', purpose: 'Create assignments, track student completion and record marks and feedback.' },
       { label: 'Report cards', path: '/report-cards', icon: FileText, entitlement: ENTITLEMENTS.REPORT_CARD_GENERATION, rule: any('RESULT_VIEW', 'RESULT_GENERATE') },
+      { label: 'Report card designer', path: '/report-card-designer', icon: Settings, entitlement: ENTITLEMENTS.REPORT_CARD_GENERATION, rule: any('REPORT_CARD_TEMPLATE_VIEW', 'REPORT_CARD_TEMPLATE_CREATE', 'REPORT_CARD_TEMPLATE_ASSIGN', 'REPORT_CARD_ASSESSMENT_MANAGE', 'REPORT_CARD_CUSTOM_DATA_ENTRY'), purpose: 'Choose, customise and assign report-card templates.' },
     ],
   },
   {

@@ -63,8 +63,8 @@
         ],
         [
           "**API contract**",
-          "`school-os-api-openapi\\_V18.json` / `.yaml`",
-          "Defines the endpoints and payloads the frontend is generated against."
+          "`school-os-api-openapi\\_V19.json` / `.yaml`",
+          "Defines the endpoints and payloads the frontend is generated against. V19 adds school currency, payment settings and manual-payment operations; newer school modules still use hand-written clients."
         ]
       ]
     },
@@ -149,7 +149,7 @@
       "type": "callout",
       "tone": "evidence",
       "paragraphs": [
-        "**Verified:** repository structure, route table, navigation rules, permission catalogue (180 codes), role seeds, core schema, and the UI strings of the screens documented in the module guides. Backend behaviour verified in source includes the announcement worker lifecycle and claim/recovery logic (`AnnouncementWorker`, `V40`), the owner email-verification gate and resend rules (`AuthService`, `V57`), assignment tables and permissions (`V60`), and the structured one-shot administrator bootstrap diagnostics (`BootstrapDiagnostics`).",
+        "**Verified:** repository structure, route table, navigation rules, permission catalogue (198 codes), role seeds, core schema, and the UI strings of the screens documented in the module guides. Backend behaviour verified in source includes the announcement worker lifecycle and claim/recovery logic (`AnnouncementWorker`, `V40`), the owner email-verification gate and resend rules (`AuthService`, `V57`), assignment tables and permissions (`V60`), the one-active-term rule and organization dashboard (`V64`), gate movements and verified pickup (`V65`), report-card designer templates and custom data (`V69`), report-card fee policies (`V70` and `V71`), and the structured one-shot administrator bootstrap diagnostics (`BootstrapDiagnostics`).",
         "**Not verified:** hosting topology, SMS/WhatsApp provider configuration, payment gateway account setup, backup and disaster-recovery arrangements, and any screen not present in the frontend route table. The worker's runtime settings are read from configuration, so enabled state, poll interval and batch size in a particular deployment are not claimed here."
       ],
       "title": "Evidence boundary"

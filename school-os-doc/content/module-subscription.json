@@ -59,11 +59,10 @@
       ]
     },
     {
-      "type": "callout",
-      "tone": "note",
-      "paragraphs": [
-        "**Screenshot pending: Subscription with plan and limits**Capture the current plan card, the resource limits list and a payment history row in a demo workspace."
-      ]
+      "type": "figure",
+      "src": "assets/screenshots/subscription-plan.png",
+      "alt": "Subscription and limits page showing the current plan, resource usage and payment history",
+      "caption": "Subscription & limits showing the current plan, resource usage and payment history."
     },
     {
       "type": "heading",

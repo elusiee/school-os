@@ -6,19 +6,22 @@ import { formatDate } from '@/lib/format'
 import { buildColumns, flattenMetrics, formatScore, ordinal, scoreFor, teacherNameOf } from './model'
 
 export interface PdfFonts { body: string | string[]; script: string | string[] }
+export type ReportCardWithSignatories = ReportCardResponse & { signatorySnapshot?: Record<string, unknown> | null }
+
 export interface ReportCardContext {
-  card: ReportCardResponse
+  card: ReportCardWithSignatories
   brand: BrandConfig
   schoolName: string
   className?: string
   termName?: string
   sessionName?: string
   fonts: PdfFonts
+  signatoryImages: Record<string, string>
 }
 
 const INK = '#0B1F1C', MUTED = '#6b7280', LINE = '#d9dde4', SOFT = '#F4FAF9'
 
-function Section({ title, color, children, style }: { title: string; color: string; children: React.ReactNode; style?: React.ComponentProps<typeof View>['style'] }) {
+export function Section({ title, color, children, style }: { title: string; color: string; children: React.ReactNode; style?: React.ComponentProps<typeof View>['style'] }) {
   return (
     <View style={[{ marginTop: 12 }, style]} wrap={false}>
       <Text style={{ fontSize: 8, fontWeight: 700, letterSpacing: 1, color, textTransform: 'uppercase', marginBottom: 4 }}>{title}</Text>
@@ -27,7 +30,7 @@ function Section({ title, color, children, style }: { title: string; color: stri
   )
 }
 
-function KeyValueTable({ rows, color }: { rows: { label: string; value: string }[]; color: string }) {
+export function KeyValueTable({ rows, color }: { rows: { label: string; value: string }[]; color: string }) {
   return (
     <View style={{ borderWidth: 0.75, borderColor: LINE, borderRadius: 3 }}>
       {rows.map((r, i) => (
@@ -40,7 +43,7 @@ function KeyValueTable({ rows, color }: { rows: { label: string; value: string }
   )
 }
 
-export function ReportCardDocument({ card, brand, schoolName, className: classFallback, termName: termFallback, sessionName: sessionFallback, fonts }: ReportCardContext) {
+export function ReportCardDocument({ card, brand, schoolName, className: classFallback, termName: termFallback, sessionName: sessionFallback, fonts, signatoryImages }: ReportCardContext) {
   // The report card names its own term and session. The backend sends only the section id, so the class name is passed in.
   const className = classFallback
   const termName = card.term?.name ?? termFallback
@@ -57,9 +60,18 @@ export function ReportCardDocument({ card, brand, schoolName, className: classFa
   const contact = [org?.address, org?.phone, org?.email].filter(Boolean).join('  ·  ')
   const skills = flattenMetrics(card.coscholasticSkills)
   const metrics = flattenMetrics(card.performanceMetrics)
-  const teacher = teacherNameOf(card)
-  const principal = brand.principalName.trim()
   const draft = card.status !== 'FINALIZED'
+  const snapshot = card.signatorySnapshot
+  const snapshotText = (key: string) => typeof snapshot?.[key] === 'string' ? snapshot[key] as string : ''
+  const snapshotAsset = (key: string) => typeof snapshot?.[key] === 'string' ? snapshot[key] as string : ''
+  const teacher = snapshotText('teacherName') || teacherNameOf(card)
+  const principal = snapshotText('headTeacherName') || brand.principalName.trim()
+  const teacherAssetId = snapshotAsset('teacherSignatureAssetId')
+  const headTeacherAssetId = snapshotAsset('headTeacherSignatureAssetId')
+  const stampAssetId = snapshotAsset('schoolStampAssetId')
+  const teacherTitle = snapshotText('teacherTitle') || 'Class teacher'
+  const headTeacherTitle = snapshotText('headTeacherTitle') || 'Principal'
+  const issuedAt = snapshotText('finalizedAt') || card.generatedAt
   const present = card.totalPresent ?? 0, absent = card.totalAbsent ?? 0, late = card.totalLate ?? 0, excused = card.totalExcused ?? 0
   const hasAttendance = present + absent + late + excused > 0 || card.attendanceRatePercentage != null
 
@@ -175,11 +187,12 @@ export function ReportCardDocument({ card, brand, schoolName, className: classFa
           ))}
         </Section>
 
-        {/* Signatures: typed, script style */}
         <View style={{ marginTop: 16, flexDirection: 'row', gap: 30 }} wrap={false}>
-          {[['Class teacher', teacher], ['Principal', principal]].map(([role, name]) => (
+          {[[teacherTitle, teacher, teacherAssetId], [headTeacherTitle, principal, headTeacherAssetId]].map(([role, name, assetId]) => (
             <View key={role} style={{ flex: 1, alignItems: 'center' }}>
-              <View style={{ height: 30, justifyContent: 'flex-end' }}>{name ? <Text style={{ fontFamily: fonts.script, fontSize: 21, color: '#1f2a44' }}>{name}</Text> : null}</View>
+              <View style={{ minHeight: 34, paddingBottom: 2, justifyContent: 'flex-end', alignItems: 'center' }}>
+                {assetId && signatoryImages[assetId] ? <Image src={signatoryImages[assetId]} style={{ width: 130, height: 32, objectFit: 'contain' }} /> : name ? <Text style={{ fontFamily: fonts.script, fontSize: name.length > 22 ? 17 : 20, lineHeight: 1.15, color: '#1f2a44', textAlign: 'center' }}>{name}</Text> : null}
+              </View>
               <View style={{ alignSelf: 'stretch', borderTopWidth: 0.75, borderTopColor: INK, marginTop: 2, paddingTop: 3, alignItems: 'center' }}>
                 <Text style={{ fontWeight: 600 }}>{name || ' '}</Text>
                 <Text style={{ fontSize: 7.5, color: MUTED }}>{role}</Text>
@@ -187,9 +200,10 @@ export function ReportCardDocument({ card, brand, schoolName, className: classFa
             </View>
           ))}
         </View>
+        {stampAssetId && signatoryImages[stampAssetId] ? <View style={{ alignItems: 'center', marginTop: 8 }}><Image src={signatoryImages[stampAssetId]} style={{ width: 112, height: 86, objectFit: 'contain' }} /></View> : null}
 
         <View fixed style={{ position: 'absolute', bottom: 20, left: 32, right: 32, flexDirection: 'row', justifyContent: 'space-between', borderTopWidth: 0.5, borderTopColor: LINE, paddingTop: 5 }}>
-          <Text style={{ fontSize: 7, color: MUTED }}>{schoolName}  ·  {studentName}  ·  Issued {formatDate(card.generatedAt, loc)}</Text>
+          <Text style={{ fontSize: 7, color: MUTED }}>{schoolName}  ·  {studentName}  ·  Issued {formatDate(issuedAt, loc)}</Text>
           <Text style={{ fontSize: 7, color: MUTED }} render={({ pageNumber, totalPages }) => `Page ${pageNumber} of ${totalPages}`} />
         </View>
       </Page>

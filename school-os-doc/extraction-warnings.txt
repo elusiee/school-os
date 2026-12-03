@@ -1,26 +1,17 @@
 Content extraction review
 =========================
-Generated from 9 authored content-*.js files.
-Articles: 61
-Blocks by type: callout=38, cardGrid=11, checklist=1, code=1, faq=20, figure=38, heading=524, hero=1, lead=61, list=185, paragraph=145, permissionTable=1, steps=78, table=117, twoCol=2
+Generated from 11 authored content-*.js files.
+Articles: 66
+Blocks by type: callout=37, cardGrid=11, checklist=1, code=1, faq=20, figure=53, heading=599, hero=1, lead=66, list=202, paragraph=199, permissionTable=1, steps=85, table=139, twoCol=2
 
 Items below were mapped, simplified or need review. Every authored article and
 its text content is represented; entries here explain markup that is not
 carried over verbatim by the block schema.
 
 [module-parents] shot-slot icon <svg> (aria-hidden) dropped; text preserved
-[module-calendar] shot-slot icon <svg> (aria-hidden) dropped; text preserved
-[module-report-cards] shot-slot icon <svg> (aria-hidden) dropped; text preserved
-[module-assignments] shot-slot icon <svg> (aria-hidden) dropped; text preserved
-[module-news] shot-slot icon <svg> (aria-hidden) dropped; text preserved
-[module-notifications] shot-slot icon <svg> (aria-hidden) dropped; text preserved
 [module-settings] callout tone "danger" mapped to "warning" (schema allows note/tip/warning/evidence)
-[module-files] shot-slot icon <svg> (aria-hidden) dropped; text preserved
-[module-legal-security] shot-slot icon <svg> (aria-hidden) dropped; text preserved
-[module-support] shot-slot icon <svg> (aria-hidden) dropped; text preserved
-[module-subscription] shot-slot icon <svg> (aria-hidden) dropped; text preserved
 [troubleshooting] faq <details open> state not representable; rendered closed
-[screenshots] style="counter-reset: step 1" preserved as a step counter start marker
+[screenshots] style="counter-reset: step 2" preserved as a step counter start marker
 [role-leadership] inline badge class rendered as bold text: badge brand
 [role-leadership] heading has no id; renderer derives one from its text
 [role-leadership] callout tone "danger" mapped to "warning" (schema allows note/tip/warning/evidence)

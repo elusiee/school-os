@@ -179,7 +179,25 @@
     "ASSIGNMENT_TRACK",
     "ASSIGNMENT_SCORE",
     "ASSIGNMENT_ARCHIVE",
-    "ASSIGNMENT_VIEW_REPORTS"
+    "ASSIGNMENT_VIEW_REPORTS",
+    "ORGANIZATION_DASHBOARD_VIEW",
+    "GATE_DASHBOARD_VIEW",
+    "GATE_ARRIVAL_RECORD",
+    "GATE_DEPARTURE_RECORD",
+    "GATE_CAMPUS_VIEW",
+    "GATE_HISTORY_VIEW",
+    "GATE_REPORT_VIEW",
+    "GATE_SETTINGS_MANAGE",
+    "PICKUP_VERIFY",
+    "PICKUP_RELEASE",
+    "PICKUP_EXCEPTIONAL_RELEASE",
+    "REPORT_CARD_TEMPLATE_VIEW",
+    "REPORT_CARD_TEMPLATE_CREATE",
+    "REPORT_CARD_TEMPLATE_UPDATE",
+    "REPORT_CARD_TEMPLATE_ACTIVATE",
+    "REPORT_CARD_TEMPLATE_ASSIGN",
+    "REPORT_CARD_ASSESSMENT_MANAGE",
+    "REPORT_CARD_CUSTOM_DATA_ENTRY"
   ],
   "permissionLabels": {
     "DASHBOARD_VIEW": "View Dashboard",
@@ -361,7 +379,25 @@
     "ASSIGNMENT_TRACK": "Track Assignments",
     "ASSIGNMENT_SCORE": "Score Assignments",
     "ASSIGNMENT_ARCHIVE": "Archive Assignments",
-    "ASSIGNMENT_VIEW_REPORTS": "View Assignment Reports"
+    "ASSIGNMENT_VIEW_REPORTS": "View Assignment Reports",
+    "ORGANIZATION_DASHBOARD_VIEW": "View Organization Dashboard",
+    "GATE_DASHBOARD_VIEW": "Gate Dashboard View",
+    "GATE_ARRIVAL_RECORD": "Gate Arrival Record",
+    "GATE_DEPARTURE_RECORD": "Gate Departure Record",
+    "GATE_CAMPUS_VIEW": "Gate Campus View",
+    "GATE_HISTORY_VIEW": "Gate History View",
+    "GATE_REPORT_VIEW": "Gate Report View",
+    "GATE_SETTINGS_MANAGE": "Gate Settings Manage",
+    "PICKUP_VERIFY": "Pickup Verify",
+    "PICKUP_RELEASE": "Pickup Release",
+    "PICKUP_EXCEPTIONAL_RELEASE": "Pickup Exceptional Release",
+    "REPORT_CARD_TEMPLATE_VIEW": "View report-card templates",
+    "REPORT_CARD_TEMPLATE_CREATE": "Create report-card templates",
+    "REPORT_CARD_TEMPLATE_UPDATE": "Edit report-card templates",
+    "REPORT_CARD_TEMPLATE_ACTIVATE": "Activate report-card templates",
+    "REPORT_CARD_TEMPLATE_ASSIGN": "Assign report-card templates",
+    "REPORT_CARD_ASSESSMENT_MANAGE": "Manage report-card assessments",
+    "REPORT_CARD_CUSTOM_DATA_ENTRY": "Enter custom report information"
   },
   "permissionModule": {
     "DASHBOARD_VIEW": "Dashboard",
@@ -543,7 +579,25 @@
     "ASSIGNMENT_TRACK": "Assignments",
     "ASSIGNMENT_SCORE": "Assignments",
     "ASSIGNMENT_ARCHIVE": "Assignments",
-    "ASSIGNMENT_VIEW_REPORTS": "Assignments"
+    "ASSIGNMENT_VIEW_REPORTS": "Assignments",
+    "ORGANIZATION_DASHBOARD_VIEW": "Dashboard",
+    "GATE_DASHBOARD_VIEW": "Gate & safety",
+    "GATE_ARRIVAL_RECORD": "Gate & safety",
+    "GATE_DEPARTURE_RECORD": "Gate & safety",
+    "GATE_CAMPUS_VIEW": "Gate & safety",
+    "GATE_HISTORY_VIEW": "Gate & safety",
+    "GATE_REPORT_VIEW": "Gate & safety",
+    "GATE_SETTINGS_MANAGE": "Gate & safety",
+    "PICKUP_VERIFY": "Gate & safety",
+    "PICKUP_RELEASE": "Gate & safety",
+    "PICKUP_EXCEPTIONAL_RELEASE": "Gate & safety",
+    "REPORT_CARD_TEMPLATE_VIEW": "Results",
+    "REPORT_CARD_TEMPLATE_CREATE": "Results",
+    "REPORT_CARD_TEMPLATE_UPDATE": "Results",
+    "REPORT_CARD_TEMPLATE_ACTIVATE": "Results",
+    "REPORT_CARD_TEMPLATE_ASSIGN": "Results",
+    "REPORT_CARD_ASSESSMENT_MANAGE": "Results",
+    "REPORT_CARD_CUSTOM_DATA_ENTRY": "Results"
   },
   "moduleOrder": [
     "Dashboard",
@@ -558,6 +612,7 @@
     "Scores",
     "Results",
     "Attendance",
+    "Gate & safety",
     "Fee structures",
     "Fees",
     "Payments & receipts",
@@ -843,7 +898,13 @@
       "ASSIGNMENT_TRACK",
       "ASSIGNMENT_SCORE",
       "ASSIGNMENT_ARCHIVE",
-      "ASSIGNMENT_VIEW_REPORTS"
+      "ASSIGNMENT_VIEW_REPORTS",
+      "REPORT_CARD_TEMPLATE_VIEW",
+      "REPORT_CARD_TEMPLATE_CREATE",
+      "REPORT_CARD_TEMPLATE_UPDATE",
+      "REPORT_CARD_TEMPLATE_ACTIVATE",
+      "REPORT_CARD_TEMPLATE_ASSIGN",
+      "REPORT_CARD_ASSESSMENT_MANAGE"
     ],
     "PRINCIPAL": [
       "DASHBOARD_VIEW",
@@ -951,7 +1012,10 @@
       "ASSIGNMENT_TRACK",
       "ASSIGNMENT_SCORE",
       "ASSIGNMENT_ARCHIVE",
-      "ASSIGNMENT_VIEW_REPORTS"
+      "ASSIGNMENT_VIEW_REPORTS",
+      "REPORT_CARD_TEMPLATE_VIEW",
+      "REPORT_CARD_ASSESSMENT_MANAGE",
+      "REPORT_CARD_CUSTOM_DATA_ENTRY"
     ],
     "VICE_PRINCIPAL": [
       "DASHBOARD_VIEW",
@@ -1019,7 +1083,10 @@
       "ASSESSMENT_MANAGE_VENUES",
       "ASSESSMENT_VIEW_ALL",
       "ASSESSMENT_MANAGE_PUBLIC_ACCESS",
-      "ASSESSMENT_SCHEDULE_VIEW"
+      "ASSESSMENT_SCHEDULE_VIEW",
+      "REPORT_CARD_TEMPLATE_VIEW",
+      "REPORT_CARD_ASSESSMENT_MANAGE",
+      "REPORT_CARD_CUSTOM_DATA_ENTRY"
     ],
     "TEACHER": [
       "DASHBOARD_VIEW",
@@ -1056,7 +1123,9 @@
       "ASSIGNMENT_UPDATE",
       "ASSIGNMENT_PUBLISH",
       "ASSIGNMENT_TRACK",
-      "ASSIGNMENT_SCORE"
+      "ASSIGNMENT_SCORE",
+      "REPORT_CARD_TEMPLATE_VIEW",
+      "REPORT_CARD_CUSTOM_DATA_ENTRY"
     ],
     "CLASS_TEACHER": [
       "DASHBOARD_VIEW",
@@ -1100,7 +1169,9 @@
       "ASSIGNMENT_UPDATE",
       "ASSIGNMENT_PUBLISH",
       "ASSIGNMENT_TRACK",
-      "ASSIGNMENT_SCORE"
+      "ASSIGNMENT_SCORE",
+      "REPORT_CARD_TEMPLATE_VIEW",
+      "REPORT_CARD_CUSTOM_DATA_ENTRY"
     ],
     "ACCOUNTANT": [
       "DASHBOARD_VIEW",
@@ -2310,15 +2381,85 @@
       "SCHOOL_OWNER",
       "SCHOOL_ADMINISTRATOR",
       "PRINCIPAL"
+    ],
+    "ORGANIZATION_DASHBOARD_VIEW": [
+      "SCHOOL_OWNER"
+    ],
+    "GATE_DASHBOARD_VIEW": [
+      "SCHOOL_OWNER"
+    ],
+    "GATE_ARRIVAL_RECORD": [
+      "SCHOOL_OWNER"
+    ],
+    "GATE_DEPARTURE_RECORD": [
+      "SCHOOL_OWNER"
+    ],
+    "GATE_CAMPUS_VIEW": [
+      "SCHOOL_OWNER"
+    ],
+    "GATE_HISTORY_VIEW": [
+      "SCHOOL_OWNER"
+    ],
+    "GATE_REPORT_VIEW": [
+      "SCHOOL_OWNER"
+    ],
+    "GATE_SETTINGS_MANAGE": [
+      "SCHOOL_OWNER"
+    ],
+    "PICKUP_VERIFY": [
+      "SCHOOL_OWNER"
+    ],
+    "PICKUP_RELEASE": [
+      "SCHOOL_OWNER"
+    ],
+    "PICKUP_EXCEPTIONAL_RELEASE": [
+      "SCHOOL_OWNER"
+    ],
+    "REPORT_CARD_TEMPLATE_VIEW": [
+      "SCHOOL_OWNER",
+      "SCHOOL_ADMINISTRATOR",
+      "PRINCIPAL",
+      "VICE_PRINCIPAL",
+      "TEACHER",
+      "CLASS_TEACHER"
+    ],
+    "REPORT_CARD_TEMPLATE_CREATE": [
+      "SCHOOL_OWNER",
+      "SCHOOL_ADMINISTRATOR"
+    ],
+    "REPORT_CARD_TEMPLATE_UPDATE": [
+      "SCHOOL_OWNER",
+      "SCHOOL_ADMINISTRATOR"
+    ],
+    "REPORT_CARD_TEMPLATE_ACTIVATE": [
+      "SCHOOL_OWNER",
+      "SCHOOL_ADMINISTRATOR"
+    ],
+    "REPORT_CARD_TEMPLATE_ASSIGN": [
+      "SCHOOL_OWNER",
+      "SCHOOL_ADMINISTRATOR"
+    ],
+    "REPORT_CARD_ASSESSMENT_MANAGE": [
+      "SCHOOL_OWNER",
+      "SCHOOL_ADMINISTRATOR",
+      "PRINCIPAL",
+      "VICE_PRINCIPAL"
+    ],
+    "REPORT_CARD_CUSTOM_DATA_ENTRY": [
+      "SCHOOL_OWNER",
+      "PRINCIPAL",
+      "VICE_PRINCIPAL",
+      "TEACHER",
+      "CLASS_TEACHER"
     ]
   },
   "roleCount": {
-    "SCHOOL_OWNER": 181,
-    "SCHOOL_ADMINISTRATOR": 162,
-    "PRINCIPAL": 106,
-    "VICE_PRINCIPAL": 66,
-    "TEACHER": 35,
-    "CLASS_TEACHER": 42,
+    "SCHOOL_OWNER": 199,
+    "SCHOOL_ADMINISTRATOR": 168,
+    "PRINCIPAL": 109,
+    "VICE_PRINCIPAL": 69,
+    "TEACHER": 37,
+    "CLASS_TEACHER": 44,
     "ACCOUNTANT": 25,
     "FRONT_DESK": 24,
     "HR_MANAGER": 26,

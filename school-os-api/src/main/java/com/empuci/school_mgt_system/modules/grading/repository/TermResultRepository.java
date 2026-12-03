@@ -17,6 +17,8 @@ public interface TermResultRepository extends JpaRepository<TermResult, UUID> {
 
     List<TermResult> findByClassSectionIdAndTermIdAndStatus(UUID classSectionId, UUID id, TermResultStatus termResultStatus);
 
+    List<TermResult> findByTermIdAndStatus(UUID termId, TermResultStatus status);
+
     @Query("SELECT r FROM TermResult r WHERE r.classSection.branch.id = ?#{T(com.empuci.school_mgt_system.security.BranchContext).getBranchId()} " +
             "AND r.studentProfile.id = :studentId AND r.term.id = :termId")
     Optional<TermResult> findByStudentAndTermSecurely(UUID studentId, UUID termId);

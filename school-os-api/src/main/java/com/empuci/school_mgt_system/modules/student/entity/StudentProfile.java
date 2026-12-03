@@ -60,6 +60,11 @@ public class StudentProfile {
     @Builder.Default
     private EnrollmentStatus enrollmentStatus = EnrollmentStatus.ACTIVE;
 
+    /** Soft archive flag for records that must disappear from active school lists. */
+    @Builder.Default
+    @Column(name = "is_archived", nullable = false)
+    private Boolean isArchived = false;
+
     @Column(name = "admission_date", nullable = false)
     private LocalDate admissionDate;
 
@@ -91,4 +96,8 @@ public class StudentProfile {
     @Column(name = "custom_fields", nullable = false, columnDefinition = "jsonb")
     @Builder.Default
     private Map<String, Object> customFields = new LinkedHashMap<>();
+
+    /** Official student photo asset (media module). Null when the student has no photo yet. */
+    @Column(name = "profile_photo_asset_id")
+    private UUID profilePhotoAssetId;
 }

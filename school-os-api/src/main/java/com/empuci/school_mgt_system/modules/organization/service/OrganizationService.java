@@ -319,6 +319,58 @@ public class OrganizationService {
         return BranchResponse.from(branchRepository.save(branch));
     }
 
+    /** Makes a branch the organization's main branch, clearing any previous default. */
+    @Transactional
+    public BranchResponse setDefaultBranch(UUID branchId) {
+        UUID orgId = TenantContext.getOrganizationId();
+        Organization org = organizationRepository.findByIdWithLock(orgId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Organization not found"));
+        Branch target = branchRepository.findByIdAndOrganizationId(branchId, orgId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Campus not found"));
+        if (Boolean.TRUE.equals(target.getIsArchived())) {
+            throw new ConflictException("An archived campus cannot be the main branch.");
+        }
+        // Bulk update first: JPA flush ordering could otherwise violate the
+        // one-default-per-organization partial unique index.
+        branchRepository.clearOtherDefaultBranches(orgId, branchId);
+        target.setIsDefault(true);
+        branchRepository.save(target);
+        org.setDefaultBranchId(branchId);
+        org.setHasBranches(true);
+        organizationRepository.save(org);
+        addBranchListCacheEviction(orgId, branchId);
+        return BranchResponse.from(target);
+    }
+
+    /** Soft-archives a campus. The main branch must be changed first. */
+    @Transactional
+    public void archiveBranch(UUID branchId) {
+        UUID orgId = TenantContext.getOrganizationId();
+        Branch branch = branchRepository.findByIdAndOrganizationId(branchId, orgId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Campus not found"));
+        if (Boolean.TRUE.equals(branch.getIsDefault())) {
+            throw new ConflictException("Set another campus as main before archiving this one.");
+        }
+        branch.setIsArchived(true);
+        branch.setIsDefault(false);
+        branchRepository.save(branch);
+        addBranchListCacheEviction(orgId, branchId);
+    }
+
+    @Transactional
+    public BranchResponse restoreBranch(UUID branchId) {
+        UUID orgId = TenantContext.getOrganizationId();
+        Branch branch = branchRepository.findByIdAndOrganizationId(branchId, orgId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Campus not found"));
+        if (!Boolean.TRUE.equals(branch.getIsArchived())) {
+            throw new ConflictException("This campus is not archived.");
+        }
+        branch.setIsArchived(false);
+        Branch saved = branchRepository.save(branch);
+        addBranchListCacheEviction(orgId, branchId);
+        return BranchResponse.from(saved);
+    }
+
     // ============================================================================
     // Transaction helper (unchanged)
     // ============================================================================
@@ -342,10 +394,16 @@ public class OrganizationService {
         return config.isEnabled() && admissionNumberFormat.usesBranch(config);
     }
 
-    private void addBranchListCacheEviction(UUID organizationId) {
+    private void addBranchListCacheEviction(UUID organizationId, UUID... branchIds) {
         afterCommit(() -> {
             Cache listCache = cacheManager.getCache("branch-lists");
             if (listCache != null) listCache.evict(organizationId);
+            Cache branchCache = cacheManager.getCache("branches");
+            if (branchCache != null) {
+                for (UUID branchId : branchIds) {
+                    branchCache.evict(organizationId + ":" + branchId);
+                }
+            }
         });
     }
 

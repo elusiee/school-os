@@ -13,8 +13,10 @@ import { RegisterPage } from '@/features/auth/register-page'
 import { ImpersonatePage } from '@/features/auth/impersonate-page'
 import { ForgotPasswordPage, ResetPasswordPage } from '@/features/auth/recovery-pages'
 import { DashboardPage } from '@/features/dashboard/dashboard-page'
+import { OrganizationDashboardPage } from '@/features/dashboard/organization-dashboard-page'
 import { PlannedPage, RouteGuard } from '@/features/planned-page'
 import { AttendancePage } from '@/features/attendance/attendance-page'
+import { GatePage } from '@/features/gate/gate-page'
 import { GradingPage } from '@/features/grading/grading-page'
 import { FeesPage } from '@/features/finance/fees-page'
 import { BillsPage } from '@/features/finance/bills-page'
@@ -27,6 +29,7 @@ import { NotificationsPage } from '@/features/notifications/notifications-page'
 import { StudentsPage } from '@/features/students/students-page'
 import { StudentDetailPage } from '@/features/students/student-detail-page'
 import { ReportCardsPage } from '@/features/report-cards/report-cards-page'
+import { ReportCardDesignerPage } from '@/features/report-cards/designer/report-card-designer-page'
 import { OrganizationPage } from '@/features/settings/organization-page'
 import { PaymentSettingsPage } from '@/features/settings/payment-settings-page'
 import { BranchesPage } from '@/features/settings/branches-page'
@@ -55,6 +58,7 @@ import { AssignmentsPage } from '@/features/assignments/assignments-page'
 import { AssignmentDetailPage } from '@/features/assignments/assignment-detail-page'
 import { ChildAssignmentsPage } from '@/features/assignments/child-assignments-page'
 import { MyChildrenPage } from '@/features/parents/my-children-page'
+import { ChildSafetyPage } from '@/features/parents/child-safety-page'
 import { PublicAssessmentsPage, PublicTimetablePage } from '@/features/academics/scheduling/public-schedule-pages'
 import { LegalPage } from '@/features/legal/legal-page'
 import { SupportPage } from '@/features/support/support-page'
@@ -153,14 +157,15 @@ const subscriptionCallbackRoute = createRoute({ getParentRoute: () => appRoute, 
 
 // Screens that are built. Everything else in the navigation opens a labelled placeholder until its phase lands.
 const BUILT: Record<string, ComponentType> = {
+  '/organization-overview': OrganizationDashboardPage,
   '/students': StudentsPage, '/parents': ParentsPage, '/staff': StaffPage,
   '/academics/sessions': SessionsPage, '/academics/classes': ClassesPage, '/academics/subjects': SubjectsPage, '/calendar': CalendarPage,
   '/academics/timetables': TimetablesPage, '/academics/timetable-periods': TimetablePeriodsPage, '/academics/venues': VenuesPage,
   '/academics/assessments': AssessmentsPage, '/academics/assessment-calendar': AssessmentCalendarPage,
   '/academics/schedule-public-settings': SchedulePublicSettingsPage,
-  '/my-schedule': MySchedulePage, '/children': MyChildrenPage, '/child-schedule': ChildSchedulePage,
+  '/my-schedule': MySchedulePage, '/children': MyChildrenPage, '/child-safety': ChildSafetyPage, '/child-schedule': ChildSchedulePage,
   '/assignments': AssignmentsPage, '/child-assignments': ChildAssignmentsPage,
-  '/report-cards': ReportCardsPage, '/attendance': AttendancePage, '/grading': GradingPage,
+  '/report-cards': ReportCardsPage, '/report-card-designer': ReportCardDesignerPage, '/attendance': AttendancePage, '/gate': GatePage, '/grading': GradingPage,
   '/finance/fees': FeesPage, '/finance/bills': BillsPage, '/finance/payments': PaymentsPage, '/finance/reports': FinancialReportsPage,
   '/communication/news': NewsPage, '/communication/broadcasts': BroadcastsPage, '/communication/messages': MessagesPage, '/forms': FormsPage, '/admin/custom-fields': CustomFieldsSettingsPage, '/notifications': NotificationsPage,
 

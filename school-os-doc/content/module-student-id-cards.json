@@ -1,0 +1,297 @@
+{
+  "slug": "module-student-id-cards",
+  "title": "Student ID cards",
+  "group": "modules",
+  "order": 42,
+  "summary": "Manage student photos and ID cards: design the card, issue, replace, revoke and print it, and understand what the QR code proves.",
+  "evidence": "Verified in student-id-card-tools.tsx, student-id-card-settings.tsx, student-id-cards.ts and V65/V67/V68",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "A student ID card is an identity document for the school day. It is issued from the student's own record, carries a versioned QR token, and is scanned at the Gate for arrivals and departures. The QR identifies the student; it is not an authorisation to release a child."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Navigation",
+      "id": "navigation"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Group",
+        "Label",
+        "Address"
+      ],
+      "rows": [
+        [
+          "**People**",
+          "Student record → **Profile** tab → **Student photo & ID card**",
+          "`/{schoolSlug}/students/{studentId}`"
+        ],
+        [
+          "**Administration**",
+          "Organization settings → Names & documents → **Student ID card design**",
+          "`/{schoolSlug}/admin/organization`"
+        ]
+      ]
+    },
+    {
+      "type": "paragraph",
+      "text": "There is no standalone navigation item for ID cards. Both locations are sections of screens that already exist."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Access requirements",
+      "id": "access"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Action",
+        "Permission"
+      ],
+      "rows": [
+        [
+          "View card status and assets on the student record",
+          "`STUDENT\\_VIEW`"
+        ],
+        [
+          "Issue, view or revoke a card",
+          "`STUDENT\\_UPDATE`"
+        ],
+        [
+          "Upload a photo",
+          "`ASSET\\_UPLOAD` and `STUDENT\\_UPDATE`"
+        ],
+        [
+          "Remove a photo",
+          "`STUDENT\\_UPDATE`"
+        ],
+        [
+          "View the card design settings",
+          "`SCHOOL\\_SETTINGS\\_VIEW`"
+        ],
+        [
+          "Change the card design settings",
+          "`SCHOOL\\_SETTINGS\\_UPDATE`"
+        ],
+        [
+          "Scan a card at the Gate",
+          "`GATE\\_ARRIVAL\\_RECORD` or `GATE\\_DEPARTURE\\_RECORD`"
+        ]
+      ]
+    },
+    {
+      "type": "paragraph",
+      "text": "Viewing card status and assets needs only `STUDENT\\_VIEW`; viewing the card itself, issuing and revoking need `STUDENT\\_UPDATE`. A user who can see the student record may therefore still be unable to produce a card."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Understanding the page",
+      "id": "understanding"
+    },
+    {
+      "type": "paragraph",
+      "text": "Card actions live in the **Student photo & ID card** card on a student's **Profile** tab. The whole-school appearance is set in **Organization settings → Names & documents** under **Student ID card design**."
+    },
+    {
+      "type": "figure",
+      "src": "assets/screenshots/student-id-card-settings.png",
+      "alt": "Organization settings Names and documents tab showing student ID card design and report card signatory controls",
+      "caption": "Organization Names & documents settings showing student ID card design and report-card signatory controls."
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Card tools",
+      "id": "tools"
+    },
+    {
+      "type": "paragraph",
+      "text": "The tools are **Upload photo**, **Remove photo**, **Issue ID card**, **Replace card vN** while a card is active, **View/reprint current card** and **Revoke card**. Photos accept JPG, PNG and WebP only. Only **ACTIVE**, non-archived students can hold a card."
+    },
+    {
+      "type": "figure",
+      "src": "assets/screenshots/student-id-card-tools.png",
+      "alt": "Student detail profile showing student photo and ID card management tools",
+      "caption": "Student detail profile with photo and ID card management tools."
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Eligibility",
+      "id": "eligibility"
+    },
+    {
+      "type": "paragraph",
+      "text": "A card is available only while the student record is **ACTIVE** and not archived. The Gate rejects an inactive or archived student even when the token has not been revoked."
+    },
+    {
+      "type": "paragraph",
+      "text": "Issuing does not leave the earlier QR valid: it revokes the previous token and raises the version. Replacement invalidates the old card at the Gate in the same way."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Issuing, replacing and printing",
+      "id": "operations"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Add a photo (optional).**Upload accepts JPG, PNG or WebP and needs `ASSET\\_UPLOAD` as well as `STUDENT\\_UPDATE`; removal needs `STUDENT\\_UPDATE`.",
+        "**Issue the card.**Issuing revokes the previous QR and increments the version number. Printing uses a pop-up, so pop-ups must be allowed for the site.",
+        "**Replace when needed.****Replace card vN** appears while a card is active. Replacement invalidates the old card at the Gate.",
+        "**View or reprint.****View/reprint current card** shows the current version. A legacy card without a reprint token must be replaced once before it can be reprinted.",
+        "**Revoke the card.****Revoke card** disables the QR; the card can no longer be scanned."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "What is printed",
+      "id": "print"
+    },
+    {
+      "type": "paragraph",
+      "text": "Front and back are printed together on one letter-size sheet. The front carries the school logo and name, the student name and admission number, an optional class section and branch, the version, and the photo or initials. The back carries a `SCHOOL-OS-ID:<token>` QR, return instructions, the school address, phone and email, the class-teacher and head-teacher signatories, signature images or a cursive fallback, and the school stamp."
+    },
+    {
+      "type": "callout",
+      "tone": "note",
+      "paragraphs": [
+        "The ID card QR identifies the student only; it never replaces a verified pickup authorization. It is scanned at the Gate with `POST /gate/student-cards/scan` for arrivals and departures. Revoked or replaced tokens and inactive or archived students are rejected."
+      ],
+      "title": "The QR identifies the student, not a pickup authorisation"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Design settings",
+      "id": "design"
+    },
+    {
+      "type": "paragraph",
+      "text": "Design settings are whole-school, not per student. Viewing them needs `SCHOOL\\_SETTINGS\\_VIEW`; changing them needs `SCHOOL\\_SETTINGS\\_UPDATE`."
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Setting",
+        "Values and defaults"
+      ],
+      "rows": [
+        [
+          "**Layout**",
+          "`CLASSIC` (default) or `COMPACT`."
+        ],
+        [
+          "**Primary colour**",
+          "6-digit hex; default `#164E63`."
+        ],
+        [
+          "**Accent colour**",
+          "6-digit hex; default `#38BDF8`."
+        ],
+        [
+          "**Show branch**",
+          "On by default."
+        ],
+        [
+          "**Show class section**",
+          "On by default."
+        ],
+        [
+          "**Back-of-card instructions**",
+          "Maximum 180 characters; default *If found, please return this card to the school office.*"
+        ]
+      ]
+    },
+    {
+      "type": "paragraph",
+      "text": "Changes apply to newly issued and reprinted cards."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Auditing",
+      "id": "audit"
+    },
+    {
+      "type": "paragraph",
+      "text": "Issuing, viewing and revoking a card are audited. The Gate scan is used for arrivals and departures, and rejects revoked or replaced tokens as well as inactive or archived students."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Fields and statuses",
+      "id": "fields"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "State or token",
+        "Meaning"
+      ],
+      "rows": [
+        [
+          "**ACTIVE**, non-archived student",
+          "Eligible to hold a card."
+        ],
+        [
+          "`vN`",
+          "The current card version; issuing increments it."
+        ],
+        [
+          "`SCHOOL-OS-ID:<token>`",
+          "The QR payload that identifies the student at the Gate."
+        ],
+        [
+          "Revoked token",
+          "QR disabled; the card is rejected at the Gate."
+        ],
+        [
+          "Replaced token",
+          "Invalidated by a later issue or replacement."
+        ],
+        [
+          "Legacy card without a reprint token",
+          "Must be replaced once before reprinting."
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Cautions",
+      "id": "cautions"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "A photo upload needs two permissions, `ASSET\\_UPLOAD` and `STUDENT\\_UPDATE`; either alone is not enough.",
+        "Replacing or revoking a card affects the Gate immediately: the old token no longer records an arrival or departure.",
+        "A card QR is not a pickup authorisation; releasing a child still needs a verified check.",
+        "Printing relies on pop-ups being allowed for the site."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Related",
+      "id": "related"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "[Students](#/module-students) · [Gate](#/module-gate) · [Child safety](#/module-child-safety) · [Organization settings](#/module-settings) · [Users, roles & branches](#/module-access)"
+      ]
+    }
+  ]
+}

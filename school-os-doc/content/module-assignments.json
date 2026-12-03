@@ -122,11 +122,10 @@
       ]
     },
     {
-      "type": "callout",
-      "tone": "note",
-      "paragraphs": [
-        "**Screenshot pending: Assignments list with draft and published work**Capture the status badges, type and audience badges, and the submitted count on a published card."
-      ]
+      "type": "figure",
+      "src": "assets/screenshots/assignments-list.png",
+      "alt": "Assignments page showing assignment statuses, audience and submission counts",
+      "caption": "Assignments list showing assignment status, type, audience and submission progress."
     },
     {
       "type": "heading",

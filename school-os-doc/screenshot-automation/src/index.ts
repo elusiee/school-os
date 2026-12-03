@@ -3,7 +3,7 @@ import { dismissSetupGuide } from './actions';
 import { createSession } from './authentication';
 import { config, schoolUrl } from './config';
 import { captureScreenshot } from './screenshot-capture';
-import { CAPTURE_SCENARIOS, Scenario } from './scenarios';
+import { CAPTURE_SCENARIOS, SCENARIOS, Scenario } from './scenarios';
 import { validateScreenshotFile } from './validation';
 
 interface CaptureResult {
@@ -21,7 +21,7 @@ function argValue(name: string): string | undefined {
 
 function selectedScenarios(): Scenario[] {
   const only = argValue('--only')?.split(',').map((id) => id.trim()).filter(Boolean);
-  if (only) return CAPTURE_SCENARIOS.filter((s) => only.includes(s.id));
+  if (only) return SCENARIOS.filter((s) => only.includes(s.id));
   if (process.argv.includes('--workflows')) return CAPTURE_SCENARIOS.filter((s) => s.workflow);
   return CAPTURE_SCENARIOS;
 }
@@ -38,20 +38,34 @@ async function settle(page: Page, scenario: Scenario): Promise<void> {
   }
 }
 
+async function pageError(page: Page): Promise<string | null> {
+  const body = await page.locator('body').innerText().catch(() => '');
+  if (/That didn'?t work/i.test(body)) return "Page shows 'That didn't work'";
+  if (/Something went wrong/i.test(body)) return "Page shows 'Something went wrong'";
+  return null;
+}
+
 async function captureOne(page: Page, scenario: Scenario, mobile: boolean): Promise<CaptureResult> {
   const url = schoolUrl(scenario.route);
-  await page.goto(url, { waitUntil: 'domcontentloaded' });
-  await settle(page, scenario);
-  await dismissSetupGuide(page);
-  if (scenario.prepare) await scenario.prepare(page);
+  let err: string | null = null;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    if (attempt > 0) await page.waitForTimeout(2500 * attempt);
+    await page.goto(url, { waitUntil: 'domcontentloaded' });
+    await settle(page, scenario);
+    await dismissSetupGuide(page);
+    if (scenario.prepare) await scenario.prepare(page);
+    await page.waitForTimeout(400);
+    err = await pageError(page);
+    if (!err) break;
+  }
 
   const desktopPath = await captureScreenshot(page, scenario.file);
   const desktop = validateScreenshotFile(desktopPath);
   const result: CaptureResult = {
     id: scenario.id,
     file: desktop.file,
-    ok: desktop.ok,
-    ...(desktop.reason ? { reason: desktop.reason } : {}),
+    ok: desktop.ok && !err,
+    ...((err ?? desktop.reason) ? { reason: err ?? desktop.reason } : {}),
   };
 
   if (mobile) {
@@ -60,10 +74,11 @@ async function captureOne(page: Page, scenario: Scenario, mobile: boolean): Prom
     if (scenario.prepare) await scenario.prepare(page);
     const mobilePath = await captureScreenshot(page, scenario.file, { mobile: true });
     const validation = validateScreenshotFile(mobilePath);
+    const mobileErr = await pageError(page);
     result.mobile = {
       file: validation.file,
-      ok: validation.ok,
-      ...(validation.reason ? { reason: validation.reason } : {}),
+      ok: validation.ok && !mobileErr,
+      ...((mobileErr ?? validation.reason) ? { reason: mobileErr ?? validation.reason } : {}),
     };
   }
 

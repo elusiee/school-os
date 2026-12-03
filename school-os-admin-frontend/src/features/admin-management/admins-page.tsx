@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useMutation } from '@tanstack/react-query'
 import {
   ShieldCheck,
   Plus,
@@ -26,14 +27,20 @@ import { Modal, ConfirmDialog } from '@/components/ui/dialog'
 import { PageHeader, EmptyState, ErrorState } from '@/components/ui/states'
 import { useToasts } from '@/stores/toast'
 import { queryClient } from '@/lib/api/query-client'
+import { useAdminPermissions } from '@/lib/permissions/use-admin-permissions'
+import { resetAdminTwoFactor } from '@/lib/api/user-access'
+
+type AdminRow = PlatformAdminSummaryResponse & { twoFactorEnabled?: boolean }
 
 export function AdminsPage() {
   const [search, setSearch] = useState('')
   const [createOpen, setCreateOpen] = useState(false)
   const [suspendTarget, setSuspendTarget] = useState<PlatformAdminSummaryResponse | null>(null)
   const [activateTarget, setActivateTarget] = useState<PlatformAdminSummaryResponse | null>(null)
+  const [reset2faTarget, setReset2faTarget] = useState<AdminRow | null>(null)
 
   const { push: toast } = useToasts()
+  const { has } = useAdminPermissions()
 
   // Queries
   const { data: admins, isLoading, error, refetch } = useGetAllAdmins()
@@ -43,6 +50,9 @@ export function AdminsPage() {
   const createMutation = useCreateAdmin()
   const suspendMutation = useSuspendAdmin()
   const activateMutation = useActivateAdmin()
+  const reset2faMutation = useMutation({
+    mutationFn: (adminId: string) => resetAdminTwoFactor(adminId),
+  })
 
   // Form state
   const initialForm: PlatformAdminCreateRequest = {
@@ -106,6 +116,18 @@ export function AdminsPage() {
     }
   }
 
+  const handleReset2fa = async () => {
+    if (!reset2faTarget?.id) return
+    try {
+      await reset2faMutation.mutateAsync(reset2faTarget.id)
+      toast(`Two-factor authentication reset for "${reset2faTarget.firstName}".`, 'ok')
+      queryClient.invalidateQueries({ queryKey: getGetAllAdminsQueryKey() })
+      setReset2faTarget(null)
+    } catch (err: any) {
+      toast(err?.message ?? 'Failed to reset two-factor authentication.', 'danger')
+    }
+  }
+
   const filteredAdmins = (admins ?? []).filter((a) => {
     return (
       !search ||
@@ -149,9 +171,14 @@ export function AdminsPage() {
     {
       header: 'Status',
       cell: (row) => (
-        <Badge tone={row.status === 'ACTIVE' ? 'ok' : 'danger'}>
-          {row.status ?? 'ACTIVE'}
-        </Badge>
+        <div className="flex flex-wrap gap-1">
+          <Badge tone={row.status === 'ACTIVE' ? 'ok' : 'danger'}>
+            {row.status ?? 'ACTIVE'}
+          </Badge>
+          <Badge tone={(row as AdminRow).twoFactorEnabled ? 'brand' : 'neutral'}>
+            {(row as AdminRow).twoFactorEnabled ? '2FA on' : '2FA off'}
+          </Badge>
+        </div>
       ),
     },
     {
@@ -159,6 +186,17 @@ export function AdminsPage() {
       className: 'text-right',
       cell: (row) => (
         <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
+          {has('ADMIN_MANAGE') && (row as AdminRow).twoFactorEnabled === true && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setReset2faTarget(row as AdminRow)}
+              title="Reset Admin 2FA"
+              className="text-warn hover:text-warn"
+            >
+              <KeyRound className="h-4 w-4" />
+            </Button>
+          )}
           {row.status === 'ACTIVE' ? (
             <Button
               variant="ghost"
@@ -364,6 +402,22 @@ export function AdminsPage() {
         }
         confirmLabel="Activate Admin"
         onConfirm={handleActivate}
+      />
+
+      {/* Admin 2FA reset confirmation */}
+      <ConfirmDialog
+        open={!!reset2faTarget}
+        onOpenChange={(open) => !open && setReset2faTarget(null)}
+        title="Reset Administrator Two-Factor Authentication"
+        description={
+          <>
+            Clear 2FA for <strong>{reset2faTarget?.email}</strong>? They will need to enroll again from Settings →
+            Security. Confirm the person's identity before continuing.
+          </>
+        }
+        confirmLabel="Reset 2FA"
+        danger
+        onConfirm={handleReset2fa}
       />
     </div>
   )

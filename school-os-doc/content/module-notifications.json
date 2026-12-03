@@ -78,11 +78,10 @@
       ]
     },
     {
-      "type": "callout",
-      "tone": "note",
-      "paragraphs": [
-        "**Screenshot pending: Notifications list**Capture two unread and one read alert, with the bell open in the top bar. Use fictional messages."
-      ]
+      "type": "figure",
+      "src": "assets/screenshots/notifications-list.png",
+      "alt": "Notifications page showing school alerts and their read states",
+      "caption": "Notifications list showing school alerts and their read states."
     },
     {
       "type": "heading",

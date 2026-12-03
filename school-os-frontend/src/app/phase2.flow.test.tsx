@@ -413,8 +413,11 @@ describe('academics', () => {
   it('offers nothing to re-activate on the current session', async () => {
     const user = await go(['ACADEMIC_SESSION_VIEW', 'ACADEMIC_SESSION_UPDATE'], '/academics/sessions')
     await screen.findByText('2026/2027')
-    // Nothing is left to offer for the current session with only this permission, so there is no menu at all.
-    expect(screen.queryByRole('button', { name: 'Actions for 2026/2027' })).toBeNull()
+    // The current session can still be edited, but it cannot be reactivated.
+    await user.click(screen.getByRole('button', { name: 'Actions for 2026/2027' }))
+    expect(await screen.findByRole('menuitem', { name: 'Edit session' })).toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: 'Reactivate session' })).toBeNull()
+    await user.keyboard('{Escape}')
     expect(screen.getAllByRole('button', { name: 'Actions for 2025/2026' }).length).toBeGreaterThan(0)
   })
 
@@ -486,12 +489,12 @@ describe('terms follow the backend rules', () => {
     const user = await go(['ACADEMIC_SESSION_VIEW', 'TERM_VIEW', 'TERM_UPDATE'], '/academics/sessions')
     await openTermMenu(user, 'First Term')
     await user.click(await screen.findByRole('menuitem', { name: 'Lock term' }))
-    expect(await screen.findByText(/can't be re-opened/)).toBeInTheDocument()
+    expect(await screen.findByText(/Make active/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Lock term' }))
     await waitFor(() => expect(seen.some((r) => r.url === '/academic-sessions/terms/t1/status')).toBe(true))
     expect(seen.find((r) => r.url === '/academic-sessions/terms/t1/status')!.body).toEqual({ status: 'SOFT_LOCKED' })
   })
-  it('a locked term can only be archived, and an archived term has no actions', async () => {
+  it('a locked term can be archived, and an archived term can be restored', async () => {
     const user = await go(['ACADEMIC_SESSION_VIEW', 'TERM_VIEW', 'TERM_UPDATE'], '/academics/sessions')
     await user.click((await screen.findAllByText('2025/2026'))[0])
     await openTermMenu(user, 'Second Term')
@@ -499,7 +502,9 @@ describe('terms follow the backend rules', () => {
     expect(screen.queryByRole('menuitem', { name: 'Lock term' })).toBeNull()
     await user.keyboard('{Escape}')
     await screen.findByText('Third Term')
-    expect(screen.queryByRole('button', { name: 'Actions for Third Term' })).toBeNull()
+    await user.click((await screen.findAllByRole('button', { name: 'Actions for Third Term' }))[0])
+    expect(await screen.findByRole('menuitem', { name: 'Restore term' })).toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: 'Archive term' })).toBeNull()
   })
   it('never offers to archive the current session', async () => {
     const user = await go(['ACADEMIC_SESSION_VIEW', 'ACADEMIC_SESSION_DELETE'], '/academics/sessions')
@@ -612,7 +617,7 @@ describe('archived items can be shown and reactivated', () => {
     await user.click((await screen.findAllByRole('button', { name: 'Actions for Second Term' }))[0])
     await user.click(await screen.findByRole('menuitem', { name: 'Delete term' }))
     expect(calls('delete', '/academic-sessions/terms/t5')).toHaveLength(0)
-    await user.click(screen.getByRole('button', { name: 'Delete term' }))
+    await user.click(screen.getByRole('button', { name: 'Archive term' }))
     await waitFor(() => expect(calls('delete', '/academic-sessions/terms/t5')).toHaveLength(1))
   })
 })

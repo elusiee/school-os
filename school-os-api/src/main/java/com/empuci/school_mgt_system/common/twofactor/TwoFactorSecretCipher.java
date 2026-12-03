@@ -29,10 +29,17 @@ public class TwoFactorSecretCipher {
     private static final int KEY_BYTES = 32;
 
     private final SecretKeySpec key;
+    private final boolean persistentKeyConfigured;
     private final SecureRandom random = new SecureRandom();
 
     public TwoFactorSecretCipher(TwoFactorProperties properties) {
+        this.persistentKeyConfigured = properties.getEncryptionKey() != null
+                && !properties.getEncryptionKey().isBlank();
         this.key = new SecretKeySpec(resolveKey(properties), "AES");
+    }
+
+    public boolean hasPersistentKeyConfigured() {
+        return persistentKeyConfigured;
     }
 
     private byte[] resolveKey(TwoFactorProperties properties) {

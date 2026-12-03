@@ -1,0 +1,413 @@
+{
+  "slug": "module-gate",
+  "title": "Gate & student safety",
+  "group": "modules",
+  "order": 38,
+  "summary": "The staff gate dashboard, on-campus presence, movement recording and CSV exports, card scanning, verified pickup and exceptional release.",
+  "evidence": "Verified in gate-page.tsx, gate.ts, GateService.java and GatePickupService.java (V65)",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "The gate module records who is on campus and controls how a student is released. It combines a staff dashboard, movement recording, a card scanner and verified pickup in one page. Parents create the pickup authorizations on the [Child safety & pickup](#/module-child-safety) page."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Navigation",
+      "id": "navigation"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Group",
+        "Label",
+        "Address"
+      ],
+      "rows": [
+        [
+          "**Teaching**",
+          "Gate & student safety",
+          "`/{schoolSlug}/gate`"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Access requirements",
+      "id": "access"
+    },
+    {
+      "type": "paragraph",
+      "text": "The menu item needs **any one** of the four view codes plus the plan entitlement `gate`. That entitlement is labelled \"Gate & student safety\"; it is enabled by default but editable, see [Subscription & limits](#/module-subscription)."
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Action",
+        "Permission"
+      ],
+      "rows": [
+        [
+          "See the menu item",
+          "`GATE\\_DASHBOARD\\_VIEW`, `GATE\\_CAMPUS\\_VIEW`, `GATE\\_HISTORY\\_VIEW` or `GATE\\_REPORT\\_VIEW`, plus entitlement `gate`"
+        ],
+        [
+          "Record an arrival",
+          "`GATE\\_ARRIVAL\\_RECORD`"
+        ],
+        [
+          "Record a departure",
+          "`GATE\\_DEPARTURE\\_RECORD`"
+        ],
+        [
+          "Use the Scanner & pickup tab",
+          "`GATE\\_ARRIVAL\\_RECORD` or `GATE\\_DEPARTURE\\_RECORD` or `PICKUP\\_VERIFY`"
+        ],
+        [
+          "Verify a pickup credential",
+          "`PICKUP\\_VERIFY`"
+        ],
+        [
+          "Confirm and release",
+          "`PICKUP\\_RELEASE`"
+        ],
+        [
+          "Exceptional release",
+          "`PICKUP\\_EXCEPTIONAL\\_RELEASE`"
+        ],
+        [
+          "Edit per-branch settings",
+          "`GATE\\_SETTINGS\\_MANAGE`"
+        ]
+      ]
+    },
+    {
+      "type": "paragraph",
+      "text": "All ten codes belong to module `GATE`: `GATE\\_DASHBOARD\\_VIEW`, `GATE\\_ARRIVAL\\_RECORD`, `GATE\\_DEPARTURE\\_RECORD`, `GATE\\_CAMPUS\\_VIEW`, `GATE\\_HISTORY\\_VIEW`, `GATE\\_REPORT\\_VIEW`, `GATE\\_SETTINGS\\_MANAGE`, `PICKUP\\_VERIFY`, `PICKUP\\_RELEASE` and `PICKUP\\_EXCEPTIONAL\\_RELEASE`."
+    },
+    {
+      "type": "callout",
+      "tone": "note",
+      "paragraphs": [
+        "**Owner grant.** Migration V65 grants all ten gate and pickup permissions to `SCHOOL\\_OWNER`. Other roles receive none automatically and need an explicit grant; see [Roles](#/roles) and [Permissions](#/permissions)."
+      ]
+    },
+    {
+      "type": "callout",
+      "tone": "note",
+      "paragraphs": [
+        "**Narrow menu check.** The navigation item checks only the four view codes. Someone holding only scanner or pickup permissions will not see the menu entry, even though those actions can be used once on the page."
+      ]
+    },
+    {
+      "type": "figure",
+      "src": "assets/screenshots/gate-dashboard.png",
+      "alt": "Gate and student safety dashboard showing on-campus stats and recent gate activity",
+      "caption": "Gate & student safety dashboard showing campus presence, recent activity and gate controls."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Understanding the page",
+      "id": "understanding"
+    },
+    {
+      "type": "paragraph",
+      "text": "There are eight tabs. Each is shown only with its permission; if the active tab is no longer permitted, the page falls back to the first available one."
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Tab",
+        "Shown when",
+        "Content"
+      ],
+      "rows": [
+        [
+          "**Dashboard**",
+          "`GATE\\_DASHBOARD\\_VIEW`",
+          "Nine cards and the currently-on-campus list."
+        ],
+        [
+          "**On campus**",
+          "`GATE\\_CAMPUS\\_VIEW`",
+          "Search, filters and departures."
+        ],
+        [
+          "**Late arrivals**",
+          "`GATE\\_HISTORY\\_VIEW`",
+          "Late arrivals for today."
+        ],
+        [
+          "**Early departures**",
+          "`GATE\\_HISTORY\\_VIEW`",
+          "Early departures for today."
+        ],
+        [
+          "**Activity**",
+          "`GATE\\_HISTORY\\_VIEW`",
+          "Filtered movement history and CSV export."
+        ],
+        [
+          "**Reports & reconciliation**",
+          "`GATE\\_REPORT\\_VIEW`",
+          "Pickup report and open-arrival reconciliation."
+        ],
+        [
+          "**Scanner & pickup**",
+          "`GATE\\_ARRIVAL\\_RECORD` or `GATE\\_DEPARTURE\\_RECORD` or `PICKUP\\_VERIFY`",
+          "Card scanning and credential verification."
+        ],
+        [
+          "**Settings**",
+          "`GATE\\_SETTINGS\\_MANAGE`",
+          "Per-branch gate rules."
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Dashboard cards",
+      "id": "dashboard"
+    },
+    {
+      "type": "paragraph",
+      "text": "`GET /gate/dashboard` returns nine cards for the active branch and the current school day: Eligible students, Arrived, Not yet arrived, On campus, Late arrivals, Departed, Early departures, Pickup activity and Exceptional releases."
+    },
+    {
+      "type": "paragraph",
+      "text": "**Currently on campus** uses `GET /gate/campus?page=0&size=5`. It shows a photo or initials, the name, admission number, class, an `INSIDE` badge, arrival time and a **Depart** action that needs `GATE\\_DEPARTURE\\_RECORD`. **Record arrival** needs `GATE\\_ARRIVAL\\_RECORD`, offers a student picker and posts to `POST /gate/arrivals`."
+    },
+    {
+      "type": "callout",
+      "tone": "note",
+      "paragraphs": [
+        "**Today only.** The dashboard and Late arrivals are tied to today in the active branch. The page offers no date picker for them."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "On campus and Activity",
+      "id": "presence"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "**On campus** searches by name or admission number, filters by class (the class filter appears only with `CLASS\\_VIEW`) and by arrival date, and pages 20 rows at a time. Rows carry `LATE` and `EARLY\\_DEPARTURE` classification badges.",
+        "**Activity** filters by search, class, movement type (`ARRIVAL`, `DEPARTURE`, `EXCEPTIONAL\\_RELEASE`), method (`MANUAL`, `QR`, `CARD`, `OTHER`) and a from/to date range."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Operations",
+      "id": "operations"
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Record arrivals and departures",
+      "id": "movements"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Record an arrival.**With `GATE\\_ARRIVAL\\_RECORD`, choose a student in the picker and submit; the page posts to `POST /gate/arrivals`.",
+        "**Depart a student.**With `GATE\\_DEPARTURE\\_RECORD`, use Depart on the currently-on-campus card or in On campus."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Scan a student card",
+      "id": "scan"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Read the card QR.**A student ID card carries `SCHOOL-OS-ID:<40-64 char token>`. Scan it with the camera or paste the value. Camera scanning needs a secure context, `getUserMedia` and `BarcodeDetector`; otherwise paste it manually.",
+        "**Submit the scan.**The page posts to `POST /gate/student-cards/scan`, and Record arrival then uses method `CARD`.",
+        "**Legacy QR.**A `GATE:<studentId>` value records an arrival with method `QR`."
+      ]
+    },
+    {
+      "type": "callout",
+      "tone": "note",
+      "paragraphs": [
+        "**Card QR is identification only.** It identifies the student and cannot authorize a release. A release always needs a pickup credential."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Verify and release a pickup",
+      "id": "pickup"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Obtain the credential.**The parent shows a pickup QR containing exactly `PICKUP:<code>:<secret>`. Submit it to `POST /gate/pickups/verify`.",
+        "**Read the status.**The result is `VALID`, `EXPIRED`, `CANCELLED`, `ALREADY\\_USED` or `INVALID`.",
+        "**Check in person.**After `VALID`, compare the child's photo with the collector in person, enter the collector name and record that verification was performed.",
+        "**Confirm and release.**With `PICKUP\\_RELEASE`, confirm to release with method `PICKUP\\_QR`."
+      ]
+    },
+    {
+      "type": "paragraph",
+      "text": "The backend revalidates the authorization, the collector, the one-time secret, the branch and that the latest movement is an arrival. Five failed secret attempts revoke the credential."
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Exceptional release",
+      "id": "exceptional"
+    },
+    {
+      "type": "paragraph",
+      "text": "With `PICKUP\\_EXCEPTIONAL\\_RELEASE`, a staff member releases a child using an authorization ID, collector ID, collector name and reason. It is staff-only, uses a visual ID check and is audited."
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Reports, reconciliation and exports",
+      "id": "reports"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "**Pickup/collector report** uses `GET /gate/reports/pickups` with date range, search, class and release type `COMPLETED` or `EXCEPTIONAL`. CSV export is capped at 10,000 rows and downloads as `gate-pickups-YYYY-MM-DD.csv`. No private contact details are shown.",
+        "**Open-arrival reconciliation** uses `GET /gate/reports/reconciliation` and lists students whose latest movement is an arrival before the chosen school day. The page explicitly does not change presence.",
+        "**Movement CSV export** walks pages of 200, stops at 10,000 rows, quotes cells and prefixes formula-looking cells with an apostrophe. The filename is `gate-movements-YYYY-MM-DD.csv`."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Settings",
+      "id": "settings"
+    },
+    {
+      "type": "paragraph",
+      "text": "With `GATE\\_SETTINGS\\_MANAGE`, use `GET /gate/settings?branchId=...` and `PATCH /gate/settings/{branchId}` to edit one branch at a time. Inactive gates stop arrival and departure recording."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Fields and statuses",
+      "id": "fields"
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Pickup verification statuses",
+      "id": "statuses"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Status",
+        "Meaning"
+      ],
+      "rows": [
+        [
+          "`VALID`",
+          "Accepted; continue with the in-person checks and release."
+        ],
+        [
+          "`EXPIRED`",
+          "The credential's TTL has elapsed."
+        ],
+        [
+          "`CANCELLED`",
+          "The credential was cancelled."
+        ],
+        [
+          "`ALREADY\\_USED`",
+          "The one-time secret was already used."
+        ],
+        [
+          "`INVALID`",
+          "The value does not match the expected credential format or is unknown."
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Gate settings fields",
+      "id": "settings-fields"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Field",
+        "Rule"
+      ],
+      "rows": [
+        [
+          "Arrival start",
+          "Required in the form."
+        ],
+        [
+          "Expected arrival and grace minutes",
+          "An arrival is late after expected arrival + grace."
+        ],
+        [
+          "Dismissal time and early departure minutes",
+          "A departure is early before dismissal minus early departure minutes."
+        ],
+        [
+          "Pickup credential TTL minutes",
+          "How long a pickup credential remains valid."
+        ],
+        [
+          "School day start / end",
+          "The bounds of the school day."
+        ],
+        [
+          "Exceptional release policy",
+          "Only *Staff only* is available."
+        ],
+        [
+          "Switches",
+          "Pickup verification required, collector verification required, parent notifications enabled, gate active."
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Limits to keep in mind",
+      "id": "limits"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "The dashboard and Late arrivals are tied to today in the active branch; there is no date picker for them.",
+        "The nav item checks only the four view codes, so a person with only scanner or pickup permissions will not see the menu.",
+        "The authorization helper for gate pickup is not used by the UI."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Related",
+      "id": "related"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "[Child safety & pickup](#/module-child-safety) · [Dashboard](#/module-dashboard) · [Attendance](#/module-attendance)",
+        "[Users, roles & branches](#/module-access) · [Roles](#/roles) · [Permissions](#/permissions) · [Subscription & limits](#/module-subscription)"
+      ]
+    }
+  ]
+}

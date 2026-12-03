@@ -7,8 +7,8 @@
     title: 'Dashboard',
     group: 'modules',
     order: 1,
-    summary: 'The landing screen after sign-in: branch context and headline counts for staff, or a relationship-scoped family snapshot for parents.',
-    evidence: 'Verified in dashboard-page.tsx and app-shell.tsx',
+    summary: 'The landing screen after sign-in: branch context and headline counts for staff, or a relationship-scoped family snapshot for parents. A separate organization overview covers the whole school.',
+    evidence: 'Verified in dashboard-page.tsx, app-shell.tsx and organization-dashboard-page.tsx',
     body: `
 <p class="lead">The dashboard is the one signed-in screen every account can open. It is a starting point, not a report: staff see where they are, what they can reach and which assignments are active; guardians see a school-wide family snapshot built only from their own linked children.</p>
 
@@ -18,6 +18,7 @@
   <thead><tr><th>Area</th><th>Label</th><th>Address</th></tr></thead>
   <tbody>
     <tr><td><strong>Overview</strong></td><td>Dashboard</td><td><code>/{schoolSlug}</code></td></tr>
+    <tr><td><strong>Overview</strong></td><td>Organization overview</td><td><code>/{schoolSlug}/organization-overview</code></td></tr>
   </tbody>
 </table>
 </div>
@@ -75,6 +76,9 @@
   <li><strong>Review each child's summary.</strong><p>Use the position, attendance and fee status to decide which detailed page to open. Only finalized reports carry a position.</p></li>
 </ol>
 
+<h3 id="organization-overview">Organization overview</h3>
+<p>The separate <a href="#/module-organization-overview">Organization overview</a> is not the branch dashboard. It needs <code>ORGANIZATION_DASHBOARD_VIEW</code>, a grantable code seeded to the School Owner by <code>V64</code>. It shows organisation-wide counts, a students-by-campus view, recent terms and a "Needs attention" card. Ask an administrator to grant the code if the menu item is missing.</p>
+
 <h2 id="states">Empty and restricted states</h2>
 <ul>
   <li><em>Nothing is assigned to you in this branch yet</em> means you signed in correctly but hold no applicable role here. Ask a school administrator to assign one; switching branch may also reveal your assignments.</li>
@@ -82,7 +86,7 @@
 </ul>
 
 <h2 id="limits">Limits</h2>
-<p>The dashboard does not change data and does not replace module reports. Staff counts are headline figures for the active branch; use <a href="#/module-students">Students</a> and <a href="#/module-reports">Reports</a> for detail. Parent summary figures are limited to linked children and never include school-wide totals or staff aggregate results.</p>
+<p>The dashboard does not change data and does not replace module reports. Staff counts are headline figures for the active branch; use <a href="#/module-students">Students</a> and <a href="#/module-reports">Reports</a> for detail, or <a href="#/module-organization-overview">Organization overview</a> for whole-school figures. Parent summary figures are limited to linked children and never include school-wide totals or staff aggregate results.</p>
 
 <h2 id="related">Related</h2>
 <ul>
@@ -97,8 +101,8 @@
     title: 'Students',
     group: 'modules',
     order: 2,
-    summary: 'Find, enroll and maintain student records, including enrollment into a session, term and class section.',
-    evidence: 'Verified in students-page.tsx, enroll-dialog.tsx and student-detail-page.tsx',
+    summary: 'Find, enroll and maintain student records, including enrollment into a session, term and class section, photos and ID cards.',
+    evidence: 'Verified in students-page.tsx, enroll-dialog.tsx, student-detail-page.tsx, student-id-card-tools.tsx and V67/V68',
     body: `
 <p class="lead">Students is the register of learners in the active branch. Enrollment ties a student to a session and term, and normally to a class section. The student record is the anchor for attendance, scores, results, bills and library loans.</p>
 
@@ -121,7 +125,9 @@
     <tr><td>Open the page and list students</td><td><code>STUDENT_VIEW</code></td></tr>
     <tr><td>Enroll a student or add one by hand</td><td><code>STUDENT_CREATE</code></td></tr>
     <tr><td>Edit details or transfer</td><td><code>STUDENT_UPDATE</code></td></tr>
-    <tr><td>Delete a student</td><td><code>STUDENT_DELETE</code></td></tr>
+    <tr><td>Archive a student</td><td><code>STUDENT_DELETE</code> (the action archives, it does not erase)</td></tr>
+    <tr><td>Restore an archived student</td><td><code>STUDENT_UPDATE</code></td></tr>
+    <tr><td>Upload or remove a student photo</td><td><code>ASSET_UPLOAD</code> plus <code>STUDENT_UPDATE</code> to upload; <code>STUDENT_UPDATE</code> to remove</td></tr>
     <tr><td>Export the list</td><td><code>STUDENT_EXPORT</code></td></tr>
   </tbody>
 </table>
@@ -189,6 +195,10 @@
 <p>Choose <strong>Bulk upload</strong> and download the template. Fill one student per row with the columns the template defines, then upload. Rows that fail validation are reported so you can correct and retry. Always test with a few rows before uploading a whole year group.</p>
 <h3 id="export">Export</h3>
 <p>With <code>STUDENT_EXPORT</code>, export the current view. Treat exports as personal data: store them securely and delete them when no longer needed.</p>
+<h3 id="archive-restore">Archive and restore</h3>
+<p>The row menu offers <strong>Archive student</strong> with <code>STUDENT_DELETE</code> and <strong>Restore student</strong> with <code>STUDENT_UPDATE</code>. Archived students show an <strong>Archived</strong> chip beside their enrollment status and disappear from active lists; their enrollment history, results and bills are kept. The confirmation says this explicitly. Restoring returns the record to the active list; review its enrollment for the current session afterwards.</p>
+<h3 id="photo-card">Photo and ID card</h3>
+<p>The Profile tab of a student record carries <strong>Student photo &amp; ID card</strong>. Staff with the right permissions can upload or remove a JPG, PNG or WebP photo and issue, reprint, replace or revoke a student ID card. See <a href="#/module-student-id-cards">Student ID cards</a>; the card's QR is read by the <a href="#/module-gate">Gate</a> scanner and is not a pickup credential.</p>
 
 <h2 id="statuses">Statuses and side effects</h2>
 <ul>
@@ -209,6 +219,7 @@
 <h2 id="related">Related</h2>
 <ul>
   <li><a href="#/workflow-enroll-student">Workflow: onboarding a student</a></li>
+  <li><a href="#/module-student-id-cards">Student ID cards</a> &middot; <a href="#/module-gate">Gate &amp; student safety</a></li>
   <li><a href="#/module-parents">Parents &amp; guardians</a> &middot; <a href="#/module-classes">Classes &amp; sections</a> &middot; <a href="#/module-bills">Bills</a></li>
 </ul>
 `
@@ -303,8 +314,8 @@
     title: 'My children',
     group: 'modules',
     order: 4,
-    summary: 'Linked children with class teacher, report position, attendance and fee status; schedules and published assignments live on separate pages.',
-    evidence: 'Verified in my-children-page.tsx, child-schedule-page.tsx and navigation rules',
+    summary: 'Linked children with class teacher, report position, attendance and fee status; schedules, assignments and child safety live on separate pages.',
+    evidence: 'Verified in my-children-page.tsx, child-safety-page.tsx, child-schedule-page.tsx and navigation rules',
     body: `
 <p class="lead">My children lists only the children linked to the signed-in guardian's record, across every campus, with a status card for each child. Timetables and assessment dates live on the separate Child schedule page, and published homework, classwork and projects on the Assignments page.</p>
 
@@ -316,12 +327,13 @@
     <tr><td><strong>People</strong></td><td>My children</td><td><code>/{schoolSlug}/children</code></td></tr>
     <tr><td><strong>People</strong></td><td>Child schedule</td><td><code>/{schoolSlug}/child-schedule</code></td></tr>
     <tr><td><strong>People</strong></td><td>Assignments</td><td><code>/{schoolSlug}/child-assignments</code></td></tr>
+    <tr><td><strong>People</strong></td><td>Child safety &amp; pickup</td><td><code>/{schoolSlug}/child-safety</code></td></tr>
   </tbody>
 </table>
 </div>
 
 <h2 id="access">Access requirements</h2>
-<p>Both menu entries require <code>PARENT_PORTAL_VIEW</code>. The schedule page also needs <code>TIMETABLE_VIEW</code> or <code>ASSESSMENT_SCHEDULE_VIEW</code> for its tabs. <code>ACADEMIC_SESSION_VIEW</code> supplies the session and term pickers, which default to the current session and its active term. The dashboard and My children load <code>GET /parents/me/children/summary</code>; the server derives the child list from your own guardian links across every campus of the school and never accepts a child ID from the page.</p>
+<p>All family menu entries require <code>PARENT_PORTAL_VIEW</code>. The schedule page also needs <code>TIMETABLE_VIEW</code> or <code>ASSESSMENT_SCHEDULE_VIEW</code> for its tabs. <code>ACADEMIC_SESSION_VIEW</code> supplies the session and term pickers, which default to the current session and its active term. The dashboard and My children load <code>GET /parents/me/children/summary</code>; the server derives the child list from your own guardian links across every campus of the school and never accepts a child ID from the page.</p>
 
 <h2 id="prerequisites">Prerequisites</h2>
 <ul>
@@ -332,7 +344,7 @@
 <h2 id="understanding">Understanding the pages</h2>
 <ul>
   <li><strong>My children</strong> shows each linked child's name, admission number, class and campus, plus class teacher name and phone, latest published position and average, attendance present/absent counts and current fee status. It does not load timetables or assessments.</li>
-  <li><strong>Report position</strong> reads <em>Not available</em> until the result is finalized. A first-place result shows a small celebration.</li>
+  <li><strong>Report position</strong> reads <em>Not available</em> until the result is finalized. A first-place result shows a small celebration. When a finalized card is restricted by the school's fee-clearance policy, the tile reads <strong>Locked</strong> with <em>Clear outstanding fees to view</em>, and the summary shows <strong>Fee clearance required</strong> instead of a position. See <a href="#/module-report-cards">Report cards</a>.</li>
   <li><strong>Attendance and fees</strong> are current-term summaries: attendance counts come from the active term dates and fees from bills in the current session, reported as paid, partially paid, not paid or no bills.</li>
   <li><strong>Child schedule</strong> asks for one child at a time, then shows <strong>Timetable</strong> and <strong>Assessments</strong> tabs when you hold the matching permissions.</li>
   <li><strong>Assignments</strong> lists published work for the selected child with a <strong>Pending</strong> or <strong>Submitted</strong> badge, due date, issuer and optional score and feedback under <strong>Details</strong>. Only teachers can change the completion record; a guardian sees it read-only.</li>
@@ -352,6 +364,7 @@
   <li><strong>Change session or term if needed.</strong><p>The current session and active term are preselected. Choosing another session refreshes the term list.</p></li>
   <li><strong>Switch tab.</strong><p>Use <strong>Timetable</strong> for weekly lessons and <strong>Assessments</strong> for scheduled tests and examinations.</p></li>
   <li><strong>Open Assignments.</strong><p>Choose the child, filter by <strong>All</strong>, <strong>Pending</strong> or <strong>Submitted</strong>, then expand a card for <strong>Details</strong>. Attachments, if any, can be downloaded; completion and marks cannot be changed from this page.</p></li>
+  <li><strong>Check the school day and pickup.</strong><p>Open <a href="#/module-child-safety">Child safety &amp; pickup</a> to see whether a child is on campus, authorize a collector and review movement history. Authorization and the actual release are separate events.</p></li>
 </ol>
 
 <h2 id="limits">Limits</h2>
@@ -363,7 +376,7 @@
 
 <h2 id="related">Related</h2>
 <ul>
-  <li><a href="#/module-timetables">Timetables</a> &middot; <a href="#/module-assessments">Assessments</a> &middot; <a href="#/module-assignments">Assignments</a> &middot; <a href="#/role-family">Family &amp; learner guide</a></li>
+  <li><a href="#/module-child-safety">Child safety &amp; pickup</a> &middot; <a href="#/module-timetables">Timetables</a> &middot; <a href="#/module-assessments">Assessments</a> &middot; <a href="#/module-assignments">Assignments</a> &middot; <a href="#/role-family">Family &amp; learner guide</a></li>
 </ul>
 `
   });
@@ -394,7 +407,8 @@
     <tr><td>Open the directory</td><td><code>STAFF_VIEW</code></td></tr>
     <tr><td>Add a staff member</td><td><code>STAFF_CREATE</code></td></tr>
     <tr><td>Edit staff details</td><td><code>STAFF_UPDATE</code></td></tr>
-    <tr><td>Remove a staff member</td><td><code>STAFF_DELETE</code></td></tr>
+    <tr><td>Archive a staff member</td><td><code>STAFF_DELETE</code> (archives; history is kept)</td></tr>
+    <tr><td>Restore archived staff</td><td><code>STAFF_UPDATE</code></td></tr>
     <tr><td>Assign a role</td><td><code>STAFF_ASSIGN_ROLE</code> (and usually <code>ROLE_ASSIGN</code>)</td></tr>
     <tr><td>See sensitive staff data</td><td><code>STAFF_VIEW_SENSITIVE</code></td></tr>
   </tbody>
@@ -411,6 +425,7 @@
 <ul>
   <li><strong>Search</strong> finds people by name, email or phone.</li>
   <li><strong>Roles column</strong> shows the role assignments that apply, not just job titles.</li>
+  <li><strong>Status column</strong> can show <strong>Archived</strong> alongside Active or Deactivated. Archived staff are hidden from active lists and cannot sign in.</li>
   <li><strong>Row menu</strong> includes <strong>Assign a role</strong> and <strong>See full access</strong> where permitted.</li>
   <li><strong>Empty state</strong> distinguishes no staff yet from no match.</li>
 </ul>
@@ -448,8 +463,9 @@
 <h2 id="verify">See full access</h2>
 <p>This view lists the permissions the person effectively holds and where they apply. Use it before and after any change. It is the answer to "why can this person open that screen?" and "why can they not?"</p>
 
-<h2 id="offboard">Remove access</h2>
+<h2 id="offboard">Remove access, archive and restore</h2>
 <p>Marking someone inactive is not the same as revoking access. Revoke role assignments and disable the user account from <a href="#/module-access">Users</a>. Do this on the last working day, not after it.</p>
+<p>The row menu can also <strong>Archive staff</strong> with <code>STAFF_DELETE</code> and <strong>Restore staff</strong> with <code>STAFF_UPDATE</code>. The confirmation explains that archived staff are hidden from active lists and cannot sign in, while their records and history are kept. Deactivate is hidden for an archived person; restore them first to change other details.</p>
 
 <h2 id="fields">Fields and validation</h2>
 <div class="table-wrap">
@@ -478,7 +494,7 @@
     group: 'modules',
     order: 6,
     summary: 'Define the academic year and its terms, and choose which session the school is working in.',
-    evidence: 'Verified in sessions-page.tsx and the term state rules',
+    evidence: 'Verified in sessions-page.tsx, the term state rules and V64',
     body: `
 <p class="lead">An academic session is the school year. Terms divide it into working periods. Almost everything else &mdash; sections, enrollments, fees, bills, assessments and results &mdash; belongs to a session and usually to a term.</p>
 
@@ -498,7 +514,9 @@
     <tr><td>View sessions and terms</td><td><code>ACADEMIC_SESSION_VIEW</code> (teachers may receive this through later default grants)</td></tr>
     <tr><td>Create or edit a session</td><td><code>ACADEMIC_SESSION_CREATE</code> / <code>ACADEMIC_SESSION_UPDATE</code></td></tr>
     <tr><td>Delete a session</td><td><code>ACADEMIC_SESSION_DELETE</code></td></tr>
-    <tr><td>Create, edit or delete terms</td><td><code>TERM_CREATE</code> / <code>TERM_UPDATE</code> / <code>TERM_DELETE</code></td></tr>
+    <tr><td>Create or edit a term</td><td><code>TERM_CREATE</code> / <code>TERM_UPDATE</code></td></tr>
+    <tr><td>Make a term active or restore an archived term</td><td><code>TERM_UPDATE</code></td></tr>
+    <tr><td>Archive a term</td><td><code>TERM_DELETE</code> (the action archives, it does not erase)</td></tr>
   </tbody>
 </table>
 </div>
@@ -512,8 +530,10 @@
 <ul>
   <li><strong>Session list</strong> shows every year the school has defined, with dates and which one is current.</li>
   <li><strong>Make current</strong> in the row menu moves the working year. It does not delete or archive the previous session.</li>
+  <li><strong>Edit session</strong> and <strong>Edit term</strong> open the same dialogs in edit mode and save with <strong>Save changes</strong>.</li>
   <li><strong>Terms panel</strong> lists the terms of the selected session with their order, dates and state.</li>
-  <li><strong>Add term</strong> creates a term inside the selected session.</li>
+  <li><strong>Add term</strong> creates a term inside the selected session and becomes its only Active term; the previous Active term is locked automatically.</li>
+  <li><strong>Make active</strong> switches the Active term safely. <strong>Restore</strong> returns an archived term as Locked. <strong>Archive term</strong> hides it from active lists while keeping the record.</li>
 </ul>
 
 <figure>
@@ -534,11 +554,11 @@
   <li><strong>Select the session.</strong><p>The terms panel follows the selected year.</p></li>
   <li><strong>Choose Add term.</strong><p>Give the term a name and an order (1, 2, 3). The order controls how terms sort and which is treated as first.</p></li>
   <li><strong>Set the dates.</strong><p>Dates outside the session raise a warning but are not blocked. Correct them before staff depend on the term.</p></li>
-  <li><strong>Save.</strong><p>Repeat for every term. Most schools use three.</p></li>
+  <li><strong>Save.</strong><p>Repeat for every term. Most schools use three. Only one term per session can be Active; the form warns that adding a new term locks the previous Active term.</p></li>
 </ol>
 
 <h2 id="term-states">Term states</h2>
-<p>Terms move one way: <strong>Active</strong> &rarr; <strong>Soft-locked</strong> &rarr; <strong>Archived</strong>. A soft lock signals that routine changes should stop; an archived term is historical. You cannot move a term backwards. If results are still being entered, do not lock the term.</p>
+<p>Terms move <strong>Active</strong> &rarr; <strong>Soft-locked</strong> &rarr; <strong>Archived</strong>. A soft lock signals that routine changes should stop; an archived term is historical. The database enforces exactly one Active term per session (<code>V64</code>): adding or activating a term locks the previous one, so use <strong>Make active</strong> rather than changing a status by hand. A locked term cannot be reopened through the status menu; use <strong>Make active</strong> to switch terms safely. <strong>Restore</strong> brings an archived term back as Locked, where it can be edited or made active again. If results are still being entered, do not lock the term.</p>
 
 <h2 id="fields">Fields and validation</h2>
 <div class="table-wrap">
@@ -558,7 +578,7 @@
 <ul>
   <li><strong>Making a session current</strong> changes where new records land. Announce it before doing it.</li>
   <li><strong>Deleting a session</strong> that already has dependent records is destructive and may be blocked. Archive or leave it instead.</li>
-  <li><strong>Archiving a term</strong> is not reversible. Finish results and billing first.</li>
+  <li><strong>Archiving a term</strong> hides it from active lists but keeps the record; <strong>Restore</strong> brings it back as Locked. Finish results and billing first.</li>
 </ul>
 
 <h2 id="related">Related</h2>

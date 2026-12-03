@@ -9,5 +9,6 @@ public record FeeStructureUpdateRequest(
         @Positive BigDecimal amount,
         Boolean isMandatory,
         Boolean isActive,
-        UUID classId
+        UUID classId,
+        String feeCategory
 ) {}

@@ -21,6 +21,14 @@ public interface PaymentGatewayStrategy {
     TransactionInitResponse initializeCheckout(Transaction transaction, User payer, long amountInKobo);
 
     /**
+     * Executes checkout initialization with an explicit return callback URL for post-payment redirect.
+     */
+    default TransactionInitResponse initializeCheckout(
+            Transaction transaction, User payer, long amountInKobo, String callbackUrl) {
+        return initializeCheckout(transaction, payer, amountInKobo);
+    }
+
+    /**
      * Verifies whether an inbound payload signature checksum string matches the gateway's secret.
      */
     boolean isValidSignature(byte[] rawBody, String signature);

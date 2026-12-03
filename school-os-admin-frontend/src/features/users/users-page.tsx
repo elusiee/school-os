@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useMutation } from '@tanstack/react-query'
 import {
   Users,
   Search,
@@ -10,6 +11,8 @@ import {
   Phone,
   Building2,
   Shield,
+  MailCheck,
+  KeyRound,
 } from 'lucide-react'
 import {
   useGetAllUsers,
@@ -29,6 +32,13 @@ import { Modal, ConfirmDialog } from '@/components/ui/dialog'
 import { PageHeader, EmptyState, ErrorState } from '@/components/ui/states'
 import { useToasts } from '@/stores/toast'
 import { queryClient } from '@/lib/api/query-client'
+import { useAdminPermissions } from '@/lib/permissions/use-admin-permissions'
+import { resetUserTwoFactor, unverifyUserEmail, verifyUserEmail } from '@/lib/api/user-access'
+
+type AdminUser = PlatformUserDetailResponse & {
+  emailVerified?: boolean
+  twoFactorEnabled?: boolean
+}
 
 export function UsersPage() {
   const [search, setSearch] = useState('')
@@ -41,8 +51,12 @@ export function UsersPage() {
   const [editForm, setEditForm] = useState<PlatformUserPatchRequest>({})
   const [suspendTarget, setSuspendTarget] = useState<PlatformUserDetailResponse | null>(null)
   const [activateTarget, setActivateTarget] = useState<PlatformUserDetailResponse | null>(null)
+  const [verifyTarget, setVerifyTarget] = useState<AdminUser | null>(null)
+  const [unverifyTarget, setUnverifyTarget] = useState<AdminUser | null>(null)
+  const [resetTarget, setResetTarget] = useState<AdminUser | null>(null)
 
   const { push: toast } = useToasts()
+  const { has } = useAdminPermissions()
 
   // Queries
   const { data: users, isLoading, error, refetch } = useGetAllUsers()
@@ -55,6 +69,15 @@ export function UsersPage() {
   const patchMutation = usePatchUser()
   const suspendMutation = useSuspendUser()
   const activateMutation = useActivateUser()
+  const verifyMutation = useMutation({
+    mutationFn: (userId: string) => verifyUserEmail(userId),
+  })
+  const unverifyMutation = useMutation({
+    mutationFn: (userId: string) => unverifyUserEmail(userId),
+  })
+  const resetTwoFactorMutation = useMutation({
+    mutationFn: (userId: string) => resetUserTwoFactor(userId),
+  })
 
   const orgMap = new Map((orgs ?? []).map((o) => [o.id, o.name]))
 
@@ -106,6 +129,45 @@ export function UsersPage() {
       setActivateTarget(null)
     } catch (err: any) {
       toast(err?.message ?? 'Failed to activate user.', 'danger')
+    }
+  }
+
+  const handleVerifyEmail = async () => {
+    if (!verifyTarget?.id) return
+    try {
+      await verifyMutation.mutateAsync(verifyTarget.id)
+      toast('Email address marked as verified.', 'ok')
+      queryClient.invalidateQueries({ queryKey: getGetAllUsersQueryKey() })
+      setDetailUserId(null)
+      setVerifyTarget(null)
+    } catch (err: any) {
+      toast(err?.message ?? 'Failed to verify email address.', 'danger')
+    }
+  }
+
+  const handleUnverifyEmail = async () => {
+    if (!unverifyTarget?.id) return
+    try {
+      await unverifyMutation.mutateAsync(unverifyTarget.id)
+      toast('Email address marked as unverified.', 'neutral')
+      queryClient.invalidateQueries({ queryKey: getGetAllUsersQueryKey() })
+      setDetailUserId(null)
+      setUnverifyTarget(null)
+    } catch (err: any) {
+      toast(err?.message ?? 'Failed to unverify email address.', 'danger')
+    }
+  }
+
+  const handleResetTwoFactor = async () => {
+    if (!resetTarget?.id) return
+    try {
+      await resetTwoFactorMutation.mutateAsync(resetTarget.id)
+      toast('Two-factor authentication reset. The user can enroll again.', 'ok')
+      queryClient.invalidateQueries({ queryKey: getGetAllUsersQueryKey() })
+      setDetailUserId(null)
+      setResetTarget(null)
+    } catch (err: any) {
+      toast(err?.message ?? 'Failed to reset two-factor authentication.', 'danger')
     }
   }
 
@@ -185,6 +247,41 @@ export function UsersPage() {
           >
             <Edit2 className="h-4 w-4" />
           </Button>
+
+          {has('USER_MANAGE') && (row as AdminUser).emailVerified === false && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setVerifyTarget(row as AdminUser)}
+              title="Verify Email"
+              className="text-brand hover:text-brand"
+            >
+              <MailCheck className="h-4 w-4" />
+            </Button>
+          )}
+          {has('USER_MANAGE') && (row as AdminUser).emailVerified === true && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setUnverifyTarget(row as AdminUser)}
+              title="Unverify Email"
+              className="text-warn hover:text-warn"
+            >
+              <Mail className="h-4 w-4" />
+            </Button>
+          )}
+
+          {has('USER_MANAGE') && (row as AdminUser).twoFactorEnabled === true && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setResetTarget(row as AdminUser)}
+              title="Reset 2FA"
+              className="text-warn hover:text-warn"
+            >
+              <KeyRound className="h-4 w-4" />
+            </Button>
+          )}
 
           {row.isActive ? (
             <Button
@@ -285,9 +382,26 @@ export function UsersPage() {
         }
         description={`User ID: ${detailQuery.data?.id ?? detailUserId}`}
         footer={
-          <Button variant="secondary" onClick={() => setDetailUserId(null)}>
-            Close
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {has('USER_MANAGE') && detailQuery.data && !(detailQuery.data as AdminUser).emailVerified && (
+              <Button variant="secondary" onClick={() => setVerifyTarget(detailQuery.data as AdminUser)}>
+                <MailCheck className="h-4 w-4" aria-hidden /> Verify email
+              </Button>
+            )}
+            {has('USER_MANAGE') && detailQuery.data && (detailQuery.data as AdminUser).emailVerified && (
+              <Button variant="secondary" onClick={() => setUnverifyTarget(detailQuery.data as AdminUser)}>
+                <Mail className="h-4 w-4" aria-hidden /> Unverify email
+              </Button>
+            )}
+            {has('USER_MANAGE') && detailQuery.data && (detailQuery.data as AdminUser).twoFactorEnabled && (
+              <Button variant="secondary" onClick={() => setResetTarget(detailQuery.data as AdminUser)}>
+                <KeyRound className="h-4 w-4" aria-hidden /> Reset 2FA
+              </Button>
+            )}
+            <Button variant="secondary" onClick={() => setDetailUserId(null)}>
+              Close
+            </Button>
+          </div>
         }
       >
         <div className="space-y-4">
@@ -305,6 +419,22 @@ export function UsersPage() {
               <div className="mt-1">
                 <Badge tone={detailQuery.data?.isActive ? 'ok' : 'danger'}>
                   {detailQuery.data?.isActive ? 'Active Account' : 'Suspended Account'}
+                </Badge>
+              </div>
+            </div>
+            <div className="rounded-lg border border-line bg-surface-2 p-3">
+              <span className="text-xs text-ink-3">Email Verification</span>
+              <div className="mt-1">
+                <Badge tone={(detailQuery.data as AdminUser | undefined)?.emailVerified ? 'ok' : 'warn'}>
+                  {(detailQuery.data as AdminUser | undefined)?.emailVerified ? 'Verified' : 'Not verified'}
+                </Badge>
+              </div>
+            </div>
+            <div className="rounded-lg border border-line bg-surface-2 p-3">
+              <span className="text-xs text-ink-3">Two-Factor Authentication</span>
+              <div className="mt-1">
+                <Badge tone={(detailQuery.data as AdminUser | undefined)?.twoFactorEnabled ? 'brand' : 'neutral'}>
+                  {(detailQuery.data as AdminUser | undefined)?.twoFactorEnabled ? 'Enabled' : 'Not enabled'}
                 </Badge>
               </div>
             </div>
@@ -411,6 +541,53 @@ export function UsersPage() {
         }
         confirmLabel="Activate User"
         onConfirm={handleActivate}
+      />
+
+      {/* Manual email verification */}
+      <ConfirmDialog
+        open={!!verifyTarget}
+        onOpenChange={(open) => !open && setVerifyTarget(null)}
+        title="Verify User Email"
+        description={
+          <>
+            Mark <strong>{verifyTarget?.email}</strong> as verified? Use this only after you have confirmed the
+            account belongs to this person. Any outstanding verification link will be invalidated.
+          </>
+        }
+        confirmLabel="Verify email"
+        onConfirm={handleVerifyEmail}
+      />
+
+      {/* Manual email unverify */}
+      <ConfirmDialog
+        open={!!unverifyTarget}
+        onOpenChange={(open) => !open && setUnverifyTarget(null)}
+        title="Unverify User Email"
+        description={
+          <>
+            Mark <strong>{unverifyTarget?.email}</strong> as unverified? The user will be blocked from logging in
+            until they complete a fresh verification link.
+          </>
+        }
+        confirmLabel="Unverify email"
+        danger
+        onConfirm={handleUnverifyEmail}
+      />
+
+      {/* Manual 2FA reset */}
+      <ConfirmDialog
+        open={!!resetTarget}
+        onOpenChange={(open) => !open && setResetTarget(null)}
+        title="Reset User Two-Factor Authentication"
+        description={
+          <>
+            Clear 2FA for <strong>{resetTarget?.email}</strong>? This removes their authenticator and recovery codes
+            so they can enroll again. Confirm the person's identity before continuing.
+          </>
+        }
+        confirmLabel="Reset 2FA"
+        danger
+        onConfirm={handleResetTwoFactor}
       />
     </div>
   )

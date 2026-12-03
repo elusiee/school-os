@@ -74,11 +74,10 @@
       ]
     },
     {
-      "type": "callout",
-      "tone": "note",
-      "paragraphs": [
-        "**Screenshot pending: News list with draft and published posts**Capture one draft, one published and one archived post, with the publish action visible."
-      ]
+      "type": "figure",
+      "src": "assets/screenshots/news-list.png",
+      "alt": "News list showing school posts and their publication statuses",
+      "caption": "News list showing school posts and their publication statuses."
     },
     {
       "type": "heading",

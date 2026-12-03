@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
-import { Download, FileText, Loader2, Pencil, Printer, RotateCcw, ShieldCheck, Sparkles } from 'lucide-react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Download, FileText, Loader2, Pencil, Printer, ShieldCheck, Sparkles } from 'lucide-react'
 import { ordinal, formatScore } from './model'
 import { sectionLabel, useSectionOptions, useSessionTerm } from '@/features/academics/options'
 import { useBrand } from '@/features/settings/brand-context'
@@ -24,16 +24,34 @@ import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/dialog'
 import { EmptyState, ErrorState, PageHeader } from '@/components/ui/states'
 import { OverrideDialog } from './override-dialog'
+import { reportCardSignatoryAsset } from '@/lib/api/report-card-signatories'
+import { blobDataUrl, fetchSchoolLogoDataUrl } from './pdf-image'
+import { ReportCardSignatorySettings } from './report-card-signatory-settings'
+import { ReportCardRemarksCard } from './report-card-remarks-card'
+import { ReportCardSignatorySummary } from './report-card-signatory-summary'
+import type { ReportCardWithSignatories } from './report-card-document'
+import { renderReportCard, studentPhoto, type RenderData } from '@/lib/api/report-card-designer'
+import { getStudentReportCardAccess, reportCardFeePolicyKeys } from '@/lib/api/report-card-fee-policy'
+import { ReportCardFeeRestriction } from './report-card-fee-restriction'
+import { parseBrand } from '@/features/settings/brand'
 
 type PdfState = { status: 'idle' | 'building' | 'ready' | 'error'; url?: string; blob?: Blob; error?: string }
 
 /** Builds the PDF in the browser. The PDF library and fonts load only when a report card is opened. */
-async function buildPdf(ctx: Omit<import('./report-card-document').ReportCardContext, 'fonts'>): Promise<Blob> {
-  const [{ pdf }, { ReportCardDocument }, { registerPdfFonts }, { createElement }] = await Promise.all([
-    import('@react-pdf/renderer'), import('./report-card-document'), import('./pdf-fonts'), import('react'),
+async function buildPdf(ctx: Omit<import('./report-card-document').ReportCardContext, 'fonts'> & { renderData?: RenderData; photoDataUrl?: string }): Promise<Blob> {
+  const [{ pdf }, legacy, configurable, { registerPdfFonts }, { createElement }] = await Promise.all([
+    import('@react-pdf/renderer'), import('./report-card-document'), import('./config-report-card-document'),
+    import('./pdf-fonts'), import('react'),
   ])
   const fonts = registerPdfFonts()
-  return pdf(createElement(ReportCardDocument, { ...ctx, fonts }) as never).toBlob()
+  const element = ctx.renderData
+    ? createElement(configurable.ConfigurableReportCardDocument, {
+        data: ctx.renderData, brand: ctx.brand, schoolName: ctx.schoolName, className: ctx.className,
+        termName: ctx.termName, sessionName: ctx.sessionName, fonts,
+        signatoryImages: ctx.signatoryImages, photoDataUrl: ctx.photoDataUrl,
+      } as never)
+    : createElement(legacy.ReportCardDocument, { ...ctx, fonts } as never)
+  return pdf(element as never).toBlob()
 }
 
 export function ReportCardsPage() {
@@ -45,11 +63,22 @@ export function ReportCardsPage() {
   const qc = useQueryClient()
   const sections = useSectionOptions()
   const st = useSessionTerm()
+  const urlSearch = useMemo(() => new URLSearchParams(window.location.search), [])
+  const initialStudentId = urlSearch.get('studentId') ?? ''
+  const initialTermId = urlSearch.get('termId') ?? ''
+  const appliedTermParam = useRef(false)
   const [sectionId, setSectionId] = useState('')
-  const [studentId, setStudentId] = useState('')
+  const [studentId, setStudentId] = useState(initialStudentId)
   const [studentLabel, setStudentLabel] = useState<ComboOption | null>(null)
   const [query, setQuery] = useState('')
-  const [confirm, setConfirm] = useState<null | 'finalize' | 'draft' | 'generate' | 'term'>(null)
+
+  useEffect(() => {
+    if (!appliedTermParam.current && initialTermId && st.terms.some((t) => t.id === initialTermId)) {
+      appliedTermParam.current = true
+      st.setTermId(initialTermId)
+    }
+  }, [initialTermId, st])
+  const [confirm, setConfirm] = useState<null | 'finalize' | 'generate' | 'term'>(null)
   const [correcting, setCorrecting] = useState(false)
   const [pdf, setPdf] = useState<PdfState>({ status: 'idle' })
   const lastUrl = useRef<string | undefined>(undefined)
@@ -69,38 +98,93 @@ export function ReportCardsPage() {
   const canGenerateCard = plan.allows(ENTITLEMENTS.REPORT_CARD_GENERATION)
   const canFinalize = plan.allows(ENTITLEMENTS.RESULT_FINALIZATION)
   const ready = !!studentId && !!st.termId
+  const accessQ = useQuery({
+    queryKey: reportCardFeePolicyKeys.access(studentId, st.termId),
+    queryFn: () => getStudentReportCardAccess(studentId, st.termId),
+    enabled: ready && !canViewStaff,
+    retry: false,
+  })
+  const parentBlocked = !canViewStaff && accessQ.data !== undefined && !accessQ.data.canViewReportCard
+  const parentAllowed = !canViewStaff && accessQ.data?.canViewReportCard === true
   const staffQ = useGetStaffReportCard(studentId, st.termId, { query: { enabled: ready && canViewStaff, retry: false } })
-  const ownQ = useGetStudentReportCard(studentId, st.termId, { query: { enabled: ready && !canViewStaff, retry: false } })
+  const ownQ = useGetStudentReportCard(studentId, st.termId, { query: { enabled: ready && parentAllowed, retry: false } })
   const cardQ = canViewStaff ? staffQ : ownQ
-  const card: ReportCardResponse | undefined = cardQ.data
+  const card: ReportCardResponse | undefined = parentBlocked ? undefined : cardQ.data
+  const renderQ = useQuery({ queryKey: ['report-card-render', studentId, st.termId], queryFn: () => renderReportCard(studentId, st.termId), enabled: ready && !!card, retry: false })
+  const renderData: RenderData | undefined = renderQ.data
   // The report card names its own class, term and session. The selectors only cover older responses.
   const sessionName = card?.academicSession?.name ?? st.sessionOptions.find((o) => o.value === st.sessionId)?.label
   const termName = card?.term?.name ?? st.termOptions.find((o) => o.value === st.termId)?.label
   // The backend names the class and section on the report card itself, so parents (who cannot list sections) get it too.
   const className = [card?.classSection?.className, card?.classSection?.sectionName].filter(Boolean).join(' ') || undefined
-  const schoolName = brand.school.name || organization?.name || ''
+  const renderBrand = useMemo(
+    () => (renderData?.brandingConfig ? parseBrand(renderData.brandingConfig) : brand),
+    [renderData?.brandingConfig, brand],
+  )
+  const effectiveBrand = useMemo(() => {
+    if (!renderBrand.principalName.trim() && brand.principalName.trim()) {
+      return { ...renderBrand, principalName: brand.principalName.trim() }
+    }
+    return renderBrand
+  }, [renderBrand, brand.principalName])
+  const schoolName = effectiveBrand.school.name || renderData?.organizationIdentity?.name || organization?.name || ''
 
   // Build the PDF whenever the data or the school's design settings change.
   useEffect(() => {
     if (!card) { setPdf({ status: 'idle' }); return }
+    if (renderQ.isPending) { setPdf({ status: 'building' }); return }
     let cancelled = false
     setPdf({ status: 'building' })
-    buildPdf({ card, brand, schoolName, className, termName, sessionName })
-      .then((blob) => {
+    const reportCard = card as ReportCardWithSignatories
+    const snapshot = reportCard.signatorySnapshot
+    const signatoryAssetIds = ['teacherSignatureAssetId', 'headTeacherSignatureAssetId', 'schoolStampAssetId']
+      .map((key) => snapshot?.[key]).filter((value): value is string => typeof value === 'string' && value.length > 0)
+    const brandingAssetIds = [renderData?.schoolLogoAssetId, renderData?.schoolStampAssetId]
+      .filter((value): value is string => typeof value === 'string' && value.length > 0)
+    Promise.all([...new Set([...signatoryAssetIds, ...brandingAssetIds])]
+      .map(async (assetId) => {
+        try {
+          return [assetId, await blobDataUrl(await reportCardSignatoryAsset(studentId, st.termId, assetId))] as const
+        } catch (error) {
+          console.warn('A report-card image could not be loaded; continuing without it.', error)
+          return null
+        }
+      }))
+      .then(async (images) => {
+        const signatoryImages = Object.fromEntries(images.filter((image): image is NonNullable<typeof image> => image !== null))
+        const snapshotLogo = renderData?.schoolLogoAssetId ? signatoryImages[renderData.schoolLogoAssetId] : undefined
+        const fallbackLogo = !snapshotLogo && !renderData?.historical ? (effectiveBrand.assets.logo ?? await fetchSchoolLogoDataUrl()) : effectiveBrand.assets.logo
+        const resolvedLogo = snapshotLogo ?? fallbackLogo ?? null
+        const pdfBrand = resolvedLogo === effectiveBrand.assets.logo
+          ? effectiveBrand
+          : { ...effectiveBrand, assets: { ...effectiveBrand.assets, logo: resolvedLogo } }
+        let photoDataUrl: string | undefined
+        if (renderData?.studentPhotoAssetId) {
+          try { photoDataUrl = await blobDataUrl(await studentPhoto(studentId)) } catch { /* Optional photo never blocks the report. */ }
+        }
+        const blob = await buildPdf({ card: reportCard, brand: pdfBrand, schoolName, className, termName, sessionName, signatoryImages, renderData, photoDataUrl })
         if (cancelled) return
         if (lastUrl.current) URL.revokeObjectURL(lastUrl.current)
         lastUrl.current = URL.createObjectURL(blob)
         setPdf({ status: 'ready', url: lastUrl.current, blob })
       })
-      .catch(() => !cancelled && setPdf({ status: 'error', error: "We couldn't build the PDF. Try again." }))
+      .catch((error: unknown) => {
+        console.error('Report-card PDF generation failed.', error)
+        if (!cancelled) setPdf({ status: 'error', error: "We couldn't build the PDF. Try again." })
+      })
     return () => { cancelled = true }
-  }, [card, brand, schoolName, className, termName, sessionName])
+  }, [card, renderData, renderQ.isPending, effectiveBrand, schoolName, className, termName, sessionName, studentId, st.termId])
   useEffect(() => () => { if (lastUrl.current) URL.revokeObjectURL(lastUrl.current) }, [])
 
   const status = useUpdateResultStatus()
   const generate = useGenerateTermResults()
   const finalizeTerm = useFinalizeTermResults()
-  const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: getGetStaffReportCardQueryKey(studentId, st.termId) }), qc.invalidateQueries({ queryKey: getGetStudentReportCardQueryKey(studentId, st.termId) })])
+  const refresh = () => Promise.all([
+    qc.invalidateQueries({ queryKey: reportCardFeePolicyKeys.access(studentId, st.termId) }),
+    qc.invalidateQueries({ queryKey: getGetStaffReportCardQueryKey(studentId, st.termId) }),
+    qc.invalidateQueries({ queryKey: getGetStudentReportCardQueryKey(studentId, st.termId) }),
+    qc.invalidateQueries({ queryKey: ['report-card-render', studentId, st.termId] }),
+  ])
   const setStatus = async (next: 'FINALIZED' | 'DRAFT') => {
     if (!card?.id) return
     try { await status.mutateAsync({ resultId: card.id, data: { status: next } }); await refresh(); toast(next === 'FINALIZED' ? 'Results finalized.' : 'Results returned to draft.', 'ok') }
@@ -123,6 +207,7 @@ export function ReportCardsPage() {
   return (
     <>
       <PageHeader title="Report cards" description={isParentPortal ? 'Choose one of your children and a term to see their report card.' : 'Pick a student and a term to see their report card and download it as a PDF.'} />
+      {!isParentPortal && <ReportCardSignatorySettings />}
 
       <Card className="mb-6 p-4">
         <div className="grid gap-4 md:grid-cols-4">
@@ -153,13 +238,18 @@ export function ReportCardsPage() {
         )}
         {!isParentPortal && has('RESULT_PUBLISH') && canFinalize && st.termId && (
           <div className="mt-4 flex items-center justify-between gap-3 border-t border-line pt-4">
-            <p className="text-sm text-ink-2">Mark the generated results for this term as final.</p>
+            <p className="text-sm text-ink-2">Finalize all generated results for this term in your authorized branch scope.</p>
             <Button variant="secondary" size="sm" onClick={() => setConfirm('term')} loading={finalizeTerm.isPending}><ShieldCheck className="h-4 w-4" aria-hidden />Finalize term results</Button>
           </div>
         )}
       </Card>
 
       {!ready ? <EmptyState title={isParentPortal ? 'Choose a child and a term' : 'Choose a student and a term'} description="Their report card will appear here, ready to print or download." />
+        : (!canViewStaff && accessQ.isPending) ? <Skeleton className="h-64 w-full" />
+        : (!canViewStaff && accessQ.isError) ? (normalizeError(accessQ.error).kind === 'not_found'
+          ? <EmptyState title="No report card yet" description="Results haven't been generated for this student in this term." />
+          : <ErrorState error={accessQ.error} onRetry={() => accessQ.refetch()} />)
+        : parentBlocked && accessQ.data ? <ReportCardFeeRestriction decision={accessQ.data} />
         : cardQ.isPending ? <Skeleton className="h-64 w-full" />
         : cardQ.isError ? (cardQ.error.kind === 'not_found'
           ? <EmptyState title="No report card yet" description="Results haven't been generated for this student in this term." />
@@ -186,13 +276,19 @@ export function ReportCardsPage() {
                 <Button className="w-full" variant="secondary" disabled={pdf.status !== 'ready'} onClick={print}><Printer className="h-4 w-4" aria-hidden />Print</Button>
               </Card>
 
-              {!isParentPortal && (has('RESULT_PUBLISH') || has('RESULT_UPDATE')) && canFinalize && (
+              {!isParentPortal && draft && has('RESULT_UPDATE') && card.id && (
+                <ReportCardRemarksCard card={card} onSaved={refresh} />
+              )}
+
+              {!isParentPortal && (
+                <ReportCardSignatorySummary card={card as ReportCardWithSignatories} brand={effectiveBrand} />
+              )}
+
+              {!isParentPortal && draft && (has('RESULT_PUBLISH') || has('RESULT_UPDATE')) && canFinalize && (
                 <Card className="p-4">
                   <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-ink-3"><ShieldCheck className="h-3.5 w-3.5" aria-hidden />Publishing</p>
-                  {draft
-                    ? (has('RESULT_PUBLISH') || has('RESULT_UPDATE')) && <Button className="w-full" onClick={() => setConfirm('finalize')} loading={status.isPending}>Finalize results</Button>
-                    : (has('RESULT_PUBLISH') || has('RESULT_UPDATE')) && <Button className="w-full" variant="secondary" onClick={() => setConfirm('draft')} loading={status.isPending}><RotateCcw className="h-4 w-4" aria-hidden />Return to draft</Button>}
-                  <p className="mt-2 text-xs text-ink-3">{draft ? 'Finalizing marks the results as complete.' : 'Returning to draft lets the results change again.'}</p>
+                  <Button className="w-full" onClick={() => setConfirm('finalize')} loading={status.isPending}>Finalize results</Button>
+                  <p className="mt-2 text-xs text-ink-3">Finalizing marks the results as official. Once finalized, only audited corrections are allowed.</p>
                 </Card>
               )}
 
@@ -219,8 +315,7 @@ export function ReportCardsPage() {
         )}
 
       <ConfirmDialog open={confirm === 'finalize'} onOpenChange={(o) => !o && setConfirm(null)} title="Finalize these results?" confirmLabel="Finalize results" description={<>This marks <b>{card?.studentName}</b>'s results for {termName} as final, and the PDF stops being marked as a draft.</>} onConfirm={() => setStatus('FINALIZED')} />
-      <ConfirmDialog open={confirm === 'draft'} onOpenChange={(o) => !o && setConfirm(null)} danger title="Return to draft?" confirmLabel="Return to draft" description={<>The report card for <b>{card?.studentName}</b> will no longer count as final, and scores can change again. Anything already printed may no longer match.</>} onConfirm={() => setStatus('DRAFT')} />
-      <ConfirmDialog open={confirm === 'term'} onOpenChange={(o) => !o && setConfirm(null)} title="Finalize results for the whole term?" confirmLabel="Finalize term results" description={<>This asks the server to mark the generated results for <b>{termName}</b>{sessionName ? <> ({sessionName})</> : null} as final. The class chosen above is not used. A single result can still be returned to draft afterwards.</>} onConfirm={finalizeWholeTerm} />
+      <ConfirmDialog open={confirm === 'term'} onOpenChange={(o) => !o && setConfirm(null)} title="Finalize results for the selected term?" confirmLabel="Finalize term results" description={<>This marks all generated draft results for <b>{termName}</b>{sessionName ? <> ({sessionName})</> : null} in your authorized branch scope as final. The class chosen above is not used.</>} onConfirm={finalizeWholeTerm} />
       {card?.id && <OverrideDialog open={correcting} onOpenChange={setCorrecting} card={card} onSaved={refresh} />}
       <ConfirmDialog open={confirm === 'generate'} onOpenChange={(o) => !o && setConfirm(null)} title="Generate results for the class?" confirmLabel="Generate results" description={<>This calculates totals, averages and positions for everyone in <b>{sections.options.find((o) => o.value === sectionId)?.label}</b> for {termName}.</>} onConfirm={generateClass} />
     </>

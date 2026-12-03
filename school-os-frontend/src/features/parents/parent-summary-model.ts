@@ -1,10 +1,16 @@
 import type { ParentChildSummaryResponse } from '@/lib/api/generated/model'
 
-/** The school calls a finalized report card published; drafts never expose a position. */
+/** The school calls a finalized report card published; drafts or fee-restricted reports never expose a position. */
 export const isPublishedReport = (child: ParentChildSummaryResponse): boolean =>
-  child.reportStatus?.toUpperCase() === 'FINALIZED'
+  child.reportStatus?.toUpperCase() === 'FINALIZED' && !child.reportAccessRestricted
+
+export const isRestrictedReport = (child: ParentChildSummaryResponse): boolean =>
+  child.reportStatus?.toUpperCase() === 'FINALIZED' && child.reportAccessRestricted === true
 
 export function positionText(child: ParentChildSummaryResponse): string {
+  if (isRestrictedReport(child)) {
+    return 'Fee clearance required'
+  }
   if (!isPublishedReport(child) || !Number.isFinite(child.reportPosition) || (child.reportPosition ?? 0) <= 0) {
     return 'Not available'
   }

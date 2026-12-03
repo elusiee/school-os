@@ -31,6 +31,19 @@ PENDING_CONTRACT = {
     ("post", "/finance/manual-payments"),
     ("get", "/finance/manual-payments/{}/receipt"),
     ("post", "/finance/transactions/{}/reject-manual"),
+    # Older tenant operations that the current OpenAPI export omits but the backend still serves.
+    ("get", "/dashboard/organization-overview"),
+    ("patch", "/academic-sessions/{}"),
+    ("patch", "/academic-sessions/terms/{}"),
+    ("post", "/academic-sessions/terms/{}/activate"),
+    ("post", "/academic-sessions/terms/{}/restore"),
+    ("post", "/branches/{}/set-default"),
+    ("delete", "/branches/{}"),
+    ("post", "/branches/{}/restore"),
+    ("post", "/users/{}/archive"),
+    ("post", "/users/{}/restore"),
+    ("post", "/students/{}/archive"),
+    ("post", "/students/{}/restore"),
 }
 
 

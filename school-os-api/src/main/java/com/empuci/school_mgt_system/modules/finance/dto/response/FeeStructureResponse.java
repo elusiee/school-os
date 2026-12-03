@@ -17,6 +17,7 @@ import java.util.UUID;
 public record FeeStructureResponse(
         UUID id,
         String name,
+        String feeCategory,
         BigDecimal amount,
         Boolean isMandatory,
         Boolean isActive,

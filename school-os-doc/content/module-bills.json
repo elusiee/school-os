@@ -69,7 +69,8 @@
       "items": [
         "**Filters** narrow bills by student, class or status.",
         "**Generate bills** applies compulsory fees for the chosen session and term.",
-        "**Rows** show the student, amount, amount paid and balance.",
+        "**Rows** show the student, amount, amount paid, balance and a category badge (**School fees** or **Other fees**).",
+        "**Back to report card** appears when you arrive from a restricted parent report card, taking you back to that card after verification.",
         "**Empty state** means no bills exist for the current filters; generate them or widen the filter."
       ]
     },
@@ -111,6 +112,16 @@
     {
       "type": "paragraph",
       "text": "Open a row to see the fees that make up the bill, the payments allocated to it and the outstanding balance. This is the right place to answer a parent's question about what they are being charged for. Do not reconstruct a bill from memory or from the fee catalogue alone."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Report-card pay and return",
+      "id": "report-card"
+    },
+    {
+      "type": "paragraph",
+      "text": "If a parent reached Bills from a restricted report card, the page preselects the blocking bill balances and carries the student and term in the address. After an online payment, it can verify the `reference`/`trxref` against the payment gateway, show a pending, confirmed or not-completed banner, and offer **View report card** or **Back to report card** when verification succeeds. This does not override the policy: the report card becomes available only when the fee-clearance conditions are satisfied."
     },
     {
       "type": "heading",
@@ -161,6 +172,7 @@
         "**Unpaid**, **partly paid** and **paid** are derived from payments, not typed in by hand.",
         "Payments are recorded on the Payments screen; a bill is never marked paid by editing it.",
         "Reversing a payment can reopen a balance. Check the bill after any reversal or refund.",
+        "A verified payment can restore a parent’s report-card access when the fee-clearance policy allows it; the parent still needs to refresh or follow the return link.",
         "Bill generation is recorded in audit history."
       ]
     },

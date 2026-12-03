@@ -81,7 +81,19 @@ class FinanceViewModel(private val repository: FinanceRepository, private val se
     private suspend fun loadReport() { if(_state.value.can(FinancePermissions.report)) { requirePermission(FinancePermissions.report);_state.value=_state.value.copy(report=repository.report()) } }
     fun refresh() = run {
         val s=_state.value
-        if(s.branchId==null || !FinancePermissions.visible(s.permissions)) return@run
+        if(!FinancePermissions.visible(s.permissions)) return@run
+        // Parents have organization-scoped access and no branch in the token. Adopt the
+        // campus of a linked child so branch-scoped bills and payments become usable.
+        if(s.branchId==null && (s.can("PARENT_PORTAL_VIEW") || s.can("PARENT_VIEW"))) {
+            optional {
+                val rows=repository.children()
+                val childCampus=rows.firstNotNullOfOrNull{it.branchId}
+                if(childCampus!=null) sessionManager.usePortalCampus(childCampus)
+                else _state.value=_state.value.copy(students=rows,studentMore=false)
+            }
+            return@run
+        }
+        if(s.branchId==null) return@run
         if(s.can("ACADEMIC_SESSION_VIEW")) optional {
             requirePermission("ACADEMIC_SESSION_VIEW")
             val rows=repository.sessions();val selected=s.sessionId?.takeIf { id->rows.any{it.id==id} } ?: rows.singleOrNull()?.id
@@ -102,7 +114,10 @@ class FinanceViewModel(private val repository: FinanceRepository, private val se
             _state.value = _state.value.copy(paymentSettings = repository.paymentSettings(_state.value.currency.code))
         }
         if(s.can("STUDENT_VIEW")) optional { requirePermission("STUDENT_VIEW");val rows=repository.students(studentQuery,0);studentPage=0;_state.value=_state.value.copy(students=rows.rows,studentMore=rows.hasMore) }
-        else if(s.can("PARENT_VIEW")) optional { requirePermission("PARENT_VIEW");_state.value=_state.value.copy(students=repository.children().filter{it.branchId==s.branchId},studentMore=false) }
+        else if(s.can("PARENT_PORTAL_VIEW") || s.can("PARENT_VIEW")) optional {
+            // Relationship-scoped endpoint: only this parent's linked children are returned.
+            _state.value=_state.value.copy(students=repository.children().filter{it.branchId==s.branchId},studentMore=false)
+        }
     }
     fun selectSession(id: String) = run("ACADEMIC_SESSION_VIEW") {
         require(_state.value.sessions.any{it.id==id})

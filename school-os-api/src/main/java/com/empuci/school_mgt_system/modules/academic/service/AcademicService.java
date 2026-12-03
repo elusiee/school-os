@@ -25,6 +25,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -138,6 +139,38 @@ public class AcademicService {
         return toSessionResponse(sessionRepository.save(session));
     }
 
+    /** Edits name/dates of a session. Archived sessions are immutable. */
+    @Transactional
+    public AcademicSessionResponse updateSession(UUID sessionId, AcademicSessionUpdateRequest request) {
+        AcademicSession session = findSession(sessionId);
+        if (Boolean.TRUE.equals(session.getIsArchived())) {
+            throw new ConflictException("Archived academic sessions cannot be edited.");
+        }
+        LocalDate start = request.startDate() == null ? session.getStartDate() : request.startDate();
+        LocalDate end = request.endDate() == null ? session.getEndDate() : request.endDate();
+        if (start != null && end != null && start.isAfter(end)) {
+            throw new IllegalArgumentException("Start date must be on or before end date.");
+        }
+        if (request.name() != null && !request.name().isBlank()) session.setName(request.name());
+        session.setStartDate(start);
+        session.setEndDate(end);
+
+        UUID orgId = TenantContext.getOrganizationId();
+        UUID affectedSessionId = session.getId();
+        afterCommit(() -> {
+            Cache sessions = cacheManager.getCache("academic-sessions");
+            if (sessions != null) {
+                sessions.evict("list:" + orgId);
+                sessions.evict("all:" + orgId);
+                sessions.evict(orgId + ":" + affectedSessionId);
+            }
+        });
+
+        AcademicSession saved = sessionRepository.save(session);
+        audit.record(actor(), "UPDATE", "ACADEMIC_SESSION", saved.getId(), "Academic session updated: " + saved.getName());
+        return toSessionResponse(saved);
+    }
+
     @Transactional
     public void deleteSession(UUID sessionId) {
         AcademicSession session = findSession(sessionId);
@@ -241,6 +274,10 @@ public class AcademicService {
                 .orElseThrow(() -> new ResourceNotFoundException("Academic session not found"));
         findSession(sessionId); // Boundary check
 
+        // Exactly one ACTIVE term per session: demote the current one first.
+        // The DB partial unique index is the final guard against races.
+        termRepository.demoteActiveTerms(sessionId);
+
         Term term = Term.builder()
                 .academicSession(session)
                 .name(request.name())
@@ -259,6 +296,71 @@ public class AcademicService {
         });
 
         return toTermResponse(termRepository.save(term));
+    }
+
+    /**
+     * Deliberately switches the ACTIVE term for a session. The old ACTIVE term
+     * becomes SOFT_LOCKED, preserving the ACTIVE -> SOFT_LOCKED transition rule.
+     */
+    @Transactional
+    public TermResponse activateTerm(UUID termId) {
+        Term term = findTerm(termId);
+        TermStatus from = currentStatus(term);
+        if (from == TermStatus.ACTIVE) {
+            throw new ConflictException("This term is already active.");
+        }
+        if (from == TermStatus.ARCHIVED) {
+            throw new ConflictException("Restore this term before making it active.");
+        }
+        UUID sessionId = term.getAcademicSession().getId();
+        termRepository.demoteActiveTerms(sessionId);
+        term.setStatus(TermStatus.ACTIVE);
+        return saveTermWithAudit(term, from, TermStatus.ACTIVE, "activate");
+    }
+
+    /** Restores an archived term to SOFT_LOCKED so it can be edited or activated. */
+    @Transactional
+    public TermResponse restoreTerm(UUID termId) {
+        Term term = findTerm(termId);
+        if (currentStatus(term) != TermStatus.ARCHIVED) {
+            throw new ConflictException("Only archived terms can be restored.");
+        }
+        TermStatus from = TermStatus.ARCHIVED;
+        term.setStatus(TermStatus.SOFT_LOCKED);
+        return saveTermWithAudit(term, from, TermStatus.SOFT_LOCKED, "restore");
+    }
+
+    /** Edits name/dates/sequence of a non-archived term. */
+    @Transactional
+    public TermResponse updateTerm(UUID termId, TermUpdateRequest request) {
+        Term term = findTerm(termId);
+        if (currentStatus(term) == TermStatus.ARCHIVED) {
+            throw new ConflictException("Archived terms must be restored before editing.");
+        }
+        LocalDate start = request.startDate() == null ? term.getStartDate() : request.startDate();
+        LocalDate end = request.endDate() == null ? term.getEndDate() : request.endDate();
+        if (start != null && end != null && start.isAfter(end)) {
+            throw new IllegalArgumentException("Start date must be on or before end date.");
+        }
+        if (request.name() != null && !request.name().isBlank()) term.setName(request.name());
+        if (request.sequence() != null) term.setSequence(request.sequence());
+        term.setStartDate(start);
+        term.setEndDate(end);
+        TermStatus from = currentStatus(term);
+        return saveTermWithAudit(term, from, from, "update");
+    }
+
+    private TermResponse saveTermWithAudit(Term term, TermStatus from, TermStatus to, String action) {
+        UUID affectedSessionId = term.getAcademicSession().getId();
+        UUID orgId = TenantContext.getOrganizationId();
+        afterCommit(() -> {
+            Cache terms = cacheManager.getCache("academic-terms");
+            if (terms != null && affectedSessionId != null) terms.evict(orgId + ":" + affectedSessionId);
+        });
+        Term saved = termRepository.save(term);
+        audit.record(actor(), action.toUpperCase(java.util.Locale.ROOT), "TERM", saved.getId(),
+                "Term " + saved.getName() + ": " + from + " -> " + to);
+        return toTermResponse(saved);
     }
 
     @Transactional
@@ -283,8 +385,9 @@ public class AcademicService {
     }
 
     /**
-     * The one rule for term status, used by every path that changes it:
-     * ACTIVE -> SOFT_LOCKED -> ARCHIVED. Nothing else. A term is never reopened, and an archived term is frozen for good.
+     * The rule for term status changes made through the generic status PATCH:
+     * ACTIVE -> SOFT_LOCKED -> ARCHIVED. Switching the active term and restoring
+     * an archived term are deliberate separate operations with their own validation.
      */
     public static void requireValidTermTransition(TermStatus from, TermStatus to) {
         if (to == null) {

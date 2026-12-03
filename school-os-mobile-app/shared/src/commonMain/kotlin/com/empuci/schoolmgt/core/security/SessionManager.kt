@@ -202,6 +202,33 @@ class SessionManager(
         }
     }
 
+    /**
+     * Call after the backend confirms a new campus was created for this school.
+     * Without this, a school that started empty stays stuck with no working campus
+     * and every branch-scoped screen (finance included) remains disabled.
+     */
+    fun registerCreatedCampus(id: String) {
+        val current = (_state.value as? SessionState.SignedIn)?.session ?: return
+        if (hasSchoolOwnerOrganizationRole(current)) {
+            verifiedOwnerCampusIds = verifiedOwnerCampusIds + id
+        } else if (hasOrganizationAssignment(current)) {
+            verifiedOrganizationCampusIds = verifiedOrganizationCampusIds + id
+        } else return
+        selectBranch(id)
+    }
+
+    /**
+     * Organization-scoped parent accounts have no branch grant in the token, but their
+     * linked children belong to a campus. Backend branch authorization accepts an
+     * organization assignment for that campus, so use it as the working context.
+     */
+    fun usePortalCampus(id: String) {
+        val current = (_state.value as? SessionState.SignedIn)?.session ?: return
+        if (!hasOrganizationAssignment(current)) return
+        verifiedOrganizationCampusIds = verifiedOrganizationCampusIds + id
+        selectBranch(id)
+    }
+
     /** Device-local sign out; callers may separately attempt server token revocation. */
     suspend fun logout() = mutex.withLock { clearUnlocked() }
 

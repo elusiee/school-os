@@ -76,7 +76,7 @@
     title: 'Fees',
     group: 'modules',
     order: 17,
-    summary: 'The fee catalogue for a session: what is charged, how much, which classes, and whether every student must pay it.',
+    summary: 'The fee catalogue for a session: what is charged, how much, which classes, whether every student must pay it, and which fee category it belongs to.',
     evidence: 'Verified in fees-page.tsx and the setup guide wording',
     body: `
 <p class="lead">A fee is a reusable charge, not a bill. You add each charge once per session, say who it applies to, and mark whether it is compulsory. Bills are generated from this catalogue.</p>
@@ -102,7 +102,7 @@
 <ul>
   <li><strong>Session context</strong> decides which catalogue you are viewing.</li>
   <li><strong>Add fee</strong> creates a charge.</li>
-  <li><strong>Rows</strong> show the fee name, amount, class scope and whether it is compulsory.</li>
+  <li><strong>Rows</strong> show the fee name, amount, class scope, category and whether it is compulsory.</li>
   <li><strong>Empty state</strong> means the session has no fees yet; it is not a permission failure.</li>
 </ul>
 
@@ -117,6 +117,7 @@
   <li><strong>Choose Add fee.</strong></li>
   <li><strong>Name the charge.</strong><p>Use the wording that will appear on a bill, such as Tuition &mdash; First term.</p></li>
   <li><strong>Set the amount.</strong><p>Use the school's currency. Do not include symbols in the amount field unless the field asks for them.</p></li>
+  <li><strong>Choose the fee category.</strong><p><strong>School fees</strong> or <strong>Other fees</strong>. The report-card fee-clearance policy uses this category to decide whether a parent may open a finalized report card.</p></li>
   <li><strong>Choose the class scope.</strong><p>Apply to every class, or choose one class when the charge only applies there.</p></li>
   <li><strong>Mark it compulsory if every eligible student's bill should include it.</strong><p>Optional fees are not added by mass billing.</p></li>
   <li><strong>Save.</strong><p>The fee is now available when bills are generated.</p></li>
@@ -135,6 +136,7 @@
   <tbody>
     <tr><td>Name</td><td>Yes</td><td>Shown on bills and receipts.</td></tr>
     <tr><td>Amount</td><td>Yes</td><td>Must be a positive amount in the school's currency.</td></tr>
+    <tr><td>Fee category</td><td>Yes</td><td><code>SCHOOL_FEES</code> or <code>OTHER_FEES</code>; used by the report-card fee-clearance policy.</td></tr>
     <tr><td>Class scope</td><td>Yes</td><td>Every class or one class.</td></tr>
     <tr><td>Compulsory</td><td>Yes</td><td>Controls whether mass billing includes the fee.</td></tr>
     <tr><td>Session</td><td>Yes</td><td>Fees belong to the selected session.</td></tr>
@@ -147,6 +149,7 @@
   <li>Adding a fee after bills were generated does not update those bills.</li>
   <li>Changing an amount does not rewrite issued bills.</li>
   <li>Compulsory means "include by default", not "impossible to waive". Waivers and adjustments belong to the billing/payment process.</li>
+  <li>The category feeds the report-card fee-clearance policy. See <a href="#/module-report-cards">Report cards</a> before changing a long-standing fee to a different category.</li>
   <li>Changes are recorded in audit history.</li>
 </ul>
 
@@ -189,7 +192,8 @@
 <ul>
   <li><strong>Filters</strong> narrow bills by student, class or status.</li>
   <li><strong>Generate bills</strong> applies compulsory fees for the chosen session and term.</li>
-  <li><strong>Rows</strong> show the student, amount, amount paid and balance.</li>
+  <li><strong>Rows</strong> show the student, amount, amount paid, balance and a category badge (<strong>School fees</strong> or <strong>Other fees</strong>).</li>
+  <li><strong>Back to report card</strong> appears when you arrive from a restricted parent report card, taking you back to that card after verification.</li>
   <li><strong>Empty state</strong> means no bills exist for the current filters; generate them or widen the filter.</li>
 </ul>
 
@@ -214,6 +218,9 @@
 <h2 id="inspect">Inspect a bill</h2>
 <p>Open a row to see the fees that make up the bill, the payments allocated to it and the outstanding balance. This is the right place to answer a parent's question about what they are being charged for. Do not reconstruct a bill from memory or from the fee catalogue alone.</p>
 
+<h2 id="report-card">Report-card pay and return</h2>
+<p>If a parent reached Bills from a restricted report card, the page preselects the blocking bill balances and carries the student and term in the address. After an online payment, it can verify the <code>reference</code>/<code>trxref</code> against the payment gateway, show a pending, confirmed or not-completed banner, and offer <strong>View report card</strong> or <strong>Back to report card</strong> when verification succeeds. This does not override the policy: the report card becomes available only when the fee-clearance conditions are satisfied.</p>
+
 <h2 id="fields">Fields and validation</h2>
 <div class="table-wrap">
 <table>
@@ -232,6 +239,7 @@
   <li><strong>Unpaid</strong>, <strong>partly paid</strong> and <strong>paid</strong> are derived from payments, not typed in by hand.</li>
   <li>Payments are recorded on the Payments screen; a bill is never marked paid by editing it.</li>
   <li>Reversing a payment can reopen a balance. Check the bill after any reversal or refund.</li>
+  <li>A verified payment can restore a parent’s report-card access when the fee-clearance policy allows it; the parent still needs to refresh or follow the return link.</li>
   <li>Bill generation is recorded in audit history.</li>
 </ul>
 
@@ -513,11 +521,10 @@
   <li><strong>Empty state</strong> distinguishes no posts from no matches.</li>
 </ul>
 
-<div class="shot-slot">
-  <div class="shot-slot-inner">
-    <span class="shot-slot-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h13v14H4z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M17 8h3v11h-3M7 9h7M7 12h7M7 15h4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
-    <div><p class="shot-title">Screenshot pending: News list with draft and published posts</p><p>Capture one draft, one published and one archived post, with the publish action visible.</p></div>
-  </div>
+<figure>
+  <img class="diagram" src="assets/screenshots/news-list.png" alt="News list showing school posts and their publication statuses">
+  <figcaption>News list showing school posts and their publication statuses.</figcaption>
+</figure>
 </div>
 
 <h2 id="operations">Operations</h2>
@@ -863,11 +870,10 @@
   <li><strong>Empty state</strong> means there are no alerts yet; it is not a failure.</li>
 </ul>
 
-<div class="shot-slot">
-  <div class="shot-slot-inner">
-    <span class="shot-slot-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 9a6 6 0 0 1 12 0v5l2 3H4l2-3z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M10 20h4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
-    <div><p class="shot-title">Screenshot pending: Notifications list</p><p>Capture two unread and one read alert, with the bell open in the top bar. Use fictional messages.</p></div>
-  </div>
+<figure>
+  <img class="diagram" src="assets/screenshots/notifications-list.png" alt="Notifications page showing school alerts and their read states">
+  <figcaption>Notifications list showing school alerts and their read states.</figcaption>
+</figure>
 </div>
 
 <h2 id="operations">Operations</h2>

@@ -3,8 +3,8 @@
   "title": "Students",
   "group": "modules",
   "order": 2,
-  "summary": "Find, enroll and maintain student records, including enrollment into a session, term and class section.",
-  "evidence": "Verified in students-page.tsx, enroll-dialog.tsx and student-detail-page.tsx",
+  "summary": "Find, enroll and maintain student records, including enrollment into a session, term and class section, photos and ID cards.",
+  "evidence": "Verified in students-page.tsx, enroll-dialog.tsx, student-detail-page.tsx, student-id-card-tools.tsx and V67/V68",
   "tags": [],
   "blocks": [
     {
@@ -63,8 +63,16 @@
           "`STUDENT\\_UPDATE`"
         ],
         [
-          "Delete a student",
-          "`STUDENT\\_DELETE`"
+          "Archive a student",
+          "`STUDENT\\_DELETE` (the action archives, it does not erase)"
+        ],
+        [
+          "Restore an archived student",
+          "`STUDENT\\_UPDATE`"
+        ],
+        [
+          "Upload or remove a student photo",
+          "`ASSET\\_UPLOAD` plus `STUDENT\\_UPDATE` to upload; `STUDENT\\_UPDATE` to remove"
         ],
         [
           "Export the list",
@@ -242,6 +250,26 @@
     },
     {
       "type": "heading",
+      "level": 3,
+      "text": "Archive and restore",
+      "id": "archive-restore"
+    },
+    {
+      "type": "paragraph",
+      "text": "The row menu offers **Archive student** with `STUDENT\\_DELETE` and **Restore student** with `STUDENT\\_UPDATE`. Archived students show an **Archived** chip beside their enrollment status and disappear from active lists; their enrollment history, results and bills are kept. The confirmation says this explicitly. Restoring returns the record to the active list; review its enrollment for the current session afterwards."
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Photo and ID card",
+      "id": "photo-card"
+    },
+    {
+      "type": "paragraph",
+      "text": "The Profile tab of a student record carries **Student photo & ID card**. Staff with the right permissions can upload or remove a JPG, PNG or WebP photo and issue, reprint, replace or revoke a student ID card. See [Student ID cards](#/module-student-id-cards); the card's QR is read by the [Gate](#/module-gate) scanner and is not a pickup credential."
+    },
+    {
+      "type": "heading",
       "level": 2,
       "text": "Statuses and side effects",
       "id": "statuses"
@@ -283,6 +311,7 @@
       "ordered": false,
       "items": [
         "[Workflow: onboarding a student](#/workflow-enroll-student)",
+        "[Student ID cards](#/module-student-id-cards) · [Gate & student safety](#/module-gate)",
         "[Parents & guardians](#/module-parents) · [Classes & sections](#/module-classes) · [Bills](#/module-bills)"
       ]
     }

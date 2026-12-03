@@ -51,5 +51,25 @@ public class BranchController {
         return ResponseEntity.ok(organizationService.updateBranch(branchId, request));
     }
 
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "branch_management", displayName = "branch management")
+    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'BRANCH_UPDATE')")
+    @PostMapping("/{branchId}/set-default")
+    public ResponseEntity<BranchResponse> setDefaultCampus(@PathVariable UUID branchId) {
+        return ResponseEntity.ok(organizationService.setDefaultBranch(branchId));
+    }
+
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "branch_management", displayName = "branch management")
+    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'BRANCH_DELETE')")
+    @DeleteMapping("/{branchId}")
+    public ResponseEntity<Void> archiveCampus(@PathVariable UUID branchId) {
+        organizationService.archiveBranch(branchId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'BRANCH_UPDATE')")
+    @PostMapping("/{branchId}/restore")
+    public ResponseEntity<BranchResponse> restoreCampus(@PathVariable UUID branchId) {
+        return ResponseEntity.ok(organizationService.restoreBranch(branchId));
+    }
 
 }

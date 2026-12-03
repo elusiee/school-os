@@ -11,6 +11,10 @@ describe('permission catalogue', () => {
   it('knows the codes added for support, media and legal', () => {
     for (const code of ['SUPPORT_TICKET_CREATE', 'SUPPORT_TICKET_VIEW_OWN', 'ASSET_UPLOAD', 'BRANDING_MANAGE', 'LEGAL_VIEW', 'LEGAL_ACCEPT']) expect(isKnownPermission(code)).toBe(true)
   })
+  it('knows the grantable organization dashboard code', () => {
+    expect(isKnownPermission('ORGANIZATION_DASHBOARD_VIEW')).toBe(true)
+    expect(PERMISSION_MODULES.DASHBOARD).toContain('ORGANIZATION_DASHBOARD_VIEW')
+  })
   it('knows ASSET_VIEW, whose description has an escaped apostrophe in the migration', () => expect(isKnownPermission('ASSET_VIEW')).toBe(true))
   it('keeps the existing school, grading and communication codes', () => {
     for (const code of ['CLASS_VIEW', 'GRADE_SCALE_MANAGE', 'ANNOUNCEMENT_VIEW']) expect(PERMISSION_CODES).toContain(code)

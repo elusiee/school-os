@@ -34,7 +34,7 @@
         ],
         [
           "`school-os-frontend/src/lib/permissions/codes.ts`",
-          "The 180-code frontend permission catalogue, module grouping and human labels."
+          "The 198-code frontend permission catalogue, module grouping and human labels."
         ],
         [
           "`school-os-frontend/src/features/onboarding/onboarding-model.ts`",
@@ -49,8 +49,8 @@
           "Tenant roles, permission seeds and default role grants."
         ],
         [
-          "`V34` through `V61`",
-          "Later permission codes and grants, the announcement worker lifecycle (`V40`), school registration email verification (`V57`), assignments (`V60`) and teacher-scope backfill (`V61`)."
+          "`V34` through `V71`",
+          "Later permission codes and grants, the announcement worker lifecycle (`V40`), school registration email verification (`V57`), assignments (`V60`), teacher-scope backfill (`V61`), the organization dashboard and one-active-term rule (`V64`), gate and pickup safety (`V65`), student ID cards (`V67` and `V68`), the report-card designer (`V69`) and report-card fee visibility and access policy (`V70` and `V71`)."
         ],
         [
           "`V1\\_\\_init\\_schema.sql`",
@@ -69,7 +69,7 @@
           "Screen titles, tabs, fields, actions, statuses, empty states and validation messages."
         ],
         [
-          "`school-os-api-openapi\\_V18.json` / `.yaml`",
+          "`school-os-api-openapi\\_V19.json` / `.yaml`",
           "Endpoint and payload names used to confirm behaviour described in the UI."
         ]
       ]
@@ -100,7 +100,7 @@
       "type": "callout",
       "tone": "note",
       "paragraphs": [
-        "Thirty screenshots in this build were taken from the running application in the Greenfield Academy demo workspace, using the school owner account and a verified parent session. Captions state the school, role and state shown. Ten module slots remain pending where the demo tenant has no suitable data, including assignments and subscription; those slots were deliberately not filled with staged or unrelated images. The [screenshot coverage](#/screenshots) page records the files and the remaining work."
+        "Thirty screenshots in this build were taken from the running application in the Greenfield Academy demo workspace, using the school owner account and a verified parent session. Captions state the school, role and state shown. Ten module slots remain pending where the demo tenant has no suitable data, including assignments and subscription; the newer Gate, child safety, organization overview, designer and student ID card screens also have no genuine capture yet. Those slots were deliberately not filled with staged or unrelated images. The [screenshot coverage](#/screenshots) page records the files and the remaining work."
       ],
       "title": "Genuine captures only"
     },
@@ -114,8 +114,9 @@
       "type": "list",
       "ordered": false,
       "items": [
-        "**One database permission is not in the frontend catalogue.** `NOTIFICATION\\_ADMIN\\_MANAGE` is seeded by `V48` and granted to the School Owner, but it does not appear in `codes.ts`. The dictionary documents the 180 frontend codes and calls out this extra code separately.",
-        "**Role grants change over time.** The role matrix merges the original V22 seeds with later default grants, including the eight assignment codes from `V60`. Schools can edit built-in roles, so the matrix is a starting point, not a live view of any school.",
+        "**One database permission is not in the frontend catalogue.** `NOTIFICATION\\_ADMIN\\_MANAGE` is seeded by `V48` and granted to the School Owner, but it does not appear in `codes.ts`. The dictionary documents the 198 frontend codes and calls out this extra code separately.",
+        "**Role grants change over time.** The role matrix merges the original V22 seeds with later default grants: the eight assignment codes from `V60`, the organization dashboard code from `V64`, the gate and pickup codes from `V65`, and the report-card designer codes from `V69`. Schools can edit built-in roles, so the matrix is a starting point, not a live view of any school.",
+        "**Not every screen is in the exported contract.** Gate, student ID cards, the report-card designer, signatories and the fee policy use hand-written API clients in the frontend; their paths and rules were read from the source modules and migrations rather than from the V19 export.",
         "**Backend-only behaviour.** Some rules are enforced by the API without a dedicated screen. This handbook describes the user-visible consequence and labels the rule as server-enforced where the UI does not show it. The worker's poll interval, batch size and enabled flag are deployment settings, so exact runtime values are not claimed.",
         "**Remote content can replace this text.** If the API publishes a handbook payload, `docs-remote.js` fetches `/api/v1/public/docs/articles` and swaps the articles after sanitising their HTML. If that request fails or the site is opened from disk, the bundled articles in these files remain the offline fallback.",
         "**Mobile and admin apps.** Their screens are not documented here except where a public or platform endpoint is named. The web application is the reference.",

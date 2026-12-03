@@ -3,8 +3,8 @@
   "title": "My children",
   "group": "modules",
   "order": 4,
-  "summary": "Linked children with class teacher, report position, attendance and fee status; schedules and published assignments live on separate pages.",
-  "evidence": "Verified in my-children-page.tsx, child-schedule-page.tsx and navigation rules",
+  "summary": "Linked children with class teacher, report position, attendance and fee status; schedules, assignments and child safety live on separate pages.",
+  "evidence": "Verified in my-children-page.tsx, child-safety-page.tsx, child-schedule-page.tsx and navigation rules",
   "tags": [],
   "blocks": [
     {
@@ -39,6 +39,11 @@
           "**People**",
           "Assignments",
           "`/{schoolSlug}/child-assignments`"
+        ],
+        [
+          "**People**",
+          "Child safety & pickup",
+          "`/{schoolSlug}/child-safety`"
         ]
       ]
     },
@@ -50,7 +55,7 @@
     },
     {
       "type": "paragraph",
-      "text": "Both menu entries require `PARENT\\_PORTAL\\_VIEW`. The schedule page also needs `TIMETABLE\\_VIEW` or `ASSESSMENT\\_SCHEDULE\\_VIEW` for its tabs. `ACADEMIC\\_SESSION\\_VIEW` supplies the session and term pickers, which default to the current session and its active term. The dashboard and My children load `GET /parents/me/children/summary`; the server derives the child list from your own guardian links across every campus of the school and never accepts a child ID from the page."
+      "text": "All family menu entries require `PARENT\\_PORTAL\\_VIEW`. The schedule page also needs `TIMETABLE\\_VIEW` or `ASSESSMENT\\_SCHEDULE\\_VIEW` for its tabs. `ACADEMIC\\_SESSION\\_VIEW` supplies the session and term pickers, which default to the current session and its active term. The dashboard and My children load `GET /parents/me/children/summary`; the server derives the child list from your own guardian links across every campus of the school and never accepts a child ID from the page."
     },
     {
       "type": "heading",
@@ -77,7 +82,7 @@
       "ordered": false,
       "items": [
         "**My children** shows each linked child's name, admission number, class and campus, plus class teacher name and phone, latest published position and average, attendance present/absent counts and current fee status. It does not load timetables or assessments.",
-        "**Report position** reads *Not available* until the result is finalized. A first-place result shows a small celebration.",
+        "**Report position** reads *Not available* until the result is finalized. A first-place result shows a small celebration. When a finalized card is restricted by the school's fee-clearance policy, the tile reads **Locked** with *Clear outstanding fees to view*, and the summary shows **Fee clearance required** instead of a position. See [Report cards](#/module-report-cards).",
         "**Attendance and fees** are current-term summaries: attendance counts come from the active term dates and fees from bills in the current session, reported as paid, partially paid, not paid or no bills.",
         "**Child schedule** asks for one child at a time, then shows **Timetable** and **Assessments** tabs when you hold the matching permissions.",
         "**Assignments** lists published work for the selected child with a **Pending** or **Submitted** badge, due date, issuer and optional score and feedback under **Details**. Only teachers can change the completion record; a guardian sees it read-only.",
@@ -104,7 +109,8 @@
         "**Open the schedule.**Choose a child card to reach Child schedule with that child already selected.",
         "**Change session or term if needed.**The current session and active term are preselected. Choosing another session refreshes the term list.",
         "**Switch tab.**Use **Timetable** for weekly lessons and **Assessments** for scheduled tests and examinations.",
-        "**Open Assignments.**Choose the child, filter by **All**, **Pending** or **Submitted**, then expand a card for **Details**. Attachments, if any, can be downloaded; completion and marks cannot be changed from this page."
+        "**Open Assignments.**Choose the child, filter by **All**, **Pending** or **Submitted**, then expand a card for **Details**. Attachments, if any, can be downloaded; completion and marks cannot be changed from this page.",
+        "**Check the school day and pickup.**Open [Child safety & pickup](#/module-child-safety) to see whether a child is on campus, authorize a collector and review movement history. Authorization and the actual release are separate events."
       ]
     },
     {
@@ -132,7 +138,7 @@
       "type": "list",
       "ordered": false,
       "items": [
-        "[Timetables](#/module-timetables) · [Assessments](#/module-assessments) · [Assignments](#/module-assignments) · [Family & learner guide](#/role-family)"
+        "[Child safety & pickup](#/module-child-safety) · [Timetables](#/module-timetables) · [Assessments](#/module-assessments) · [Assignments](#/module-assignments) · [Family & learner guide](#/role-family)"
       ]
     }
   ]

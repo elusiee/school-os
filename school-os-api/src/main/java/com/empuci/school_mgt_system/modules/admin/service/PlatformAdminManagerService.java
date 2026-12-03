@@ -163,9 +163,15 @@ public class PlatformAdminManagerService {
 
         Set<String> roleCodes = roles.stream().map(PlatformRole::getCode).collect(Collectors.toSet());
 
+        boolean twoFactorEnabled = Boolean.TRUE.equals(adminEntityManager.createQuery(
+                        "SELECT COUNT(t) > 0 FROM PlatformAdminTwoFactorAuth t WHERE t.adminId = :adminId AND t.enabled = true",
+                        Boolean.class)
+                .setParameter("adminId", admin.getId())
+                .getSingleResult());
+
         return new PlatformAdminSummaryResponse(
                 admin.getId(), admin.getEmail(), admin.getFirstName(), admin.getLastName(),
-                admin.getStatus(), admin.getLastLoginAt(), roleCodes, admin.getCreatedAt()
+                admin.getStatus(), admin.getLastLoginAt(), roleCodes, admin.getCreatedAt(), twoFactorEnabled
         );
     }
 

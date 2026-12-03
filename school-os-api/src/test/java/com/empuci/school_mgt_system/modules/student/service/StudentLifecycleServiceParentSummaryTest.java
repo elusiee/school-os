@@ -16,10 +16,12 @@ import com.empuci.school_mgt_system.modules.academic.repository.AttendanceRecord
 import com.empuci.school_mgt_system.modules.academic.repository.ClassSectionRepository;
 import com.empuci.school_mgt_system.modules.academic.repository.ClassesRepository;
 import com.empuci.school_mgt_system.modules.academic.repository.TermRepository;
+import com.empuci.school_mgt_system.modules.finance.dto.response.StudentFeeClearanceResponse;
 import com.empuci.school_mgt_system.modules.finance.entity.FeeStructure;
 import com.empuci.school_mgt_system.modules.finance.entity.StudentBill;
 import com.empuci.school_mgt_system.modules.finance.repository.FeeStructureRepository;
 import com.empuci.school_mgt_system.modules.finance.repository.StudentBillRepository;
+import com.empuci.school_mgt_system.modules.finance.service.StudentFeeClearanceService;
 import com.empuci.school_mgt_system.modules.forms.service.CustomFieldService;
 import com.empuci.school_mgt_system.modules.grading.entity.GradeScale;
 import com.empuci.school_mgt_system.modules.grading.entity.TermResult;
@@ -96,6 +98,7 @@ class StudentLifecycleServiceParentSummaryTest {
     private final CustomFieldService customFieldService = mock(CustomFieldService.class);
     private final PortalUrlBuilder portalUrlBuilder = mock(PortalUrlBuilder.class);
     private final PlanEntitlementService planEntitlementService = mock(PlanEntitlementService.class);
+    private final StudentFeeClearanceService feeClearanceService = mock(StudentFeeClearanceService.class);
 
     private StudentLifecycleService service;
     private AcademicSession session;
@@ -127,7 +130,9 @@ class StudentLifecycleServiceParentSummaryTest {
                 gradeScaleRepository,
                 customFieldService,
                 portalUrlBuilder,
-                planEntitlementService
+                planEntitlementService,
+                mock(com.empuci.school_mgt_system.modules.media.service.AssetService.class),
+                mock(com.empuci.school_mgt_system.modules.audit.service.AuditService.class)
         );
 
         TenantContext.setOrganizationId(organizationId);
@@ -290,6 +295,49 @@ class StudentLifecycleServiceParentSummaryTest {
         assertEquals("NONE", rows.get(0).feeStatus());
         verify(termResultRepository).findPublishedForStudents(
                 eq(List.of(childAId)), eq(organizationId), eq(TermResultStatus.FINALIZED));
+    }
+
+    @Test
+    void publishedReportMetricsAreRedactedWhenFeeClearanceRestrictsChild() {
+        service.setFeeClearanceService(feeClearanceService);
+        User parent = User.builder().id(parentId).firstName("Ngozi").lastName("Parent").build();
+        Branch branchA = Branch.builder().id(UUID.randomUUID()).name("Main campus").build();
+        ClassSection sectionA = ClassSection.builder().id(UUID.randomUUID()).name("JSS 1 A").build();
+        StudentProfile childA = student(childAId, "Ada", "Okafor", "ADM-01", branchA, sectionA);
+        TermResult publishedA = TermResult.builder()
+                .id(UUID.randomUUID())
+                .studentProfile(childA)
+                .term(term)
+                .status(TermResultStatus.FINALIZED)
+                .position(1)
+                .totalScore(new BigDecimal("540"))
+                .averageScore(new BigDecimal("90"))
+                .teacherRemark("Excellent result")
+                .generatedAt(Instant.now())
+                .build();
+
+        when(parentMappingRepository.findByParentAndOrganization(parentId, organizationId))
+                .thenReturn(List.of(link(parent, childA, ParentStudentRelationship.MOTHER, true)));
+        when(studentRepository.findById(childAId)).thenReturn(Optional.of(childA));
+        when(termResultRepository.findPublishedForStudents(
+                eq(List.of(childAId)), eq(organizationId), eq(TermResultStatus.FINALIZED)))
+                .thenReturn(List.of(publishedA));
+        when(feeClearanceService.evaluate(childA, term)).thenReturn(new StudentFeeClearanceResponse(
+                false, "RESTRICTED", "Unpaid tuition fees",
+                childAId, "Ada Okafor", "ADM-01", sessionId, "2026/2027", termId, "First Term",
+                "UNPAID", new BigDecimal("50000"), BigDecimal.ZERO, new BigDecimal("50000"),
+                List.of("SCHOOL_FEES"), List.of(), List.of(), true));
+
+        List<ParentChildSummaryResponse> rows = service.loadChildrenSummaryForParentDashboard(parentId);
+        assertEquals(1, rows.size());
+        ParentChildSummaryResponse row = rows.getFirst();
+        assertTrue(row.reportAccessRestricted());
+        assertEquals("Unpaid tuition fees", row.reportRestrictionReason());
+        assertNull(row.reportPosition());
+        assertNull(row.reportTotalScore());
+        assertNull(row.reportAverageScore());
+        assertNull(row.reportGradeLabel());
+        assertNull(row.reportTeacherRemark());
     }
 
     private StudentProfile student(UUID id, String firstName, String lastName, String admissionNumber,

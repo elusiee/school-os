@@ -256,6 +256,22 @@ public class AdminTwoFactorAuthService {
         log.info("Two-factor authentication disabled for platform admin {}", adminId);
     }
 
+    /**
+     * Platform-admin override: clears another administrator's 2FA without needing
+     * their password or second factor. Intended for lost devices/codes recovery.
+     */
+    @Transactional(transactionManager = "adminTransactionManager")
+    public void resetForAdmin(UUID adminId) {
+        if (adminRepository.findById(adminId).isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Platform admin not found");
+        }
+        challengeRepository.invalidateActive(
+                adminId, PlatformAdminChallenge.PURPOSE_LOGIN, Instant.now());
+        recoveryCodeRepository.deleteAllForAdmin(adminId);
+        authRepository.findForUpdate(adminId).ifPresent(authRepository::delete);
+        log.info("Two-factor authentication reset by platform administrator for admin {}", adminId);
+    }
+
     @Transactional(transactionManager = "adminTransactionManager")
     public TwoFactorRecoveryCodesResponse regenerateRecoveryCodes(UUID adminId, String code,
                                                                   String clientIp) {

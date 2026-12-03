@@ -738,6 +738,61 @@ const PENDING = [
       return true
     },
   },
+  {
+    name: 'Fee-based report-card access policy: feeCategory, checkout return context, and summary redaction fields',
+    apply(schemas) {
+      let changed = false
+      const catProp = { type: 'string', enum: ['SCHOOL_FEES', 'OTHER_FEES'] }
+      for (const name of ['FeeStructureRequest', 'FeeStructureUpdateRequest', 'FeeStructureResponse', 'StudentBillResponse']) {
+        const s = schemas[name]
+        if (s?.properties && !s.properties.feeCategory) {
+          s.properties.feeCategory = catProp
+          changed = true
+        }
+      }
+      const checkout = schemas.PaystackCheckoutRequest
+      if (checkout?.properties && !checkout.properties.returnTo) {
+        checkout.properties.returnTo = { type: 'string' }
+        checkout.properties.termId = { type: 'string', format: 'uuid' }
+        changed = true
+      }
+      const summary = schemas.ParentChildSummaryResponse
+      if (summary?.properties && !summary.properties.reportAccessRestricted) {
+        summary.properties.reportAccessRestricted = { type: 'boolean' }
+        summary.properties.reportRestrictionReason = { type: 'string' }
+        changed = true
+      }
+      const org = schemas.OrganizationResponse
+      if (org?.properties && !org.properties.lifecycleStatus) {
+        Object.assign(org.properties, {
+          lifecycleStatus: { type: 'string', enum: ['ACTIVE', 'PENDING_DELETION'] },
+          deletionRequestedAt: { type: 'string', format: 'date-time' },
+          deletionScheduledFor: { type: 'string', format: 'date-time' },
+          deletionReason: { type: 'string' },
+        })
+        changed = true
+      }
+      const pubCfg = schemas.PublicConfigResponse
+      if (pubCfg?.properties && !pubCfg.properties.theme) {
+        schemas.PlatformThemeResponse ??= {
+          type: 'object',
+          required: ['productName', 'primaryColor', 'accentColor', 'secondaryColor', 'backgroundColor', 'sidebarColor', 'fontFamily'],
+          properties: {
+            productName: { type: 'string' },
+            primaryColor: { type: 'string' },
+            accentColor: { type: 'string' },
+            secondaryColor: { type: 'string' },
+            backgroundColor: { type: 'string' },
+            sidebarColor: { type: 'string' },
+            fontFamily: { type: 'string' },
+          },
+        }
+        pubCfg.properties.theme = ref('PlatformThemeResponse')
+        changed = true
+      }
+      return changed
+    },
+  },
 ]
 for (const change of PENDING) console.log(`${change.apply(spec.components.schemas, spec.paths) ? 'applied pending contract change' : 'already in contract, skipped'}: ${change.name}`)
 // Springdoc de-duplicates operation names by numbering them (update, update_1, update_2 ...) in code order, so adding one

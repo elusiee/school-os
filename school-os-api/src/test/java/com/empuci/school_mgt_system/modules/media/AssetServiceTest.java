@@ -152,6 +152,19 @@ class AssetServiceTest {
     }
 
     @Test
+    void reportCardImagesAcceptPdfSupportedFormatsAndRejectWebp() {
+        service.uploadReportCardImage(
+                new MockMultipartFile("file", "signature.png", "image/png", PNG), "Teacher signature");
+
+        byte[] webp = {'R', 'I', 'F', 'F', 0, 0, 0, 0, 'W', 'E', 'B', 'P', 0};
+        assertThrows(IllegalArgumentException.class, () -> service.uploadReportCardImage(
+                new MockMultipartFile("file", "signature.webp", "image/webp", webp), "Teacher signature"));
+
+        verify(assets, times(1)).saveAndFlush(any());
+        verify(storage, times(1)).store(anyString(), any());
+    }
+
+    @Test
     void uploadIsRejectedWhenTheSchoolQuotaWouldBeExceeded() {
         when(authorization.hasOrganizationScope(userId, orgId)).thenReturn(true);
         when(assets.totalBytesForOrganization(orgId)).thenReturn(1024L * 1024 * 1024);

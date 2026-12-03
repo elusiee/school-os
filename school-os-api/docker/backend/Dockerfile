@@ -11,6 +11,7 @@ RUN set -eux; \
     test -n "$app_jar"; \
     cp "$app_jar" /workspace/app.jar
 
+# trivy:ignore:DS-0026 No curl/wget in jre image; deploy.sh checks actuator from host
 FROM eclipse-temurin:25-jre
 WORKDIR /app
 
@@ -24,6 +25,7 @@ COPY --from=build --chown=appuser:appuser /workspace/app.jar /app/app.jar
 
 USER appuser
 
+# trivy:ignore:DS-0026 eclipse-temurin:25-jre has no curl/wget; deploy.sh checks actuator from host
 EXPOSE 8080
 EXPOSE 9090
 

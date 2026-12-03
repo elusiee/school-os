@@ -20,6 +20,7 @@ import { Card, Field, Input, Skeleton } from '@/components/ui/primitives'
 import { Combobox, Segmented, Select, Tabs } from '@/components/ui/controls'
 import { DataTable, type Column } from '@/components/ui/data-table'
 import { CustomFieldsSection, useCustomFields } from '@/features/forms/custom-fields-section'
+import { StudentIdCardTools } from './student-id-card-tools'
 import { EmptyState, ErrorState } from '@/components/ui/states'
 import type { StudentEnrollmentHistoryResponse as StudentEnrollmentHistory, StudentProfileResponse as StudentProfile } from '@/lib/api/generated/model'
 
@@ -86,6 +87,8 @@ export function StudentDetailPage() {
           )}
         </Card>
       )}
+
+      {tab === 'profile' && s && <div className="mt-4"><StudentIdCardTools student={{ ...s, id: studentId }} canManage={has('STUDENT_UPDATE')} canUploadPhoto={has('ASSET_UPLOAD')} /></div>}
 
       {tab === 'history' && (history.isError ? <ErrorState error={history.error} onRetry={() => history.refetch()} />
         : !history.isPending && log.length === 0 ? <EmptyState title="No class history yet" description="Placements and transfers will be listed here." />

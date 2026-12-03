@@ -175,5 +175,17 @@ class ReportCardControllerTest {
         assertEquals(
                 "@authorizationEvaluator.hasPermission(authentication, 'RESULT_VIEW')",
                 staffEndpoint.value());
+
+        java.lang.reflect.Method statusMethod = ReportCardController.class.getMethod(
+                "updateResultStatus", UUID.class,
+                com.empuci.school_mgt_system.modules.grading.dto.request.ResultStatusUpdateRequest.class);
+        PreAuthorize statusAuth = statusMethod.getAnnotation(PreAuthorize.class);
+        assertNotNull(statusAuth);
+        assertEquals(
+                "@authorizationEvaluator.hasPermission(authentication, 'RESULT_PUBLISH') "
+                        + "|| @authorizationEvaluator.hasPermission(authentication, 'RESULT_UPDATE')",
+                statusAuth.value());
+        org.junit.jupiter.api.Assertions.assertNull(
+                statusMethod.getAnnotation(com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement.class));
     }
 }

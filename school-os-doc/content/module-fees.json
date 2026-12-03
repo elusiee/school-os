@@ -3,7 +3,7 @@
   "title": "Fees",
   "group": "modules",
   "order": 17,
-  "summary": "The fee catalogue for a session: what is charged, how much, which classes, and whether every student must pay it.",
+  "summary": "The fee catalogue for a session: what is charged, how much, which classes, whether every student must pay it, and which fee category it belongs to.",
   "evidence": "Verified in fees-page.tsx and the setup guide wording",
   "tags": [],
   "blocks": [
@@ -68,7 +68,7 @@
       "items": [
         "**Session context** decides which catalogue you are viewing.",
         "**Add fee** creates a charge.",
-        "**Rows** show the fee name, amount, class scope and whether it is compulsory.",
+        "**Rows** show the fee name, amount, class scope, category and whether it is compulsory.",
         "**Empty state** means the session has no fees yet; it is not a permission failure."
       ]
     },
@@ -96,6 +96,7 @@
         "**Choose Add fee.**",
         "**Name the charge.**Use the wording that will appear on a bill, such as Tuition — First term.",
         "**Set the amount.**Use the school's currency. Do not include symbols in the amount field unless the field asks for them.",
+        "**Choose the fee category.****School fees** or **Other fees**. The report-card fee-clearance policy uses this category to decide whether a parent may open a finalized report card.",
         "**Choose the class scope.**Apply to every class, or choose one class when the charge only applies there.",
         "**Mark it compulsory if every eligible student's bill should include it.**Optional fees are not added by mass billing.",
         "**Save.**The fee is now available when bills are generated."
@@ -146,6 +147,11 @@
           "Must be a positive amount in the school's currency."
         ],
         [
+          "Fee category",
+          "Yes",
+          "`SCHOOL\\_FEES` or `OTHER\\_FEES`; used by the report-card fee-clearance policy."
+        ],
+        [
           "Class scope",
           "Yes",
           "Every class or one class."
@@ -175,6 +181,7 @@
         "Adding a fee after bills were generated does not update those bills.",
         "Changing an amount does not rewrite issued bills.",
         "Compulsory means \"include by default\", not \"impossible to waive\". Waivers and adjustments belong to the billing/payment process.",
+        "The category feeds the report-card fee-clearance policy. See [Report cards](#/module-report-cards) before changing a long-standing fee to a different category.",
         "Changes are recorded in audit history."
       ]
     },

@@ -1,5 +1,6 @@
 package com.empuci.school_mgt_system.modules.grading.service;
 
+import com.empuci.school_mgt_system.common.exception.ConflictException;
 import com.empuci.school_mgt_system.common.notification.InternalNotificationRepository;
 import com.empuci.school_mgt_system.common.notification.NotificationService;
 import com.empuci.school_mgt_system.common.service.AuthorizationService;
@@ -16,6 +17,9 @@ import com.empuci.school_mgt_system.modules.academic.repository.ClassSectionRepo
 import com.empuci.school_mgt_system.modules.academic.repository.TermRepository;
 import com.empuci.school_mgt_system.modules.audit.service.AuditService;
 import com.empuci.school_mgt_system.modules.grading.dto.response.ReportCardResponse;
+import com.empuci.school_mgt_system.modules.grading.dto.request.ResultOverrideRequest;
+import com.empuci.school_mgt_system.modules.grading.dto.request.ResultStatusUpdateRequest;
+import com.empuci.school_mgt_system.modules.grading.dto.response.TermResultResponse;
 import com.empuci.school_mgt_system.modules.grading.entity.AssessmentConfig;
 import com.empuci.school_mgt_system.modules.grading.entity.GradeScale;
 import com.empuci.school_mgt_system.modules.grading.entity.StudentScore;
@@ -27,6 +31,7 @@ import com.empuci.school_mgt_system.modules.grading.repository.ResultOverrideLog
 import com.empuci.school_mgt_system.modules.grading.repository.StudentScoreRepository;
 import com.empuci.school_mgt_system.modules.grading.repository.TermResultRepository;
 import com.empuci.school_mgt_system.modules.identity.entity.ResourceType;
+import com.empuci.school_mgt_system.modules.identity.entity.User;
 import com.empuci.school_mgt_system.modules.identity.repository.UserRepository;
 import com.empuci.school_mgt_system.modules.organization.entity.Branch;
 import com.empuci.school_mgt_system.modules.organization.entity.Organization;
@@ -36,6 +41,7 @@ import com.empuci.school_mgt_system.modules.student.entity.ParentStudentMapping;
 import com.empuci.school_mgt_system.modules.student.entity.StudentProfile;
 import com.empuci.school_mgt_system.modules.student.repository.ParentStudentMappingRepository;
 import com.empuci.school_mgt_system.modules.student.repository.StudentProfileRepository;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.service.PlanEntitlementService;
 import com.empuci.school_mgt_system.security.BranchContext;
 import com.empuci.school_mgt_system.security.SecurityContextHelper;
 import com.empuci.school_mgt_system.security.TenantContext;
@@ -112,6 +118,8 @@ class ReportCardServiceTest {
     @Mock private AuthorizationService authorizationService;
     @Mock private SecurityContextHelper securityHelper;
     @Mock private AuditService audit;
+    @Mock private ReportCardSignatoryService signatoryService;
+    @Mock private PlanEntitlementService planEntitlementService;
 
     @InjectMocks private ReportCardService service;
 
@@ -273,6 +281,48 @@ class ReportCardServiceTest {
     private void assertStatus(HttpStatus expected, Runnable invocation) {
         ResponseStatusException error = assertThrows(ResponseStatusException.class, invocation::run);
         assertEquals(expected, error.getStatusCode());
+    }
+
+    @Test
+    void overrideFinalizesDraftWithSignatorySnapshot() {
+        termResult.setStatus(TermResultStatus.DRAFT);
+        when(termResultRepository.findById(RESULT_ID)).thenReturn(Optional.of(termResult));
+        when(securityHelper.getAuthenticatedUserId()).thenReturn(USER_ID);
+        when(authorizationService.hasResourceAccess(
+                eq(USER_ID), eq(ORG_ID), eq(BRANCH_ID), eq("RESULT_OVERRIDE"),
+                eq(ResourceType.CLASS_SECTION), eq(SECTION_ID)))
+                .thenReturn(true);
+        when(userRepository.findById(USER_ID)).thenReturn(Optional.of(User.builder()
+                .id(USER_ID)
+                .organization(organization)
+                .build()));
+        when(termResultRepository.save(any(TermResult.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        service.overrideTermResult(RESULT_ID, new ResultOverrideRequest(
+                new BigDecimal("91.00"), new BigDecimal("91.00"), 1, null, null, "Corrected draft result"), USER_ID);
+
+        verify(signatoryService).captureSnapshot(termResult);
+        assertEquals(TermResultStatus.FINALIZED, termResult.getStatus());
+    }
+
+    @Test
+    void overrideOfAlreadyFinalizedLegacyResultDoesNotCreateRetroactiveSnapshot() {
+        when(termResultRepository.findById(RESULT_ID)).thenReturn(Optional.of(termResult));
+        when(securityHelper.getAuthenticatedUserId()).thenReturn(USER_ID);
+        when(authorizationService.hasResourceAccess(
+                eq(USER_ID), eq(ORG_ID), eq(BRANCH_ID), eq("RESULT_OVERRIDE"),
+                eq(ResourceType.CLASS_SECTION), eq(SECTION_ID)))
+                .thenReturn(true);
+        when(userRepository.findById(USER_ID)).thenReturn(Optional.of(User.builder()
+                .id(USER_ID)
+                .organization(organization)
+                .build()));
+        when(termResultRepository.save(any(TermResult.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        service.overrideTermResult(RESULT_ID, new ResultOverrideRequest(
+                new BigDecimal("91.00"), new BigDecimal("91.00"), 1, null, null, "Corrected finalized result"), USER_ID);
+
+        verifyNoInteractions(signatoryService);
     }
 
     @Test
@@ -485,5 +535,133 @@ class ReportCardServiceTest {
                 .thenReturn(Optional.empty());
 
         assertStatus(HttpStatus.NOT_FOUND, () -> service.loadStaffReportCard(SECOND_STUDENT_ID, TERM_ID));
+    }
+
+    @Test
+    void finalizingSelectedTermFinalizesEveryDraftInAuthorizedBranchScope() {
+        TermResult first = TermResult.builder().id(UUID.randomUUID()).studentProfile(student)
+                .classSection(classSection).term(term).status(TermResultStatus.DRAFT).build();
+        StudentProfile secondStudent = student(SECOND_STUDENT_ID);
+        TermResult second = TermResult.builder().id(UUID.randomUUID()).studentProfile(secondStudent)
+                .classSection(classSection).term(term).status(TermResultStatus.DRAFT).build();
+        when(termRepository.findByIdAndOrganizationId(TERM_ID, ORG_ID)).thenReturn(Optional.of(term));
+        when(termResultRepository.findByTermIdAndStatus(TERM_ID, TermResultStatus.DRAFT)).thenReturn(List.of(first, second));
+        when(securityHelper.getAuthenticatedUserId()).thenReturn(USER_ID);
+        when(authorizationService.hasResourceAccess(USER_ID, ORG_ID, BRANCH_ID, "RESULT_PUBLISH",
+                ResourceType.CLASS_SECTION, SECTION_ID)).thenReturn(true);
+
+        service.finalizeReportCard(TERM_ID);
+
+        assertEquals(TermResultStatus.FINALIZED, first.getStatus());
+        assertEquals(TermResultStatus.FINALIZED, second.getStatus());
+        verify(termResultRepository).findByTermIdAndStatus(TERM_ID, TermResultStatus.DRAFT);
+        verify(termResultRepository).saveAll(List.of(first, second));
+        verify(termRepository, never()).findByAcademicSessionIdAndStatus(any(), any());
+    }
+
+    @Test
+    void finalizationChecksAllSectionsBeforeChangingAnyResult() {
+        UUID secondSectionId = UUID.randomUUID();
+        ClassSection secondSection = ClassSection.builder().id(secondSectionId).name("JSS 1B")
+                .branch(branch).organization(organization).build();
+        TermResult first = TermResult.builder().id(UUID.randomUUID()).studentProfile(student)
+                .classSection(classSection).term(term).status(TermResultStatus.DRAFT).build();
+        TermResult second = TermResult.builder().id(UUID.randomUUID()).studentProfile(student(SECOND_STUDENT_ID))
+                .classSection(secondSection).term(term).status(TermResultStatus.DRAFT).build();
+        when(termRepository.findByIdAndOrganizationId(TERM_ID, ORG_ID)).thenReturn(Optional.of(term));
+        when(termResultRepository.findByTermIdAndStatus(TERM_ID, TermResultStatus.DRAFT)).thenReturn(List.of(first, second));
+        when(securityHelper.getAuthenticatedUserId()).thenReturn(USER_ID);
+        when(authorizationService.hasResourceAccess(USER_ID, ORG_ID, BRANCH_ID, "RESULT_PUBLISH",
+                ResourceType.CLASS_SECTION, SECTION_ID)).thenReturn(true);
+
+        assertThrows(ResponseStatusException.class, () -> service.finalizeReportCard(TERM_ID));
+
+        assertEquals(TermResultStatus.DRAFT, first.getStatus());
+        assertEquals(TermResultStatus.DRAFT, second.getStatus());
+        verify(termResultRepository, never()).saveAll(any());
+    }
+
+    @Test
+    void draftRemarksUpdateRequiresResultUpdateAndDoesNotRequireFinalizationEntitlement() {
+        TermResult draft = TermResult.builder().id(RESULT_ID).studentProfile(student)
+                .classSection(classSection).term(term).status(TermResultStatus.DRAFT).build();
+        when(termResultRepository.findById(RESULT_ID)).thenReturn(Optional.of(draft));
+        when(termResultRepository.save(any(TermResult.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(securityHelper.getAuthenticatedUserId()).thenReturn(USER_ID);
+        org.mockito.Mockito.lenient().when(authorizationService.hasResourceAccess(
+                eq(USER_ID), eq(ORG_ID), eq(BRANCH_ID), eq("RESULT_UPDATE"),
+                any(ResourceType.class), any(UUID.class))).thenReturn(true);
+        org.mockito.Mockito.lenient().when(authorizationService.hasResourceAccess(
+                eq(USER_ID), eq(ORG_ID), eq(BRANCH_ID), eq("RESULT_PUBLISH"),
+                any(ResourceType.class), any(UUID.class))).thenReturn(false);
+
+        TermResultResponse response = service.updateResultStatus(RESULT_ID,
+                new ResultStatusUpdateRequest("DRAFT", null, null, "  Focused student.  ", "  Keep it up. "));
+
+        assertEquals("Focused student.", response.teacherRemark());
+        assertEquals("Keep it up.", response.principalRemark());
+        assertEquals(TermResultStatus.DRAFT, response.status());
+        verify(planEntitlementService, never()).assertFeatureAllowed(any(), eq(PlanEntitlementService.RESULT_FINALIZATION), any());
+    }
+
+    @Test
+    void draftRemarksUpdateRejectsPublishOnlyCallerWithoutResultUpdate() {
+        TermResult draft = TermResult.builder().id(RESULT_ID).studentProfile(student)
+                .classSection(classSection).term(term).status(TermResultStatus.DRAFT).build();
+        when(termResultRepository.findById(RESULT_ID)).thenReturn(Optional.of(draft));
+        when(securityHelper.getAuthenticatedUserId()).thenReturn(USER_ID);
+        org.mockito.Mockito.lenient().when(authorizationService.hasResourceAccess(
+                eq(USER_ID), eq(ORG_ID), eq(BRANCH_ID), eq("RESULT_PUBLISH"),
+                any(ResourceType.class), any(UUID.class))).thenReturn(true);
+        org.mockito.Mockito.lenient().when(authorizationService.hasResourceAccess(
+                eq(USER_ID), eq(ORG_ID), eq(BRANCH_ID), eq("RESULT_UPDATE"),
+                any(ResourceType.class), any(UUID.class))).thenReturn(false);
+
+        assertThrows(org.springframework.security.access.AccessDeniedException.class,
+                () -> service.updateResultStatus(RESULT_ID,
+                        new ResultStatusUpdateRequest("DRAFT", null, null, "Teacher note", null)));
+
+        verify(termResultRepository, never()).save(any());
+    }
+
+    @Test
+    void draftUpdateCannotReopenOrModifyFinalizedResult() {
+        when(termResultRepository.findById(RESULT_ID)).thenReturn(Optional.of(termResult));
+        when(securityHelper.getAuthenticatedUserId()).thenReturn(USER_ID);
+        org.mockito.Mockito.lenient().when(authorizationService.hasResourceAccess(
+                eq(USER_ID), eq(ORG_ID), eq(BRANCH_ID), eq("RESULT_UPDATE"),
+                any(ResourceType.class), any(UUID.class))).thenReturn(true);
+
+        assertThrows(ConflictException.class,
+                () -> service.updateResultStatus(RESULT_ID,
+                        new ResultStatusUpdateRequest("DRAFT", null, null, "Bypass attempt", null)));
+
+        verify(planEntitlementService).assertFeatureAllowed(ORG_ID, PlanEntitlementService.RESULT_FINALIZATION, "result finalization");
+        verify(termResultRepository, never()).save(any());
+    }
+
+    @Test
+    void finalizingSingleResultRequiresFinalizationEntitlementAndPublishPermission() {
+        TermResult draft = TermResult.builder().id(RESULT_ID).studentProfile(student)
+                .classSection(classSection).term(term).status(TermResultStatus.DRAFT).build();
+        User actor = User.builder().id(USER_ID).organization(organization).build();
+        when(termResultRepository.findById(RESULT_ID)).thenReturn(Optional.of(draft));
+        when(termResultRepository.save(any(TermResult.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(userRepository.findById(USER_ID)).thenReturn(Optional.of(actor));
+        when(securityHelper.getAuthenticatedUserId()).thenReturn(USER_ID);
+        org.mockito.Mockito.lenient().when(authorizationService.hasResourceAccess(
+                eq(USER_ID), eq(ORG_ID), eq(BRANCH_ID), eq("RESULT_PUBLISH"),
+                any(ResourceType.class), any(UUID.class))).thenReturn(true);
+        org.mockito.Mockito.lenient().when(authorizationService.hasResourceAccess(
+                eq(USER_ID), eq(ORG_ID), eq(BRANCH_ID), eq("RESULT_UPDATE"),
+                any(ResourceType.class), any(UUID.class))).thenReturn(false);
+
+        TermResultResponse response = service.updateResultStatus(RESULT_ID,
+                new ResultStatusUpdateRequest("FINALIZED", null, null, "Good work", "Promoted"));
+
+        assertEquals(TermResultStatus.FINALIZED, response.status());
+        assertEquals("Good work", response.teacherRemark());
+        assertEquals("Promoted", response.principalRemark());
+        verify(planEntitlementService).assertFeatureAllowed(ORG_ID, PlanEntitlementService.RESULT_FINALIZATION, "result finalization");
     }
 }

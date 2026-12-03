@@ -8,45 +8,42 @@ import com.empuci.school_mgt_system.common.notification.model.NotificationModel;
 import com.empuci.school_mgt_system.common.portal.PortalUrlBuilder;
 import com.empuci.school_mgt_system.common.service.AuthorizationService;
 import com.empuci.school_mgt_system.common.service.ParentPortalAccessService;
-import com.empuci.school_mgt_system.modules.academic.entity.AcademicSession;
-import com.empuci.school_mgt_system.modules.academic.entity.AttendanceRecord;
-import com.empuci.school_mgt_system.modules.academic.entity.AttendanceStatus;
-import com.empuci.school_mgt_system.modules.academic.entity.Classes;
-import com.empuci.school_mgt_system.modules.academic.entity.SectionCategory;
-import com.empuci.school_mgt_system.modules.academic.entity.Term;
-import com.empuci.school_mgt_system.modules.academic.entity.TermStatus;
-import com.empuci.school_mgt_system.modules.academic.repository.AcademicSessionRepository;
-import com.empuci.school_mgt_system.modules.academic.repository.AttendanceRecordRepository;
-import com.empuci.school_mgt_system.modules.academic.repository.ClassesRepository;
-import com.empuci.school_mgt_system.modules.academic.repository.TermRepository;
-import com.empuci.school_mgt_system.modules.grading.entity.TermResult;
-import com.empuci.school_mgt_system.modules.grading.entity.TermResultStatus;
-import com.empuci.school_mgt_system.modules.grading.repository.GradeScaleRepository;
-import com.empuci.school_mgt_system.modules.grading.repository.TermResultRepository;
+import com.empuci.school_mgt_system.modules.academic.entity.*;
+import com.empuci.school_mgt_system.modules.academic.repository.*;
+import com.empuci.school_mgt_system.modules.audit.service.AuditService;
+import com.empuci.school_mgt_system.modules.finance.dto.response.StudentFeeClearanceResponse;
 import com.empuci.school_mgt_system.modules.finance.entity.FeeStructure;
 import com.empuci.school_mgt_system.modules.finance.entity.StudentBill;
 import com.empuci.school_mgt_system.modules.finance.repository.FeeStructureRepository;
 import com.empuci.school_mgt_system.modules.finance.repository.StudentBillRepository;
+import com.empuci.school_mgt_system.modules.finance.service.StudentFeeClearanceService;
+import com.empuci.school_mgt_system.modules.forms.enums.FormPurpose;
+import com.empuci.school_mgt_system.modules.forms.service.CustomFieldService;
+import com.empuci.school_mgt_system.modules.forms.validation.CustomFieldValidationException;
+import com.empuci.school_mgt_system.modules.forms.validation.DynamicFieldValidator;
+import com.empuci.school_mgt_system.modules.forms.validation.FieldDefinition;
+import com.empuci.school_mgt_system.modules.grading.entity.TermResult;
+import com.empuci.school_mgt_system.modules.grading.entity.TermResultStatus;
+import com.empuci.school_mgt_system.modules.grading.repository.GradeScaleRepository;
+import com.empuci.school_mgt_system.modules.grading.repository.TermResultRepository;
 import com.empuci.school_mgt_system.modules.identity.entity.ResourceAccess;
 import com.empuci.school_mgt_system.modules.identity.entity.ResourceType;
 import com.empuci.school_mgt_system.modules.identity.entity.User;
 import com.empuci.school_mgt_system.modules.identity.repository.UserRepository;
-import com.empuci.school_mgt_system.modules.organization.entity.Organization;
+import com.empuci.school_mgt_system.modules.media.enums.AssetCategory;
+import com.empuci.school_mgt_system.modules.media.service.AssetService;
 import com.empuci.school_mgt_system.modules.organization.entity.Branch;
-import com.empuci.school_mgt_system.modules.organization.repository.OrganizationRepository;
+import com.empuci.school_mgt_system.modules.organization.entity.Organization;
 import com.empuci.school_mgt_system.modules.organization.repository.BranchRepository;
+import com.empuci.school_mgt_system.modules.organization.repository.OrganizationRepository;
 import com.empuci.school_mgt_system.modules.student.dto.request.*;
-import com.empuci.school_mgt_system.modules.student.dto.response.ChildSummaryResponse;
-import com.empuci.school_mgt_system.modules.student.dto.response.LinkedChildResponse;
-import com.empuci.school_mgt_system.modules.student.dto.response.ParentChildSummaryResponse;
-import com.empuci.school_mgt_system.modules.student.dto.response.ParentStudentLinkResponse;
-import com.empuci.school_mgt_system.modules.student.dto.response.StudentEnrollmentHistoryResponse;
-import com.empuci.school_mgt_system.modules.student.dto.response.StudentProfileResponse;
+import com.empuci.school_mgt_system.modules.student.dto.response.*;
 import com.empuci.school_mgt_system.modules.student.entity.*;
-import com.empuci.school_mgt_system.modules.student.repository.*;
+import com.empuci.school_mgt_system.modules.student.repository.ParentStudentMappingRepository;
+import com.empuci.school_mgt_system.modules.student.repository.StudentEnrollmentHistoryRepository;
+import com.empuci.school_mgt_system.modules.student.repository.StudentProfileRepository;
+import com.empuci.school_mgt_system.modules.student.repository.StudentSpecification;
 import com.empuci.school_mgt_system.modules.subscriptionbilling.service.PlanEntitlementService;
-import com.empuci.school_mgt_system.modules.academic.entity.ClassSection;
-import com.empuci.school_mgt_system.modules.academic.repository.ClassSectionRepository;
 import com.empuci.school_mgt_system.security.BranchContext;
 import com.empuci.school_mgt_system.security.SecurityContextHelper;
 import com.empuci.school_mgt_system.security.TenantContext;
@@ -55,7 +52,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
@@ -75,11 +71,6 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.format.ResolverStyle;
 import java.util.*;
-import com.empuci.school_mgt_system.modules.forms.enums.FormPurpose;
-import com.empuci.school_mgt_system.modules.forms.service.CustomFieldService;
-import com.empuci.school_mgt_system.modules.forms.validation.CustomFieldValidationException;
-import com.empuci.school_mgt_system.modules.forms.validation.DynamicFieldValidator;
-import com.empuci.school_mgt_system.modules.forms.validation.FieldDefinition;
 
 @Slf4j
 @Service
@@ -110,6 +101,15 @@ public class StudentLifecycleService {
     private final CustomFieldService customFieldService;
     private final PortalUrlBuilder portalUrlBuilder;
     private final PlanEntitlementService planEntitlementService;
+    private final AssetService assetService;
+    private final AuditService auditService;
+
+    private StudentFeeClearanceService feeClearanceService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setFeeClearanceService(StudentFeeClearanceService feeClearanceService) {
+        this.feeClearanceService = feeClearanceService;
+    }
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -159,6 +159,84 @@ public class StudentLifecycleService {
     @Transactional(readOnly = true)
     public StudentProfileResponse getStudentById(UUID studentId) {
         return toDetailedStudentResponse(loadStudentWithPermission(studentId, "STUDENT_VIEW"));
+    }
+
+    @Transactional
+    public StudentProfileResponse uploadProfilePhoto(UUID studentId, MultipartFile file) {
+        StudentProfile student = requireStudentPhotoPermission(studentId, "STUDENT_UPDATE");
+        requireStudentPhotoPermission(studentId, "ASSET_UPLOAD");
+        var asset = assetService.upload(file, AssetCategory.IMAGE, "Student profile photo", student.getBranch().getId());
+        student.setProfilePhotoAssetId(asset.id());
+        StudentProfile saved = studentRepository.save(student);
+        User actor = userRepository.findById(securityHelper.getAuthenticatedUserId()).orElse(null);
+        auditService.record(actor, student.getBranch().getId(), "STUDENT_PHOTO_UPDATED", "STUDENT_PROFILE",
+                student.getId(), "outcome=SUCCESS; photoAsset=" + asset.id());
+        return toDetailedStudentResponse(saved);
+    }
+
+    @Transactional
+    public StudentProfileResponse removeProfilePhoto(UUID studentId) {
+        StudentProfile student = requireStudentPhotoPermission(studentId, "STUDENT_UPDATE");
+        student.setProfilePhotoAssetId(null);
+        StudentProfile saved = studentRepository.save(student);
+        User actor = userRepository.findById(securityHelper.getAuthenticatedUserId()).orElse(null);
+        auditService.record(actor, student.getBranch().getId(), "STUDENT_PHOTO_REMOVED", "STUDENT_PROFILE",
+                student.getId(), "outcome=SUCCESS");
+        return toDetailedStudentResponse(saved);
+    }
+
+    @Transactional(readOnly = true)
+    public AssetService.AssetContent profilePhotoContent(UUID studentId) {
+        UUID organizationId = TenantContext.getOrganizationId();
+        StudentProfile student = studentRepository.findByIdAndOrganizationId(studentId, organizationId)
+                .filter(profile -> !Boolean.TRUE.equals(profile.getIsArchived()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Student not found"));
+        UUID userId = securityHelper.getAuthenticatedUserId();
+        boolean hasStaffAccess = userId != null && authorizationService.hasPermission(
+                userId, organizationId, student.getBranch().getId(), "STUDENT_VIEW");
+        if (!hasStaffAccess) {
+            if (userId == null || !parentPortalAccess.isParentPortalUser(userId, organizationId)) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Student not found");
+            }
+            parentPortalAccess.requireChildAccess(userId, organizationId, studentId);
+        }
+        if (student.getProfilePhotoAssetId() == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Student photo not found");
+        }
+        return assetService.studentPhotoContent(
+                student.getProfilePhotoAssetId(), organizationId, student.getBranch().getId());
+    }
+
+    private StudentProfile requireStudentPhotoPermission(UUID studentId, String permission) {
+        UUID organizationId = TenantContext.getOrganizationId();
+        StudentProfile student = studentRepository.findByIdAndOrganizationId(studentId, organizationId)
+                .filter(profile -> !Boolean.TRUE.equals(profile.getIsArchived()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Student not found"));
+        UUID userId = securityHelper.getAuthenticatedUserId();
+        if (userId == null || student.getBranch() == null || !authorizationService.hasPermission(
+                userId, organizationId, student.getBranch().getId(), permission)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Permission denied for this student's branch");
+        }
+        return student;
+    }
+
+    /** Soft-archives a student record without changing its enrollment history. */
+    @Transactional
+    public StudentProfileResponse archiveStudent(UUID studentId) {
+        StudentProfile student = loadStudentWithPermission(studentId, "STUDENT_DELETE");
+        student.setIsArchived(true);
+        return toStudentProfileResponse(studentRepository.save(student));
+    }
+
+    @Transactional
+    public StudentProfileResponse restoreStudent(UUID studentId) {
+        StudentProfile student = loadStudentWithPermission(studentId, "STUDENT_UPDATE");
+        if (!Boolean.TRUE.equals(student.getIsArchived())) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.CONFLICT, "This student record is not archived.");
+        }
+        student.setIsArchived(false);
+        return toStudentProfileResponse(studentRepository.save(student));
     }
 
     private StudentProfile loadStudentWithPermission(UUID studentId, String permissionCode) {
@@ -633,11 +711,13 @@ public class StudentLifecycleService {
                 student.getDateOfBirth(),
                 student.getGender(),
                 student.getEnrollmentStatus(),
+                Boolean.TRUE.equals(student.getIsArchived()),
                 student.getAdmissionDate(),
                 branch == null ? null : new StudentProfileResponse.Ref(branch.getId(), branch.getName()),
                 classSection == null ? null : new StudentProfileResponse.Ref(classSection.getId(), classSection.getName()),
                 organization == null ? null : organization.getId(),
-                null
+                null,
+                student.getProfilePhotoAssetId() == null ? null : "/students/" + student.getId() + "/photo"
         );
     }
 
@@ -941,6 +1021,26 @@ public class StudentLifecycleService {
                     : gradeScaleRepository.findMatchingGrade(organizationId, result.getAverageScore())
                             .map(grade -> grade.getGradeLabel()).orElse(null);
 
+            Integer reportPosition = result == null ? null : result.getPosition();
+            BigDecimal reportTotalScore = result == null ? null : result.getTotalScore();
+            BigDecimal reportAverageScore = result == null ? null : result.getAverageScore();
+            String reportTeacherRemark = result == null ? null : result.getTeacherRemark();
+            boolean reportAccessRestricted = false;
+            String reportRestrictionReason = null;
+
+            if (result != null && feeClearanceService != null) {
+                StudentFeeClearanceResponse clearance = feeClearanceService.evaluate(student, result.getTerm());
+                if (!clearance.canViewReportCard()) {
+                    reportAccessRestricted = true;
+                    reportRestrictionReason = clearance.restrictionReason();
+                    reportPosition = null;
+                    reportTotalScore = null;
+                    reportAverageScore = null;
+                    gradeLabel = null;
+                    reportTeacherRemark = null;
+                }
+            }
+
             summaries.add(new ParentChildSummaryResponse(
                     student.getId(),
                     student.getFirstName(),
@@ -956,13 +1056,13 @@ public class StudentLifecycleService {
                     reportStatus,
                     reportTermName,
                     reportSessionName,
-                    result == null ? null : result.getPosition(),
-                    result == null ? null : result.getTotalScore(),
-                    result == null ? null : result.getAverageScore(),
+                    reportPosition,
+                    reportTotalScore,
+                    reportAverageScore,
                     gradeLabel,
                     null,
                     null,
-                    result == null ? null : result.getTeacherRemark(),
+                    reportTeacherRemark,
                     result == null ? null : result.getGeneratedAt(),
                     from,
                     to,
@@ -976,7 +1076,9 @@ public class StudentLifecycleService {
                     bills.size(),
                     billed,
                     paidAmount,
-                    balance
+                    balance,
+                    reportAccessRestricted,
+                    reportRestrictionReason
             ));
         }
         return summaries;

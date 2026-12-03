@@ -1,0 +1,438 @@
+{
+  "slug": "module-report-card-designer",
+  "title": "Report card designer",
+  "group": "modules",
+  "order": 41,
+  "summary": "Design report card templates, manage assessments and custom sections, assign templates, and enter student-specific report data.",
+  "evidence": "Verified in report-card-designer-page.tsx, report-card-designer.ts, BuiltInReportCardTemplates.java and V69",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "The report card designer builds the document a result is printed on. It keeps template design, assessment content, custom sections, assignments and student-specific data in separate tabs so a design change cannot quietly rewrite a result."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Navigation",
+      "id": "navigation"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Group",
+        "Label",
+        "Address"
+      ],
+      "rows": [
+        [
+          "**Teaching**",
+          "Report card designer",
+          "`/{schoolSlug}/report-card-designer`"
+        ]
+      ]
+    },
+    {
+      "type": "paragraph",
+      "text": "There is no separate address for each tab; the six tabs are sections of this one page."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Access requirements",
+      "id": "access"
+    },
+    {
+      "type": "paragraph",
+      "text": "The menu appears when the account holds any of the seven `REPORT\\_CARD\\_\\*` codes and also has the `report\\_card\\_generation` entitlement. Once inside, each action is checked separately."
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Action",
+        "Permission"
+      ],
+      "rows": [
+        [
+          "View templates and previews",
+          "`REPORT\\_CARD\\_TEMPLATE\\_VIEW`"
+        ],
+        [
+          "Create a template",
+          "`REPORT\\_CARD\\_TEMPLATE\\_CREATE`"
+        ],
+        [
+          "Change a template design",
+          "`REPORT\\_CARD\\_TEMPLATE\\_UPDATE`"
+        ],
+        [
+          "Activate or deactivate a template",
+          "`REPORT\\_CARD\\_TEMPLATE\\_ACTIVATE`"
+        ],
+        [
+          "Assign templates to classes or levels",
+          "`REPORT\\_CARD\\_TEMPLATE\\_ASSIGN`"
+        ],
+        [
+          "Manage traits, categories and rating scales",
+          "`REPORT\\_CARD\\_ASSESSMENT\\_MANAGE`"
+        ],
+        [
+          "Enter student-specific custom report information",
+          "`REPORT\\_CARD\\_CUSTOM\\_DATA\\_ENTRY`"
+        ]
+      ]
+    },
+    {
+      "type": "paragraph",
+      "text": "In-page checks group the codes: `UPDATE`, `CREATE` and `ACTIVATE` allow design management; `ASSIGN` allows assignment; `ASSESSMENT\\_MANAGE` allows assessment configuration; `CUSTOM\\_DATA\\_ENTRY` opens the **Student data** tab. A reader with only `VIEW` sees the gallery, can use **Preview** and sees *Read-only access*. Without `CUSTOM\\_DATA\\_ENTRY` the Student data tab says *No data-entry access*. The header also shows a **Fee clearance policy** link to Payment settings when `SCHOOL\\_SETTINGS\\_UPDATE` is held."
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Role grants",
+      "id": "role-grants"
+    },
+    {
+      "type": "paragraph",
+      "text": "All seven codes are module *RESULTS* permissions. V69 grants them as follows:"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Role",
+        "Codes granted"
+      ],
+      "rows": [
+        [
+          "**SCHOOL\\_OWNER**",
+          "All seven `REPORT\\_CARD\\_\\*` codes."
+        ],
+        [
+          "**SCHOOL\\_ADMINISTRATOR**",
+          "VIEW, CREATE, UPDATE, ACTIVATE, ASSIGN and ASSESSMENT\\_MANAGE."
+        ],
+        [
+          "**PRINCIPAL** and **VICE\\_PRINCIPAL**",
+          "VIEW, ASSESSMENT\\_MANAGE and CUSTOM\\_DATA\\_ENTRY."
+        ],
+        [
+          "**TEACHER** and **CLASS\\_TEACHER**",
+          "VIEW and CUSTOM\\_DATA\\_ENTRY."
+        ]
+      ]
+    },
+    {
+      "type": "figure",
+      "src": "assets/screenshots/report-card-designer.png",
+      "alt": "Report card designer showing template gallery and design controls",
+      "caption": "Report card designer with template gallery and design controls for report card layouts."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Understanding the page",
+      "id": "understanding"
+    },
+    {
+      "type": "paragraph",
+      "text": "The six tabs separate design, assessment content, custom fields, assignment and data entry:"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Tab",
+        "What it holds"
+      ],
+      "rows": [
+        [
+          "**Templates**",
+          "The gallery of built-in and custom templates."
+        ],
+        [
+          "**Designer**",
+          "Draft and published versions of the selected template."
+        ],
+        [
+          "**Assessments**",
+          "Trait categories, traits and rating scales."
+        ],
+        [
+          "**Custom sections**",
+          "Reusable sections with their own fields and scope."
+        ],
+        [
+          "**Assignments**",
+          "Which template applies to the school, a branch, a class or a section."
+        ],
+        [
+          "**Student data**",
+          "Per-trait ratings, remarks and student-specific custom fields."
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Templates gallery",
+      "id": "templates"
+    },
+    {
+      "type": "paragraph",
+      "text": "Each template card shows its name, description, an **Active** badge where applicable, its version and whether it is **Built in** or **Custom**. Actions are **Preview**, **Design**, **Duplicate**, **Rename** (custom templates only) and **Activate** / **Deactivate**."
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "**Use Modern** duplicates the `MODERN` built-in template as a starting point.",
+        "**Create my own** starts from a blank template."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Designer and versions",
+      "id": "designer"
+    },
+    {
+      "type": "paragraph",
+      "text": "The designer shows the draft version number next to the active version number. **Save draft** is available only while the design is dirty. **Publish version** creates a new immutable version, **Preview** renders the current design without publishing it, and the version list marks the published version with a **PUBLISHED** badge."
+    },
+    {
+      "type": "callout",
+      "tone": "note",
+      "paragraphs": [
+        "Finalised report cards keep the version they were issued with. A later design change is a new version, not a rewrite of one already in use."
+      ],
+      "title": "Published versions are immutable"
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Appearance settings",
+      "id": "appearance"
+    },
+    {
+      "type": "paragraph",
+      "text": "Appearance covers page size (`A4` / `LETTER`), orientation and margins, a layout preset and section spacing, font (`INTER` / `BRICOLAGE` / `SERIF`) and font size, header (`BANNER` / `MINIMAL` / `CENTERED`), footer (`SIMPLE` / `DETAILED` / `NONE`), table style (`PLAIN` / `STRIPED` / `BORDERED`), borders (`NONE` / `LIGHT` / `STRONG`) and signatures (`TWO\\_COLUMN` / `THREE\\_COLUMN` / `STACKED`). Primary, secondary and accent colours are set here too."
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Sections and fields",
+      "id": "sections"
+    },
+    {
+      "type": "paragraph",
+      "text": "Seventeen sections can be toggled and reordered, each with an optional custom heading:"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "school identity, session/term, student profile, academic results, academic summary, grading legend, attendance;",
+        "affective assessment, psychomotor assessment, teacher remarks, principal remarks, signatures, stamp;",
+        "next term, custom sections, footer, watermark."
+      ]
+    },
+    {
+      "type": "paragraph",
+      "text": "Disabled sections are hidden from the card and from the PDF. Within the enabled sections you choose the student fields (name, admission number, photo, class, section, gender, date of birth, age, session, term), the summary fields (total, average, percentage, position, class size, subject count, GPA) and the result columns (assessment, total, grade, grade remark, teacher name). Watermark text, next-term text and footer text are configurable."
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Assessments",
+      "id": "assessments"
+    },
+    {
+      "type": "paragraph",
+      "text": "Trait categories are marked **Affective**, **Psychomotor** or **Custom**. Traits are entered one per line and rating scales use `value = description` lines. Saving under a name that already exists creates a new version rather than overwriting the earlier one."
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Custom sections",
+      "id": "custom-sections"
+    },
+    {
+      "type": "paragraph",
+      "text": "A custom section has a name, a heading and a scope: **Student-specific**, **Term-specific** or **Template static**. Fields are declared as `key | label | type | required`. Supported types are `SHORT\\_TEXT`, `LONG\\_TEXT`, `NUMBER`, `RATING`, `SELECT`, `DATE`, `CHECKBOX`, `TABLE` and `RICH\\_TEXT`. A `RATING` field binds to the first available scale. Static values attach to a template version, term values to a term, and student values are entered on the Student data tab."
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Assignments",
+      "id": "assignments"
+    },
+    {
+      "type": "paragraph",
+      "text": "Assignment scope is **Entire school**, **Branch**, **Class** or **Class section**. The most specific match wins: class section, then class, then branch, then the school default. *A school-wide default is used until you assign templates.* Removing an assignment needs `REPORT\\_CARD\\_TEMPLATE\\_ASSIGN`."
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Student data",
+      "id": "student-data"
+    },
+    {
+      "type": "paragraph",
+      "text": "This tab selects a session, term and student, then shows one **Rating** and **Remark** per trait alongside the student's custom fields. **Save student information** stores them. Required markers are shown, but they are not enforced in the browser."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Using the designer",
+      "id": "using"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Start from a template.**Use **Use Modern** to duplicate `MODERN`, or **Create my own** for a blank design.",
+        "**Set appearance and sections.**Enable the sections and fields the report needs, then set headings, colours and signature layout.",
+        "**Save a draft.**The button becomes available once the design has changed.",
+        "**Configure assessments and custom sections.**Enter traits, scales and custom fields before entering any student data.",
+        "**Preview the design.**Check the layout before publishing; the preview shows sample data only.",
+        "**Publish a version.**Publishing fixes the design. Further changes produce a new version.",
+        "**Assign the template.**Choose the scope at which it should be used; the school default applies until you do.",
+        "**Enter student data.**Add ratings, remarks and student-specific values on the Student data tab."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Preview and the printed PDF",
+      "id": "preview"
+    },
+    {
+      "type": "paragraph",
+      "text": "**Preview** builds a PDF in the browser from clearly labelled *SAMPLE STUDENT* data. It is not a published report card. The designer preview uses a registry of eleven distinct renderers selected by built-in template key, with `LEGACY` as the fallback for unknown keys. The downloaded and printed PDF uses the configurable document renderer with the saved configuration instead. Both honour colours, sections, fields, signatures and the stamp."
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Built-in key",
+        "Built-in name"
+      ],
+      "rows": [
+        [
+          "`LEGACY`",
+          "School OS Classic (migrated)"
+        ],
+        [
+          "`MODERN`",
+          "School OS Modern"
+        ],
+        [
+          "`CLASSIC\\_NIGERIAN`",
+          "Classic Nigerian School Report"
+        ],
+        [
+          "`NURSERY\\_EARLY\\_YEARS`",
+          "Nursery & Early Years Development"
+        ],
+        [
+          "`PRIMARY\\_HOLISTIC`",
+          "Primary School Holistic Report"
+        ],
+        [
+          "`SECONDARY\\_ACADEMIC`",
+          "Secondary School Academic Report"
+        ],
+        [
+          "`EDITORIAL\\_ACADEMIC`",
+          "Editorial Academic"
+        ],
+        [
+          "`NIGERIAN\\_CLASSIC`",
+          "Nigerian Classic"
+        ],
+        [
+          "`EARLY\\_YEARS\\_LEARNING\\_STORY`",
+          "Early Years Learning Story"
+        ],
+        [
+          "`MINIMAL\\_EXECUTIVE`",
+          "Minimal Executive"
+        ],
+        [
+          "`PERFORMANCE\\_DASHBOARD`",
+          "Performance Dashboard"
+        ]
+      ]
+    },
+    {
+      "type": "paragraph",
+      "text": "The eleven-renderer registry applies to the in-page preview. Do not assume each of these named renderers is also used for the downloaded or printed PDF; that path uses the configured document renderer."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Fields and statuses",
+      "id": "fields"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Status or value",
+        "Meaning"
+      ],
+      "rows": [
+        [
+          "**Active**",
+          "The chosen template at its scope; shown as a badge in the gallery."
+        ],
+        [
+          "**Draft**",
+          "Unpublished edits, saved while the design is dirty."
+        ],
+        [
+          "**PUBLISHED**",
+          "An immutable version in the version list."
+        ],
+        [
+          "**Built in** / **Custom**",
+          "Template origin; only custom templates can be renamed."
+        ],
+        [
+          "*Read-only access*",
+          "A viewer with only `VIEW` may preview but not change the design."
+        ],
+        [
+          "*No data-entry access*",
+          "The Student data tab is visible without `CUSTOM\\_DATA\\_ENTRY`."
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Cautions",
+      "id": "cautions"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "Publishing is not assigning: a published version still needs an assignment before it is selected for a class.",
+        "The most specific assignment wins, so a class-section assignment overrides the school default.",
+        "Preview data is a labelled sample; it is not evidence that a student's real card has been issued.",
+        "Required markers on student custom fields are display-only in the browser."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Related",
+      "id": "related"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "[Report cards](#/module-report-cards) · [Fees](#/module-fees) · [Bills](#/module-bills) · [Organization settings](#/module-settings) · [Permissions](#/permissions)"
+      ]
+    }
+  ]
+}

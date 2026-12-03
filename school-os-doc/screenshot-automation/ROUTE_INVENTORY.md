@@ -1,52 +1,67 @@
-# Screenshot Automation — Route Inventory
+# Screenshot Automation - Route Inventory
 
 Routes are resolved under `http://localhost:5173/greenfield-academy`. Every route
 below needs authentication and is read in the active branch. `captured` means a
-genuine PNG exists in `school-os-doc/assets/screenshots/`; `pending` means the
-handbook slot is intentionally left as a placeholder.
+genuine PNG exists in `school-os-doc/assets/screenshots/`.
 
-| Route | ID | Module | Navigation category | Parent menu | Status | Failure reason |
-| --- | --- | --- | --- | --- | --- | --- |
-| `/` | `dashboard-admin` | a | Overview | Dashboard | captured | ok |
-| `/students` | `students-list` | a | People | Students | captured | ok |
-| `/parents` | `parents-list` | a | People | Parents & guardians | pending | no suitable linked-child example |
-| `/` | `dashboard-parent` | a | Overview | Dashboard | captured | ok |
-| `/children` | `children-list` | a | People | My children | captured | ok |
-| `/child-schedule` | `child-schedule` | a | People | My children | pending | parent schedule state unavailable |
-| `/staff` | `staff-list` | a | People | Staff | captured | ok |
-| `/academics/sessions` | `sessions-terms` | a | Academics | Sessions & terms | captured | ok |
-| `/academics/classes` | `classes-list` | a | Academics | Classes & sections | captured | ok |
-| `/academics/classes` | `classes-sections` | a | Academics | Classes & sections | captured | ok |
-| `/academics/subjects` | `subjects-list` | a | Academics | Subjects | captured | ok |
-| `/academics/timetables` | `timetables-published` | b | Academics | Timetables | captured | ok |
-| `/academics/assessments` | `assessments-detail` | b | Academics | Assessments | captured | ok |
-| `/calendar` | `calendar-events` | b | Academics | Calendar | pending | no suitable upcoming closure |
-| `/my-schedule` | `my-schedule` | b | Teaching | My schedule | captured | ok |
-| `/attendance` | `attendance-mark` | b | Teaching | Attendance | captured | ok |
-| `/grading` | `grading-setup` | b | Teaching | Scores & grading | captured | ok |
-| `/report-cards` | `report-cards` | b | Teaching | Report cards | pending | results not generated or published |
-| `/finance/fees` | `finance-overview` | c | Finance | Fees | captured | ok |
-| `/finance/fees` | `finance-fees` | c | Finance | Fees | captured | ok |
-| `/finance/bills` | `finance-bills` | c | Finance | Bills | captured | ok |
-| `/finance/payments` | `finance-payments` | c | Finance | Payments & receipts | captured | ok |
-| `/finance/reports` | `finance-reports` | c | Finance | Financial reports | captured | ok |
-| `/communication/news` | `communication-navigation` | c | Communication | News | captured | ok |
-| `/communication/news` | `news-list` | c | Communication | News | pending | demo posts are test strings |
-| `/communication/broadcasts` | `announcements-compose` | c | Communication | Announcements | captured | ok |
-| `/communication/messages` | `messages-thread` | c | Communication | Messages | captured | ok |
-| `/forms` | `forms-builder` | c | Communication | Forms | captured | ok |
-| `/notifications` | `notifications-list` | c | Communication | Notifications | pending | no suitable unread/read examples |
-| `/library` | `library-books` | d | Library & insights | Library | captured | ok |
-| `/reports` | `reports-list` | d | Library & insights | Reports | captured | ok |
-| `/audit` | `audit-detail` | d | Library & insights | Audit history | captured | ok |
-| `/admin/users` | `access-user-detail` | d | Administration | Users | captured | ok |
-| `/admin/organization` | `settings-organization` | d | Administration | Organization settings | captured | ok |
-| `/admin/organization` | `settings-danger-zone` | d | Administration | Organization settings | captured | ok |
-| `/admin/custom-fields` | `settings-custom-fields` | d | Administration | Custom fields | captured | ok |
-| `/files` | `files-list` | d | Administration | Files | pending | demo file list not usable |
-| `/legal` | `legal-agreements` | d | Administration | Legal agreements | pending | required statuses not populated |
-| `/support` | `support-list` | d | Help | Support | pending | required ticket states not populated |
+| Route | ID | Module | Status | File |
+| --- | --- | --- | --- | --- |
+| `/` | `dashboard-admin` | a | captured | `dashboard-admin.png` |
+| `/students` | `students-list` | a | captured | `students-list.png` |
+| `/parents` | `parents-list` | a | captured | `parents-list.png` |
+| `/` | `dashboard-parent` | a | captured | `dashboard-parent.png` |
+| `/children` | `children-list` | a | captured | `children-list.png` |
+| `/child-schedule` | `child-schedule` | a | captured | `child-schedule.png` |
+| `/staff` | `staff-list` | a | captured | `staff-list.png` |
+| `/academics/sessions` | `sessions-terms` | a | captured | `sessions-terms.png` |
+| `/academics/classes` | `classes-list` | a | captured | `classes-list.png` |
+| `/academics/classes` | `classes-sections` | a | captured | `classes-sections.png` |
+| `/academics/subjects` | `subjects-list` | a | captured | `subjects-list.png` |
+| `/organization-overview` | `organization-overview` | a | captured | `organization-overview.png` |
+| `/gate` | `gate-dashboard` | a | captured | `gate-dashboard.png` |
+| `/child-safety` | `child-safety` | a | captured | `child-safety.png` |
+| `/students` | `student-id-card-tools` | a | captured | `student-id-card-tools.png` |
+| `/academics/timetables` | `timetables-published` | b | captured | `timetables-published.png` |
+| `/academics/assessments` | `assessments-detail` | b | captured | `assessments-detail.png` |
+| `/calendar` | `calendar-events` | b | captured | `calendar-events.png` |
+| `/my-schedule` | `my-schedule` | b | captured | `my-schedule.png` |
+| `/attendance` | `attendance-mark` | b | captured | `attendance-mark.png` |
+| `/grading` | `grading-setup` | b | captured | `grading-setup.png` |
+| `/report-cards` | `report-cards` | b | captured | `report-cards.png` |
+| `/report-card-designer` | `report-card-designer` | b | captured | `report-card-designer.png` |
+| `/assignments` | `assignments-list` | b | captured | `assignments-list.png` |
+| `/finance/fees` | `finance-overview` | c | captured | `finance-overview.png` |
+| `/finance/fees` | `finance-fees` | c | captured | `finance-fees.png` |
+| `/finance/bills` | `finance-bills` | c | captured | `finance-bills.png` |
+| `/finance/payments` | `finance-payments` | c | captured | `finance-payments.png` |
+| `/finance/reports` | `finance-reports` | c | captured | `finance-reports.png` |
+| `/communication/broadcasts` | `announcements-compose` | c | captured | `announcements-compose.png` |
+| `/communication/messages` | `messages-thread` | c | captured | `messages-thread.png` |
+| `/forms` | `forms-builder` | c | captured | `forms-builder.png` |
+| `/communication/news` | `news-list` | c | captured | `news-list.png` |
+| `/notifications` | `notifications-list` | c | captured | `notifications-list.png` |
+| `/library` | `library-books` | d | captured | `library-books.png` |
+| `/reports` | `reports-list` | d | captured | `reports-list.png` |
+| `/audit` | `audit-detail` | d | captured | `audit-detail.png` |
+| `/admin/users` | `access-user-detail` | d | captured | `access-user-detail.png` |
+| `/admin/organization` | `settings-organization` | d | captured | `settings-organization.png` |
+| `/admin/organization` | `settings-danger-zone` | d | captured | `settings-danger-zone.png` |
+| `/admin/custom-fields` | `settings-custom-fields` | d | captured | `settings-custom-fields.png` |
+| `/files` | `files-list` | d | captured | `files-list.png` |
+| `/legal` | `legal-agreements` | d | captured | `legal-agreements.png` |
+| `/support` | `support-list` | d | captured | `support-list.png` |
+| `/admin/organization` | `student-id-card-settings` | d | captured | `student-id-card-settings.png` |
+| `/subscription` | `subscription-plan` | d | captured | `subscription-plan.png` |
 
-Routes discovered from source were confirmed in the browser during capture. This
-table is generated from the scenario definitions; scenarios marked `pending` are
-excluded from default capture and validation.
+## Genuinely absent or not captured as a standalone route
+
+| Surface | Reason |
+| --- | --- |
+| `/students/{studentId}` (standalone screenshot) | Captured as `student-id-card-tools.png` via the Students list scenario prepare. |
+| `/admin/organization` Names & documents | Captured as `student-id-card-settings.png` via Organization settings prepare. |
+
+## Summary
+
+- Captured routes/scenarios: 46
+- Pending: 0
+- Validation checks: PNG signature, dimensions, file size, blank-frame detection.

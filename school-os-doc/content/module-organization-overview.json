@@ -1,0 +1,292 @@
+{
+  "slug": "module-organization-overview",
+  "title": "Organization overview",
+  "group": "modules",
+  "order": 40,
+  "summary": "Whole-school metrics and alerts in one place: headline counts, a campus donut, recent terms and permission-gated quick actions.",
+  "evidence": "Verified in organization-dashboard-page.tsx, OrganizationDashboardService.java and V64",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "Organization overview is a whole-school snapshot: headline counts, backend alerts and quick actions. Unlike most module pages it is not branch-scoped; the backend check and the numbers cover the whole organization."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Navigation",
+      "id": "navigation"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Group",
+        "Label",
+        "Address"
+      ],
+      "rows": [
+        [
+          "**Overview**",
+          "Organization overview",
+          "`/{schoolSlug}/organization-overview`"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Access requirements",
+      "id": "access"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Action",
+        "Permission"
+      ],
+      "rows": [
+        [
+          "Open the page",
+          "`ORGANIZATION\\_DASHBOARD\\_VIEW` (module `DASHBOARD`)"
+        ],
+        [
+          "See the number on the Staff view card",
+          "`STAFF\\_VIEW`"
+        ],
+        [
+          "Plan entitlement",
+          "None"
+        ]
+      ]
+    },
+    {
+      "type": "paragraph",
+      "text": "Migration V64 grants `ORGANIZATION\\_DASHBOARD\\_VIEW` to `SCHOOL\\_OWNER`. Other roles must be granted it in the role editor; see [Roles](#/roles). The backend check is organization-wide, not branch-scoped."
+    },
+    {
+      "type": "figure",
+      "src": "assets/screenshots/organization-overview.png",
+      "alt": "Organization overview showing school-wide counts, alerts, campus distribution and recent terms",
+      "caption": "Organization overview with whole-school counts, needs attention, campus distribution and quick actions."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Understanding the page",
+      "id": "understanding"
+    },
+    {
+      "type": "paragraph",
+      "text": "The page reads `GET /dashboard/organization-overview`. Its header reads `<organizationName> at a glance` and shows the current session and active term, or *no active term*."
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Needs attention",
+      "id": "attention"
+    },
+    {
+      "type": "paragraph",
+      "text": "The card lists backend alerts verbatim. Examples the page can show are:"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "No academic session is marked as current.",
+        "The current academic session has no active term.",
+        "One or more campuses have no code for admission numbers."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "The eight cards",
+      "id": "cards"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Card",
+        "Notes"
+      ],
+      "rows": [
+        [
+          "**Students**",
+          "Count excludes archived records; an archived hint is shown."
+        ],
+        [
+          "**Users**",
+          "Count excludes archived records; an archived hint is shown."
+        ],
+        [
+          "**Campuses**",
+          "Campus count."
+        ],
+        [
+          "**Active terms**",
+          "Non-archived terms with status `ACTIVE`."
+        ],
+        [
+          "**Classes**",
+          "Class count."
+        ],
+        [
+          "**Class sections**",
+          "Class section count."
+        ],
+        [
+          "**Subjects**",
+          "Subject count."
+        ],
+        [
+          "**Staff view**",
+          "Shows the users number only with `STAFF\\_VIEW`; otherwise 0 with the hint *STAFF\\_VIEW not granted*."
+        ]
+      ]
+    },
+    {
+      "type": "paragraph",
+      "text": "All counts exclude archived records; active terms are non-archived `ACTIVE` terms."
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Campus donut and recent terms",
+      "id": "breakdowns"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "**Students by campus** is a donut with the total in the centre. The default branch is marked *(Main)*.",
+        "**Recent terms** lists up to six non-archived terms by start date descending, with status.",
+        "When exactly one active term exists, a health line says the term lifecycle is healthy."
+      ]
+    },
+    {
+      "type": "callout",
+      "tone": "note",
+      "paragraphs": [
+        "**No drill-down.** The page offers no date range and no drill-down from the donut or from recent terms."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Using it",
+      "id": "using"
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "Quick actions",
+      "id": "quick-actions"
+    },
+    {
+      "type": "paragraph",
+      "text": "Quick actions appear only with the matching code:"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Action",
+        "Permission"
+      ],
+      "rows": [
+        [
+          "Sessions & terms",
+          "`ACADEMIC\\_SESSION\\_VIEW`"
+        ],
+        [
+          "Students",
+          "`STUDENT\\_VIEW`"
+        ],
+        [
+          "Campuses",
+          "`BRANCH\\_VIEW`"
+        ],
+        [
+          "People & access",
+          "`USER\\_VIEW`"
+        ]
+      ]
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Read the alerts first.**They name setup gaps such as a missing current session or a campus without an admission-number code.",
+        "**Check the headline cards** for the current shape of the school.",
+        "**Follow a quick action** only when its permission is present; see [Sessions & terms](#/module-sessions) or [Students](#/module-students)."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Fields and statuses",
+      "id": "fields"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Element",
+        "Value or rule"
+      ],
+      "rows": [
+        [
+          "Header",
+          "`<organizationName> at a glance`, current session and active term, or *no active term*."
+        ],
+        [
+          "Alert text",
+          "Listed verbatim from the backend."
+        ],
+        [
+          "Counts",
+          "Exclude archived records; active terms are non-archived `ACTIVE` terms."
+        ],
+        [
+          "Campus donut",
+          "Total in the centre; default branch shown as *(Main)*."
+        ],
+        [
+          "Recent terms",
+          "Up to six non-archived terms by start date descending, with status; one active term produces the healthy-lifecycle line."
+        ],
+        [
+          "Staff view",
+          "`STAFF\\_VIEW` reveals the users number; without it the card shows 0 and *STAFF\\_VIEW not granted*."
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Limits",
+      "id": "limits"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "There is no date range and no drill-down from the donut or recent terms.",
+        "The Staff view card hides a number the API already returns.",
+        "Access depends only on the grantable code, not on being the owner; other roles can be granted the same code."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Related",
+      "id": "related"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "[Dashboard](#/module-dashboard) · [Students](#/module-students) · [Sessions & terms](#/module-sessions)",
+        "[Users, roles & branches](#/module-access) · [Organization settings](#/module-settings) · [Roles](#/roles) · [Permissions](#/permissions)"
+      ]
+    }
+  ]
+}

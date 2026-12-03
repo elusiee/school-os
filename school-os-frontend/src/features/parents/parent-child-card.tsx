@@ -5,7 +5,7 @@ import { useLocale } from '@/features/settings/brand-context'
 import { fullName } from '@/lib/format'
 import type { ParentChildSummaryResponse } from '@/lib/api/generated/model'
 import { Badge, Card } from '@/components/ui/primitives'
-import { attendanceRate, feeStatus, initials, isFirstPlace, positionText } from './parent-summary-model'
+import { attendanceRate, feeStatus, initials, isFirstPlace, isRestrictedReport, positionText } from './parent-summary-model'
 
 const RIBBONS = [
   { x: '-74px', y: '-54px', r: '-38deg', c: '#ff5d8f', d: '0ms' },
@@ -74,6 +74,7 @@ export function ParentChildCard({ child, showScheduleLink = true }: {
   const absent = child.absentCount ?? 0
   const rate = attendanceRate(child)
   const published = child.reportStatus?.toUpperCase() === 'FINALIZED'
+  const restricted = isRestrictedReport(child)
 
   return (
     <Card className="relative flex flex-col overflow-hidden p-5">
@@ -118,8 +119,10 @@ export function ParentChildCard({ child, showScheduleLink = true }: {
         </div>
         <div className="rounded-lg bg-surface-2 p-3">
           <p className="flex items-center gap-1.5 text-xs text-ink-3"><Sparkles className="h-3.5 w-3.5" aria-hidden />Average</p>
-          <p className="mt-1 text-lg font-semibold tabular-nums text-ink">{child.reportAverageScore ?? '-'}{child.reportGradeLabel ? ` · ${child.reportGradeLabel}` : ''}</p>
-          <p className="truncate text-xs text-ink-3">{published
+          <p className="mt-1 text-lg font-semibold tabular-nums text-ink">{restricted ? 'Locked' : (child.reportAverageScore ?? '-')}{!restricted && child.reportGradeLabel ? ` · ${child.reportGradeLabel}` : ''}</p>
+          <p className="truncate text-xs text-ink-3">{restricted
+            ? 'Clear outstanding fees to view'
+            : published
             ? [child.reportTermName, child.reportSessionName].filter(Boolean).join(' · ') || 'Latest report'
             : 'Not available'}</p>
         </div>

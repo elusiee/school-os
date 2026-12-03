@@ -110,6 +110,27 @@ public class AssetService {
         return toResponse(saved, organizationId);
     }
 
+    @Transactional
+    public AssetResponse uploadReportCardImage(MultipartFile file, String name) {
+        AuthenticatedUser user = securityHelper.getAuthenticatedUser();
+        if (user == null) throw new org.springframework.security.access.AccessDeniedException("Authentication is required");
+        UUID organizationId = user.organizationId();
+        planEntitlementService.assertFeatureAllowed(
+                organizationId, PlanEntitlementService.ASSET_UPLOAD, "file uploads");
+        if (file == null || file.isEmpty()) throw new IllegalArgumentException("Please choose an image to upload");
+        long limit = 2L * 1024 * 1024;
+        if (file.getSize() > limit) throw new IllegalArgumentException("A report-card signature or stamp must be 2 MB or smaller");
+        byte[] data = readBytes(file);
+        AssetValidator.Detected detected = validator.validate(file.getOriginalFilename(), data, AssetCategory.IMAGE, limit);
+        if (!Set.of("png", "jpg", "jpeg").contains(detected.extension())) {
+            throw new IllegalArgumentException("A report-card signature or stamp must be a PNG or JPEG image");
+        }
+        virusScanner.assertClean(data);
+        Asset saved = persist(user, data, detected, AssetCategory.IMAGE,
+                name == null || name.isBlank() ? detected.safeFileName() : name, null);
+        return toResponse(saved, organizationId);
+    }
+
     /**
      * Keeps a copy of a sheet that was just uploaded to an import endpoint (scores, students) as an
      * IMPORT_FILE asset of the SAME school. No permission check here on purpose: the caller is the
@@ -217,6 +238,15 @@ public class AssetService {
         return read(loadVisible(assetId, user));
     }
 
+    @Transactional(readOnly = true)
+    public AssetContent studentPhotoContent(UUID assetId, UUID organizationId, UUID branchId) {
+        Asset asset = assetRepository.findByIdAndOrganizationId(assetId, organizationId)
+                .filter(candidate -> candidate.getCategory() == AssetCategory.IMAGE)
+                .filter(candidate -> candidate.getBranchId() == null || candidate.getBranchId().equals(branchId))
+                .orElseThrow(() -> new ResourceNotFoundException("Student photo not found"));
+        return read(asset);
+    }
+
     /**
      * Reads a file whose access has already been decided by the calling feature (for example an
      * assignment attachment checked against its roster or parent relationship). The caller is
@@ -231,6 +261,15 @@ public class AssetService {
     public void delete(UUID assetId) {
         AuthenticatedUser user = securityHelper.getAuthenticatedUser();
         Asset asset = loadVisible(assetId, user);
+
+        if (assetRepository.isReferencedByReportCard(assetId)) {
+            throw new ConflictException("This image is used by report-card signatures. Replace the signature first; issued report cards retain their original image.");
+        }
+        if (brandingRepository.findById(user.organizationId())
+                .map(OrganizationBranding::getStampAssetId)
+                .filter(assetId::equals).isPresent()) {
+            throw new ConflictException("Remove or replace the school report-card stamp in Organization Settings before deleting this image.");
+        }
 
         brandingRepository.findById(user.organizationId())
                 .filter(b -> assetId.equals(b.getLogoAssetId()))

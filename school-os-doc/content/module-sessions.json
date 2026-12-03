@@ -4,7 +4,7 @@
   "group": "modules",
   "order": 6,
   "summary": "Define the academic year and its terms, and choose which session the school is working in.",
-  "evidence": "Verified in sessions-page.tsx and the term state rules",
+  "evidence": "Verified in sessions-page.tsx, the term state rules and V64",
   "tags": [],
   "blocks": [
     {
@@ -58,8 +58,16 @@
           "`ACADEMIC\\_SESSION\\_DELETE`"
         ],
         [
-          "Create, edit or delete terms",
-          "`TERM\\_CREATE` / `TERM\\_UPDATE` / `TERM\\_DELETE`"
+          "Create or edit a term",
+          "`TERM\\_CREATE` / `TERM\\_UPDATE`"
+        ],
+        [
+          "Make a term active or restore an archived term",
+          "`TERM\\_UPDATE`"
+        ],
+        [
+          "Archive a term",
+          "`TERM\\_DELETE` (the action archives, it does not erase)"
         ]
       ]
     },
@@ -88,8 +96,10 @@
       "items": [
         "**Session list** shows every year the school has defined, with dates and which one is current.",
         "**Make current** in the row menu moves the working year. It does not delete or archive the previous session.",
+        "**Edit session** and **Edit term** open the same dialogs in edit mode and save with **Save changes**.",
         "**Terms panel** lists the terms of the selected session with their order, dates and state.",
-        "**Add term** creates a term inside the selected session."
+        "**Add term** creates a term inside the selected session and becomes its only Active term; the previous Active term is locked automatically.",
+        "**Make active** switches the Active term safely. **Restore** returns an archived term as Locked. **Archive term** hides it from active lists while keeping the record."
       ]
     },
     {
@@ -125,7 +135,7 @@
         "**Select the session.**The terms panel follows the selected year.",
         "**Choose Add term.**Give the term a name and an order (1, 2, 3). The order controls how terms sort and which is treated as first.",
         "**Set the dates.**Dates outside the session raise a warning but are not blocked. Correct them before staff depend on the term.",
-        "**Save.**Repeat for every term. Most schools use three."
+        "**Save.**Repeat for every term. Most schools use three. Only one term per session can be Active; the form warns that adding a new term locks the previous Active term."
       ]
     },
     {
@@ -136,7 +146,7 @@
     },
     {
       "type": "paragraph",
-      "text": "Terms move one way: **Active** → **Soft-locked** → **Archived**. A soft lock signals that routine changes should stop; an archived term is historical. You cannot move a term backwards. If results are still being entered, do not lock the term."
+      "text": "Terms move **Active** → **Soft-locked** → **Archived**. A soft lock signals that routine changes should stop; an archived term is historical. The database enforces exactly one Active term per session (`V64`): adding or activating a term locks the previous one, so use **Make active** rather than changing a status by hand. A locked term cannot be reopened through the status menu; use **Make active** to switch terms safely. **Restore** brings an archived term back as Locked, where it can be edited or made active again. If results are still being entered, do not lock the term."
     },
     {
       "type": "heading",
@@ -191,7 +201,7 @@
       "items": [
         "**Making a session current** changes where new records land. Announce it before doing it.",
         "**Deleting a session** that already has dependent records is destructive and may be blocked. Archive or leave it instead.",
-        "**Archiving a term** is not reversible. Finish results and billing first."
+        "**Archiving a term** hides it from active lists but keeps the record; **Restore** brings it back as Locked. Finish results and billing first."
       ]
     },
     {

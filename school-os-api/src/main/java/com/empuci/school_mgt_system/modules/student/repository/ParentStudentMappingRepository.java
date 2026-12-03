@@ -57,4 +57,36 @@ public interface ParentStudentMappingRepository extends org.springframework.data
     List<ParentStudentMapping> findAllByStudentProfileIdIn(
             @Param("studentIds") Collection<UUID> studentIds
     );
+
+    @Query("""
+        SELECT DISTINCT m.parent.email
+        FROM ParentStudentMapping m
+        WHERE m.studentProfile.id = :studentId
+          AND m.studentProfile.organization.id = :organizationId
+          AND m.parent.organization.id = :organizationId
+          AND m.parent.isActive = true
+          AND m.parent.isArchived = false
+          AND m.parent.email IS NOT NULL
+          AND m.parent.email <> ''
+        """)
+    List<String> findActiveParentEmailsForStudent(
+            @Param("studentId") UUID studentId,
+            @Param("organizationId") UUID organizationId);
+
+    @Query("""
+        SELECT DISTINCT m.parent.email
+        FROM ParentStudentMapping m
+        WHERE m.studentProfile.id = :studentId
+          AND m.parent.id = :parentUserId
+          AND m.studentProfile.organization.id = :organizationId
+          AND m.parent.organization.id = :organizationId
+          AND m.parent.isActive = true
+          AND m.parent.isArchived = false
+          AND m.parent.email IS NOT NULL
+          AND m.parent.email <> ''
+        """)
+    List<String> findActiveParentEmailForStudent(
+            @Param("studentId") UUID studentId,
+            @Param("organizationId") UUID organizationId,
+            @Param("parentUserId") UUID parentUserId);
 }

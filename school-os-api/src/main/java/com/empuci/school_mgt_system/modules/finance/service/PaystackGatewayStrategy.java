@@ -50,19 +50,27 @@ public class PaystackGatewayStrategy implements PaymentGatewayStrategy {
 
     @Override
     public TransactionInitResponse initializeCheckout(Transaction transaction, User payer, long amountInKobo) {
+        return initializeCheckout(transaction, payer, amountInKobo, null);
+    }
+
+    @Override
+    public TransactionInitResponse initializeCheckout(
+            Transaction transaction, User payer, long amountInKobo, String callbackUrl) {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(secretKey(transaction.getOrganization() == null
                 ? null : transaction.getOrganization().getId()));
         headers.setContentType(MediaType.APPLICATION_JSON);
 
-        Map<String, Object> body = Map.of(
-                "email", payer.getEmail(),
-                "amount", amountInKobo,
-                "currency", currencyCode(transaction.getOrganization() == null
-                        ? null : transaction.getOrganization().getId()),
-                "reference", transaction.getPaymentReference(),
-                "metadata", Map.of("transaction_id", transaction.getId().toString())
-        );
+        Map<String, Object> body = new java.util.LinkedHashMap<>();
+        body.put("email", payer.getEmail());
+        body.put("amount", amountInKobo);
+        body.put("currency", currencyCode(transaction.getOrganization() == null
+                ? null : transaction.getOrganization().getId()));
+        body.put("reference", transaction.getPaymentReference());
+        if (callbackUrl != null && !callbackUrl.isBlank()) {
+            body.put("callback_url", callbackUrl);
+        }
+        body.put("metadata", Map.of("transaction_id", transaction.getId().toString()));
 
         HttpEntity<Map<String, Object>> entity =
                 new HttpEntity<>(body, headers);

@@ -2,9 +2,9 @@ package com.empuci.school_mgt_system.security;
 
 import com.empuci.school_mgt_system.common.service.AuthorizationService;
 import com.empuci.school_mgt_system.modules.identity.entity.ResourceType;
+import com.empuci.school_mgt_system.modules.organization.repository.BranchRepository;
 import com.empuci.school_mgt_system.modules.student.repository.ParentStudentMappingRepository;
 import lombok.RequiredArgsConstructor;
-import com.empuci.school_mgt_system.security.TenantContext;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -21,6 +21,7 @@ public class AuthorizationEvaluator {
     private final ParentStudentMappingRepository parentStudentMappingRepository;
     private final AuthorizationService authorizationService;
     private final SecurityContextHelper securityContextHelper;
+    private final BranchRepository branchRepository;
 
     public boolean canAccessStudentData(UUID studentId) {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
@@ -96,6 +97,14 @@ public class AuthorizationEvaluator {
             Authentication authentication,
             String permission
     ) {
+        return hasPermission(authentication, permission, BranchContext.getBranchId());
+    }
+
+    public boolean hasPermission(
+            Authentication authentication,
+            String permission,
+            UUID requestedBranchId
+    ) {
         if (authentication == null || !authentication.isAuthenticated()) {
             return false;
         }
@@ -105,10 +114,16 @@ public class AuthorizationEvaluator {
             return false;
         }
 
+        UUID branchId = requestedBranchId == null ? BranchContext.getBranchId() : requestedBranchId;
+        if (branchId != null && branchRepository.findByIdAndOrganizationId(
+                branchId, user.organizationId()).isEmpty()) {
+            return false;
+        }
+
         return authorizationService.hasPermission(
                 user.userId(),
                 user.organizationId(),
-                BranchContext.getBranchId(),
+                branchId,
                 permission
         );
     }

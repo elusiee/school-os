@@ -3,6 +3,7 @@ import * as D from '@radix-ui/react-dialog'
 import { X } from 'lucide-react'
 import { Button } from './button'
 import { cn } from '@/lib/utils'
+import { Input } from './primitives'
 
 export function Modal({ open, onOpenChange, title, description, children, footer, size = 'md' }: {
   open: boolean
@@ -59,6 +60,41 @@ export function ConfirmDialog({ open, onOpenChange, title, description, confirmL
       </>}
     >
       <div className="text-sm text-ink-2">{description}</div>
+    </Modal>
+  )
+}
+
+/** Prompt dialog for text input. */
+export function PromptDialog({ open, onOpenChange, title, description, placeholder, defaultValue, onSubmit }: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  title: string
+  description?: ReactNode
+  placeholder?: string
+  defaultValue?: string
+  onSubmit: (value: string) => Promise<unknown> | unknown
+}) {
+  const [busy, setBusy] = useState(false)
+  const [value, setValue] = useState(defaultValue ?? '')
+  const [error, setError] = useState('')
+
+  return (
+    <Modal
+      open={open} onOpenChange={(o) => !busy && onOpenChange(o)} title={title} size="sm"
+      footer={<>
+        <Button variant="secondary" onClick={() => { onOpenChange(false); setValue(defaultValue ?? ''); setError('') }} disabled={busy}>Cancel</Button>
+        <Button variant="primary" loading={busy} onClick={async () => {
+          const trimmed = value.trim()
+          if (!trimmed) { setError('Please enter a value'); return }
+          setBusy(true)
+          try { await onSubmit(trimmed); onOpenChange(false); setValue(defaultValue ?? ''); setError('') }
+          finally { setBusy(false) }
+        }}>Save</Button>
+      </>}
+    >
+      {description && <div className="mb-3 text-sm text-ink-2">{description}</div>}
+      <Input placeholder={placeholder} value={value} onChange={(e) => { setValue(e.target.value); setError('') }} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); } }} />
+      {error && <p role="alert" className="mt-2 text-sm text-danger">{error}</p>}
     </Modal>
   )
 }

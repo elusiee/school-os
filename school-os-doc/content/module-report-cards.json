@@ -3,8 +3,8 @@
   "title": "Report cards",
   "group": "modules",
   "order": 15,
-  "summary": "Generate class results, finalise term results, correct an individual result with a reason, and publish or withdraw results.",
-  "evidence": "Verified in report-cards-page.tsx, results flow and result permissions",
+  "summary": "Generate results, choose a template, add remarks and signatories, finalise and publish, and understand when a parent card is held by the fee-clearance policy.",
+  "evidence": "Verified in report-cards-page.tsx, designer, signatory, fee-policy helpers, results flow and V69/V70/V71",
   "tags": [],
   "blocks": [
     {
@@ -29,6 +29,11 @@
           "**Teaching**",
           "Report cards",
           "`/{schoolSlug}/report-cards`"
+        ],
+        [
+          "**Teaching**",
+          "Report card designer",
+          "`/{schoolSlug}/report-card-designer`"
         ]
       ]
     },
@@ -58,8 +63,8 @@
           "`RESULT\\_GENERATE`"
         ],
         [
-          "Finalise or return a result to draft",
-          "`RESULT\\_UPDATE`"
+          "Save draft remarks",
+          "`RESULT\\_UPDATE` on a draft card"
         ],
         [
           "Publish or unpublish",
@@ -72,6 +77,14 @@
         [
           "Export or print",
           "`RESULT\\_EXPORT` / `RESULT\\_PRINT`"
+        ],
+        [
+          "Choose or design a template",
+          "`REPORT\\_CARD\\_TEMPLATE\\_\\*`; see [Report card designer](#/module-report-card-designer)"
+        ],
+        [
+          "Set the fee-clearance policy",
+          "School Owner only, in [Payment settings](#/module-payments)"
         ]
       ]
     },
@@ -100,19 +113,20 @@
       "type": "list",
       "ordered": false,
       "items": [
-        "**Class and term selector** chooses the group whose results you are working on.",
+        "**Class and term selector** chooses the group whose results you are working on. URL parameters `studentId` and `termId` prefill the selectors when you arrive from another page.",
         "**Generate class results** computes totals, grades and positions from the scores.",
-        "**Finalize term results** fixes the results for the term once review is complete.",
-        "**Per-result actions** include **Finalize results**, **Return to draft** and **Correct this result with reason**.",
-        "**Publish** makes results visible to parents and students; **Unpublish** withdraws them."
+        "**Finalize term results** fixes all generated results for the chosen term; the class selection is not used.",
+        "**Report-card signatures** appears at the top for staff and offers a generated cursive signature or an uploaded image for the class teacher and head teacher. Issued cards keep the version they were finalised with.",
+        "**Per-result actions** include **Review remarks** on a draft card and **Correct this result with reason**. There is no **Return to draft** button in this build.",
+        "**Signatory summary** flags a missing class teacher or principal with an **Action needed** badge and a link to the page where the assignment is made.",
+        "**Publish** makes results visible to parents and students; **Unpublish** withdraws them. A parent may instead see a fee-restriction card."
       ]
     },
     {
-      "type": "callout",
-      "tone": "note",
-      "paragraphs": [
-        "**Screenshot pending: Report cards with generated results**Capture a class result list showing totals, grades and positions, with one result in draft and one finalised. Blur or fictionalise student names."
-      ]
+      "type": "figure",
+      "src": "assets/screenshots/report-cards.png",
+      "alt": "Report cards page showing generated results and available report actions",
+      "caption": "Report cards page showing generated student results and available actions."
     },
     {
       "type": "heading",
@@ -126,11 +140,43 @@
         "**Choose the term and class.**",
         "**Generate class results.**Confirm the scores are complete first. Generation uses what exists; missing scores are not invented.",
         "**Review the class list.**Check totals, grades, positions and any student with missing components.",
-        "**Correct individual problems.**Return a single result to draft, fix the underlying scores where possible, and regenerate. Use **Correct this result with reason** only for a genuine exception; the reason is recorded.",
-        "**Finalize term results.**Once finalised, routine recalculation stops. Further changes need an explicit correction.",
+        "**Correct individual problems.**Save teacher and principal remarks on a draft card, fix the underlying scores where possible, and regenerate. Use **Correct this result with reason** only for a genuine exception; the reason is recorded.",
+        "**Finalize term results.**The confirmation says the whole term is finalised and the selected class is not used. Once finalised, routine recalculation stops; further changes need an audited correction.",
         "**Publish.**Publishing makes the results available to families. Do this after review, not before.",
         "**Download PDF or Print.**Once the card is ready, the student card offers the exact actions **Download PDF** and **Print**. They need `RESULT\\_EXPORT` and `RESULT\\_PRINT` respectively, so a user may see a card but not be able to produce a copy."
       ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Templates, signatures and remarks",
+      "id": "design"
+    },
+    {
+      "type": "paragraph",
+      "text": "The design comes from a template. Choose or customise one in the [Report card designer](#/module-report-card-designer): page size, colours, sections, fields, grading legend, attendance, remarks, signatures, stamp and watermark. Published template versions are immutable, and a finalised card keeps the version it was issued with. The preview in the designer uses clearly labelled sample data and is not a published report card; the downloaded or printed card uses the saved configuration."
+    },
+    {
+      "type": "paragraph",
+      "text": "Signature settings are available on the Report cards page: a class-teacher signature and a head-teacher signature, each either a generated cursive script or an uploaded PNG/JPEG image. A head-teacher signature can be locked by the school owner or delegated branch head teacher in Organization settings; a locked configuration cannot be changed until it is unlocked. The card also shows the school stamp configured in Organization settings. Missing signatories are flagged with an **Action needed** badge rather than silently omitted."
+    },
+    {
+      "type": "paragraph",
+      "text": "Teacher's and principal's remarks are saved from the draft card's remarks card. Once a card is finalised, remarks cannot be edited here; a correction with a reason is the audited route."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Fee clearance and parent access",
+      "id": "fee-access"
+    },
+    {
+      "type": "paragraph",
+      "text": "The School Owner can set a fee-clearance policy in Payment settings. Three independent switches decide whether a parent may still open a finalized report card when fees are part-paid, when school fees are outstanding, and when other fees are outstanding. Staff access is unaffected. A default school has all three switches on and no policy row; the page shows **Default (Unrestricted)** until a policy is saved."
+    },
+    {
+      "type": "paragraph",
+      "text": "When access is blocked, the parent does not load the report card at all. They see **Report Card Temporarily Unavailable** with the reason, applicable fees, total, outstanding balance, amount paid and each blocking bill. Where an online payment or manual payment is available, **Pay Outstanding Fees** carries the blocking bills to [Bills](#/module-bills) with the student and term already selected, and returns to the card after verification. On [My children](#/module-children) the average tile reads **Locked** and the summary reads **Fee clearance required**. Access is restored automatically once payment is verified and the policy's conditions are met."
     },
     {
       "type": "heading",
@@ -183,7 +229,7 @@
         [
           "**Finalised**",
           "Fixed for the term.",
-          "Return to draft with permission, or correct with reason."
+          "Correct with an audited reason. There is no return-to-draft action in this build."
         ],
         [
           "**Published**",
@@ -205,7 +251,9 @@
         "Generating before all scores are in produces a result that looks official but is incomplete.",
         "A grade-scale gap can leave a total without a grade; fix the scale before generating.",
         "Positions depend on the whole class. Adding a missing student and regenerating can change several positions.",
-        "Printing and exporting are controlled separately from viewing; a user may see results but not print them."
+        "Printing and exporting are controlled separately from viewing; a user may see results but not print them.",
+        "A saved fee-clearance policy applies immediately to subsequent parent views across all academic sessions. It never restricts staff.",
+        "Images that fail to load (logo, stamp, signature or student photo) are skipped when building the PDF; the card is still produced."
       ]
     },
     {
@@ -219,6 +267,7 @@
       "ordered": false,
       "items": [
         "[Workflow: producing report cards](#/workflow-report-cards)",
+        "[Report card designer](#/module-report-card-designer) · [Payment settings](#/module-payments) · [Bills](#/module-bills)",
         "[Scores & grading](#/module-grading) · [Audit history](#/module-audit) · [Teaching role guide](#/role-teaching)"
       ]
     }

@@ -58,8 +58,12 @@
           "`STAFF\\_UPDATE`"
         ],
         [
-          "Remove a staff member",
-          "`STAFF\\_DELETE`"
+          "Archive a staff member",
+          "`STAFF\\_DELETE` (archives; history is kept)"
+        ],
+        [
+          "Restore archived staff",
+          "`STAFF\\_UPDATE`"
         ],
         [
           "Assign a role",
@@ -97,6 +101,7 @@
       "items": [
         "**Search** finds people by name, email or phone.",
         "**Roles column** shows the role assignments that apply, not just job titles.",
+        "**Status column** can show **Archived** alongside Active or Deactivated. Archived staff are hidden from active lists and cannot sign in.",
         "**Row menu** includes **Assign a role** and **See full access** where permitted.",
         "**Empty state** distinguishes no staff yet from no match."
       ]
@@ -175,12 +180,16 @@
     {
       "type": "heading",
       "level": 2,
-      "text": "Remove access",
+      "text": "Remove access, archive and restore",
       "id": "offboard"
     },
     {
       "type": "paragraph",
       "text": "Marking someone inactive is not the same as revoking access. Revoke role assignments and disable the user account from [Users](#/module-access). Do this on the last working day, not after it."
+    },
+    {
+      "type": "paragraph",
+      "text": "The row menu can also **Archive staff** with `STAFF\\_DELETE` and **Restore staff** with `STAFF\\_UPDATE`. The confirmation explains that archived staff are hidden from active lists and cannot sign in, while their records and history are kept. Deactivate is hidden for an archived person; restore them first to change other details."
     },
     {
       "type": "heading",

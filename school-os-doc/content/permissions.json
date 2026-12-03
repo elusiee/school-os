@@ -4,12 +4,12 @@
   "group": "access",
   "order": 6,
   "summary": "Every permission code in the frontend catalogue, with its label, module, risk level and the seeded roles that hold it.",
-  "evidence": "Generated from codes.ts; role grants merged from V22 and later migrations",
+  "evidence": "Generated from codes.ts; role grants merged from V22, V60, V64, V65, V69 and later migrations",
   "tags": [],
   "blocks": [
     {
       "type": "lead",
-      "text": "There are **180 permission codes** in the frontend catalogue. Each one is a single capability. This page is the reference: search by code or name, filter by module, and see which built-in roles receive it by default."
+      "text": "There are **198 permission codes** in the frontend catalogue. Each one is a single capability. This page is the reference: search by code or name, filter by module, and see which built-in roles receive it by default."
     },
     {
       "type": "callout",
@@ -99,7 +99,9 @@
         "`ASSESSMENT\\_CONFIG\\_UNLOCK` — owner only, by design.",
         "`SCORE\\_DELETE` and `ATTENDANCE\\_DELETE` — no built-in teaching or administrative role holds them by default.",
         "`PAYMENT\\_REFUND` — accountant and owner, not administrator.",
-        "`SCHOOL\\_EXPORT` and `SCHOOL\\_DELETE` — owner only."
+        "`SCHOOL\\_EXPORT` and `SCHOOL\\_DELETE` — owner only.",
+        "`ORGANIZATION\\_DASHBOARD\\_VIEW` and the ten `GATE\\_\\*`/`PICKUP\\_\\*` codes — granted to School Owner by `V64` and `V65`. Every other role needs an explicit grant before the Organization overview or Gate menu appears.",
+        "`REPORT\\_CARD\\_TEMPLATE\\_CREATE`, `UPDATE`, `ACTIVATE` and `ASSIGN` — owner and administrator only by default (`V69`). Teaching roles receive template view and custom data entry, not design or activation."
       ]
     },
     {
@@ -112,7 +114,7 @@
       "type": "callout",
       "tone": "warning",
       "paragraphs": [
-        "Migration `V48` adds `NOTIFICATION\\_ADMIN\\_MANAGE` (\"Manage Administrative Notifications\") and grants it to the School Owner. It is not present in the frontend permission catalogue (`codes.ts`), so it does not appear in the 180-row table. It is included in the owner's effective set and in the role counts on this site, but it cannot be ticked in the role editor until the catalogue is regenerated."
+        "Migration `V48` adds `NOTIFICATION\\_ADMIN\\_MANAGE` (\"Manage Administrative Notifications\") and grants it to the School Owner. It is not present in the frontend permission catalogue (`codes.ts`), so it does not appear in the 198-row table. It is included in the owner's effective set and in the role counts on this site, but it cannot be ticked in the role editor until the catalogue is regenerated."
       ],
       "title": "Known discrepancy: NOTIFICATION\\_ADMIN\\_MANAGE"
     },

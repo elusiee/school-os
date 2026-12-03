@@ -164,6 +164,8 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     long countByOrganizationId(UUID organizationId);
     long countByOrganizationIdAndIsActiveTrue(UUID organizationId);
 
+    long countByOrganizationIdAndIsArchivedTrue(UUID organizationId);
+
     /**
      * Counts billable staff accounts only. Parent-only and student-only login
      * accounts are excluded; a user holding any non-portal role counts as staff,

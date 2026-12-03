@@ -296,7 +296,7 @@
     <tr><td>Users list and detail</td><td><code>USER_VIEW</code>; create, update, disable/enable and reset password have their own codes</td></tr>
     <tr><td>Roles</td><td><code>ROLE_VIEW</code>, <code>ROLE_CREATE</code>, <code>ROLE_UPDATE</code>, <code>ROLE_DELETE</code>, <code>PERMISSION_VIEW</code></td></tr>
     <tr><td>Assignments</td><td><code>ROLE_ASSIGN</code>, <code>ROLE_REVOKE</code>, and <code>STAFF_ASSIGN_ROLE</code> from the staff screen</td></tr>
-    <tr><td>Branches</td><td><code>BRANCH_VIEW</code>, <code>BRANCH_CREATE</code>, <code>BRANCH_UPDATE</code>, <code>BRANCH_DELETE</code></td></tr>
+    <tr><td>Branches</td><td><code>BRANCH_VIEW</code>, <code>BRANCH_CREATE</code>, <code>BRANCH_UPDATE</code>, <code>BRANCH_DELETE</code> (archive is a branch action; the main branch cannot be archived)</td></tr>
   </tbody>
 </table>
 </div>
@@ -357,7 +357,8 @@
 <ul>
   <li><strong>Add branch</strong> defines a campus inside the organisation. It requires <code>BRANCH_CREATE</code> and appears on the Branches page.</li>
   <li>The dialog fields are <strong>Name</strong> (required), <strong>Branch code</strong> (optional, uppercased; letters, numbers and hyphens up to 20 characters, used in admission numbers when the <code>{BRANCH}</code> format is chosen), <strong>Address</strong> (optional) and <strong>Time zone</strong> (optional, used for dates and times in that branch). The existing branch can be edited with <strong>Edit branch</strong>.</li>
-  <li>The first branch you add becomes the active branch shown at the top of the page. The table marks it <strong>Main</strong>.</li>
+  <li>The table marks the default campus <strong>Main</strong>. <strong>Set as main</strong> changes which branch is the default and warns that the previous main loses the badge. Only one default branch is allowed per organisation.</li>
+  <li>Branches can be <strong>Archived</strong> and <strong>Restored</strong>. Archived branches are hidden from active lists; their records stay intact. The main branch cannot be archived &mdash; choose another main branch first.</li>
   <li>If your plan's branch limit is reached, the <strong>Add branch</strong> button is hidden and the page shows: <em>Your plan's branch limit has been reached. Upgrade to add more campuses.</em> See <a href="#/module-subscription">Subscription &amp; limits</a>.</li>
   <li>The branch switcher in the top bar lists branches you can enter.</li>
   <li>Most operational records belong to a branch. Moving a record between branches is a deliberate operation, not a filter.</li>
@@ -408,7 +409,7 @@
   <tbody>
     <tr><td><strong>School details</strong></td><td>School name, contact details and logo. These appear on documents and in the app shell.</td></tr>
     <tr><td><strong>Appearance</strong></td><td>Brand colours and visual identity used across the application and family-facing pages.</td></tr>
-    <tr><td><strong>Names &amp; documents</strong></td><td>How people's names are displayed and how documents such as report cards are headed.</td></tr>
+    <tr><td><strong>Names &amp; documents</strong></td><td>How people's names are displayed, how documents are headed, the school logo, student ID card design, report-card signatories and stamp, and a link to the report-card fee-clearance policy.</td></tr>
     <tr><td><strong>Language &amp; region</strong></td><td>Language and regional formats used for dates, numbers and currency displays.</td></tr>
     <tr><td><strong>Admissions</strong></td><td>Admissions behaviour, including whether admission numbers are allocated automatically or entered by hand.</td></tr>
     <tr><td><strong>Danger zone</strong></td><td>Organisation-level export and deletion. These are irreversible and restricted to the owner.</td></tr>
@@ -434,6 +435,9 @@
   <li><strong>Save.</strong><p>Refresh a printed document to confirm the new identity appears.</p></li>
 </ol>
 
+<h2 id="documents">Names, documents and report-card controls</h2>
+<p>The <strong>Names &amp; documents</strong> tab also holds <strong>Student ID card design</strong> (layout, colours, branch/class visibility and back-of-card instructions) and the branch head-teacher signatory plus the organisation-wide report-card stamp. A locked head-teacher signature cannot be changed until the school owner or delegated branch head teacher unlocks it. A <strong>Report card fee clearance policy</strong> panel links to <a href="#/module-report-cards">Payment settings</a>, where only the School Owner can change the three fee-clearance switches. See <a href="#/module-student-id-cards">Student ID cards</a> and <a href="#/module-report-cards">Report cards</a>.</p>
+
 <h2 id="appearance">Appearance and regional formats</h2>
 <p>Appearance controls brand colours. Language &amp; region controls how dates, numbers and currency are displayed; it does not translate the documentation or change the underlying data. Choose formats that match what families and staff expect, then check one report and one bill.</p>
 
@@ -455,7 +459,7 @@
 
 <h2 id="related">Related</h2>
 <ul>
-  <li><a href="#/module-files">Files</a> &middot; <a href="#/module-access">Users, roles &amp; branches</a> &middot; <a href="#/role-leadership">Leadership role guide</a></li>
+  <li><a href="#/module-files">Files</a> &middot; <a href="#/module-student-id-cards">Student ID cards</a> &middot; <a href="#/module-report-cards">Report cards</a> &middot; <a href="#/module-access">Users, roles &amp; branches</a> &middot; <a href="#/role-leadership">Leadership role guide</a></li>
 </ul>
 `
   });
@@ -549,11 +553,10 @@
   <li><strong>Empty state</strong> distinguishes no files yet from no matches.</li>
 </ul>
 
-<div class="shot-slot">
-  <div class="shot-slot-inner">
-    <span class="shot-slot-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></span>
-    <div><p class="shot-title">Screenshot pending: Files list and storage card</p><p>Capture the storage bar, three files from different categories, and the row menu with Download and Delete.</p></div>
-  </div>
+<figure>
+  <img class="diagram" src="assets/screenshots/files-list.png" alt="Files page showing storage usage and uploaded school files">
+  <figcaption>Files page showing storage usage and uploaded school files.</figcaption>
+</figure>
 </div>
 
 <h2 id="operations">Operations</h2>
@@ -635,11 +638,10 @@
   <li><strong>Data request</strong> opens a privacy request form without leaving the page.</li>
 </ul>
 
-<div class="shot-slot">
-  <div class="shot-slot-inner">
-    <span class="shot-slot-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M9 12l2 2 4-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-    <div><p class="shot-title">Screenshot pending: Legal agreements with statuses</p><p>Capture one accepted agreement, one waiting for the signed-in user, and one not required. Use demo policy versions.</p></div>
-  </div>
+<figure>
+  <img class="diagram" src="assets/screenshots/legal-agreements.png" alt="Legal agreements page showing agreement statuses">
+  <figcaption>Legal agreements page showing the statuses of school legal documents.</figcaption>
+</figure>
 </div>
 
 <h2 id="accept">Read and accept an agreement</h2>
@@ -726,11 +728,10 @@
   <li><strong>Empty state</strong> distinguishes no tickets from no matches.</li>
 </ul>
 
-<div class="shot-slot">
-  <div class="shot-slot-inner">
-    <span class="shot-slot-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 8v4l3 2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M9 3h6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
-    <div><p class="shot-title">Screenshot pending: Support list with statuses</p><p>Capture tickets in Open, In progress and Resolved states with priority and category filters visible.</p></div>
-  </div>
+<figure>
+  <img class="diagram" src="assets/screenshots/support-list.png" alt="Support tickets page showing ticket statuses and filters">
+  <figcaption>Support tickets page showing ticket statuses and available filters.</figcaption>
+</figure>
 </div>
 
 <h2 id="statuses">Statuses</h2>
@@ -822,11 +823,10 @@
   <li><strong>Payment history</strong> lists each payment's reference, currency, amount, date and status, with a <strong>Continue</strong> link when a checkout URL is still available. An empty history reads <em>No payments yet</em>.</li>
 </ul>
 
-<div class="shot-slot">
-  <div class="shot-slot-inner">
-    <span class="shot-slot-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M3 10h18M7 15h4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
-    <div><p class="shot-title">Screenshot pending: Subscription with plan and limits</p><p>Capture the current plan card, the resource limits list and a payment history row in a demo workspace.</p></div>
-  </div>
+<figure>
+  <img class="diagram" src="assets/screenshots/subscription-plan.png" alt="Subscription and limits page showing the current plan, resource usage and payment history">
+  <figcaption>Subscription &amp; limits showing the current plan, resource usage and payment history.</figcaption>
+</figure>
 </div>
 
 <h2 id="change">Choose or change a plan</h2>

@@ -2,6 +2,8 @@ package com.empuci.school_mgt_system.modules.dashboard.controller;
 
 import com.empuci.school_mgt_system.common.service.AuthorizationService;
 import com.empuci.school_mgt_system.modules.dashboard.dto.DashboardSummaryResponse;
+import com.empuci.school_mgt_system.modules.dashboard.dto.OrganizationDashboardResponse;
+import com.empuci.school_mgt_system.modules.dashboard.service.OrganizationDashboardService;
 import com.empuci.school_mgt_system.modules.identity.entity.ResourceAccess;
 import com.empuci.school_mgt_system.modules.identity.entity.ResourceType;
 import com.empuci.school_mgt_system.modules.identity.repository.UserRepository;
@@ -26,6 +28,7 @@ public class DashboardController {
     private final StudentProfileRepository studentRepository;
     private final AuthorizationService authorizationService;
     private final SecurityContextHelper securityContextHelper;
+    private final OrganizationDashboardService organizationDashboardService;
 
     @GetMapping("/summary")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'DASHBOARD_VIEW')")
@@ -55,5 +58,12 @@ public class DashboardController {
         long users = branchId == null ? userRepository.countByOrganizationId(orgId)
                 : userRepository.countVisibleInBranch(orgId, branchId);
         return ResponseEntity.ok(new DashboardSummaryResponse(orgId, branchId, users, students));
+    }
+
+    /** Organization-wide overview. Requires an explicitly granted, organization-scoped permission. */
+    @GetMapping("/organization-overview")
+    @PreAuthorize("@authorizationEvaluator.hasOrganizationPermission(authentication, 'ORGANIZATION_DASHBOARD_VIEW')")
+    public ResponseEntity<OrganizationDashboardResponse> organizationOverview() {
+        return ResponseEntity.ok(organizationDashboardService.overview());
     }
 }

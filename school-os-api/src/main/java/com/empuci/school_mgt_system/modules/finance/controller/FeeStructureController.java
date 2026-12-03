@@ -56,6 +56,7 @@ public class FeeStructureController {
                         .stream().findFirst()
                         .orElseThrow(() -> new RuntimeException("Term not found")))
                 .name(request.name())
+                .feeCategory(normalizeFeeCategory(request.feeCategory()))
                 .amount(request.amount())
                 .isMandatory(request.isMandatory() == null || request.isMandatory())
                 .isActive(true)
@@ -111,6 +112,7 @@ public class FeeStructureController {
                 .orElseThrow(() -> new RuntimeException("Target fee item does not exist inside repository rows"));
 
         if (request.name() != null) fee.setName(request.name());
+        if (request.feeCategory() != null) fee.setFeeCategory(normalizeFeeCategory(request.feeCategory()));
         if (request.amount() != null) fee.setAmount(request.amount());
         if (request.isMandatory() != null) fee.setIsMandatory(request.isMandatory());
         if (request.isActive() != null) fee.setIsActive(request.isActive());
@@ -143,6 +145,7 @@ public class FeeStructureController {
         return new FeeStructureResponse(
                 f.getId(),
                 f.getName(),
+                f.getFeeCategory(),
                 f.getAmount(),
                 f.getIsMandatory(),
                 f.getIsActive(),
@@ -154,5 +157,14 @@ public class FeeStructureController {
                 f.getAcademicSession() == null ? null : new FeeStructureResponse.Ref(f.getAcademicSession().getId(), f.getAcademicSession().getName()),
                 f.getTerm()            == null ? null : new FeeStructureResponse.Ref(f.getTerm().getId(),            f.getTerm().getName())
         );
+    }
+
+    private static String normalizeFeeCategory(String feeCategory) {
+        String normalized = feeCategory == null || feeCategory.isBlank()
+                ? "SCHOOL_FEES" : feeCategory.trim().toUpperCase(java.util.Locale.ROOT);
+        if (!List.of("SCHOOL_FEES", "OTHER_FEES").contains(normalized)) {
+            throw new IllegalArgumentException("Fee category must be SCHOOL_FEES or OTHER_FEES.");
+        }
+        return normalized;
     }
 }

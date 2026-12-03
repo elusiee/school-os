@@ -57,7 +57,7 @@ for (const name of fs.readdirSync(jsDir).filter((name) => /^content-.*\.js$/.tes
   runIn(authoredSandbox, name);
 }
 const oldArticles = authoredSandbox.window.DOCS.articles;
-check(oldArticles.length === 61, 'authored source has 61 articles');
+check(oldArticles.length === 66, 'authored source has 66 articles');
 
 /* ----------------------------------- 3. VM load: core + bundle + renderer + loader */
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost/school-os-doc/' });
@@ -97,7 +97,7 @@ sandbox.globalThis = sandbox;
 vm.createContext(sandbox);
 runIn(sandbox, 'docs-core.js');
 runIn(sandbox, 'content-bundled.js');
-check(sandbox.window.DOCS.articles.length === 61, 'bundled fallback registers 61 articles from file://-safe script');
+check(sandbox.window.DOCS.articles.length === 66, 'bundled fallback registers 66 articles from file://-safe script');
 for (const article of sandbox.window.DOCS.articles) {
   if (!article.body || article.body.indexOf('<') < 0) failures.push('empty bundled body: ' + article.slug);
 }
@@ -114,14 +114,14 @@ check(reloadCalls >= 1, 'loader called window.DOCS_UI.reload()');
 check(fetchCalls.some((url) => url.includes('permissions.json')), 'loader fetched permissions.json');
 check(fetchCalls.some((url) => url.includes('manifest.json')), 'loader fetched manifest.json');
 const articleFetches = fetchCalls.filter((url) => /content\/[a-z0-9-]+\.json$/.test(url) && !url.endsWith('/manifest.json'));
-check(articleFetches.length === 61, 'loader fetched 61 article JSON files (saw ' + articleFetches.length + ')');
+check(articleFetches.length === 66, 'loader fetched 66 article JSON files (saw ' + articleFetches.length + ')');
 
 /* ------------------------------------------------------- 4. registry checks */
 const slugs = DOCS.articles.map((a) => a.slug);
-check(slugs.length === 61, 'loader registered 61 articles');
+check(slugs.length === 66, 'loader registered 66 articles');
 check(new Set(slugs).size === slugs.length, 'no duplicate slugs');
 const manifest = JSON.parse(fs.readFileSync(path.join(contentDir, 'manifest.json'), 'utf8'));
-check(manifest.length === 61 && manifest.every((m) => slugs.includes(m.slug)), 'manifest lists every article');
+check(manifest.length === 66 && manifest.every((m) => slugs.includes(m.slug)), 'manifest lists every article');
 check(manifest.every((m) => m.blocks === undefined), 'manifest contains metadata only');
 for (const article of DOCS.articles) {
   if (!article.body) failures.push('empty rendered body: ' + article.slug);
@@ -129,11 +129,11 @@ for (const article of DOCS.articles) {
 
 /* --------------------------------------------------- 5. injected permissions */
 check(!!DOCS.permissionData, 'DOCS.permissionData assigned');
-check(Array.isArray(DOCS.permissionCodes) && DOCS.permissionCodes.length === 180, '180 permission codes assigned');
-check(Object.keys(DOCS.permissionLabels).length >= 180, 'permission labels assigned');
+check(Array.isArray(DOCS.permissionCodes) && DOCS.permissionCodes.length === 198, '198 permission codes assigned');
+check(Object.keys(DOCS.permissionLabels).length >= 198, 'permission labels assigned');
 check(typeof DOCS.permissionModule === 'function' && DOCS.permissionModule('STUDENT_DELETE') === 'Students', 'permissionModule helper rebuilt');
 check(typeof DOCS.roleHolds === 'function' && DOCS.roleHolds('STUDENT_DELETE').includes('SCHOOL_OWNER'), 'roleHolds helper rebuilt');
-check(typeof DOCS.roleCount === 'function' && DOCS.roleCount('SCHOOL_OWNER') === 181, 'roleCount helper rebuilt (owner = 181)');
+check(typeof DOCS.roleCount === 'function' && DOCS.roleCount('SCHOOL_OWNER') === 199, 'roleCount helper rebuilt (owner = 199)');
 check(DOCS.roleOrder.length === 12 && Object.keys(DOCS.roleGrants).length === 12, 'role order and grants assigned');
 
 /* ------------------------------------------------------- 6. renderer safety */
@@ -229,7 +229,7 @@ for (const oldArticle of oldArticles) {
       + '" != "' + after.slice(Math.max(0, at - 40), at + 80) + '"');
   }
 }
-check(mismatches.length === 0, 'normalized text matches all 61 authored bodies'
+check(mismatches.length === 0, 'normalized text matches all 66 authored bodies'
   + (mismatches.length ? ' (' + mismatches.length + ' mismatches)' : ''));
 
 /* ----------------------------------------------------------- 11. file:// load */
@@ -258,7 +258,7 @@ runIn(fileSandbox, 'content-bundled.js');
 runIn(fileSandbox, 'content-renderer.js');
 runIn(fileSandbox, 'docs-loader.js');
 await new Promise((resolve) => setTimeout(resolve, 50));
-check(fileSandbox.window.DOCS.articles.length === 61, 'file:// fallback keeps 61 articles');
+check(fileSandbox.window.DOCS.articles.length === 66, 'file:// fallback keeps 66 articles');
 check(fileSandbox.window.DOCS.source === 'bundled', 'file:// uses bundled source without fetch');
 
 /* ------------------------------------------------------------------ report */

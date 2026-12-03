@@ -32,7 +32,7 @@ DOCX_OUT = DOC_ROOT / "School-OS-User-Guide.docx"
 PDF_OUT = DOC_ROOT / "School-OS-User-Guide.pdf"
 HTML_OUT = Path(tempfile.gettempdir()) / "school-os-user-guide.html"
 TITLE = "School OS User Guide"
-EDITION = "Edition 1.1 - 27 November 2026"
+EDITION = "Edition 1.2 - 3 December 2026"
 SUBTITLE = "How the app is organised, who sees what, and what to do first."
 
 BRAND = "#039C88"
@@ -135,31 +135,24 @@ def load_articles():
 
 WHATS_NEW = [
     (
-        "My profile",
-        "A profile page at Account > My profile shows your identity, every role assignment, its scope and resource "
-        "limits, and the permission codes each role grants. Other-branch assignments are listed separately.",
+        "Gate & student safety",
+        "A staff Gate page records arrivals and departures, scans student ID cards, verifies pickup credentials, handles audited exceptional releases, and reports on-campus presence, late arrivals and reconciliation. Parents have a Child safety & pickup page for presence, temporary authorizations and movement history.",
     ),
     (
-        "Role focus is now interactive",
-        "Users with more than one role can switch roles from the sidebar or the profile page. Navigation, dashboard "
-        "cards and on-screen actions follow the focused role. This is a view setting only: the server still enforces "
-        "the union of the user's real assignments.",
+        "Report card designer and fee clearance",
+        "Report cards can be designed from 11 built-in templates with configurable sections, colours, assessments, custom sections and class/branch assignments. Finalized cards keep their issued template version, and a School Owner can set fee-clearance rules that temporarily restrict parent access until applicable fees are cleared.",
     ),
     (
-        "A more useful dashboard",
-        "Staff dashboards now show Lessons today, Upcoming assessments, Unread alerts, Today's teaching, the class "
-        "sections and subjects you actually teach, and permission-based quick actions. Students are counted within "
-        "your assigned classes, and 'People with accounts' only appears when USER_VIEW is held.",
+        "Student ID cards and photos",
+        "Active students can have a profile photo and a printed ID card with a SCHOOL-OS-ID QR for Gate scans. Cards can be issued, reprinted, replaced or revoked; the QR identifies the student only and never replaces a verified pickup authorization.",
     ),
     (
-        "School-owner-only delivery settings",
-        "Notification delivery settings, the SMTP test and the settings API are restricted to SCHOOL_OWNER. They no "
-        "longer appear as a tab for other roles.",
+        "Organization overview and lifecycle controls",
+        "A grantable Organization overview gives whole-school counts, alerts and quick actions. Sessions now enforce one Active term at a time, and branches, staff, students and terms can be archived and restored instead of disappearing without history.",
     ),
     (
-        "Score sheets",
-        "Excel sheet access was aligned with class-section access, so teachers can download and upload sheets for the "
-        "subjects assigned to them. Downloads use descriptive names: session-class section-term-subject-Scores.xlsx.",
+        "Permissions and contract updates",
+        "The frontend catalogue now documents 198 permission codes, including gate/pickup, organization dashboard and report-card designer codes. The handbook now references the V19 API contract and notes the new gate, ID card, designer and fee-policy flows.",
     ),
 ]
 

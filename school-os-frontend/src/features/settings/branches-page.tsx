@@ -15,6 +15,8 @@ import { Button } from '@/components/ui/button'
 import { Modal } from '@/components/ui/dialog'
 import { Badge, Field, Input } from '@/components/ui/primitives'
 import { Combobox } from '@/components/ui/controls'
+import { ConfirmDialog } from '@/components/ui/dialog'
+import { api } from '@/lib/api/client'
 import { EmptyState, ErrorState, PageHeader } from '@/components/ui/states'
 
 // Mirrors BranchCreateRequest / BranchUpdateRequest: only the name is required.
@@ -25,6 +27,8 @@ const schema = z.object({
   timezone: z.string().optional(),
 })
 type Values = z.infer<typeof schema>
+type BranchRow = Branch & { isArchived?: boolean }
+type BranchConfirm = { kind: 'setDefault' | 'archive' | 'restore'; branch: BranchRow }
 
 function BranchDialog({ item, open, onOpenChange }: { item: Branch | null; open: boolean; onOpenChange: (o: boolean) => void }) {
   const create = useProvisionCampus(), update = useUpdateCampusDetails(), run = useRun(), refresh = useRefresh()
@@ -60,15 +64,33 @@ export function BranchesPage() {
   const { has } = usePermissions()
   const plan = usePlan()
   const list = useGetCampuses()
+  const run = useRun(), refresh = useRefresh()
   const [dialog, setDialog] = useState<{ item: Branch | null } | null>(null)
-  const rows = list.data ?? []
+  const [confirm, setConfirm] = useState<BranchConfirm | null>(null)
+  const rows = (list.data ?? []) as BranchRow[]
+
+  const perform = async () => {
+    if (!confirm) return
+    const id = confirm.branch.id!
+    await run(async () => {
+      if (confirm.kind === 'setDefault') await api.post(`/branches/${id}/set-default`)
+      else if (confirm.kind === 'archive') await api.delete(`/branches/${id}`)
+      else await api.post(`/branches/${id}/restore`)
+      await refresh(getGetCampusesQueryKey())
+    }, confirm.kind === 'setDefault' ? `${confirm.branch.name} is now the main branch.` : confirm.kind === 'archive' ? 'Branch archived.' : 'Branch restored.')
+  }
   const branchesAtLimit = plan.atLimit(ENTITLEMENTS.MAX_BRANCHES) && rows.length > 0
-  const columns: Column<Branch>[] = [
-    { header: 'Branch', primary: true, cell: (b) => <span className="flex items-center gap-2 font-medium text-ink">{b.name}{b.isDefault && <Badge tone="brand">Main</Badge>}</span> },
+  const columns: Column<BranchRow>[] = [
+    { header: 'Branch', primary: true, cell: (b) => <span className="flex items-center gap-2 font-medium text-ink">{b.name}{b.isDefault && <Badge tone="brand">Main</Badge>}{b.isArchived && <Badge>Archived</Badge>}</span> },
     { header: 'Code', cell: (b) => b.code ? <span className="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-xs font-medium text-ink">{b.code}</span> : <span className="text-ink-3">-</span> },
     { header: 'Address', cell: (b) => b.address || '-' },
     { header: 'Time zone', cell: (b) => b.timezone || '-' },
-    { header: '', className: 'w-10 text-right', cell: (b) => <RowMenu label={b.name ?? 'branch'} actions={[{ label: 'Edit branch', hidden: !has('BRANCH_UPDATE'), onSelect: () => setDialog({ item: b }) }]} /> },
+    { header: '', className: 'w-10 text-right', cell: (b) => <RowMenu label={b.name ?? 'branch'} actions={[
+      { label: 'Edit branch', hidden: !has('BRANCH_UPDATE') || !!b.isArchived, onSelect: () => setDialog({ item: b }) },
+      { label: 'Set as main', hidden: !has('BRANCH_UPDATE') || !!b.isDefault || !!b.isArchived, onSelect: () => setConfirm({ kind: 'setDefault', branch: b }) },
+      { label: 'Restore branch', hidden: !has('BRANCH_UPDATE') || !b.isArchived, onSelect: () => setConfirm({ kind: 'restore', branch: b }) },
+      { label: 'Archive branch', danger: true, separatorBefore: true, hidden: !has('BRANCH_DELETE') || !!b.isDefault || !!b.isArchived, onSelect: () => setConfirm({ kind: 'archive', branch: b }) },
+    ]} /> },
   ]
   return (
     <>
@@ -81,6 +103,15 @@ export function BranchesPage() {
         : !list.isPending && rows.length === 0 ? <EmptyState title="No branches yet" />
         : <DataTable columns={columns} rows={rows} rowKey={(b) => b.id ?? ''} loading={list.isPending} />}
       <BranchDialog item={dialog?.item ?? null} open={!!dialog} onOpenChange={(o) => !o && setDialog(null)} />
+      <ConfirmDialog
+        open={!!confirm}
+        onOpenChange={(o) => !o && setConfirm(null)}
+        danger={confirm?.kind === 'archive'}
+        title={confirm && confirm.kind === 'setDefault' ? `Make ${confirm.branch.name} the main branch?` : confirm && confirm.kind === 'archive' ? `Archive ${confirm.branch.name}?` : `Restore ${confirm?.branch.name ?? 'branch'}?`}
+        confirmLabel={confirm?.kind === 'setDefault' ? 'Set as main' : confirm?.kind === 'archive' ? 'Archive branch' : 'Restore branch'}
+        description={confirm?.kind === 'setDefault' ? 'The previous main branch loses the Main badge. The change affects every school that uses this campus as its default.' : confirm?.kind === 'archive' ? 'The branch is hidden from active lists but its records stay intact. Choose another main branch first.' : 'The branch returns to the active list.'}
+        onConfirm={perform}
+      />
     </>
   )
 }

@@ -9,6 +9,7 @@ public enum EmailContext {
     PAYMENT_RECEIPT("payment-receipt", "Official School Fee Payment Receipt"),
     REPORT_CARD_FINALIZED("report-card", "Term Academic Results Published"),
     ATTENDANCE_ALERT("attendance-alert", "Student Absence Notification"),
+    STUDENT_GATE_MOVEMENT("student-gate-movement", "Student Gate Activity"),
     PAYMENT_FAILED("payment-failed", "Payment Processing Issue"),
     PASSWORD_RESET("password-reset", "Password Reset Request"),
     SCHOOL_REGISTRATION_CONFIRMED("school-registration-confirmation", "School OS is ready for your school"),

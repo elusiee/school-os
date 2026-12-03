@@ -3,8 +3,8 @@
   "title": "Dashboard",
   "group": "modules",
   "order": 1,
-  "summary": "The landing screen after sign-in: branch context and headline counts for staff, or a relationship-scoped family snapshot for parents.",
-  "evidence": "Verified in dashboard-page.tsx and app-shell.tsx",
+  "summary": "The landing screen after sign-in: branch context and headline counts for staff, or a relationship-scoped family snapshot for parents. A separate organization overview covers the whole school.",
+  "evidence": "Verified in dashboard-page.tsx, app-shell.tsx and organization-dashboard-page.tsx",
   "tags": [],
   "blocks": [
     {
@@ -29,6 +29,11 @@
           "**Overview**",
           "Dashboard",
           "`/{schoolSlug}`"
+        ],
+        [
+          "**Overview**",
+          "Organization overview",
+          "`/{schoolSlug}/organization-overview`"
         ]
       ]
     },
@@ -149,6 +154,16 @@
     },
     {
       "type": "heading",
+      "level": 3,
+      "text": "Organization overview",
+      "id": "organization-overview"
+    },
+    {
+      "type": "paragraph",
+      "text": "The separate [Organization overview](#/module-organization-overview) is not the branch dashboard. It needs `ORGANIZATION\\_DASHBOARD\\_VIEW`, a grantable code seeded to the School Owner by `V64`. It shows organisation-wide counts, a students-by-campus view, recent terms and a \"Needs attention\" card. Ask an administrator to grant the code if the menu item is missing."
+    },
+    {
+      "type": "heading",
       "level": 2,
       "text": "Empty and restricted states",
       "id": "states"
@@ -169,7 +184,7 @@
     },
     {
       "type": "paragraph",
-      "text": "The dashboard does not change data and does not replace module reports. Staff counts are headline figures for the active branch; use [Students](#/module-students) and [Reports](#/module-reports) for detail. Parent summary figures are limited to linked children and never include school-wide totals or staff aggregate results."
+      "text": "The dashboard does not change data and does not replace module reports. Staff counts are headline figures for the active branch; use [Students](#/module-students) and [Reports](#/module-reports) for detail, or [Organization overview](#/module-organization-overview) for whole-school figures. Parent summary figures are limited to linked children and never include school-wide totals or staff aggregate results."
     },
     {
       "type": "heading",

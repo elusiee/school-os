@@ -125,5 +125,7 @@ export function normalizeError(err: unknown): ApiError {
     const useServerText = message && status !== null && status < 500 && kind !== 'unauthorized' && kind !== 'forbidden'
     return new ApiError({ message: useServerText ? message : FRIENDLY[kind], status, kind, fieldErrors, code })
   }
-  return new ApiError({ message: FRIENDLY.unknown, kind: 'unknown' })
+  // Preserve original error message for non-axios errors (e.g., JavaScript errors during PDF generation)
+  const originalMessage = err instanceof Error ? err.message : String(err)
+  return new ApiError({ message: originalMessage || FRIENDLY.unknown, kind: 'unknown' })
 }

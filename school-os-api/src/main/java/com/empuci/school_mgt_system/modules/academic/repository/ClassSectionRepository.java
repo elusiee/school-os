@@ -22,4 +22,7 @@ public interface ClassSectionRepository extends BranchScopedRepository<ClassSect
     @Query("select c from ClassSection c where c.id = :id and c.organization.id = :organizationId")
     java.util.Optional<ClassSection> findByIdAndOrganizationId(
             @Param("id") UUID id, @Param("organizationId") UUID organizationId);
+
+    @Query("select count(c) from ClassSection c where c.organization.id = :organizationId and c.isActive = true")
+    long countActiveByOrganizationId(@Param("organizationId") UUID organizationId);
 }

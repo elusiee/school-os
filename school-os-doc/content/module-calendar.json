@@ -74,11 +74,10 @@
       ]
     },
     {
-      "type": "callout",
-      "tone": "note",
-      "paragraphs": [
-        "**Screenshot pending: Calendar with an upcoming closure**Capture two months of events, one marked School closed and one scoped to a single branch."
-      ]
+      "type": "figure",
+      "src": "assets/screenshots/calendar-events.png",
+      "alt": "Calendar showing school events across the selected month range",
+      "caption": "Calendar showing school events in the current calendar view."
     },
     {
       "type": "heading",

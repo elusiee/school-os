@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react'
-import { useMutation, useQuery } from '@tanstack/react-query'
-import { FilePlus2 } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link } from '@tanstack/react-router'
+import { ArrowLeft, CheckCircle2, Clock3, FilePlus2, XCircle } from 'lucide-react'
 import { useRun } from '@/features/shared/actions'
 import { StudentPicker } from '@/features/shared/student-picker'
 import { useSessionTerm } from '@/features/academics/options'
@@ -22,6 +23,12 @@ import { Badge, Card, Field, Input, Skeleton } from '@/components/ui/primitives'
 import { Combobox, Select } from '@/components/ui/controls'
 import { EmptyState, ErrorState, PageHeader } from '@/components/ui/states'
 import { getPaymentInstructions, submitManualPayment } from '@/lib/api/payment-settings'
+import {
+  formatFeeCategory,
+  reportCardFeePolicyKeys,
+  verifyStudentTransaction,
+  type VerifiedTransactionResult,
+} from '@/lib/api/report-card-fee-policy'
 
 const STATUS: Record<string, { label: string; tone: 'ok' | 'warn' | 'neutral' }> = { PAID: { label: 'Paid', tone: 'ok' }, PARTIALLY_PAID: { label: 'Part paid', tone: 'warn' }, PENDING: { label: 'Unpaid', tone: 'neutral' }, UNPAID: { label: 'Unpaid', tone: 'neutral' } }
 
@@ -54,9 +61,20 @@ export function BillsPage() {
   const { has } = usePermissions()
   const { money } = useLocale()
   const user = useAuth((s) => s.user)
+  const slug = useAuth((s) => s.tenantSlug)!
+  const qc = useQueryClient()
   const run = useRun(), refresh = useRefresh()
   const isParentPortal = useIsParentPortal()
   const staffView = !isParentPortal
+  const urlParams = useMemo(() => new URLSearchParams(window.location.search), [])
+  const initialStudentId = urlParams.get('studentId') ?? ''
+  const targetBillIds = useMemo(
+    () => (urlParams.get('billIds') ?? '').split(',').map((s) => s.trim()).filter(Boolean),
+    [urlParams],
+  )
+  const returnTo = urlParams.get('returnTo') ?? ''
+  const returnTermId = urlParams.get('termId') ?? ''
+  const callbackReference = urlParams.get('reference') ?? urlParams.get('trxref') ?? ''
   const st = useSessionTerm(true)
   const [classId, setClassId] = useState('')
   const [sectionId, setSectionId] = useState('')
@@ -68,11 +86,14 @@ export function BillsPage() {
     .filter((c) => !st.sessionId || sections.some((s) => s.classId === c.id))
   const sectionOptions = sections.filter((s) => !classId || s.classId === classId)
   const children = useGetMyChildrenCrossBranch({ query: { enabled: !staffView, retry: false } })
-  const [studentId, setStudentId] = useState('')
+  const [studentId, setStudentId] = useState(initialStudentId)
   const [studentName, setStudentName] = useState('')
   const bills = useGetStudentBills({ studentProfileId: studentId }, { query: { enabled: !!studentId } })
   const checkout = useInitializeCheckout()
   const [pay, setPay] = useState<Record<string, string>>({})
+  const preselectedBills = useRef(false)
+  const verifiedRef = useRef<string | null>(null)
+  const [verificationState, setVerificationState] = useState<VerifiedTransactionResult | null>(null)
   const [invoicing, setInvoicing] = useState(false)
   const [manualOpen, setManualOpen] = useState(false)
   const [manualRef, setManualRef] = useState('')
@@ -89,7 +110,53 @@ export function BillsPage() {
     },
   })
 
+  const verifyMutation = useMutation({
+    mutationFn: (reference: string) => verifyStudentTransaction(reference),
+    onSuccess: async (tx) => {
+      setVerificationState(tx)
+      const targetStudent = tx.studentProfileId || studentId
+      if (targetStudent) {
+        if (!studentId) setStudentId(targetStudent)
+        await refresh(getGetStudentBillsQueryKey({ studentProfileId: targetStudent }))
+        if (returnTermId) {
+          await qc.invalidateQueries({ queryKey: reportCardFeePolicyKeys.access(targetStudent, returnTermId) })
+          await qc.invalidateQueries({ queryKey: ['report-card-render', targetStudent, returnTermId] })
+        }
+      }
+      await qc.invalidateQueries({ queryKey: ['report-card', 'access'] })
+      await qc.invalidateQueries({ queryKey: ['/parents/me/children/summary'] })
+    },
+  })
+
+  useEffect(() => {
+    if (callbackReference && verifiedRef.current !== callbackReference) {
+      verifiedRef.current = callbackReference
+      verifyMutation.mutate(callbackReference)
+    }
+  }, [callbackReference, verifyMutation])
+
+  useEffect(() => {
+    if (!studentName && studentId && children.data?.length) {
+      const match = children.data.find((c) => c.studentProfileId === studentId)
+      if (match) setStudentName(fullName(match))
+    }
+  }, [studentId, studentName, children.data])
+
   const rows = bills.data ?? []
+  useEffect(() => {
+    if (preselectedBills.current || !targetBillIds.length || !rows.length) return
+    const next: Record<string, string> = {}
+    for (const b of rows) {
+      if (b.id && targetBillIds.includes(b.id) && (b.balanceDue ?? 0) > 0) {
+        next[b.id] = String(b.balanceDue ?? 0)
+      }
+    }
+    if (Object.keys(next).length > 0) {
+      preselectedBills.current = true
+      setPay(next)
+    }
+  }, [rows, targetBillIds])
+
   const outstanding = rows.filter((b) => (b.balanceDue ?? 0) > 0)
   const totals = useMemo(() => ({ billed: rows.reduce((s, b) => s + (b.totalAmount ?? 0), 0), paid: rows.reduce((s, b) => s + (b.amountPaid ?? 0), 0), due: rows.reduce((s, b) => s + (b.balanceDue ?? 0), 0) }), [rows])
   const selected = Object.entries(pay).filter(([, v]) => Number(v) > 0)
@@ -99,7 +166,17 @@ export function BillsPage() {
   const toggle = (b: StudentBillResponse, on: boolean) => setPay((p) => { const n = { ...p }; if (on) n[b.id!] = String(b.balanceDue ?? 0); else delete n[b.id!]; return n })
   const goPay = async () => {
     let url: string | undefined
-    const ok = await run(async () => { const r = await checkout.mutateAsync({ data: { parentEmail: user?.email, selectedPayments: selected.map(([id, v]) => ({ studentProfileId: studentId, studentBillId: id, amountToPay: Number(v) })) } }); url = r.checkoutUrl })
+    const ok = await run(async () => {
+      const r = await checkout.mutateAsync({
+        data: {
+          parentEmail: user?.email,
+          selectedPayments: selected.map(([id, v]) => ({ studentProfileId: studentId, studentBillId: id, amountToPay: Number(v) })),
+          ...(returnTo ? { returnTo } : {}),
+          ...(returnTermId ? { termId: returnTermId } : {}),
+        },
+      })
+      url = r.checkoutUrl
+    })
     if (ok && url) window.location.assign(url)
   }
 
@@ -120,9 +197,48 @@ export function BillsPage() {
   const chooseClass = (id: string) => { setClassId(id); setSectionId(''); clearSelection() }
   const chooseSection = (id: string) => { setSectionId(id); clearSelection() }
 
+  const reportCardReturnHref = returnTo === 'report-cards' && (studentId || initialStudentId)
+    ? `/${slug}/report-cards?studentId=${encodeURIComponent(studentId || initialStudentId)}${returnTermId ? `&termId=${encodeURIComponent(returnTermId)}` : ''}`
+    : null
+
   return (
     <>
-      <PageHeader title="Bills" description={isParentPortal ? 'Bills for the children linked to your account.' : 'What each student owes, and what has been paid.'} actions={!isParentPortal && has('FEE_CREATE') ? <Button variant="secondary" onClick={() => setInvoicing(true)}><FilePlus2 className="h-4 w-4" aria-hidden />Generate bills</Button> : undefined} />
+      <PageHeader title="Bills" description={isParentPortal ? 'Bills for the children linked to your account.' : 'What each student owes, and what has been paid.'} actions={!isParentPortal && has('FEE_CREATE') ? <Button variant="secondary" onClick={() => setInvoicing(true)}><FilePlus2 className="h-4 w-4" aria-hidden />Generate bills</Button> : reportCardReturnHref ? <Button variant="secondary" asChild><Link to={reportCardReturnHref as never}><ArrowLeft className="h-4 w-4" aria-hidden />Back to report card</Link></Button> : undefined} />
+      {(callbackReference || verificationState) && (
+        <Card className="mb-5 flex flex-wrap items-center justify-between gap-3 p-4 text-sm">
+          {verifyMutation.isPending ? (
+            <div className="flex items-center gap-2 text-ink-2">
+              <Clock3 className="h-4 w-4 text-warn" aria-hidden />
+              <span>Verifying payment {callbackReference} against the payment gateway…</span>
+            </div>
+          ) : verificationState?.status === 'SUCCESSFUL' || verificationState?.status === 'MANUALLY_VERIFIED' ? (
+            <>
+              <div className="flex items-center gap-2 text-ok">
+                <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden />
+                <span>Payment {verificationState.paymentReference} confirmed and applied to this student&apos;s bills.</span>
+              </div>
+              {reportCardReturnHref && (
+                <Button size="sm" asChild>
+                  <Link to={reportCardReturnHref as never}>View report card</Link>
+                </Button>
+              )}
+            </>
+          ) : verificationState?.status === 'FAILED' ? (
+            <div className="flex items-center gap-2 text-danger">
+              <XCircle className="h-4 w-4 shrink-0" aria-hidden />
+              <span>Payment {verificationState.paymentReference} was not completed. Outstanding balances remain unchanged.</span>
+            </div>
+          ) : (
+            <>
+              <div className="flex items-center gap-2 text-ink-2">
+                <Clock3 className="h-4 w-4 text-warn" aria-hidden />
+                <span>Payment {callbackReference} is still pending verification. Bills and report-card access update automatically once settlement completes.</span>
+              </div>
+              <Button size="sm" variant="secondary" onClick={() => verifyMutation.mutate(callbackReference)}>Check again</Button>
+            </>
+          )}
+        </Card>
+      )}
       {isParentPortal && instructions.data?.manualPaymentEnabled && (
         <Card className="mb-5 space-y-1 p-4 text-sm">
           <p className="font-semibold text-ink">Pay by bank transfer</p>
@@ -183,7 +299,13 @@ export function BillsPage() {
                 return (
                   <div key={b.id} className="flex flex-wrap items-center gap-3 p-4">
                     {has('PAYMENT_VIEW') && <input type="checkbox" aria-label={`Pay ${b.feeName}`} disabled={!due} checked={checked} onChange={(e) => toggle(b, e.target.checked)} className="h-4 w-4 accent-[var(--brand)]" />}
-                    <div className="min-w-40 flex-1"><p className="font-medium text-ink">{b.feeName}</p><p className="text-xs text-ink-3">Billed {money(b.totalAmount)} · Paid {money(b.amountPaid)}</p></div>
+                    <div className="min-w-40 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="font-medium text-ink">{b.feeName}</p>
+                        {b.feeCategory && <Badge tone={b.feeCategory === 'OTHER_FEES' ? 'neutral' : 'brand'}>{formatFeeCategory(b.feeCategory)}</Badge>}
+                      </div>
+                      <p className="text-xs text-ink-3">Billed {money(b.totalAmount)} · Paid {money(b.amountPaid)}</p>
+                    </div>
                     <Badge tone={s.tone}>{s.label}</Badge>
                     <p className="w-28 text-right text-sm font-medium tabular-nums">{money(b.balanceDue)}</p>
                     {checked && <div className="w-36"><Input aria-label={`Amount to pay for ${b.feeName}`} aria-invalid={invalid(b)} type="number" min="0" step="0.01" value={pay[b.id!]} onChange={(e) => setPay((p) => ({ ...p, [b.id!]: e.target.value }))} /></div>}

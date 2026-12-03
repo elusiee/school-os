@@ -28,6 +28,10 @@ public class Branch {
     @Column(name = "is_default")
     private Boolean isDefault;
 
+    @Builder.Default
+    @Column(name = "is_archived", nullable = false)
+    private Boolean isArchived = false;
+
     private String address;
 
     @Column(name = "timezone", columnDefinition = "VARCHAR(50) DEFAULT 'UTC'")

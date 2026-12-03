@@ -210,6 +210,18 @@ public class UserController {
         return ResponseEntity.ok(userService.setActive(userId, true));
     }
 
+    @PostMapping("/{userId}/archive")
+    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'USER_UPDATE')")
+    public ResponseEntity<UserResponse> archive(@PathVariable UUID userId) {
+        return ResponseEntity.ok(userService.archiveUser(userId));
+    }
+
+    @PostMapping("/{userId}/restore")
+    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'USER_UPDATE')")
+    public ResponseEntity<UserResponse> restore(@PathVariable UUID userId) {
+        return ResponseEntity.ok(userService.restoreUser(userId));
+    }
+
     @PostMapping("/{userId}/reset-password")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'USER_RESET_PASSWORD')")
     public ResponseEntity<UserResponse> resetPassword(

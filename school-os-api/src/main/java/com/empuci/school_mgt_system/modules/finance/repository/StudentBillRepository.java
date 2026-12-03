@@ -2,6 +2,7 @@ package com.empuci.school_mgt_system.modules.finance.repository;
 
 import com.empuci.school_mgt_system.modules.finance.entity.StudentBill;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -11,6 +12,7 @@ import java.util.List;
 import java.util.UUID;
 
 public interface StudentBillRepository extends org.springframework.data.jpa.repository.JpaRepository<StudentBill, UUID> {
+    @EntityGraph(attributePaths = {"feeStructure", "feeStructure.academicSession", "feeStructure.term", "feeStructure.organization", "studentProfile", "studentProfile.organization"})
     java.util.List<StudentBill> findByStudentProfileId(UUID studentProfileId);
 
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)

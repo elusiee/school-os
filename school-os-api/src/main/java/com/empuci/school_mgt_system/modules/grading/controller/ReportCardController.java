@@ -2,6 +2,7 @@ package com.empuci.school_mgt_system.modules.grading.controller;
 import com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement;
 
 import com.empuci.school_mgt_system.security.AuthenticatedUser;
+import com.empuci.school_mgt_system.modules.finance.dto.response.StudentFeeClearanceResponse;
 import com.empuci.school_mgt_system.modules.grading.dto.request.ResultGenerateRequest;
 import com.empuci.school_mgt_system.modules.grading.dto.request.ResultOverrideRequest;
 import com.empuci.school_mgt_system.modules.grading.dto.request.ResultStatusUpdateRequest;
@@ -36,6 +37,14 @@ public class ReportCardController {
         return ResponseEntity.ok(Map.of("message", "Batch report card processing and ranking compilation completed successfully."));
     }
 
+    @GetMapping("/results/student/{studentId}/term/{termId}/access")
+    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'RESULT_VIEW') || @authorizationEvaluator.canAccessStudentData(#studentId)")
+    public ResponseEntity<StudentFeeClearanceResponse> getStudentReportCardAccess(
+            @PathVariable UUID studentId,
+            @PathVariable UUID termId) {
+        return ResponseEntity.ok(reportCardService.checkParentReportCardAccess(studentId, termId));
+    }
+
     @GetMapping("/results/student/{studentId}/term/{termId}")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'RESULT_VIEW') || @authorizationEvaluator.canAccessStudentData(#studentId)")
     public ResponseEntity<ReportCardResponse> getStudentReportCard(
@@ -57,7 +66,6 @@ public class ReportCardController {
 
     @PatchMapping("/results/{resultId}/status")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'RESULT_PUBLISH') || @authorizationEvaluator.hasPermission(authentication, 'RESULT_UPDATE')")
-    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "result_finalization", displayName = "result finalization")
     public ResponseEntity<TermResultResponse> updateResultStatus(
             @PathVariable UUID resultId,
             @Valid @RequestBody ResultStatusUpdateRequest request) {
@@ -78,11 +86,11 @@ public class ReportCardController {
         return ResponseEntity.ok(reportCardService.overrideTermResult(resultId, request, currentAdminUserId));
     }
 
-    // Endpoint for finalize results for a class section and term, restricted to admins only and does not return any response
+    // Finalizes all generated draft results for the selected term in the caller's authorized branch scope.
     @PostMapping("/results/finalize")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'RESULT_PUBLISH')")
-    public ResponseEntity<Void> finalizeTermResults(@Valid @RequestBody UUID classSectionId) {
-        reportCardService.finalizeReportCard(classSectionId);
+    public ResponseEntity<Void> finalizeTermResults(@Valid @RequestBody UUID termId) {
+        reportCardService.finalizeReportCard(termId);
         return ResponseEntity.noContent().build();
     }
 

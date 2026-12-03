@@ -65,11 +65,10 @@
       ]
     },
     {
-      "type": "callout",
-      "tone": "note",
-      "paragraphs": [
-        "**Screenshot pending: Support list with statuses**Capture tickets in Open, In progress and Resolved states with priority and category filters visible."
-      ]
+      "type": "figure",
+      "src": "assets/screenshots/support-list.png",
+      "alt": "Support tickets page showing ticket statuses and filters",
+      "caption": "Support tickets page showing ticket statuses and available filters."
     },
     {
       "type": "heading",

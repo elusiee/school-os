@@ -60,11 +60,10 @@
       ]
     },
     {
-      "type": "callout",
-      "tone": "note",
-      "paragraphs": [
-        "**Screenshot pending: Files list and storage card**Capture the storage bar, three files from different categories, and the row menu with Download and Delete."
-      ]
+      "type": "figure",
+      "src": "assets/screenshots/files-list.png",
+      "alt": "Files page showing storage usage and uploaded school files",
+      "caption": "Files page showing storage usage and uploaded school files."
     },
     {
       "type": "heading",

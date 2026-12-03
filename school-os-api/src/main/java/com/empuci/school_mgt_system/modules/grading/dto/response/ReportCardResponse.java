@@ -43,8 +43,23 @@ public record ReportCardResponse(
         long totalExcused,
         BigDecimal attendanceRatePercentage,
 
-        Instant generatedAt
+        Instant generatedAt,
+        Map<String, Object> signatorySnapshot
 ) {
+
+    public ReportCardResponse(
+            UUID id, TermSummary term, ClassSectionSummary classSection, AcademicSessionSummary academicSession,
+            StudentSummary studentProfile, OrganizationSummary organization, String studentName, String admissionNumber,
+            BigDecimal totalScore, BigDecimal averageScore, BigDecimal gpa, UUID gradeScaleId, Integer position,
+            TermResultStatus status, List<SubjectResult> subjects, Map<String, String> coscholasticSkills,
+            Map<String, Object> performanceMetrics, String classTeacherName, String teacherRemark, String principalRemark,
+            long totalPresent, long totalAbsent, long totalLate, long totalExcused, BigDecimal attendanceRatePercentage,
+            Instant generatedAt) {
+        this(id, term, classSection, academicSession, studentProfile, organization, studentName, admissionNumber,
+                totalScore, averageScore, gpa, gradeScaleId, position, status, subjects, coscholasticSkills,
+                performanceMetrics, classTeacherName, teacherRemark, principalRemark, totalPresent, totalAbsent,
+                totalLate, totalExcused, attendanceRatePercentage, generatedAt, null);
+    }
 
     public record TermSummary(
             UUID id,

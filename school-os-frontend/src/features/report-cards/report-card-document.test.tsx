@@ -14,7 +14,12 @@ function realFonts(): PdfFonts {
   const fam = (name: string, sub: string) => Font.register({ family: name, fonts: [400, 600, 700].map((w) => ({ src: `${dir('inter')}/files/inter-${sub}-${w}-normal.woff`, fontWeight: w as 400 })) })
   fam('Inter', 'latin'); fam('InterExt', 'latin-ext'); fam('InterVi', 'vietnamese')
   Font.register({ family: 'Signature', src: `${dir('dancing-script')}/files/dancing-script-latin-700-normal.woff` })
-  return { body: ['Inter', 'InterExt', 'InterVi'], script: ['Signature', 'Inter', 'InterExt', 'InterVi'] }
+  Font.register({ family: 'SignatureExt', src: `${dir('dancing-script')}/files/dancing-script-latin-ext-700-normal.woff` })
+  Font.register({ family: 'SignatureVi', src: `${dir('dancing-script')}/files/dancing-script-vietnamese-700-normal.woff` })
+  return {
+    body: ['Inter', 'InterExt', 'InterVi'],
+    script: ['Signature', 'SignatureExt', 'SignatureVi', 'Inter', 'InterExt', 'InterVi'],
+  }
 }
 
 const brand = parseBrand({ theme: { primaryColor: '#1e3a8a' }, school: { name: 'Greenwich Academy', motto: 'Knowledge, Character, Excellence', shortName: 'GA' }, principalName: 'Dr. Adaobi Nwosu', assets: { watermark: 'GREENWICH ACADEMY OFFICIAL' } })
@@ -28,7 +33,7 @@ const card = (over: Partial<ReportCardResponse> = {}): ReportCardResponse => ({
   teacherRemark: 'A diligent and thoughtful student who contributes well in class.', principalRemark: 'Keep up the excellent work.',
   totalPresent: 58, totalAbsent: 2, totalLate: 3, totalExcused: 1, attendanceRatePercentage: 90.6, generatedAt: '2026-10-07T10:00:00Z', classTeacherName: 'Mrs. Folake Bello', ...over,
 })
-const ctx = (c: ReportCardResponse, fonts: PdfFonts) => ({ card: c, brand, schoolName: 'Greenwich Academy', className: 'JSS 2 A', fonts })
+const ctx = (c: ReportCardResponse, fonts: PdfFonts) => ({ card: c, brand, schoolName: 'Greenwich Academy', className: 'JSS 2 A', fonts, signatoryImages: {} })
 const render = (c: ReportCardResponse, fonts: PdfFonts) => renderToBuffer(createElement(ReportCardDocument, ctx(c, fonts)) as never)
 
 describe('report card PDF', () => {
@@ -48,5 +53,15 @@ describe('report card PDF', () => {
     const buf = await render(card({ subjects: many }), realFonts())
     expect((buf.toString('latin1').match(/\/Type \/Page\b/g) ?? []).length).toBeGreaterThanOrEqual(2)
     writeFileSync(join(tmpdir(), 'report-card-long.pdf'), buf)
+  })
+  it('renders finalized Nigerian diacritic teacher signature and principal fallback', async () => {
+    const finalizedCard = card({
+      status: 'FINALIZED',
+      classTeacherName: 'Ọlájídé Ṣóyínká',
+    }) as ReportCardResponse & { signatorySnapshot?: Record<string, unknown> }
+    finalizedCard.signatorySnapshot = { teacherName: 'Ọlájídé Ṣóyínká', headTeacherName: null }
+    const buf = await render(finalizedCard, realFonts())
+    expect(buf.subarray(0, 5).toString()).toBe('%PDF-')
+    expect(buf.length).toBeGreaterThan(20_000)
   })
 })

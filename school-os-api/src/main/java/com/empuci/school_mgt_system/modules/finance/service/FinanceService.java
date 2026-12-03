@@ -409,9 +409,22 @@ public class FinanceService {
 
         itemRepository.saveAll(items);
 
+        // Build server-side redirect URL back to Bills so parents returning from Paystack can
+        // trigger an idempotent server-to-server verification without trusting URL params.
+        String slug = checkoutStudent.getOrganization() != null ? checkoutStudent.getOrganization().getSlug() : null;
+        StringBuilder callbackBuilder = new StringBuilder(portalUrlBuilder.getBillsUrl(slug))
+                .append("?studentId=").append(studentProfileId);
+        if (request.returnTo() != null && !request.returnTo().isBlank()
+                && request.returnTo().matches("^[a-zA-Z0-9_-]{1,40}$")) {
+            callbackBuilder.append("&returnTo=").append(request.returnTo());
+        }
+        if (request.termId() != null) {
+            callbackBuilder.append("&termId=").append(request.termId());
+        }
+
         // 💡 Dynamic Strategy Resolution Injected Here instead of structural Paystack hardcoding
         PaymentGatewayStrategy targetStrategy = gatewayResolver.resolve(gatewayName);
-        return targetStrategy.initializeCheckout(savedTx, payer, amountInKobo);
+        return targetStrategy.initializeCheckout(savedTx, payer, amountInKobo, callbackBuilder.toString());
     }
 
     @org.springframework.transaction.annotation.Transactional(transactionManager = "schoolTransactionManager")
@@ -765,6 +778,64 @@ public class FinanceService {
         PaymentGatewayStrategy strategy = gatewayResolver.resolve("PAYSTACK");
         if (!strategy.verifyTransactionSettlement(paymentReference, tx)) {
             throw new IllegalStateException("Paystack verification details do not match the pending transaction");
+        }
+
+        reconcileVerifiedOnlineTransaction(tx, actualPaymentMethod, gatewayResponse);
+    }
+
+    /**
+     * Callback verification fallback: checks Paystack server-to-server for an authorized
+     * parent or staff caller, executing the same idempotent allocation pipeline as the webhook.
+     * Never trusts frontend redirect parameters alone.
+     */
+    @Transactional
+    public TransactionResponse verifyStudentTransaction(String paymentReference) {
+        if (paymentReference == null || paymentReference.isBlank()) {
+            throw new IllegalArgumentException("Payment reference is required.");
+        }
+        String cleanRef = paymentReference.trim();
+        Transaction tx = transactionRepository.findByPaymentReferenceForUpdate(cleanRef)
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.NOT_FOUND, "Transaction not found"));
+
+        requireTransactionOwnership(tx);
+        UUID actorId = securityContextHelper.getAuthenticatedUserId();
+        UUID orgId = TenantContext.getOrganizationId();
+        boolean parentPortalUser = parentPortalAccess.isParentPortalUser(actorId, orgId);
+        if (parentPortalUser) {
+            parentPortalAccess.requireChildAccess(actorId, orgId, tx.getStudentProfile().getId());
+        } else if (actorId != null) {
+            requireStudentResourceAccess(tx.getStudentProfile(), actorId, "PAYMENT_VIEW");
+        }
+
+        if (TransactionStatus.PENDING.equals(tx.getStatus())) {
+            PaymentGatewayStrategy strategy = gatewayResolver.resolve("PAYSTACK");
+            if (strategy.verifyTransactionSettlement(cleanRef, tx)) {
+                reconcileVerifiedOnlineTransaction(tx, "ONLINE", "Verified via payment callback");
+            }
+        }
+
+        return new TransactionResponse(
+                tx.getId(),
+                tx.getOrganization().getId(),
+                tx.getOrganization().getName(),
+                tx.getBranch().getId(),
+                tx.getStudentProfile().getId(),
+                tx.getAmount(),
+                tx.getStatus(),
+                tx.getPaymentMethod(),
+                tx.getPaymentReference(),
+                tx.getReceiptUrl(),
+                tx.getPaidBy(),
+                tx.getCreatedAt(),
+                tx.getVerifiedAt()
+        );
+    }
+
+    private void reconcileVerifiedOnlineTransaction(Transaction tx, String actualPaymentMethod, String gatewayResponse) {
+        String paymentReference = tx.getPaymentReference();
+        if (TransactionStatus.SUCCESSFUL.equals(tx.getStatus())) {
+            return;
         }
 
         // 4. Update the master invoice payment container status safely
@@ -1382,6 +1453,7 @@ public class FinanceService {
                                     + billStudent.getLastName()).trim(),
                             fee.getId(),
                             fee.getName(),
+                            fee.getFeeCategory(),
                             bill.getTotalAmount(),
                             bill.getAmountPaid(),
                             bill.getBalanceDue(),

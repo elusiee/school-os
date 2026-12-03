@@ -9,5 +9,7 @@ public record PlatformUserDetailResponse(
         String lastName,
         String email,
         String phone,
-        boolean isActive
+        boolean isActive,
+        boolean emailVerified,
+        boolean twoFactorEnabled
 ) {}

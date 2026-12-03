@@ -43,6 +43,8 @@ import com.zaxxer.hikari.HikariDataSource;
         "com.empuci.school_mgt_system.modules.support.entity",
         "com.empuci.school_mgt_system.modules.reports.entity",
         "com.empuci.school_mgt_system.modules.legal.entity",
+        "com.empuci.school_mgt_system.modules.gate.entity",
+        "com.empuci.school_mgt_system.modules.reportcarddesigner.entity",
         "com.empuci.school_mgt_system.common.notification",
         "com.empuci.school_mgt_system.common.notification.model"
 })
@@ -67,6 +69,8 @@ import com.zaxxer.hikari.HikariDataSource;
                 "com.empuci.school_mgt_system.modules.support.repository",
                 "com.empuci.school_mgt_system.modules.reports.repository",
                 "com.empuci.school_mgt_system.modules.legal.repository",
+                "com.empuci.school_mgt_system.modules.gate.repository",
+                "com.empuci.school_mgt_system.modules.reportcarddesigner.repository",
                 "com.empuci.school_mgt_system.common.repository",
                 "com.empuci.school_mgt_system.common.notification"
         },
@@ -95,6 +99,8 @@ public class SchoolDataSourceConfig {
             "com.empuci.school_mgt_system.modules.support.entity",
             "com.empuci.school_mgt_system.modules.reports.entity",
             "com.empuci.school_mgt_system.modules.legal.entity",
+            "com.empuci.school_mgt_system.modules.gate.entity",
+            "com.empuci.school_mgt_system.modules.reportcarddesigner.entity",
             "com.empuci.school_mgt_system.common.notification",
             "com.empuci.school_mgt_system.common.notification.model"
     };

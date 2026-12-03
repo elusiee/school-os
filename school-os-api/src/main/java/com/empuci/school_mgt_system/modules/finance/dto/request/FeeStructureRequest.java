@@ -11,5 +11,6 @@ public record FeeStructureRequest(
         @NotNull(message = "Academic session parameter link is required") UUID academicSessionId,
         @NotBlank(message = "Fee descriptive catalog item name is required") String name,
         @NotNull(message = "Fee valuation amount is required") @Positive(message = "Amount must be a positive number") BigDecimal amount,
-        Boolean isMandatory
+        Boolean isMandatory,
+        String feeCategory
 ) {}

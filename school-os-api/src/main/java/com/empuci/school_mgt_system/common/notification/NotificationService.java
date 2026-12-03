@@ -72,6 +72,14 @@ public class NotificationService {
     public void sendEmailNotification(NotificationModel model, String ccEmail) {
         UUID organizationId = ESSENTIAL_CONTEXTS.contains(model.context())
                 ? null : TenantContext.getOrganizationId();
+        sendEmailNotification(model, ccEmail, organizationId);
+    }
+
+    public void sendEmailNotificationForOrganization(NotificationModel model, UUID organizationId) {
+        sendEmailNotification(model, null, organizationId);
+    }
+
+    private void sendEmailNotification(NotificationModel model, String ccEmail, UUID organizationId) {
         if (organizationId != null) {
             entitlementService.assertFeatureAllowed(
                     organizationId,

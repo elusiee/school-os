@@ -45,7 +45,11 @@
     'FORM_VIEW','FORM_CREATE','FORM_UPDATE','FORM_DELETE','FORM_PUBLISH','FORM_SUBMIT','FORM_SUBMISSION_VIEW','FORM_SUBMISSION_EXPORT','FORM_SENSITIVE_VIEW',
     'TIMETABLE_VIEW','TIMETABLE_CREATE','TIMETABLE_UPDATE','TIMETABLE_DELETE','TIMETABLE_PUBLISH','TIMETABLE_MANAGE_PERIODS','TIMETABLE_MANAGE_ROOMS','TIMETABLE_VIEW_ALL','TIMETABLE_MANAGE_PUBLIC_ACCESS',
     'ASSESSMENT_PUBLISH','ASSESSMENT_MANAGE_CANDIDATES','ASSESSMENT_MANAGE_INVIGILATORS','ASSESSMENT_MANAGE_VENUES','ASSESSMENT_VIEW_ALL','ASSESSMENT_MANAGE_PUBLIC_ACCESS','ASSESSMENT_SCHEDULE_VIEW',
-    'ASSIGNMENT_VIEW','ASSIGNMENT_CREATE','ASSIGNMENT_UPDATE','ASSIGNMENT_PUBLISH','ASSIGNMENT_TRACK','ASSIGNMENT_SCORE','ASSIGNMENT_ARCHIVE','ASSIGNMENT_VIEW_REPORTS'
+    'ASSIGNMENT_VIEW','ASSIGNMENT_CREATE','ASSIGNMENT_UPDATE','ASSIGNMENT_PUBLISH','ASSIGNMENT_TRACK','ASSIGNMENT_SCORE','ASSIGNMENT_ARCHIVE','ASSIGNMENT_VIEW_REPORTS',
+    'ORGANIZATION_DASHBOARD_VIEW',
+    'GATE_DASHBOARD_VIEW','GATE_ARRIVAL_RECORD','GATE_DEPARTURE_RECORD','GATE_CAMPUS_VIEW','GATE_HISTORY_VIEW','GATE_REPORT_VIEW','GATE_SETTINGS_MANAGE',
+    'PICKUP_VERIFY','PICKUP_RELEASE','PICKUP_EXCEPTIONAL_RELEASE',
+    'REPORT_CARD_TEMPLATE_VIEW','REPORT_CARD_TEMPLATE_CREATE','REPORT_CARD_TEMPLATE_UPDATE','REPORT_CARD_TEMPLATE_ACTIVATE','REPORT_CARD_TEMPLATE_ASSIGN','REPORT_CARD_ASSESSMENT_MANAGE','REPORT_CARD_CUSTOM_DATA_ENTRY'
   ];
 
   DOCS.permissionLabels = {
@@ -89,12 +93,18 @@
     FORM_VIEW: 'View Forms', FORM_CREATE: 'Create Forms', FORM_UPDATE: 'Update Forms', FORM_DELETE: 'Archive Forms', FORM_PUBLISH: 'Publish Forms', FORM_SUBMIT: 'Submit Forms', FORM_SUBMISSION_VIEW: 'View Form Submissions', FORM_SUBMISSION_EXPORT: 'Export Form Submissions', FORM_SENSITIVE_VIEW: 'View Sensitive Form Fields',
     TIMETABLE_VIEW: 'View Timetables', TIMETABLE_CREATE: 'Create Timetables', TIMETABLE_UPDATE: 'Update Timetables', TIMETABLE_DELETE: 'Delete Timetables', TIMETABLE_PUBLISH: 'Publish Timetables', TIMETABLE_MANAGE_PERIODS: 'Manage Timetable Periods', TIMETABLE_MANAGE_ROOMS: 'Manage Timetable Rooms', TIMETABLE_VIEW_ALL: 'View All Timetables', TIMETABLE_MANAGE_PUBLIC_ACCESS: 'Manage Public Timetable Access',
     ASSESSMENT_PUBLISH: 'Publish Assessments', ASSESSMENT_MANAGE_CANDIDATES: 'Manage Assessment Candidates', ASSESSMENT_MANAGE_INVIGILATORS: 'Manage Assessment Invigilators', ASSESSMENT_MANAGE_VENUES: 'Manage Assessment Venues', ASSESSMENT_VIEW_ALL: 'View All Assessments', ASSESSMENT_MANAGE_PUBLIC_ACCESS: 'Manage Public Assessment Access', ASSESSMENT_SCHEDULE_VIEW: 'View Assessment Schedule',
-    ASSIGNMENT_VIEW: 'View Assignments', ASSIGNMENT_CREATE: 'Create Assignments', ASSIGNMENT_UPDATE: 'Update Assignments', ASSIGNMENT_PUBLISH: 'Publish Assignments', ASSIGNMENT_TRACK: 'Track Assignments', ASSIGNMENT_SCORE: 'Score Assignments', ASSIGNMENT_ARCHIVE: 'Archive Assignments', ASSIGNMENT_VIEW_REPORTS: 'View Assignment Reports'
+    ASSIGNMENT_VIEW: 'View Assignments', ASSIGNMENT_CREATE: 'Create Assignments', ASSIGNMENT_UPDATE: 'Update Assignments', ASSIGNMENT_PUBLISH: 'Publish Assignments', ASSIGNMENT_TRACK: 'Track Assignments', ASSIGNMENT_SCORE: 'Score Assignments', ASSIGNMENT_ARCHIVE: 'Archive Assignments', ASSIGNMENT_VIEW_REPORTS: 'View Assignment Reports',
+    ORGANIZATION_DASHBOARD_VIEW: 'View Organization Dashboard',
+    GATE_DASHBOARD_VIEW: 'Gate Dashboard View', GATE_ARRIVAL_RECORD: 'Gate Arrival Record', GATE_DEPARTURE_RECORD: 'Gate Departure Record', GATE_CAMPUS_VIEW: 'Gate Campus View', GATE_HISTORY_VIEW: 'Gate History View', GATE_REPORT_VIEW: 'Gate Report View', GATE_SETTINGS_MANAGE: 'Gate Settings Manage',
+    PICKUP_VERIFY: 'Pickup Verify', PICKUP_RELEASE: 'Pickup Release', PICKUP_EXCEPTIONAL_RELEASE: 'Pickup Exceptional Release',
+    REPORT_CARD_TEMPLATE_VIEW: 'View report-card templates', REPORT_CARD_TEMPLATE_CREATE: 'Create report-card templates', REPORT_CARD_TEMPLATE_UPDATE: 'Edit report-card templates', REPORT_CARD_TEMPLATE_ACTIVATE: 'Activate report-card templates', REPORT_CARD_TEMPLATE_ASSIGN: 'Assign report-card templates', REPORT_CARD_ASSESSMENT_MANAGE: 'Manage report-card assessments', REPORT_CARD_CUSTOM_DATA_ENTRY: 'Enter custom report information'
   };
 
   /** Display module for a permission code. Order matters: more specific prefixes first. */
   DOCS.permissionModule = function (code) {
-    if (code === 'DASHBOARD_VIEW') return 'Dashboard';
+    if (code === 'DASHBOARD_VIEW' || code === 'ORGANIZATION_DASHBOARD_VIEW') return 'Dashboard';
+    if (code.indexOf('GATE_') === 0 || code.indexOf('PICKUP_') === 0) return 'Gate & safety';
+    if (code.indexOf('REPORT_CARD_') === 0) return 'Results';
     if (code.indexOf('ASSESSMENT_CONFIG_') === 0 || code.indexOf('GRADE_SCALE_') === 0) return 'Grading setup';
     if (code.indexOf('ASSESSMENT_') === 0) return 'Assessments & scheduling';
     if (code.indexOf('FEE_STRUCTURE_') === 0) return 'Fee structures';
@@ -126,7 +136,7 @@
     return 'Other';
   };
 
-  DOCS.moduleOrder = ['Dashboard','Students','Parents','Staff','Users','Roles & access','Academics','Assessments & scheduling','Grading setup','Scores','Results','Attendance','Fee structures','Fees','Payments & receipts','Financial reports','Communication','Reports','Library','Organization','Calendar','Notifications','Audit','Support','Files & branding','Legal','Forms','Timetables','Assignments','Other'];
+  DOCS.moduleOrder = ['Dashboard','Students','Parents','Staff','Users','Roles & access','Academics','Assessments & scheduling','Grading setup','Scores','Results','Attendance','Gate & safety','Fee structures','Fees','Payments & receipts','Financial reports','Communication','Reports','Library','Organization','Calendar','Notifications','Audit','Support','Files & branding','Legal','Forms','Timetables','Assignments','Other'];
 
   DOCS.roleOrder = ['SCHOOL_OWNER','SCHOOL_ADMINISTRATOR','PRINCIPAL','VICE_PRINCIPAL','TEACHER','CLASS_TEACHER','ACCOUNTANT','FRONT_DESK','HR_MANAGER','LIBRARIAN','PARENT','STUDENT'];
 
@@ -188,6 +198,7 @@
       TIMETABLE_VIEW TIMETABLE_CREATE TIMETABLE_UPDATE TIMETABLE_DELETE TIMETABLE_PUBLISH TIMETABLE_MANAGE_PERIODS TIMETABLE_MANAGE_ROOMS TIMETABLE_VIEW_ALL TIMETABLE_MANAGE_PUBLIC_ACCESS
       ASSESSMENT_PUBLISH ASSESSMENT_MANAGE_CANDIDATES ASSESSMENT_MANAGE_INVIGILATORS ASSESSMENT_MANAGE_VENUES ASSESSMENT_VIEW_ALL ASSESSMENT_MANAGE_PUBLIC_ACCESS ASSESSMENT_SCHEDULE_VIEW
       ASSIGNMENT_VIEW ASSIGNMENT_CREATE ASSIGNMENT_UPDATE ASSIGNMENT_PUBLISH ASSIGNMENT_TRACK ASSIGNMENT_SCORE ASSIGNMENT_ARCHIVE ASSIGNMENT_VIEW_REPORTS
+      REPORT_CARD_TEMPLATE_VIEW REPORT_CARD_TEMPLATE_CREATE REPORT_CARD_TEMPLATE_UPDATE REPORT_CARD_TEMPLATE_ACTIVATE REPORT_CARD_TEMPLATE_ASSIGN REPORT_CARD_ASSESSMENT_MANAGE
     `.trim().split(/\s+/),
     PRINCIPAL: `
       DASHBOARD_VIEW
@@ -218,6 +229,7 @@
       TIMETABLE_VIEW TIMETABLE_CREATE TIMETABLE_UPDATE TIMETABLE_DELETE TIMETABLE_PUBLISH TIMETABLE_MANAGE_PERIODS TIMETABLE_MANAGE_ROOMS TIMETABLE_VIEW_ALL TIMETABLE_MANAGE_PUBLIC_ACCESS
       ASSESSMENT_PUBLISH ASSESSMENT_MANAGE_CANDIDATES ASSESSMENT_MANAGE_INVIGILATORS ASSESSMENT_MANAGE_VENUES ASSESSMENT_VIEW_ALL ASSESSMENT_MANAGE_PUBLIC_ACCESS ASSESSMENT_SCHEDULE_VIEW
       ASSIGNMENT_VIEW ASSIGNMENT_CREATE ASSIGNMENT_UPDATE ASSIGNMENT_PUBLISH ASSIGNMENT_TRACK ASSIGNMENT_SCORE ASSIGNMENT_ARCHIVE ASSIGNMENT_VIEW_REPORTS
+      REPORT_CARD_TEMPLATE_VIEW REPORT_CARD_ASSESSMENT_MANAGE REPORT_CARD_CUSTOM_DATA_ENTRY
     `.trim().split(/\s+/),
     VICE_PRINCIPAL: `
       DASHBOARD_VIEW
@@ -238,6 +250,7 @@
       NOTIFICATION_VIEW NOTIFICATION_SEND
       TIMETABLE_VIEW TIMETABLE_CREATE TIMETABLE_UPDATE TIMETABLE_DELETE TIMETABLE_PUBLISH TIMETABLE_MANAGE_PERIODS TIMETABLE_MANAGE_ROOMS TIMETABLE_VIEW_ALL TIMETABLE_MANAGE_PUBLIC_ACCESS
       ASSESSMENT_CREATE ASSESSMENT_UPDATE ASSESSMENT_DELETE ASSESSMENT_PUBLISH ASSESSMENT_MANAGE_CANDIDATES ASSESSMENT_MANAGE_INVIGILATORS ASSESSMENT_MANAGE_VENUES ASSESSMENT_VIEW_ALL ASSESSMENT_MANAGE_PUBLIC_ACCESS ASSESSMENT_SCHEDULE_VIEW
+      REPORT_CARD_TEMPLATE_VIEW REPORT_CARD_ASSESSMENT_MANAGE REPORT_CARD_CUSTOM_DATA_ENTRY
     `.trim().split(/\s+/),
     TEACHER: `
       DASHBOARD_VIEW STUDENT_VIEW PARENT_VIEW
@@ -250,6 +263,7 @@
       ACADEMIC_SESSION_VIEW TERM_VIEW
       TIMETABLE_VIEW ASSESSMENT_SCHEDULE_VIEW
       ASSIGNMENT_VIEW ASSIGNMENT_CREATE ASSIGNMENT_UPDATE ASSIGNMENT_PUBLISH ASSIGNMENT_TRACK ASSIGNMENT_SCORE
+      REPORT_CARD_TEMPLATE_VIEW REPORT_CARD_CUSTOM_DATA_ENTRY
     `.trim().split(/\s+/),
     CLASS_TEACHER: `
       DASHBOARD_VIEW STUDENT_VIEW STUDENT_UPDATE PARENT_VIEW
@@ -265,6 +279,7 @@
       ACADEMIC_SESSION_VIEW TERM_VIEW
       TIMETABLE_VIEW ASSESSMENT_SCHEDULE_VIEW
       ASSIGNMENT_VIEW ASSIGNMENT_CREATE ASSIGNMENT_UPDATE ASSIGNMENT_PUBLISH ASSIGNMENT_TRACK ASSIGNMENT_SCORE
+      REPORT_CARD_TEMPLATE_VIEW REPORT_CARD_CUSTOM_DATA_ENTRY
     `.trim().split(/\s+/),
     ACCOUNTANT: `
       DASHBOARD_VIEW STUDENT_VIEW PARENT_VIEW
@@ -432,6 +447,9 @@
     <tr><td>View sensitive staff data</td><td>Yes</td><td>No by default</td><td>Yes</td><td>No</td></tr>
     <tr><td>View audit history</td><td>Yes</td><td>Yes</td><td>Yes</td><td>No</td></tr>
     <tr><td>Create, publish and report on assignments</td><td>Yes</td><td>Yes</td><td>Yes</td><td>No</td></tr>
+    <tr><td>See the organization overview</td><td>Yes</td><td>No by default</td><td>No by default</td><td>No by default</td></tr>
+    <tr><td>Use the Gate and release pickups</td><td>Yes</td><td>No by default</td><td>No by default</td><td>No by default</td></tr>
+    <tr><td>Design report-card templates</td><td>Yes</td><td>Yes, except entering student custom data</td><td>View and enter data only</td><td>View and enter data only</td></tr>
     <tr><td>Export or delete the school</td><td>Yes</td><td>No</td><td>No</td><td>No</td></tr>
   </tbody>
 </table>
@@ -449,6 +467,8 @@
   <li><strong>Export the school.</strong> <code>SCHOOL_EXPORT</code> downloads a complete, restorable copy of the school's data.</li>
   <li><strong>Schedule deletion.</strong> <code>SCHOOL_DELETE</code> schedules permanent deletion after a grace period. The school remains usable during the grace period and the action can be cancelled from the danger zone.</li>
   <li><strong>Unlock assessment configuration.</strong> <code>ASSESSMENT_CONFIG_UNLOCK</code> is seeded to the owner only. Unlocking reopens a locked setup for editing and should be rare.</li>
+  <li><strong>Set the report-card fee clearance policy.</strong> Payment settings accepts changes only from the School Owner; administrators can read the policy but cannot change it.</li>
+  <li><strong>Grant the newer dashboards deliberately.</strong> <code>ORGANIZATION_DASHBOARD_VIEW</code> and the gate/pickup codes (<code>V64</code>, <code>V65</code>) are seeded to the owner only. They do not appear for other roles until granted in Roles &amp; permissions.</li>
 </ul>
 <div class="callout danger">
   <p class="callout-title">Keep the owner group small</p>
@@ -536,7 +556,7 @@
   </tbody>
 </table>
 </div>
-<p class="small muted">Both roles also receive <code>ACADEMIC_SESSION_VIEW</code> and <code>TERM_VIEW</code>, <code>TIMETABLE_VIEW</code> and <code>ASSESSMENT_SCHEDULE_VIEW</code> through later migrations. <code>V60</code> adds the teaching subset of assignment permissions: view, create, update, publish, track and score; archiving and oversight reports stay with owner, administrator and principal.</p>
+<p class="small muted">Both roles also receive <code>ACADEMIC_SESSION_VIEW</code> and <code>TERM_VIEW</code>, <code>TIMETABLE_VIEW</code> and <code>ASSESSMENT_SCHEDULE_VIEW</code> through later migrations. <code>V60</code> adds the teaching subset of assignment permissions: view, create, update, publish, track and score; archiving and oversight reports stay with owner, administrator and principal. <code>V69</code> adds <code>REPORT_CARD_TEMPLATE_VIEW</code> and <code>REPORT_CARD_CUSTOM_DATA_ENTRY</code> so teachers can see the approved design and enter student-specific report information; only the owner and administrator can design, publish or assign templates.</p>
 
 <h2 id="teacher">Teacher</h2>
 <div class="role-card">
@@ -789,9 +809,9 @@
     group: 'access',
     order: 6,
     summary: 'Every permission code in the frontend catalogue, with its label, module, risk level and the seeded roles that hold it.',
-    evidence: 'Generated from codes.ts; role grants merged from V22 and later migrations',
+    evidence: 'Generated from codes.ts; role grants merged from V22, V60, V64, V65, V69 and later migrations',
     body: `
-<p class="lead">There are <strong>180 permission codes</strong> in the frontend catalogue. Each one is a single capability. This page is the reference: search by code or name, filter by module, and see which built-in roles receive it by default.</p>
+<p class="lead">There are <strong>198 permission codes</strong> in the frontend catalogue. Each one is a single capability. This page is the reference: search by code or name, filter by module, and see which built-in roles receive it by default.</p>
 
 <div class="callout note">
   <p class="callout-title">How to read a code</p>
@@ -845,12 +865,14 @@
   <li><code>SCORE_DELETE</code> and <code>ATTENDANCE_DELETE</code> &mdash; no built-in teaching or administrative role holds them by default.</li>
   <li><code>PAYMENT_REFUND</code> &mdash; accountant and owner, not administrator.</li>
   <li><code>SCHOOL_EXPORT</code> and <code>SCHOOL_DELETE</code> &mdash; owner only.</li>
+  <li><code>ORGANIZATION_DASHBOARD_VIEW</code> and the ten <code>GATE_*</code>/<code>PICKUP_*</code> codes &mdash; granted to School Owner by <code>V64</code> and <code>V65</code>. Every other role needs an explicit grant before the Organization overview or Gate menu appears.</li>
+  <li><code>REPORT_CARD_TEMPLATE_CREATE</code>, <code>UPDATE</code>, <code>ACTIVATE</code> and <code>ASSIGN</code> &mdash; owner and administrator only by default (<code>V69</code>). Teaching roles receive template view and custom data entry, not design or activation.</li>
 </ul>
 
 <h2 id="db-only">One database permission is not in this catalogue</h2>
 <div class="callout warning">
   <p class="callout-title">Known discrepancy: NOTIFICATION_ADMIN_MANAGE</p>
-  <p>Migration <code>V48</code> adds <code>NOTIFICATION_ADMIN_MANAGE</code> ("Manage Administrative Notifications") and grants it to the School Owner. It is not present in the frontend permission catalogue (<code>codes.ts</code>), so it does not appear in the 180-row table. It is included in the owner's effective set and in the role counts on this site, but it cannot be ticked in the role editor until the catalogue is regenerated.</p>
+  <p>Migration <code>V48</code> adds <code>NOTIFICATION_ADMIN_MANAGE</code> ("Manage Administrative Notifications") and grants it to the School Owner. It is not present in the frontend permission catalogue (<code>codes.ts</code>), so it does not appear in the 198-row table. It is included in the owner's effective set and in the role counts on this site, but it cannot be ticked in the role editor until the catalogue is regenerated.</p>
 </div>
 
 <h2 id="using-the-dictionary">Using the dictionary in practice</h2>

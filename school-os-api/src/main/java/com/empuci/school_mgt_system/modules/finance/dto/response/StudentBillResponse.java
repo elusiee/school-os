@@ -10,6 +10,7 @@ public record StudentBillResponse(
         String studentName,
         UUID feeStructureId,
         String feeName,
+        String feeCategory,
         BigDecimal totalAmount,
         BigDecimal amountPaid,
         BigDecimal balanceDue,

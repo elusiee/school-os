@@ -261,11 +261,10 @@
   <li><strong>Empty state</strong> appears when there is nothing on the calendar.</li>
 </ul>
 
-<div class="shot-slot">
-  <div class="shot-slot-inner">
-    <span class="shot-slot-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M3 10h18M8 3v4M16 3v4M8 14h2M12 14h2M16 14h1M8 17h2M12 17h2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
-    <div><p class="shot-title">Screenshot pending: Calendar with an upcoming closure</p><p>Capture two months of events, one marked School closed and one scoped to a single branch.</p></div>
-  </div>
+<figure>
+  <img class="diagram" src="assets/screenshots/calendar-events.png" alt="Calendar showing school events across the selected month range">
+  <figcaption>Calendar showing school events in the current calendar view.</figcaption>
+</figure>
 </div>
 
 <h2 id="operations">Operations</h2>
@@ -597,8 +596,8 @@
     title: 'Report cards',
     group: 'modules',
     order: 15,
-    summary: 'Generate class results, finalise term results, correct an individual result with a reason, and publish or withdraw results.',
-    evidence: 'Verified in report-cards-page.tsx, results flow and result permissions',
+    summary: 'Generate results, choose a template, add remarks and signatories, finalise and publish, and understand when a parent card is held by the fee-clearance policy.',
+    evidence: 'Verified in report-cards-page.tsx, designer, signatory, fee-policy helpers, results flow and V69/V70/V71',
     body: `
 <p class="lead">Report cards turn scores into results. Generation calculates class positions and totals; finalisation fixes a term; publishing makes results visible to families. Each step is separate so a mistake can be caught before it reaches a parent.</p>
 
@@ -606,7 +605,10 @@
 <div class="table-wrap">
 <table>
   <thead><tr><th>Group</th><th>Label</th><th>Address</th></tr></thead>
-  <tbody><tr><td><strong>Teaching</strong></td><td>Report cards</td><td><code>/{schoolSlug}/report-cards</code></td></tr></tbody>
+  <tbody>
+    <tr><td><strong>Teaching</strong></td><td>Report cards</td><td><code>/{schoolSlug}/report-cards</code></td></tr>
+    <tr><td><strong>Teaching</strong></td><td>Report card designer</td><td><code>/{schoolSlug}/report-card-designer</code></td></tr>
+  </tbody>
 </table>
 </div>
 
@@ -618,10 +620,12 @@
   <tbody>
     <tr><td>View results</td><td><code>RESULT_VIEW</code></td></tr>
     <tr><td>Generate class results</td><td><code>RESULT_GENERATE</code></td></tr>
-    <tr><td>Finalise or return a result to draft</td><td><code>RESULT_UPDATE</code></td></tr>
+    <tr><td>Save draft remarks</td><td><code>RESULT_UPDATE</code> on a draft card</td></tr>
     <tr><td>Publish or unpublish</td><td><code>RESULT_PUBLISH</code> / <code>RESULT_UNPUBLISH</code></td></tr>
     <tr><td>Correct an individual result</td><td><code>RESULT_OVERRIDE</code></td></tr>
     <tr><td>Export or print</td><td><code>RESULT_EXPORT</code> / <code>RESULT_PRINT</code></td></tr>
+    <tr><td>Choose or design a template</td><td><code>REPORT_CARD_TEMPLATE_*</code>; see <a href="#/module-report-card-designer">Report card designer</a></td></tr>
+    <tr><td>Set the fee-clearance policy</td><td>School Owner only, in <a href="#/module-payments">Payment settings</a></td></tr>
   </tbody>
 </table>
 </div>
@@ -635,18 +639,19 @@
 
 <h2 id="understanding">Understanding the page</h2>
 <ul>
-  <li><strong>Class and term selector</strong> chooses the group whose results you are working on.</li>
+  <li><strong>Class and term selector</strong> chooses the group whose results you are working on. URL parameters <code>studentId</code> and <code>termId</code> prefill the selectors when you arrive from another page.</li>
   <li><strong>Generate class results</strong> computes totals, grades and positions from the scores.</li>
-  <li><strong>Finalize term results</strong> fixes the results for the term once review is complete.</li>
-  <li><strong>Per-result actions</strong> include <strong>Finalize results</strong>, <strong>Return to draft</strong> and <strong>Correct this result with reason</strong>.</li>
-  <li><strong>Publish</strong> makes results visible to parents and students; <strong>Unpublish</strong> withdraws them.</li>
+  <li><strong>Finalize term results</strong> fixes all generated results for the chosen term; the class selection is not used.</li>
+  <li><strong>Report-card signatures</strong> appears at the top for staff and offers a generated cursive signature or an uploaded image for the class teacher and head teacher. Issued cards keep the version they were finalised with.</li>
+  <li><strong>Per-result actions</strong> include <strong>Review remarks</strong> on a draft card and <strong>Correct this result with reason</strong>. There is no <strong>Return to draft</strong> button in this build.</li>
+  <li><strong>Signatory summary</strong> flags a missing class teacher or principal with an <strong>Action needed</strong> badge and a link to the page where the assignment is made.</li>
+  <li><strong>Publish</strong> makes results visible to parents and students; <strong>Unpublish</strong> withdraws them. A parent may instead see a fee-restriction card.</li>
 </ul>
 
-<div class="shot-slot">
-  <div class="shot-slot-inner">
-    <span class="shot-slot-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h9l5 5v13H6z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M14 3v6h6M9 14h8M9 17h5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
-    <div><p class="shot-title">Screenshot pending: Report cards with generated results</p><p>Capture a class result list showing totals, grades and positions, with one result in draft and one finalised. Blur or fictionalise student names.</p></div>
-  </div>
+<figure>
+  <img class="diagram" src="assets/screenshots/report-cards.png" alt="Report cards page showing generated results and available report actions">
+  <figcaption>Report cards page showing generated student results and available actions.</figcaption>
+</figure>
 </div>
 
 <h2 id="generate">Generate and finalise</h2>
@@ -654,11 +659,20 @@
   <li><strong>Choose the term and class.</strong></li>
   <li><strong>Generate class results.</strong><p>Confirm the scores are complete first. Generation uses what exists; missing scores are not invented.</p></li>
   <li><strong>Review the class list.</strong><p>Check totals, grades, positions and any student with missing components.</p></li>
-  <li><strong>Correct individual problems.</strong><p>Return a single result to draft, fix the underlying scores where possible, and regenerate. Use <strong>Correct this result with reason</strong> only for a genuine exception; the reason is recorded.</p></li>
-  <li><strong>Finalize term results.</strong><p>Once finalised, routine recalculation stops. Further changes need an explicit correction.</p></li>
+  <li><strong>Correct individual problems.</strong><p>Save teacher and principal remarks on a draft card, fix the underlying scores where possible, and regenerate. Use <strong>Correct this result with reason</strong> only for a genuine exception; the reason is recorded.</p></li>
+  <li><strong>Finalize term results.</strong><p>The confirmation says the whole term is finalised and the selected class is not used. Once finalised, routine recalculation stops; further changes need an audited correction.</p></li>
   <li><strong>Publish.</strong><p>Publishing makes the results available to families. Do this after review, not before.</p></li>
   <li><strong>Download PDF or Print.</strong><p>Once the card is ready, the student card offers the exact actions <strong>Download PDF</strong> and <strong>Print</strong>. They need <code>RESULT_EXPORT</code> and <code>RESULT_PRINT</code> respectively, so a user may see a card but not be able to produce a copy.</p></li>
 </ol>
+
+<h2 id="design">Templates, signatures and remarks</h2>
+<p>The design comes from a template. Choose or customise one in the <a href="#/module-report-card-designer">Report card designer</a>: page size, colours, sections, fields, grading legend, attendance, remarks, signatures, stamp and watermark. Published template versions are immutable, and a finalised card keeps the version it was issued with. The preview in the designer uses clearly labelled sample data and is not a published report card; the downloaded or printed card uses the saved configuration.</p>
+<p>Signature settings are available on the Report cards page: a class-teacher signature and a head-teacher signature, each either a generated cursive script or an uploaded PNG/JPEG image. A head-teacher signature can be locked by the school owner or delegated branch head teacher in Organization settings; a locked configuration cannot be changed until it is unlocked. The card also shows the school stamp configured in Organization settings. Missing signatories are flagged with an <strong>Action needed</strong> badge rather than silently omitted.</p>
+<p>Teacher's and principal's remarks are saved from the draft card's remarks card. Once a card is finalised, remarks cannot be edited here; a correction with a reason is the audited route.</p>
+
+<h2 id="fee-access">Fee clearance and parent access</h2>
+<p>The School Owner can set a fee-clearance policy in Payment settings. Three independent switches decide whether a parent may still open a finalized report card when fees are part-paid, when school fees are outstanding, and when other fees are outstanding. Staff access is unaffected. A default school has all three switches on and no policy row; the page shows <strong>Default (Unrestricted)</strong> until a policy is saved.</p>
+<p>When access is blocked, the parent does not load the report card at all. They see <strong>Report Card Temporarily Unavailable</strong> with the reason, applicable fees, total, outstanding balance, amount paid and each blocking bill. Where an online payment or manual payment is available, <strong>Pay Outstanding Fees</strong> carries the blocking bills to <a href="#/module-bills">Bills</a> with the student and term already selected, and returns to the card after verification. On <a href="#/module-children">My children</a> the average tile reads <strong>Locked</strong> and the summary reads <strong>Fee clearance required</strong>. Access is restored automatically once payment is verified and the policy's conditions are met.</p>
 
 <h2 id="publish">Publishing and withdrawing</h2>
 <p>Publishing is the point at which a parent can see a result. If something is wrong after publishing, unpublish first, correct the result, then publish again. Do not ask families to ignore what they saw; withdraw it.</p>
@@ -676,7 +690,7 @@
   <tbody>
     <tr><td><strong>Not generated</strong></td><td>No result exists for the class yet.</td><td>Generate class results.</td></tr>
     <tr><td><strong>Draft</strong></td><td>Calculated but not fixed.</td><td>Review, correct, finalise.</td></tr>
-    <tr><td><strong>Finalised</strong></td><td>Fixed for the term.</td><td>Return to draft with permission, or correct with reason.</td></tr>
+    <tr><td><strong>Finalised</strong></td><td>Fixed for the term.</td><td>Correct with an audited reason. There is no return-to-draft action in this build.</td></tr>
     <tr><td><strong>Published</strong></td><td>Visible to families.</td><td>Unpublish, then correct.</td></tr>
   </tbody>
 </table>
@@ -688,11 +702,14 @@
   <li>A grade-scale gap can leave a total without a grade; fix the scale before generating.</li>
   <li>Positions depend on the whole class. Adding a missing student and regenerating can change several positions.</li>
   <li>Printing and exporting are controlled separately from viewing; a user may see results but not print them.</li>
+  <li>A saved fee-clearance policy applies immediately to subsequent parent views across all academic sessions. It never restricts staff.</li>
+  <li>Images that fail to load (logo, stamp, signature or student photo) are skipped when building the PDF; the card is still produced.</li>
 </ul>
 
 <h2 id="related">Related</h2>
 <ul>
   <li><a href="#/workflow-report-cards">Workflow: producing report cards</a></li>
+  <li><a href="#/module-report-card-designer">Report card designer</a> &middot; <a href="#/module-payments">Payment settings</a> &middot; <a href="#/module-bills">Bills</a></li>
   <li><a href="#/module-grading">Scores &amp; grading</a> &middot; <a href="#/module-audit">Audit history</a> &middot; <a href="#/role-teaching">Teaching role guide</a></li>
 </ul>
 `
@@ -753,11 +770,10 @@
   <li><strong>Overview cards</strong> (with <code>ASSIGNMENT_VIEW_REPORTS</code>) show Published, Drafts, Students tracked and Submitted with a pending count.</li>
 </ul>
 
-<div class="shot-slot">
-  <div class="shot-slot-inner">
-    <span class="shot-slot-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h9l5 5v13H6z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M14 3v6h6M9 14h8M9 17h5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
-    <div><p class="shot-title">Screenshot pending: Assignments list with draft and published work</p><p>Capture the status badges, type and audience badges, and the submitted count on a published card.</p></div>
-  </div>
+<figure>
+  <img class="diagram" src="assets/screenshots/assignments-list.png" alt="Assignments page showing assignment statuses, audience and submission counts">
+  <figcaption>Assignments list showing assignment status, type, audience and submission progress.</figcaption>
+</figure>
 </div>
 
 <h2 id="create">Create and publish</h2>

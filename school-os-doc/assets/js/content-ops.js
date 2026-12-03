@@ -502,14 +502,14 @@
     title: 'Screenshot coverage',
     group: 'help',
     order: 5,
-    summary: 'Genuine screenshots in this build, the states still pending, and the standard for adding one without fabricating evidence.',
-    evidence: 'Thirty genuine captures; ten documented pending states',
+    summary: 'Genuine screenshots in this build and the standard for adding one without fabricating evidence.',
+    evidence: 'Forty-seven genuine captures from the running application',
     body: `
-<p class="lead">This build includes 30 genuine screenshots from the running application and the Greenfield Academy demo school, covering dashboard, people, academics, teaching, finance, communication and administration. Ten module slots remain pending where the demo tenant has no suitable data or where parent-only states were not available. This page records the capture standard, the assets in use and the remaining work.</p>
+<p class="lead">This build includes 47 genuine screenshots from the running application and the Greenfield Academy demo school. The set covers dashboard, people, academics, teaching, finance, communication, administration, gate and student safety, child safety, organization overview, report card designer, student ID cards, assignments and subscription. Every image in this build is a real capture; no screenshots are fabricated.</p>
 
 <div class="callout warning">
   <p class="callout-title">Evidence boundary</p>
-  <p>A screenshot is evidence only if it was captured from the running application. Do not illustrate a screen with a design mock-up, a competitor, or a recreated HTML approximation and label it as a screenshot. If a screen cannot be reached, leave the slot pending.</p>
+  <p>A screenshot is evidence only if it was captured from the running application. Do not illustrate a screen with a design mock-up, a competitor, or a recreated HTML approximation and label it as a screenshot. If a screen cannot be captured in the required state, leave the slot pending until it can be captured genuinely.</p>
 </div>
 
 <h2 id="standard">Capture standard</h2>
@@ -526,81 +526,75 @@
 <h2 id="inventory">Captured assets</h2>
 <div class="table-wrap">
 <table>
-  <thead><tr><th>Asset</th><th>Screen</th><th>State shown</th></tr></thead>
+  <thead><tr><th>Asset</th><th>Module</th><th>Route</th><th>State shown</th></tr></thead>
   <tbody>
-    <tr><td><code>dashboard-admin.png</code></td><td>Dashboard — school owner</td><td>Headline counts, Where to next and Your access here.</td></tr>
-    <tr><td><code>dashboard-parent.png</code></td><td>Dashboard — parent</td><td>Calendar banner, family snapshot, performance summary and child cards.</td></tr>
-    <tr><td><code>students-list.png</code></td><td>Students</td><td>Search, filters and active student rows.</td></tr>
-    <tr><td><code>children-list.png</code></td><td>My children</td><td>Linked students with class, attendance and fee summaries.</td></tr>
-    <tr><td><code>staff-list.png</code></td><td>Staff</td><td>Role badges and the row action menu.</td></tr>
-    <tr><td><code>sessions-terms.png</code></td><td>Sessions &amp; terms</td><td>Current session, one active term and the row action menu.</td></tr>
-    <tr><td><code>classes-list.png</code></td><td>Classes</td><td>Class list with levels.</td></tr>
-    <tr><td><code>classes-sections.png</code></td><td>Class sections</td><td>Sections tab with capacity and class teacher.</td></tr>
-    <tr><td><code>subjects-list.png</code></td><td>Subjects</td><td>Short codes and the row action menu.</td></tr>
-    <tr><td><code>timetables-published.png</code></td><td>Timetables</td><td>Published version, weekly grid, version history and draft/published states.</td></tr>
-    <tr><td><code>assessments-detail.png</code></td><td>Assessments</td><td>Published session, candidate count, invigilator and version history.</td></tr>
-    <tr><td><code>my-schedule.png</code></td><td>My schedule</td><td>One published lesson and the timetable/assessment/invigilation tabs.</td></tr>
-    <tr><td><code>attendance-mark.png</code></td><td>Attendance</td><td>Real class section register with mixed statuses and Save register.</td></tr>
-    <tr><td><code>grading-setup.png</code></td><td>Scores &amp; grading</td><td>Assessment setup with weights totalling 100% and the lock control.</td></tr>
-    <tr><td><code>finance-overview.png</code></td><td>Finance</td><td>Shared header and the four finance screens in the sidebar.</td></tr>
-    <tr><td><code>finance-fees.png</code></td><td>Fees</td><td>Six active fee charges for demo class sections.</td></tr>
-    <tr><td><code>finance-bills.png</code></td><td>Bills</td><td>One demo student with billed/paid/balance totals and two unpaid lines.</td></tr>
-    <tr><td><code>finance-payments.png</code></td><td>Payments</td><td>Paid, verified and waiting payments with the row action menu.</td></tr>
-    <tr><td><code>finance-reports.png</code></td><td>Financial reports</td><td>Summary cards for the demo branch, covering all time.</td></tr>
-    <tr><td><code>communication-navigation.png</code></td><td>Communication</td><td>Sidebar group with News, Announcements, Messages, Forms and Notifications.</td></tr>
-    <tr><td><code>announcements-compose.png</code></td><td>Announcements</td><td>Audience selector and channel choices.</td></tr>
-    <tr><td><code>messages-thread.png</code></td><td>Messages</td><td>Three messages with recipients and timestamps.</td></tr>
-    <tr><td><code>forms-builder.png</code></td><td>Forms</td><td>Archived form detail with fields and live preview.</td></tr>
-    <tr><td><code>library-books.png</code></td><td>Library</td><td>One available title and the Books, Loans and Report tabs.</td></tr>
-    <tr><td><code>reports-list.png</code></td><td>Reports</td><td>One ready job and the row action menu.</td></tr>
-    <tr><td><code>audit-detail.png</code></td><td>Audit history</td><td>Filters and the formatted change detail dialog.</td></tr>
-    <tr><td><code>access-user-detail.png</code></td><td>Users</td><td>Teacher role assignment scoped to Main Campus.</td></tr>
-    <tr><td><code>settings-organization.png</code></td><td>Organization settings</td><td>Six tabs and the School details form.</td></tr>
-    <tr><td><code>settings-danger-zone.png</code></td><td>Danger zone</td><td>Organization settings in the school owner context.</td></tr>
-    <tr><td><code>settings-custom-fields.png</code></td><td>Custom fields</td><td>Students with two fields and the live preview.</td></tr>
+    <tr><td><code>dashboard-admin.png</code></td><td>A</td><td>/</td><td>Owner headline counts, Where to next and Your access here</td></tr>
+    <tr><td><code>students-list.png</code></td><td>A</td><td>/students</td><td>Search, filters and active student rows</td></tr>
+    <tr><td><code>parents-list.png</code></td><td>A</td><td>/parents</td><td>Parents and guardians list with linked students and the row action menu open</td></tr>
+    <tr><td><code>dashboard-parent.png</code></td><td>A</td><td>/</td><td>Parent banner, family snapshot, performance summary and child cards</td></tr>
+    <tr><td><code>children-list.png</code></td><td>A</td><td>/children</td><td>Guardian's linked students with class, attendance and fee summaries</td></tr>
+    <tr><td><code>child-schedule.png</code></td><td>A</td><td>/child-schedule</td><td>Child schedule with the current session and active term prefilled for one linked child</td></tr>
+    <tr><td><code>staff-list.png</code></td><td>A</td><td>/staff</td><td>Role badges and row action menu</td></tr>
+    <tr><td><code>sessions-terms.png</code></td><td>A</td><td>/academics/sessions</td><td>Active session with term status and row actions</td></tr>
+    <tr><td><code>classes-list.png</code></td><td>A</td><td>/academics/classes</td><td>Class rows with capacity, sections and row action menu</td></tr>
+    <tr><td><code>classes-sections.png</code></td><td>A</td><td>/academics/classes</td><td>Sections tab for one class, showing capacity and class teacher</td></tr>
+    <tr><td><code>subjects-list.png</code></td><td>A</td><td>/academics/subjects</td><td>Subjects list with short codes and the row action menu open</td></tr>
+    <tr><td><code>organization-overview.png</code></td><td>A</td><td>/organization-overview</td><td>Whole-school counts, needs attention, campus distribution and quick actions</td></tr>
+    <tr><td><code>gate-dashboard.png</code></td><td>A</td><td>/gate</td><td>Gate dashboard showing campus presence, recent activity and gate controls</td></tr>
+    <tr><td><code>child-safety.png</code></td><td>A</td><td>/child-safety</td><td>Child safety & pickup with linked child presence, authorizations and movement timeline</td></tr>
+    <tr><td><code>student-id-card-tools.png</code></td><td>A</td><td>/students</td><td>Student detail profile with photo and ID card management tools</td></tr>
+    <tr><td><code>timetables-published.png</code></td><td>B</td><td>/academics/timetables</td><td>Published timetable detail with weekly grid and version history</td></tr>
+    <tr><td><code>assessments-detail.png</code></td><td>B</td><td>/academics/assessments</td><td>Published assessment with sessions, candidates and invigilators</td></tr>
+    <tr><td><code>calendar-events.png</code></td><td>B</td><td>/calendar</td><td>Calendar showing school events in the current calendar view</td></tr>
+    <tr><td><code>my-schedule.png</code></td><td>B</td><td>/my-schedule</td><td>Authenticated teacher weekly schedule grid</td></tr>
+    <tr><td><code>attendance-mark.png</code></td><td>B</td><td>/attendance</td><td>Daily attendance with marked statuses and Save changes</td></tr>
+    <tr><td><code>grading-setup.png</code></td><td>B</td><td>/grading</td><td>Assessment setup tab with grade bands and pass mark</td></tr>
+    <tr><td><code>report-cards.png</code></td><td>B</td><td>/report-cards</td><td>Report cards page showing generated student results and available actions</td></tr>
+    <tr><td><code>report-card-designer.png</code></td><td>B</td><td>/report-card-designer</td><td>Report card designer with template gallery and design controls</td></tr>
+    <tr><td><code>assignments-list.png</code></td><td>B</td><td>/assignments</td><td>Assignments list showing status, type, audience and submission progress</td></tr>
+    <tr><td><code>finance-overview.png</code></td><td>C</td><td>/finance/fees</td><td>Finance workspace with shared header and finance navigation</td></tr>
+    <tr><td><code>finance-fees.png</code></td><td>C</td><td>/finance/fees</td><td>Fees catalogue showing active fee charges</td></tr>
+    <tr><td><code>finance-bills.png</code></td><td>C</td><td>/finance/bills</td><td>Bills for one student showing billed, paid and balance totals</td></tr>
+    <tr><td><code>finance-payments.png</code></td><td>C</td><td>/finance/payments</td><td>Payment record showing amount, method and allocation</td></tr>
+    <tr><td><code>finance-reports.png</code></td><td>C</td><td>/finance/reports</td><td>Financial report with Generate report action</td></tr>
+    <tr><td><code>announcements-compose.png</code></td><td>C</td><td>/communication/broadcasts</td><td>Announcement composer with audience and channel choices</td></tr>
+    <tr><td><code>messages-thread.png</code></td><td>C</td><td>/communication/messages</td><td>Internal messages list with recipients and timestamps</td></tr>
+    <tr><td><code>forms-builder.png</code></td><td>C</td><td>/forms</td><td>Archived form detail with fields and live preview</td></tr>
+    <tr><td><code>news-list.png</code></td><td>C</td><td>/communication/news</td><td>News list showing school posts and their publication statuses</td></tr>
+    <tr><td><code>notifications-list.png</code></td><td>C</td><td>/notifications</td><td>Notifications list showing school alerts and their read states</td></tr>
+    <tr><td><code>library-books.png</code></td><td>D</td><td>/library</td><td>Library Books tab with one available title and Books/Loans/Report tabs</td></tr>
+    <tr><td><code>reports-list.png</code></td><td>D</td><td>/reports</td><td>Reports list with one ready job and the row action menu</td></tr>
+    <tr><td><code>audit-detail.png</code></td><td>D</td><td>/audit</td><td>Audit history with filters and the formatted change detail dialog</td></tr>
+    <tr><td><code>access-user-detail.png</code></td><td>D</td><td>/admin/users</td><td>User detail showing a teacher role assignment scoped to Main Campus</td></tr>
+    <tr><td><code>settings-organization.png</code></td><td>D</td><td>/admin/organization</td><td>Organization settings with six tabs and School details form</td></tr>
+    <tr><td><code>settings-danger-zone.png</code></td><td>D</td><td>/admin/organization</td><td>Danger zone tab in the school owner context</td></tr>
+    <tr><td><code>settings-custom-fields.png</code></td><td>D</td><td>/admin/custom-fields</td><td>Custom fields for Students with two fields and the live preview</td></tr>
+    <tr><td><code>files-list.png</code></td><td>D</td><td>/files</td><td>Files page showing storage usage and uploaded school files</td></tr>
+    <tr><td><code>legal-agreements.png</code></td><td>D</td><td>/legal</td><td>Legal agreements page showing agreement statuses</td></tr>
+    <tr><td><code>support-list.png</code></td><td>D</td><td>/support</td><td>Support tickets page showing ticket statuses and available filters</td></tr>
+    <tr><td><code>student-id-card-settings.png</code></td><td>D</td><td>/admin/organization</td><td>Organization Names & documents with student ID card design and report-card signatory controls</td></tr>
+    <tr><td><code>subscription-plan.png</code></td><td>D</td><td>/subscription</td><td>Subscription & limits showing current plan, resource usage and payment history</td></tr>
   </tbody>
 </table>
 </div>
 
 <h2 id="pending">Pending slots</h2>
-<div class="table-wrap">
-<table>
-  <thead><tr><th>Module slot</th><th>State still needed</th><th>Why it is pending</th></tr></thead>
-  <tbody>
-    <tr><td>Parents &amp; guardians</td><td>One guardian linked to two students with the row menu open.</td><td>The demo list does not contain a suitable linked-child example.</td></tr>
-    <tr><td>Calendar</td><td>An upcoming school closure and a branch-scoped event.</td><td>No suitable upcoming closure exists in the demo calendar.</td></tr>
-    <tr><td>Report cards</td><td>Generated class results in draft and finalised states.</td><td>Results are not generated or published in the demo tenant.</td></tr>
-    <tr><td>News</td><td>Draft, published and archived posts.</td><td>The available demo posts are test strings, not suitable documentation content.</td></tr>
-    <tr><td>Notifications</td><td>Two unread and one read alert.</td><td>The demo notifications list has no suitable examples.</td></tr>
-    <tr><td>Files</td><td>Storage card, file categories and the row menu.</td><td>The demo file list is not populated with a usable example.</td></tr>
-    <tr><td>Legal agreements</td><td>Accepted, waiting and not-required agreements.</td><td>The demo agreements are not populated with those statuses.</td></tr>
-    <tr><td>Support</td><td>Tickets in Open, In progress and Resolved states.</td><td>The demo support list is not populated with those states.</td></tr>
-    <tr><td>Assignments</td><td>A draft, a published card with a submitted count, and the detail roster.</td><td>No published assignment with tracking data exists in the demo tenant.</td></tr>
-    <tr><td>Subscription &amp; limits</td><td>Current plan, resource limits and a payment history row.</td><td>The demo workspace has no usable subscription/payment state to capture.</td></tr>
-  </tbody>
-</table>
-</div>
-<p>The separate child-schedule state is also unavailable in the captured parent session. The <em>My children and Child schedule</em> slot therefore uses only <code>children-list.png</code>; no schedule image was invented.</p>
+<p>There are no pending screenshot slots in this build. If a future screen cannot be captured in a genuine, useful state, add a pending slot rather than fabricating an image.</p>
 
 <h2 id="adding">Adding a screenshot</h2>
 <ol class="steps">
-  <li><strong>Capture the image</strong> to the standard above and save it under <code>assets/screenshots/</code>.</li>
-  <li><strong>Replace the pending slot</strong> in the module article, which uses a <code>shot-slot</code> block, with a figure:</li>
+  <li><strong>Capture the image</strong><p>to the standard above and save it under <code>assets/screenshots/</code>.</p></li>
+  <li><strong>Add or replace the figure</strong><p>in the module article:</p></li>
 </ol>
 <pre><code>&lt;figure&gt;
   &lt;img class="diagram" src="assets/screenshots/students-list.png"
        alt="Students list showing search, filters and active student rows"&gt;
-  &lt;figcaption&gt;&lt;strong&gt;Students.&lt;/strong&gt; Greenfield Academy students list with
-  the search, filters and active student rows.&lt;/figcaption&gt;
+  &lt;figcaption&gt;Students list showing search, filters and active student rows.&lt;/figcaption&gt;
 &lt;/figure&gt;</code></pre>
-<ol class="steps" style="counter-reset: step 1">
-  <li><strong>Check the caption.</strong><p>It must state the school, role and state actually shown. Do not describe a state that is not in the image.</p></li>
-  <li><strong>Update this inventory.</strong><p>Move the file into the captured table and remove it from the pending table. Then update <code>DOCUMENTATION_AUDIT.md</code> so the evidence record stays true.</p></li>
-  <li><strong>Verify the asset.</strong><p>Confirm the file is a non-blank PNG at a readable desktop width, and that the print stylesheet does not split it across pages.</p></li>
+<ol class="steps" style="counter-reset: step 2">
+  <li><strong>Update coverage.</strong><p>Update <code>content/screenshots.json</code> via the authored source, <code>screenshot-automation/SCREENSHOT_COVERAGE.md</code>, and <code>ROUTE_INVENTORY.md</code> in the same change.</p></li>
+  <li><strong>Regenerate.</strong><p>Run <code>node scripts/extract-content.mjs</code>, <code>node scripts/validate.mjs</code>, and <code>python scripts/generate-user-guide.py</code>.</p></li>
 </ol>
-
-<h2 id="why">How these captures were made</h2>
-<p>Owner screenshots were captured with the Playwright automation in <code>screenshot-automation/</code> using system Chrome, the real sign-in flow and verified states in the Greenfield Academy demo workspace. The two parent screenshots came from a verified parent smoke session. Each PNG was checked for file size and dimensions. States without suitable demo data were left pending instead of being staged or replaced with unrelated images.</p>
 
 <h2 id="related">Related</h2>
 <ul>

@@ -83,6 +83,7 @@ val PERMISSION_CATALOG: List<PermissionInfo> = listOf(
     PermissionInfo("MESSAGE_SEND", "Send Messages", "Send internal messages", "COMMUNICATION"),
     PermissionInfo("MESSAGE_VIEW", "View Messages", "View internal messages", "COMMUNICATION"),
     PermissionInfo("DASHBOARD_VIEW", "View Dashboard", "View dashboard and summary information", "DASHBOARD"),
+    PermissionInfo("ORGANIZATION_DASHBOARD_VIEW", "View Organization Dashboard", "View the organization-wide overview", "DASHBOARD"),
     PermissionInfo("FEE_CREATE", "Create Fees", "Create fee structures", "FINANCE"),
     PermissionInfo("FEE_DELETE", "Delete Fees", "Delete fee structures", "FINANCE"),
     PermissionInfo("FEE_STRUCTURE_MANAGE", "Manage Fee Structures", "Create and update fee structures", "FINANCE"),

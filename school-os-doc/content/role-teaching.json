@@ -94,7 +94,7 @@
     },
     {
       "type": "paragraph",
-      "text": "Both roles also receive `ACADEMIC\\_SESSION\\_VIEW` and `TERM\\_VIEW`, `TIMETABLE\\_VIEW` and `ASSESSMENT\\_SCHEDULE\\_VIEW` through later migrations. `V60` adds the teaching subset of assignment permissions: view, create, update, publish, track and score; archiving and oversight reports stay with owner, administrator and principal.",
+      "text": "Both roles also receive `ACADEMIC\\_SESSION\\_VIEW` and `TERM\\_VIEW`, `TIMETABLE\\_VIEW` and `ASSESSMENT\\_SCHEDULE\\_VIEW` through later migrations. `V60` adds the teaching subset of assignment permissions: view, create, update, publish, track and score; archiving and oversight reports stay with owner, administrator and principal. `V69` adds `REPORT\\_CARD\\_TEMPLATE\\_VIEW` and `REPORT\\_CARD\\_CUSTOM\\_DATA\\_ENTRY` so teachers can see the approved design and enter student-specific report information; only the owner and administrator can design, publish or assign templates.",
       "class": "small muted"
     },
     {

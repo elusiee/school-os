@@ -8,22 +8,26 @@ import { ENROLLMENT_STATUSES, EnrollmentBadge, FEE_STATUSES, statusLabel } from 
 import { useSectionOptions } from '@/features/academics/options'
 import { useLocale } from '@/features/settings/brand-context'
 import { usePermissions } from '@/lib/permissions/use-permissions'
+import { api } from '@/lib/api/client'
 import { usePlan } from '@/lib/api/subscription'
+import { RowMenu, useRefresh, useRun } from '@/features/shared/actions'
 import { useAuth } from '@/stores/auth'
 import { useDebounced } from '@/hooks/use-debounced'
 import { fullName } from '@/lib/format'
-import { useLoadDirectory } from '@/lib/api/generated/endpoints/student-lifecycle-controller/student-lifecycle-controller'
+import { getLoadDirectoryQueryKey, useLoadDirectory } from '@/lib/api/generated/endpoints/student-lifecycle-controller/student-lifecycle-controller'
 import type { StudentProfileResponse as StudentProfile, StudentSearchCriteria } from '@/lib/api/generated/model'
 import { DataTable, Pagination, type Column } from '@/components/ui/data-table'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/primitives'
 import { Select } from '@/components/ui/controls'
+import { ConfirmDialog } from '@/components/ui/dialog'
 import { EmptyState, ErrorState, PageHeader } from '@/components/ui/states'
 import { ENTITLEMENTS } from '@/lib/permissions/entitlements'
 
 const PAGE_SIZE = 20
 interface Filters { search: string; classSectionId: string; enrollmentStatus: string; financialStatus: string; hasLinkedParent: '' | 'true' | 'false'; admissionDateFrom: string; admissionDateTo: string }
 const EMPTY: Filters = { search: '', classSectionId: '', enrollmentStatus: '', financialStatus: '', hasLinkedParent: '', admissionDateFrom: '', admissionDateTo: '' }
+type StudentRow = StudentProfile & { isArchived?: boolean }
 
 export function StudentsPage() {
   const slug = useAuth((s) => s.tenantSlug)!
@@ -36,6 +40,8 @@ export function StudentsPage() {
   const [more, setMore] = useState(false)
   const [enrollOpen, setEnrollOpen] = useState(false)
   const [bulkOpen, setBulkOpen] = useState(false)
+  const [archiving, setArchiving] = useState<{ kind: 'archive' | 'restore'; student: StudentRow } | null>(null)
+  const run = useRun(), refresh = useRefresh()
   const sections = useSectionOptions()
   const debouncedSearch = useDebounced(filters.search)
 
@@ -57,11 +63,15 @@ export function StudentsPage() {
   const filtered = active.length > 0 || filters.search.trim() !== ''
   const sectionName = (id: string) => sections.options.find((o) => o.value === id)?.label ?? 'Selected class'
 
-  const columns: Column<StudentProfile>[] = [
+  const columns: Column<StudentRow>[] = [
     { header: 'Student', primary: true, cell: (s) => <div><p className="font-medium text-ink">{fullName(s)}</p><p className="font-mono text-xs text-ink-3">{s.admissionNumber}</p></div> },
     { header: 'Gender', cell: (s) => (s.gender ? statusLabel(s.gender) : '-') },
-    { header: 'Status', cell: (s) => <EnrollmentBadge status={s.enrollmentStatus} /> },
+    { header: 'Status', cell: (s) => <div className="flex gap-1"><EnrollmentBadge status={s.enrollmentStatus} />{s.isArchived && <span className="rounded-full bg-surface-2 px-2 py-0.5 text-xs text-ink-3">Archived</span>}</div> },
     { header: 'Admitted', cell: (s) => date(s.admissionDate) },
+    { header: '', className: 'w-10 text-right', cell: (s) => <RowMenu label={fullName(s)} actions={[
+      { label: 'Archive student', danger: true, hidden: !has('STUDENT_DELETE') || !!s.isArchived, onSelect: () => setArchiving({ kind: 'archive', student: s }) },
+      { label: 'Restore student', hidden: !has('STUDENT_UPDATE') || !s.isArchived, onSelect: () => setArchiving({ kind: 'restore', student: s }) },
+    ]} /> },
   ]
 
   return (
@@ -122,7 +132,7 @@ export function StudentsPage() {
         ) : (
           <>
             <div className={q.isPlaceholderData ? 'opacity-60 transition-opacity' : ''} aria-busy={q.isFetching}>
-              <DataTable columns={columns} rows={q.data?.content ?? []} rowKey={(s) => s.id ?? s.admissionNumber ?? ''} loading={q.isPending}
+              <DataTable columns={columns} rows={(q.data?.content ?? []) as StudentRow[]} rowKey={(s) => s.id ?? s.admissionNumber ?? ''} loading={q.isPending}
                 onRowClick={(s) => s.id && navigate({ to: `/${slug}/students/${s.id}` as never })} rowLabel={(s) => `Open ${fullName(s)}`} />
             </div>
             <Pagination page={page} meta={q.data?.page} size={PAGE_SIZE} onPage={setPage} />
@@ -131,6 +141,18 @@ export function StudentsPage() {
 
       <EnrollDialog open={enrollOpen} onOpenChange={setEnrollOpen} onEnrolled={(id) => id && navigate({ to: `/${slug}/students/${id}` as never })} />
       <BulkUploadDialog open={bulkOpen} onOpenChange={setBulkOpen} />
+      <ConfirmDialog open={!!archiving} onOpenChange={(o) => !o && setArchiving(null)} danger={archiving?.kind === 'archive'}
+        title={archiving?.kind === 'archive' ? `Archive ${archiving ? fullName(archiving.student) : ''}?` : `Restore ${archiving ? fullName(archiving.student) : ''}?`}
+        confirmLabel={archiving?.kind === 'archive' ? 'Archive student' : 'Restore student'}
+        description="Archived students are hidden from active lists. Their enrollment history, results and bills are kept."
+        onConfirm={async () => {
+          if (!archiving?.student.id) return
+          await run(async () => {
+            if (archiving.kind === 'archive') await api.post(`/students/${archiving.student.id}/archive`)
+            else await api.post(`/students/${archiving.student.id}/restore`)
+            await refresh(getLoadDirectoryQueryKey({ criteria, page, size: PAGE_SIZE }))
+          }, archiving.kind === 'archive' ? 'Student archived.' : 'Student restored.')
+        }} />
     </>
   )
 }

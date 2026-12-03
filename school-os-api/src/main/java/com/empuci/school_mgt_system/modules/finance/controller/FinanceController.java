@@ -82,6 +82,14 @@ public class FinanceController {
         return ResponseEntity.ok(financeService.initializeCheckoutPipeline(request, currentParentUserId, gateway));
     }
 
+    /** Idempotent server-to-server verification fallback when returning from Paystack checkout. */
+    @PostMapping("/transactions/verify/{reference}")
+    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'PAYMENT_VIEW')")
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "online_checkout", displayName = "online checkout")
+    public ResponseEntity<TransactionResponse> verifyCheckoutTransaction(@PathVariable String reference) {
+        return ResponseEntity.ok(financeService.verifyStudentTransaction(reference));
+    }
+
     /** Parent submits a manual bank transfer together with its proof of payment. */
     @PostMapping(value = "/manual-payments", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'PAYMENT_VIEW')")

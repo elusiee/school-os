@@ -16,6 +16,8 @@ import com.empuci.school_mgt_system.modules.academic.entity.Term;
 import com.empuci.school_mgt_system.modules.academic.entity.TermStatus;
 import com.empuci.school_mgt_system.modules.academic.repository.AcademicSessionRepository;
 import com.empuci.school_mgt_system.modules.academic.repository.ClassSectionRepository;
+import com.empuci.school_mgt_system.modules.finance.dto.response.StudentFeeClearanceResponse;
+import com.empuci.school_mgt_system.modules.finance.service.StudentFeeClearanceService;
 import com.empuci.school_mgt_system.modules.grading.dto.*;
 import com.empuci.school_mgt_system.modules.grading.dto.request.ResultGenerateRequest;
 import com.empuci.school_mgt_system.modules.grading.dto.request.ResultOverrideRequest;
@@ -40,6 +42,7 @@ import com.empuci.school_mgt_system.security.SecurityContextHelper;
 import com.empuci.school_mgt_system.security.TenantContext;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -78,6 +81,27 @@ public class ReportCardService {
     private final AuditService audit;
     private final PortalUrlBuilder portalUrlBuilder;
     private final PlanEntitlementService planEntitlementService;
+    private final ReportCardSignatoryService signatoryService;
+
+    /** Optional: the report-card designer module is a presentation-layer extension, not part of grading. */
+    private com.empuci.school_mgt_system.modules.reportcarddesigner.service.ReportCardSnapshotService snapshotService;
+
+    /** Optional setter keeps existing constructor-based unit tests compatible while wiring fee clearance. */
+    private StudentFeeClearanceService feeClearanceService;
+
+    @Autowired(required = false)
+    public void setSnapshotService(com.empuci.school_mgt_system.modules.reportcarddesigner.service.ReportCardSnapshotService snapshotService) {
+        this.snapshotService = snapshotService;
+    }
+
+    @Autowired(required = false)
+    public void setFeeClearanceService(StudentFeeClearanceService feeClearanceService) {
+        this.feeClearanceService = feeClearanceService;
+    }
+
+    private void captureTemplateSnapshot(TermResult result) {
+        if (snapshotService != null) snapshotService.capture(result);
+    }
 
     @Transactional
     public void aggregateClassResults(ResultGenerateRequest request) {
@@ -276,6 +300,64 @@ public class ReportCardService {
 
     @Transactional(readOnly = true)
     public ReportCardResponse loadReportCard(UUID studentId, UUID termId) {
+        return loadReportCardInternal(studentId, termId, true);
+    }
+
+    @Transactional(readOnly = true)
+    public StudentFeeClearanceResponse checkParentReportCardAccess(UUID studentId, UUID termId) {
+        UUID organizationId = TenantContext.getOrganizationId();
+        boolean linkedParent = isLinkedParent(studentId);
+
+        StudentProfile student = (linkedParent
+                ? studentRepository.findById(studentId)
+                : studentRepository.findByIdInActiveBranch(studentId))
+                .filter(candidate -> candidate.getOrganization() != null
+                        && organizationId != null
+                        && organizationId.equals(candidate.getOrganization().getId()))
+                .orElseThrow(this::reportCardNotFound);
+
+        Term term = termRepository.findByIdAndOrganizationId(termId, organizationId)
+                .orElseThrow(this::reportCardNotFound);
+
+        TermResult result = termResultRepository.findByStudentProfileIdAndTermId(studentId, termId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Report card results have not been compiled for this student and term yet."));
+
+        boolean staffReader = isResultInScope(result, organizationId, BranchContext.getBranchId(), Set.of("RESULT_VIEW"));
+        if (linkedParent) {
+            verifyResultTenantBranch(result, true);
+        } else {
+            verifyResultScope(result, "RESULT_VIEW");
+        }
+
+        if (staffReader || !linkedParent || feeClearanceService == null) {
+            return new StudentFeeClearanceResponse(
+                    true,
+                    "ALLOWED",
+                    null,
+                    student.getId(),
+                    ((student.getFirstName() != null ? student.getFirstName() : "") + " "
+                            + (student.getLastName() != null ? student.getLastName() : "")).trim(),
+                    student.getAdmissionNumber(),
+                    term.getAcademicSession() != null ? term.getAcademicSession().getId() : null,
+                    term.getAcademicSession() != null ? term.getAcademicSession().getName() : null,
+                    term.getId(),
+                    term.getName(),
+                    "PAID",
+                    BigDecimal.ZERO,
+                    BigDecimal.ZERO,
+                    BigDecimal.ZERO,
+                    List.of(),
+                    List.of(),
+                    List.of(),
+                    false);
+        }
+
+        return feeClearanceService.evaluate(student, term);
+    }
+
+    private ReportCardResponse loadReportCardInternal(UUID studentId, UUID termId, boolean enforceParentFeePolicy) {
         UUID organizationId = TenantContext.getOrganizationId();
         boolean linkedParent = isLinkedParent(studentId);
 
@@ -303,6 +385,14 @@ public class ReportCardService {
             verifyResultTenantBranch(result, true);
         } else {
             verifyResultScope(result, "RESULT_VIEW");
+        }
+
+        // Parents must satisfy the school's configured fee-clearance policy unless accessing as authorized staff.
+        if (enforceParentFeePolicy && linkedParent && feeClearanceService != null) {
+            boolean staffReader = isResultInScope(result, organizationId, BranchContext.getBranchId(), Set.of("RESULT_VIEW"));
+            if (!staffReader) {
+                feeClearanceService.assertParentCanViewReportCard(student, term);
+            }
         }
 
         // 4. Run Real Subject Matrix Aggregation Engine Loops
@@ -480,13 +570,14 @@ public class ReportCardService {
                 late,
                 excused,
                 attendanceRate,
-                result.getGeneratedAt()
+                result.getGeneratedAt(),
+                signatoryService.snapshotFor(result)
         );
     }
 
     @Transactional(readOnly = true)
     public ReportCardResponse loadStaffReportCard(UUID studentId, UUID termId) {
-        return loadReportCard(studentId, termId);
+        return loadReportCardInternal(studentId, termId, false);
     }
 
     @Transactional
@@ -494,17 +585,34 @@ public class ReportCardService {
         TermResult result = ownedResult(resultId, Set.of("RESULT_UPDATE", "RESULT_PUBLISH"));
         TermResultStatus current = result.getStatus() == null ? TermResultStatus.DRAFT : result.getStatus();
         TermResultStatus target = TermResultStatus.valueOf(request.status());
+        UUID orgId = TenantContext.getOrganizationId();
+        UUID branchId = BranchContext.getBranchId();
+
+        // Finalizing and any action against a finalized result require result_finalization entitlement.
+        boolean finalizing = current == TermResultStatus.DRAFT && target == TermResultStatus.FINALIZED;
+        if (finalizing || current == TermResultStatus.FINALIZED) {
+            planEntitlementService.assertFeatureAllowed(
+                    orgId, PlanEntitlementService.RESULT_FINALIZATION, "result finalization");
+        }
         requireValidResultTransition(current, target);
 
-        // Finalizing is publishing, so it needs the publish permission, not just permission to edit.
-        boolean finalizing = current == TermResultStatus.DRAFT && target == TermResultStatus.FINALIZED;
-        if (finalizing && !isResultInScope(result, TenantContext.getOrganizationId(), BranchContext.getBranchId(), Set.of("RESULT_PUBLISH"))) {
-            throw new org.springframework.security.access.AccessDeniedException("Finalizing results needs permission to publish them.");
+        if (finalizing) {
+            if (!isResultInScope(result, orgId, branchId, Set.of("RESULT_PUBLISH"))) {
+                throw new org.springframework.security.access.AccessDeniedException("Finalizing results needs permission to publish them.");
+            }
+        } else if (!isResultInScope(result, orgId, branchId, Set.of("RESULT_UPDATE"))) {
+            throw new org.springframework.security.access.AccessDeniedException("Updating draft results needs permission to edit results.");
         }
 
-        // 2. Map remarks strings optionally if edited on screen
-        if (request.teacherRemark() != null) result.setTeacherRemark(request.teacherRemark());
-        if (request.principalRemark() != null) result.setPrincipalRemark(request.principalRemark());
+        // 2. Map remarks strings optionally if edited on screen (blank clears an existing draft remark)
+        if (request.teacherRemark() != null) {
+            String trimmed = request.teacherRemark().trim();
+            result.setTeacherRemark(trimmed.isEmpty() ? null : trimmed);
+        }
+        if (request.principalRemark() != null) {
+            String trimmed = request.principalRemark().trim();
+            result.setPrincipalRemark(trimmed.isEmpty() ? null : trimmed);
+        }
 
         // 3. DEFENSIVE METADATA MERGE: Update co-scholastic entries ONLY if filled on screen
         if (request.coscholasticMetadata() != null) {
@@ -519,6 +627,8 @@ public class ReportCardService {
         }
 
         if (finalizing) {
+            captureTemplateSnapshot(result);
+            signatoryService.captureSnapshot(result);
             result.setStatus(TermResultStatus.FINALIZED);
         }
         TermResult saved = termResultRepository.save(result);
@@ -573,6 +683,10 @@ public class ReportCardService {
         if (request.position() != null) result.setPosition(request.position());
         if (request.teacherRemark() != null) result.setTeacherRemark(request.teacherRemark());
         if (request.principalRemark() != null) result.setPrincipalRemark(request.principalRemark());
+        if (result.getStatus() != TermResultStatus.FINALIZED) {
+            captureTemplateSnapshot(result);
+            signatoryService.captureSnapshot(result);
+        }
         result.setStatus(TermResultStatus.FINALIZED); // Automatically switches status to finalized to cement changes
 
         return toTermResultResponse(termResultRepository.save(result));
@@ -604,38 +718,40 @@ public class ReportCardService {
         );
     }
 
-    // Method to switch the status of all report cards to FINALIZED and gets parents notified (if applicable).
+    // Finalizes every generated result in the selected term that is within the caller's branch scope.
     @Transactional
-    public void finalizeReportCard(UUID classSectionId) {
+    public void finalizeReportCard(UUID termId) {
         UUID branchId = BranchContext.getBranchId();
         UUID orgId = TenantContext.getOrganizationId();
         planEntitlementService.assertFeatureAllowed(
                 orgId, PlanEntitlementService.REPORT_CARD_GENERATION, "report card generation");
-        ClassSection targetSection = classSectionRepository.findById(classSectionId)
-                .filter(section -> section.getOrganization() != null
-                        && orgId.equals(section.getOrganization().getId())
-                        && section.getBranch() != null
-                        && (branchId == null || branchId.equals(section.getBranch().getId())))
+        Term selectedTerm = termRepository.findByIdAndOrganizationId(termId, orgId)
                 .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
-                        org.springframework.http.HttpStatus.NOT_FOUND, "Class section not found"));
-        requireClassSectionResource("RESULT_PUBLISH", classSectionId);
+                        org.springframework.http.HttpStatus.NOT_FOUND, "Term not found"));
 
-        // Check the current academic session and term
-        AcademicSession currentSession = academicSessionRepository.findByOrganizationIdAndIsCurrentTrue(orgId)
-                .orElseThrow(() -> new RuntimeException("Current academic session not found"));
-        Term currentTerm = termRepository.findByAcademicSessionIdAndStatus(currentSession.getId(), TermStatus.ACTIVE)
-                .orElseThrow(() -> new RuntimeException("Current academic term not found"));
-
-        // 1. Fetch all the results that are currently in DRAFT status for the class section and active term
-        List<TermResult> draftResults = termResultRepository.findByClassSectionIdAndTermIdAndStatus(classSectionId, currentTerm.getId(), TermResultStatus.DRAFT);
+        List<TermResult> draftResults = termResultRepository.findByTermIdAndStatus(selectedTerm.getId(), TermResultStatus.DRAFT)
+                .stream()
+                .filter(result -> result.getStudentProfile() != null
+                        && result.getStudentProfile().getOrganization() != null
+                        && orgId.equals(result.getStudentProfile().getOrganization().getId())
+                        && result.getClassSection() != null
+                        && result.getClassSection().getBranch() != null
+                        && (branchId == null || branchId.equals(result.getClassSection().getBranch().getId())))
+                .toList();
 
         if (draftResults.isEmpty()) {
-            log.info("No draft report cards found for class section: {}", classSectionId);
+            log.info("No draft report cards found for term: {}", termId);
             return;
         }
 
+        // Check every scope before changing any result so a denied class cannot leave a partial term finalization.
+        draftResults.stream().map(result -> result.getClassSection().getId()).distinct()
+                .forEach(sectionId -> requireClassSectionResource("RESULT_PUBLISH", sectionId));
+
         // 2. Bulk update status in memory and execute a single high-speed database save batch
         for (TermResult result : draftResults) {
+            captureTemplateSnapshot(result);
+            signatoryService.captureSnapshot(result);
             result.setStatus(TermResultStatus.FINALIZED);
         }
         termResultRepository.saveAll(draftResults);
@@ -690,7 +806,7 @@ public class ReportCardService {
             Map<String, Object> emailVariables = new HashMap<>();
             emailVariables.put("studentName", student.getFirstName() + " " + student.getLastName());
             emailVariables.put("admissionNumber", student.getAdmissionNumber());
-            emailVariables.put("academicTermName", currentSession.getName() + " - " + currentTerm.getName());
+            emailVariables.put("academicTermName", selectedTerm.getAcademicSession().getName() + " - " + selectedTerm.getName());
 
             // 💡 Fixed Empty Parameters: Extracting directly from your entity data properties
             emailVariables.put("termAverage", result.getAverageScore() != null ? result.getAverageScore() : "N/A");
