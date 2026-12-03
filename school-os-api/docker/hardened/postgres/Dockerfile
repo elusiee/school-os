@@ -38,11 +38,11 @@ FROM ${POSTGRES_IMAGE}
 COPY --from=gosu-build /gosu /usr/local/bin/gosu
 COPY --from=gosu-build /gosu-buildinfo.txt /usr/local/share/gosu-buildinfo.txt
 
-# Defensive: already a no-op on the pinned digest, but keeps the two Alpine
-# packages fixed if the base digest is ever bumped to a different snapshot.
-# Also smoke-test gosu so a broken rebuild fails the build instead of deploy.
+# Defensive: keeps Alpine packages patched if the base digest is bumped to a
+# different snapshot or new Alpine CVEs are published. Also smoke-test gosu so
+# a broken rebuild fails the build instead of deploy.
 RUN set -eux; \
-    apk upgrade --no-cache brotli-libs libcurl libxml2; \
+    apk upgrade --no-cache brotli-libs busybox busybox-binsh libcrypto3 libcurl libssl3 libxml2 ssl_client; \
     chmod 0755 /usr/local/bin/gosu; \
     /usr/local/bin/gosu --version; \
     /usr/local/bin/gosu nobody true
