@@ -166,6 +166,16 @@ jobs:
           load: true
           tags: ${{ steps.ghcr.outputs.owner }}/school-os-clamav:sha-${{ github.sha }}
 
+      - name: Build ARM64 Redis image locally
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: school-os-api
+          file: school-os-api/docker/hardened/redis/Dockerfile
+          platforms: linux/arm64
+          push: false
+          load: true
+          tags: ${{ steps.ghcr.outputs.owner }}/school-os-redis:sha-${{ github.sha }}
+
       - name: Generate image metadata
         id: meta
         uses: docker/metadata-action@030e881283bb7a6894de51c315a6bfe6a94e05cf # v6.0.0
@@ -188,6 +198,7 @@ jobs:
         env:
           POSTGRES_TAG: ${{ steps.ghcr.outputs.owner }}/school-os-postgres:sha-${{ github.sha }}
           CLAMAV_TAG: ${{ steps.ghcr.outputs.owner }}/school-os-clamav:sha-${{ github.sha }}
+          REDIS_TAG: ${{ steps.ghcr.outputs.owner }}/school-os-redis:sha-${{ github.sha }}
           APP_TAG: ${{ steps.image.outputs.name }}:sha-${{ github.sha }}
         run: |
           set -Eeuo pipefail
@@ -196,6 +207,7 @@ jobs:
           for entry in \
             "POSTGRES:$POSTGRES_TAG" \
             "CLAMAV:$CLAMAV_TAG" \
+            "REDIS:$REDIS_TAG" \
             "APP:$APP_TAG"; do
             key="${entry%%:*}"
             tag="${entry#*:}"
@@ -222,12 +234,13 @@ jobs:
             echo "::endgroup::"
           done
 
-          test "$(wc -l < image-ids.txt)" -eq 3
+          test "$(wc -l < image-ids.txt)" -eq 4
 
       - name: Export scanned images as archives
         env:
           POSTGRES_TAG: ${{ steps.ghcr.outputs.owner }}/school-os-postgres:sha-${{ github.sha }}
           CLAMAV_TAG: ${{ steps.ghcr.outputs.owner }}/school-os-clamav:sha-${{ github.sha }}
+          REDIS_TAG: ${{ steps.ghcr.outputs.owner }}/school-os-redis:sha-${{ github.sha }}
           APP_TAG: ${{ steps.image.outputs.name }}:sha-${{ github.sha }}
         run: |
           set -Eeuo pipefail
@@ -235,6 +248,7 @@ jobs:
           for entry in \
             "POSTGRES:$POSTGRES_TAG" \
             "CLAMAV:$CLAMAV_TAG" \
+            "REDIS:$REDIS_TAG" \
             "APP:$APP_TAG"; do
             key="${entry%%:*}"
             tag="${entry#*:}"
@@ -308,6 +322,7 @@ jobs:
             echo "repo=$repo"
             echo "postgres_tag=${owner}/school-os-postgres:sha-${{ github.sha }}"
             echo "clamav_tag=${owner}/school-os-clamav:sha-${{ github.sha }}"
+            echo "redis_tag=${owner}/school-os-redis:sha-${{ github.sha }}"
             echo "app_tag=${repo}:sha-${{ github.sha }}"
           } >> "$GITHUB_OUTPUT"
 
@@ -328,6 +343,7 @@ jobs:
         env:
           POSTGRES_TAG: ${{ steps.refs.outputs.postgres_tag }}
           CLAMAV_TAG: ${{ steps.refs.outputs.clamav_tag }}
+          REDIS_TAG: ${{ steps.refs.outputs.redis_tag }}
           APP_TAG: ${{ steps.refs.outputs.app_tag }}
         run: |
           set -Eeuo pipefail
@@ -339,6 +355,7 @@ jobs:
           for entry in \
             "POSTGRES:$POSTGRES_TAG" \
             "CLAMAV:$CLAMAV_TAG" \
+            "REDIS:$REDIS_TAG" \
             "APP:$APP_TAG"; do
             key="${entry%%:*}"
             tag="${entry#*:}"
@@ -368,6 +385,7 @@ jobs:
             case "$key" in
               POSTGRES) echo "POSTGRES_IMAGE_REF=$immutable" >> custom-image-refs.env ;;
               CLAMAV)   echo "CLAMAV_IMAGE_REF=$immutable" >> custom-image-refs.env ;;
+              REDIS)    echo "REDIS_IMAGE_REF=$immutable" >> custom-image-refs.env ;;
               APP)      printf '%s\n' "$immutable" > image-ref.txt ;;
             esac
           done
@@ -382,13 +400,15 @@ jobs:
           . ./custom-image-refs.env
           test -n "$POSTGRES_IMAGE_REF"
           test -n "$CLAMAV_IMAGE_REF"
+          test -n "$REDIS_IMAGE_REF"
 
           for file in \
             school-os-api/deploy/azure/docker-compose.yml \
             school-os-api/deploy/oci/docker-compose.yml; do
             sed -i 's|${POSTGRES_IMAGE_REF:?POSTGRES_IMAGE_REF must be set}|'"$POSTGRES_IMAGE_REF"'|g' "$file"
             sed -i 's|${CLAMAV_IMAGE_REF:?CLAMAV_IMAGE_REF must be set}|'"$CLAMAV_IMAGE_REF"'|g' "$file"
-            if grep -Eq '\$\{(POSTGRES|CLAMAV)_IMAGE_REF:\?' "$file"; then
+            sed -i 's|${REDIS_IMAGE_REF:?REDIS_IMAGE_REF must be set}|'"$REDIS_IMAGE_REF"'|g' "$file"
+            if grep -Eq '\$\{(POSTGRES|CLAMAV|REDIS)_IMAGE_REF:\?' "$file"; then
               echo "::error::Unresolved custom image variable in $file"
               exit 1
             fi
@@ -570,7 +590,7 @@ jobs:
           test -s "$extract_dir/postgres-init/runtime-role.sql.tmpl"
 
           . ./deploy-metadata/custom-image-refs.env
-          for key in POSTGRES_IMAGE_REF CLAMAV_IMAGE_REF; do
+          for key in POSTGRES_IMAGE_REF CLAMAV_IMAGE_REF REDIS_IMAGE_REF; do
             value="${!key:-}"
             [[ "$value" =~ ^ghcr\.io/.+@sha256:[0-9a-f]{64}$ ]] \
               || { echo "::error::$key is missing from the source run metadata"; exit 1; }
@@ -578,7 +598,7 @@ jobs:
               || { echo "::error::$key was not rendered into the Azure Compose file"; exit 1; }
           done
 
-          if grep -Eq '\$\{(POSTGRES|CLAMAV)_IMAGE_REF:\?' "$compose_file"; then
+          if grep -Eq '\$\{(POSTGRES|CLAMAV|REDIS)_IMAGE_REF:\?' "$compose_file"; then
             echo "::error::Azure Compose file still contains unresolved image placeholders"
             exit 1
           fi

@@ -466,89 +466,13 @@ jobs:
     steps:
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
 
-      # Upstream baseline scan only. PostgreSQL and ClamAV are hardened derived
-      # images; they are built and scanned by exact digest in the build job of
-      # deploy.yml. The application image is scanned there too. Beszel is
+      # Upstream baseline scan only. PostgreSQL, ClamAV and Redis are hardened
+      # derived images; they are built and scanned by exact digest in the build
+      # job of deploy.yml. The application image is scanned there too. Beszel is
       # deployed on Azure staging only and is not part of this baseline.
-      - name: Pull upstream stack images
+      - name: No upstream baseline images to scan
         run: |
-          docker pull redis@sha256:95f35d033e2a07b986450bd9c6191fd5ca04adf3a9ff1ba815f087059ee120c8
-
-      # Blocking gate: only fixable CRITICAL/HIGH findings fail the job.
-      # The loop accumulates failures so one CI run shows every bad image,
-      # not just the first one. Table output prints findings inline.
-      - name: Scan every stack image (blocking)
-        run: |
-          IGNORE_ARGS=()
-          if [ -f .trivyignore ]; then
-            IGNORE_ARGS+=("--ignorefile" "/src/.trivyignore")
-          fi
-
-          failed_images=""
-          for image in \
-            redis@sha256:95f35d033e2a07b986450bd9c6191fd5ca04adf3a9ff1ba815f087059ee120c8; do
-
-            echo "::group::Trivy image scan: $image"
-
-            if docker run --rm \
-              -v /var/run/docker.sock:/var/run/docker.sock \
-              -v "$PWD:/src" \
-              aquasec/trivy:0.76.1 \
-              image \
-              --exit-code 1 \
-              --severity CRITICAL,HIGH \
-              --ignore-unfixed \
-              --format table \
-              "${IGNORE_ARGS[@]}" \
-              "$image"; then
-              echo "✓ $image: no fixable CRITICAL/HIGH findings"
-            else
-              failed_images="$failed_images $image"
-            fi
-
-            echo "::endgroup::"
-          done
-
-          if [ -n "$failed_images" ]; then
-            echo "::error::Trivy found fixable CRITICAL/HIGH vulnerabilities in:$failed_images"
-            exit 1
-          fi
-
-      # Informational: full per-image SARIF (all severities, unfixed included).
-      # Always uploaded as audit evidence. Never blocks.
-      - name: Capture Trivy image reports (informational)
-        if: always()
-        run: |
-          mkdir -p trivy-image-reports
-          IGNORE_ARGS=()
-          if [ -f .trivyignore ]; then
-            IGNORE_ARGS+=("--ignorefile" "/src/.trivyignore")
-          fi
-          for image in \
-            redis@sha256:95f35d033e2a07b986450bd9c6191fd5ca04adf3a9ff1ba815f087059ee120c8; do
-
-            name=$(echo "$image" | tr '/:' '__')
-            docker run --rm \
-              -v /var/run/docker.sock:/var/run/docker.sock \
-              -v "$PWD:/src" \
-              aquasec/trivy:0.76.1 \
-              image \
-              --severity CRITICAL,HIGH,MEDIUM,LOW \
-              --ignore-unfixed=false \
-              --format sarif \
-              --output "/src/trivy-image-reports/${name}.sarif" \
-              "${IGNORE_ARGS[@]}" \
-              "$image" || true
-          done
-
-      - name: Upload Trivy image reports
-        if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: trivy-image-security-reports
-          path: school-os-api/trivy-image-reports/
-          if-no-files-found: warn
-          retention-days: 14
+          echo "::notice::No upstream baseline container images are scanned here. Hardened derived images and the application image are built and scanned by exact digest in deploy.yml."
 
       - name: Scan Azure staging Compose configuration
         run: |

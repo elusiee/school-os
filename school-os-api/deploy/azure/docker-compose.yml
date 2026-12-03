@@ -53,10 +53,10 @@ services:
     mem_reservation: ${MIGRATION_MEMORY_RESERVATION:-384m}
 
   redis:
-    # Pinned immutable digest: redis:alpine (Alpine 3.23.8), linux/arm64 child
+    # Hardened derived image built from redis:alpine (Alpine 3.23.8) base digest
     # sha256:95f35d033e2a07b986450bd9c6191fd5ca04adf3a9ff1ba815f087059ee120c8.
-    # Verified clean with Trivy 0.76.1 (0 fixable CRITICAL/HIGH).
-    image: redis@sha256:95f35d033e2a07b986450bd9c6191fd5ca04adf3a9ff1ba815f087059ee120c8
+    # Built and scanned by exact digest in deploy.yml; rendered at deploy time.
+    image: ${REDIS_IMAGE_REF:?REDIS_IMAGE_REF must be set}
     container_name: school-mgt-redis
     restart: unless-stopped
     user: "redis"

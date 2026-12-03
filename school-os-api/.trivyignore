@@ -6,7 +6,7 @@
 # deployed by the current Compose files scans clean without any exception:
 #   - custom hardened PostgreSQL (gosu rebuilt with Go 1.27.4)
 #   - custom hardened ClamAV (libzstd1 1.5.7+dfsg-1+deb13u1)
-#   - redis@sha256:95f35d033e2a07b986450bd9c6191fd5ca04adf3a9ff1ba815f087059ee120c8 (redis:alpine, Alpine 3.23.8)
+#   - custom hardened Redis (redis:alpine base, patched Alpine packages)
 #   - the exact application image digest scanned in deploy.yml
 #
 # Beszel Hub, Agent and the socket proxy are pinned by immutable digest and

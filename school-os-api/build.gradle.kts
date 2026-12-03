@@ -98,6 +98,7 @@ tasks.withType<JavaCompile>().configureEach {
 
 tasks.withType<Test> {
     useJUnitPlatform()
+    maxHeapSize = "2g"
 }
 
 dependencyCheck {
