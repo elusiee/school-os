@@ -98,6 +98,7 @@ public class PlatformPlanResourceService {
             String previous = assignment.getValue();
             assignment.setValue(value);
             assignmentRepository.save(assignment);
+            syncPlanLimitColumn(plan, resource.getCode(), value);
             entitlementService.evictAll();
             auditLogService.record(adminId, null, null, "PLAN_RESOURCE_ASSIGNED", "PLAN", planId,
                     "Set " + resource.getCode() + " for plan " + plan.getCode(), null, null,
@@ -118,7 +119,9 @@ public class PlatformPlanResourceService {
     @Transactional(transactionManager = "adminTransactionManager")
     public List<PlanResourceResponse> removePlanResource(UUID planId, String code, UUID adminId) {
         try {
-            assignmentRepository.deleteByPlan_IdAndResource_Code(planId, code.toLowerCase(Locale.ROOT));
+            String normalizedCode = code.toLowerCase(Locale.ROOT);
+            assignmentRepository.deleteByPlan_IdAndResource_Code(planId, normalizedCode);
+            planRepository.findById(planId).ifPresent(plan -> syncPlanLimitColumn(plan, normalizedCode, null));
             entitlementService.evictAll();
             auditLogService.record(adminId, null, null, "PLAN_RESOURCE_REMOVED", "PLAN", planId,
                     "Removed " + code + " assignment from plan", null, null,
@@ -148,6 +151,21 @@ public class PlatformPlanResourceService {
                 && !"true".equalsIgnoreCase(value.trim()) && !"false".equalsIgnoreCase(value.trim())) {
             throw new IllegalArgumentException("FLAG values must be true or false.");
         }
+    }
+
+    private void syncPlanLimitColumn(Plan plan, String code, String value) {
+        String normalized = code == null ? "" : code.toLowerCase(Locale.ROOT);
+        boolean hasValue = value != null && !value.isBlank();
+        switch (normalized) {
+            case "max_users" -> plan.setMaxUsers(hasValue ? Integer.valueOf(value.trim()) : null);
+            case "max_students" -> plan.setMaxStudents(hasValue ? Integer.valueOf(value.trim()) : null);
+            case "max_branches" -> plan.setMaxBranches(hasValue ? Integer.valueOf(value.trim()) : null);
+            case "storage_limit_mb" -> plan.setStorageLimitMb(hasValue ? Long.valueOf(value.trim()) : null);
+            default -> {
+                return;
+            }
+        }
+        planRepository.save(plan);
     }
 
     private PlanResourceResponse map(PlanResource resource, String assignedValue) {

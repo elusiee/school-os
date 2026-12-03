@@ -109,6 +109,23 @@ export function PlansPage() {
     setRestrictions({ ...assigned })
     setOriginalRestrictions({ ...assigned })
     setNewRestrictionCode('')
+
+    if (modalMode === 'edit') {
+      const limitMap: Record<string, 'maxUsers' | 'maxStudents' | 'maxBranches' | 'storageLimitMb'> = {
+        max_users: 'maxUsers',
+        max_students: 'maxStudents',
+        max_branches: 'maxBranches',
+        storage_limit_mb: 'storageLimitMb',
+      }
+      setFormData((current) => {
+        const next = { ...current }
+        for (const [code, field] of Object.entries(limitMap)) {
+          const raw = assigned[code]
+          next[field] = raw === undefined || raw === '' ? undefined : Number(raw)
+        }
+        return next
+      })
+    }
   }, [modalMode, catalogQuery.data])
 
   // Mutations
@@ -161,10 +178,10 @@ export function PlansPage() {
       price: plan.price ?? 0,
       currency: plan.currency ?? 'USD',
       billingInterval: plan.billingInterval ?? 'MONTHLY',
-      maxStudents: plan.maxStudents ?? 500,
-      maxUsers: plan.maxUsers ?? 50,
-      maxBranches: plan.maxBranches ?? 2,
-      storageLimitMb: plan.storageLimitMb ?? 10240,
+      maxStudents: plan.maxStudents ?? undefined,
+      maxUsers: plan.maxUsers ?? undefined,
+      maxBranches: plan.maxBranches ?? undefined,
+      storageLimitMb: plan.storageLimitMb ?? undefined,
       aiCredits: plan.aiCredits ?? 100,
       isPublic: plan.isPublic ?? true,
       supportLevel: plan.supportLevel ?? 'STANDARD',
@@ -186,6 +203,16 @@ export function PlansPage() {
       ? (resource.defaultValue || 'true')
       : (resource.defaultValue ?? '')
     setRestrictions((current) => ({ ...current, [code]: initial }))
+    const limitFieldByCode: Record<string, 'maxUsers' | 'maxStudents' | 'maxBranches' | 'storageLimitMb'> = {
+      max_users: 'maxUsers',
+      max_students: 'maxStudents',
+      max_branches: 'maxBranches',
+      storage_limit_mb: 'storageLimitMb',
+    }
+    const field = limitFieldByCode[code]
+    if (field) {
+      setFormData((current) => ({ ...current, [field]: initial === '' ? undefined : Number(initial) }))
+    }
     setNewRestrictionCode('')
   }
 
@@ -195,6 +222,16 @@ export function PlansPage() {
       delete next[code]
       return next
     })
+    const limitFieldByCode: Record<string, 'maxUsers' | 'maxStudents' | 'maxBranches' | 'storageLimitMb'> = {
+      max_users: 'maxUsers',
+      max_students: 'maxStudents',
+      max_branches: 'maxBranches',
+      storage_limit_mb: 'storageLimitMb',
+    }
+    const field = limitFieldByCode[code]
+    if (field) {
+      setFormData((current) => ({ ...current, [field]: undefined }))
+    }
   }
 
   const syncRestrictions = async (planId: string) => {
@@ -659,6 +696,83 @@ export function PlansPage() {
           <div className="border-t border-line pt-3">
             <div className="mb-3">
               <h4 className="text-xs font-semibold uppercase tracking-wider text-ink-3">
+                Capacity limits
+              </h4>
+              <p className="mt-1 text-xs text-ink-3">
+                Leave blank for unlimited. These are synced with plan restriction assignments.
+              </p>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field id="planMaxStudents" label="Max students">
+                {(a) => (
+                  <Input
+                    {...a}
+                    type="number"
+                    min="0"
+                    value={formData.maxStudents ?? ''}
+                    onChange={(e) => {
+                      const value = e.target.value === '' ? undefined : Number(e.target.value)
+                      setFormData((p) => ({ ...p, maxStudents: value }))
+                      setRestrictions((current) => ({ ...current, max_students: value === undefined ? '' : String(value) }))
+                    }}
+                    placeholder="Unlimited"
+                  />
+                )}
+              </Field>
+              <Field id="planMaxUsers" label="Max users/staff">
+                {(a) => (
+                  <Input
+                    {...a}
+                    type="number"
+                    min="0"
+                    value={formData.maxUsers ?? ''}
+                    onChange={(e) => {
+                      const value = e.target.value === '' ? undefined : Number(e.target.value)
+                      setFormData((p) => ({ ...p, maxUsers: value }))
+                      setRestrictions((current) => ({ ...current, max_users: value === undefined ? '' : String(value) }))
+                    }}
+                    placeholder="Unlimited"
+                  />
+                )}
+              </Field>
+              <Field id="planMaxBranches" label="Max branches">
+                {(a) => (
+                  <Input
+                    {...a}
+                    type="number"
+                    min="0"
+                    value={formData.maxBranches ?? ''}
+                    onChange={(e) => {
+                      const value = e.target.value === '' ? undefined : Number(e.target.value)
+                      setFormData((p) => ({ ...p, maxBranches: value }))
+                      setRestrictions((current) => ({ ...current, max_branches: value === undefined ? '' : String(value) }))
+                    }}
+                    placeholder="Unlimited"
+                  />
+                )}
+              </Field>
+              <Field id="planStorageLimitMb" label="Storage limit (MB)">
+                {(a) => (
+                  <Input
+                    {...a}
+                    type="number"
+                    min="0"
+                    value={formData.storageLimitMb ?? ''}
+                    onChange={(e) => {
+                      const value = e.target.value === '' ? undefined : Number(e.target.value)
+                      setFormData((p) => ({ ...p, storageLimitMb: value }))
+                      setRestrictions((current) => ({ ...current, storage_limit_mb: value === undefined ? '' : String(value) }))
+                    }}
+                    placeholder="Unlimited"
+                  />
+                )}
+              </Field>
+            </div>
+          </div>
+
+          <div className="border-t border-line pt-3">
+            <div className="mb-3">
+              <h4 className="text-xs font-semibold uppercase tracking-wider text-ink-3">
                 Restrictions
               </h4>
               <p className="mt-1 text-xs text-ink-3">
@@ -724,7 +838,20 @@ export function PlansPage() {
                         type="number"
                         min="0"
                         value={value}
-                        onChange={(e) => setRestrictions((current) => ({ ...current, [code]: e.target.value }))}
+                        onChange={(e) => {
+                          const nextValue = e.target.value
+                          setRestrictions((current) => ({ ...current, [code]: nextValue }))
+                          const limitFieldByCode: Record<string, 'maxUsers' | 'maxStudents' | 'maxBranches' | 'storageLimitMb'> = {
+                            max_users: 'maxUsers',
+                            max_students: 'maxStudents',
+                            max_branches: 'maxBranches',
+                            storage_limit_mb: 'storageLimitMb',
+                          }
+                          const field = limitFieldByCode[code]
+                          if (field) {
+                            setFormData((current) => ({ ...current, [field]: nextValue === '' ? undefined : Number(nextValue) }))
+                          }
+                        }}
                         placeholder="Unlimited"
                         className="w-32"
                       />
