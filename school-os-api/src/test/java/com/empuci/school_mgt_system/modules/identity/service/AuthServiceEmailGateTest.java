@@ -104,18 +104,12 @@ class AuthServiceEmailGateTest {
     }
 
     @Test
-    void staffWithoutVerificationTokenAreNotBlocked() {
+    void unverifiedUserCannotSignInRegardlessOfVerificationToken() {
         stubCredentials();
         when(tokenRepository.existsByUserId(owner.getId())).thenReturn(false);
-        when(twoFactorAuthService.isEnabled(owner.getId(), organization.getId())).thenReturn(false);
-        when(jwtService.generateToken(owner, organization)).thenReturn("access-token");
-        when(jwtService.generateRefreshToken(owner.getId())).thenReturn("refresh-token");
-        when(jwtService.getExpirationFromToken("refresh-token"))
-                .thenReturn(Instant.now().plusSeconds(3600));
-        when(assignmentRepository.findAllAuthorizationAssignments(owner.getId(), organization.getId()))
-                .thenReturn(List.of());
 
-        assertThat(service.login(request, "sunrise", "JUnit")).isNotNull();
+        assertThatThrownBy(() -> service.login(request, "sunrise", "JUnit"))
+                .isInstanceOf(EmailNotVerifiedException.class);
     }
 
     @Test
@@ -189,5 +183,39 @@ class AuthServiceEmailGateTest {
 
         assertThatThrownBy(() -> service.resendVerificationEmail("sunrise", request))
                 .isInstanceOf(ResponseStatusException.class);
+    }
+
+    @Test
+    void resendCreatesFreshTokenWhenNoOutstandingTokensExist() {
+        when(organizationRepository.findBySlug("sunrise")).thenReturn(Optional.of(organization));
+        when(userRepository.findByOrganizationIdAndEmail(organization.getId(), "owner@sunrise.test"))
+                .thenReturn(Optional.of(owner));
+        when(passwordEncoder.matches("password", "hashed")).thenReturn(true);
+        when(tokenRepository.findByUserIdAndConsumedAtIsNull(owner.getId())).thenReturn(List.of());
+        when(jwtService.hashToken(anyString())).thenAnswer(invocation -> "hash:" + invocation.getArgument(0));
+        when(platformThemeService.getTheme()).thenReturn(PlatformThemeService.DEFAULT_THEME);
+        when(portalUrlBuilder.getVerifyEmailUrl(eq("sunrise"), anyString()))
+                .thenAnswer(invocation -> "https://api.test/sunrise/api/v1/auth/verify-email?token=" + invocation.getArgument(1));
+        when(portalUrlBuilder.getLoginUrl("sunrise")).thenReturn("https://portal.test/sunrise/login");
+
+        service.resendVerificationEmail("sunrise", request);
+
+        org.mockito.ArgumentCaptor<EmailVerificationToken> captor =
+                org.mockito.ArgumentCaptor.forClass(EmailVerificationToken.class);
+        verify(tokenRepository).save(captor.capture());
+        assertThat(captor.getValue().getTokenHash()).startsWith("hash:");
+        assertThat(captor.getValue().getConsumedAt()).isNull();
+        assertThat(captor.getValue().getUser()).isEqualTo(owner);
+        assertThat(captor.getValue().getOrganization()).isEqualTo(organization);
+
+        List<TransactionSynchronization> synchronizations =
+                new ArrayList<>(TransactionSynchronizationManager.getSynchronizations());
+        assertThat(synchronizations).hasSize(1);
+        synchronizations.get(0).afterCommit();
+        org.mockito.ArgumentCaptor<NotificationModel> modelCaptor =
+                org.mockito.ArgumentCaptor.forClass(NotificationModel.class);
+        verify(notificationService).sendEmailNotification(modelCaptor.capture(), eq(null));
+        assertThat(modelCaptor.getValue().recipientEmail()).isEqualTo("owner@sunrise.test");
+        assertThat(modelCaptor.getValue().context()).isEqualTo(EmailContext.SCHOOL_REGISTRATION_CONFIRMED);
     }
 }

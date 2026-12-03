@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8"/>
     <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-    <title th:text="|${productName} - Confirm your school email|">School OS - Confirm your school email</title>
+    <title th:text="|${productName} - Confirm your email address|">School OS - Confirm your email address</title>
     <style>
         @media only screen and (max-width: 620px) {
             .container { width: 100% !important; border-radius: 0 !important; }
@@ -29,7 +29,7 @@
                         <h1 th:style="|margin:0;font-size:24px;letter-spacing:-0.03em;color:#111827;|"
                             th:text="${productName}">School OS</h1>
                         <p th:style="|margin:8px 0 0;font-size:13px;color:#6b7280;letter-spacing:0.04em;text-transform:uppercase;|">
-                            School workspace ready
+                            Verify your email
                         </p>
                     </td>
                 </tr>
@@ -41,8 +41,8 @@
                         </p>
                         <p th:style="|margin:0 0 18px;|">
                             <strong th:style="|color:#111827;|" th:text="${schoolName}">Your school</strong>
-                            is ready on <span th:text="${productName}">School OS</span>. Confirm your email address to
-                            finish setting up the owner account for your workspace.
+                            is using <span th:text="${productName}">School OS</span>. Confirm your email address to
+                            finish setting up your account for this workspace.
                         </p>
                         <p th:style="|margin:0 0 24px;|">
                             Workspace:
@@ -56,7 +56,7 @@
                                 <td align="center">
                                     <a class="button" th:href="${verificationUrl}"
                                        th:style="|display:inline-block;background-color:${primaryColor};color:#ffffff !important;padding:15px 34px;border-radius:8px;text-decoration:none;font-size:16px;font-weight:700;box-shadow:0 8px 20px ${primaryColor}40;|">
-                                        Confirm school email
+                                        Confirm email address
                                     </a>
                                 </td>
                             </tr>
@@ -68,7 +68,7 @@
                                     <span th:text="${expiryHours}">24</span> hours.</strong>
                             </p>
                             <p th:style="|margin:0;|">
-                                It can only be used once. If you did not create this school workspace, you can safely
+                                It can only be used once. If you were not expecting this, you can safely
                                 ignore this message.
                             </p>
                         </div>

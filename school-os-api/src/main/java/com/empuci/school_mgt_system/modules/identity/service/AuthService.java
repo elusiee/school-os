@@ -211,6 +211,20 @@ public class AuthService {
         });
     }
 
+    /** Issues a fresh email-verification token and dispatches the verification email after commit. */
+    @Transactional
+    public void issueEmailVerification(User user, Organization organization) {
+        String rawToken = UUID.randomUUID() + "-" + UUID.randomUUID();
+        emailVerificationTokenRepository.save(EmailVerificationToken.builder()
+                .tokenHash(jwtService.hashToken(rawToken))
+                .user(user)
+                .organization(organization)
+                .expiresAt(Instant.now().plus(Duration.ofHours(EMAIL_VERIFICATION_EXPIRY_HOURS)))
+                .build());
+        dispatchVerificationEmail(organization, user, null,
+                buildSchoolRegistrationEmailVariables(theme(), organization, user, rawToken));
+    }
+
     /**
      * Consumes a school registration verification link. Login is gated separately
      * for the account this token was issued to; this only records confirmation.
@@ -250,12 +264,10 @@ public class AuthService {
     }
 
     /**
-     * Only accounts that were issued a school-registration token are gated. Staff
-     * accounts never receive one, so adding a teacher must not lock them out.
+     * All users must verify their email before signing in.
      */
     private void requireVerifiedEmail(User user) {
-        if (user.getEmailVerifiedAt() == null
-                && emailVerificationTokenRepository.existsByUserId(user.getId())) {
+        if (user.getEmailVerifiedAt() == null) {
             throw new EmailNotVerifiedException();
         }
     }
@@ -273,10 +285,6 @@ public class AuthService {
             return;
         }
 
-        List<EmailVerificationToken> outstanding =
-                emailVerificationTokenRepository.findByUserIdAndConsumedAtIsNull(user.getId());
-        if (outstanding.isEmpty()) return;
-
         Instant now = Instant.now();
         Instant lastSent = verificationResendAt.get(user.getId());
         if (lastSent != null && lastSent.plusSeconds(VERIFICATION_RESEND_COOLDOWN_SECONDS).isAfter(now)) {
@@ -284,10 +292,14 @@ public class AuthService {
                     "Please wait before requesting another verification email.");
         }
 
-        for (EmailVerificationToken token : outstanding) {
-            token.setConsumedAt(now);
+        List<EmailVerificationToken> outstanding =
+                emailVerificationTokenRepository.findByUserIdAndConsumedAtIsNull(user.getId());
+        if (!outstanding.isEmpty()) {
+            for (EmailVerificationToken token : outstanding) {
+                token.setConsumedAt(now);
+            }
+            emailVerificationTokenRepository.saveAll(outstanding);
         }
-        emailVerificationTokenRepository.saveAll(outstanding);
 
         String rawToken = UUID.randomUUID() + "-" + UUID.randomUUID();
         emailVerificationTokenRepository.save(EmailVerificationToken.builder()

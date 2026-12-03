@@ -88,6 +88,7 @@ class AuthServiceTwoFactorLoginTest {
             .firstName("Tara")
             .lastName("Teacher")
             .isActive(true)
+            .emailVerifiedAt(Instant.now())
             .build();
 
     @Test

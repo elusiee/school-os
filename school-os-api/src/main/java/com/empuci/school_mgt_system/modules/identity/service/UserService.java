@@ -177,6 +177,7 @@ public class UserService {
                 .build();
 
         userRepository.save(user);
+        authService.issueEmailVerification(user, user.getOrganization());
 
         return new UserResponse(
                 user.getId(),
