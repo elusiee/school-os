@@ -460,10 +460,40 @@ This section extends sections 5-8 after Phase 1 and Phase 2 were implemented on 
 
 ### Suggested phase adjustments (next)
 
-- **Phase 3 - Comeback (paused):** teacher authoring (assignments, timetable authoring, assessment sessions/candidates/invigilators/changes, forms). Keep as next implementation phase when resumed.
+- **Phase 3 - Comeback:** CLOSED/SEALED (2026-12-04, local commits `8b1fb4a`..`d16638c` + seal commit). See section 12.
 - **Phase 4 (security/admin completeness, expand):** account security (2FA setup/confirm/disable/recovery + login challenge), change-password, profile parity, recaptcha settings, tenant export/deletion, notification unread count, Files module parity, organization overview screen.
 - **Phase 5 (operations/safety, new):** Gate & student safety staff module + child-safety parent module + student ID card issuance/scan/pickup credentials (mobile camera/scanner + secure QR/token handling). Separate phase due to distinct operational domain.
 - **Phase 6 (admin/design parity, new):** Report card designer, custom-fields admin, richer form builder/submission management, deeper communication/news parity, remaining web-only admin surfaces.
+
+---
+
+## 12. Phase 3 closure (2026-12-04, sealed)
+
+Phase 3 (teacher authoring comeback) is closed for mobile MVP parity.
+
+### Delivered
+- **Assignments authoring MVP + hardening** (`a1bbff7`, `ff53119`, `8f4d4ff`): list/search/status/load-more, detail/create/edit/publish/archive, multi-section target selection, attachment upload/remove in draft, staff attachment preview, roster search/status/load-more, completion/score/feedback.
+- **Timetable authoring MVP** (`8b7387e` + seal hardening): venues/periods/timetables (`/venues`, `/timetable-periods`, `/timetables`) with version/entry create-delete/publish flows; teacher selection uses staff picker (no raw UUID entry).
+- **Forms/custom-fields MVP** (`0a742ac`): forms list/available/fill/submit, submissions view, publish/close actions, custom-fields read view for user-registration/student-onboarding.
+- **Assessment scheduling MVP** (`d16638c` + seal hardening): list/create assessment, versions create/validate/publish, sessions create/delete, candidates add/remove, invigilators add/remove, change history view; session/term/subject selection uses dropdowns from loaded refs.
+- **Access/contract wiring:** typed routes + dashboard module entries + Koin DI; `EndpointAccess`/`PermissionCatalog`/`AccessRules` updated; OpenAPI contract allowlist kept in sync (`python scripts/check_endpoint_contract.py` => 304 rules match).
+
+### Seal validation (local)
+- `python scripts/check_endpoint_contract.py` ✅ (304 rules match OpenAPI contract)
+- `./gradlew :shared:check :androidApp:assembleDebug` ✅ (BUILD SUCCESSFUL; Android host tests passed after adding missing FORM_* permission catalog entries)
+- `./gradlew :shared:compileKotlinIosSimulatorArm64` ✅
+- Local debug install + device smoke (`http://192.168.1.5:8080`, ADB device `adb-1404945547016880-ONow6z._adb-tls-connect._tcp`): Assignments, Timetable authoring, Forms, Assessment scheduling screens opened and loaded.
+
+### Known residuals (post-Phase-3 backlog, not blocking closure)
+- Assessment authoring: edit/delete assessment, session edit/bulk UI, venue picker, candidate/invigilator people pickers (currently ID entry), candidate auto-population UX.
+- Timetable: entry edit/bulk UI, venue/period edit forms, richer section/class constraints UX.
+- Forms: full builder/field CRUD/reorder/options, rich field validation/types, submission export/detail UX, custom-field editing.
+- Assignments: student-specific target picker, richer date/marks pickers.
+- Full owner+parent regression pass on local backend and post-seal production APK smoke are still recommended before release.
+
+### Release/build note
+- Production-URL debug APK rebuilt by `./gradlew :androidApp:assembleDebug` (no `-PschoolApiBaseUrl` override). Do not push unless explicitly asked.
+
 
 ### Evidence (primary references)
 

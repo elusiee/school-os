@@ -9,6 +9,7 @@ import com.empuci.schoolmgt.core.security.SessionState
 import com.empuci.schoolmgt.feature.academicsetup.domain.AcademicSetupRepository
 import com.empuci.schoolmgt.feature.academicsetup.data.SchoolClassSectionDto
 import com.empuci.schoolmgt.feature.academicsetup.data.SchoolSubjectDto
+import com.empuci.schoolmgt.feature.academicsetup.data.SchoolStaffDto
 import com.empuci.schoolmgt.feature.academics.domain.AcademicRepository
 import com.empuci.schoolmgt.feature.academics.data.AcademicSessionDto
 import com.empuci.schoolmgt.feature.academics.data.TermDto
@@ -28,6 +29,7 @@ data class TimetableAuthoringState(
     val terms: List<TermDto> = emptyList(),
     val sections: List<SchoolClassSectionDto> = emptyList(),
     val subjects: List<SchoolSubjectDto> = emptyList(),
+    val staff: List<SchoolStaffDto> = emptyList(),
 
     val selected: TimetableDetailDto? = null,
     val versions: List<TimetableVersionDto> = emptyList(),

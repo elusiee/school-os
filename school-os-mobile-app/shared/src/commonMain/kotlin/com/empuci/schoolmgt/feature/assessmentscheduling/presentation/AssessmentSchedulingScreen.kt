@@ -61,8 +61,8 @@ private fun AssessmentSchedulingScreen(state: AssessmentSchedulingState, onBack:
                     item { SchoolOSSectionHeading("Create assessment", "Minimal MVP fields") }
                     item { OutlinedTextField(name, { name = it }, label = { Text("Name") }, modifier = Modifier.fillMaxWidth(), singleLine = true) }
                     item { OutlinedTextField(type, { type = it }, label = { Text("Type (e.g. EXAM)") }, modifier = Modifier.fillMaxWidth(), singleLine = true) }
-                    item { OutlinedTextField(sessionId, { sessionId = it; if (it.isNotBlank()) vm.loadTerms(it.trim()) }, label = { Text("Academic session ID") }, modifier = Modifier.fillMaxWidth(), singleLine = true, supportingText = { Text("Known: " + state.academicSessions.take(2).joinToString { (it.name ?: it.id ?: "").take(18) }) }) }
-                    item { OutlinedTextField(termId, { termId = it }, label = { Text("Term ID") }, modifier = Modifier.fillMaxWidth(), singleLine = true, supportingText = { Text("Known: " + state.terms.take(2).joinToString { (it.name ?: it.id ?: "").take(18) }) }) }
+                    item { AssessDropdown("Academic session", sessionId, state.academicSessions.map { (it.id ?: "") to (it.name ?: it.id.orEmpty()) }) { sessionId = it; if (it.isNotBlank()) vm.loadTerms(it) } }
+                    item { AssessDropdown("Term", termId, state.terms.map { (it.id ?: "") to (it.name ?: it.id.orEmpty()) }) { termId = it } }
                     item { OutlinedTextField(start, { start = it }, label = { Text("Start date (YYYY-MM-DD)") }, modifier = Modifier.fillMaxWidth(), singleLine = true) }
                     item { OutlinedTextField(end, { end = it }, label = { Text("End date (YYYY-MM-DD)") }, modifier = Modifier.fillMaxWidth(), singleLine = true) }
                     item { SchoolOSButton(onClick = { vm.create(name, type, sessionId.trim(), termId.trim(), start.trim(), end.trim()); showCreate = false }, enabled = !state.busy && name.isNotBlank() && sessionId.isNotBlank() && termId.isNotBlank() && start.isNotBlank() && end.isNotBlank()) { Text("Create") } }
@@ -87,7 +87,7 @@ private fun AssessmentSchedulingScreen(state: AssessmentSchedulingState, onBack:
                 item { SchoolOSSectionHeading("Sessions", "${state.sessions.size} sessions") }
                 if (state.can("ASSESSMENT_UPDATE")) item {
                     Column(verticalArrangement = Arrangement.spacedBy(SchoolOSSpace.sm)) {
-                        OutlinedTextField(subjectId, { subjectId = it }, label = { Text("Subject ID") }, modifier = Modifier.fillMaxWidth(), singleLine = true, supportingText = { Text("Known: " + state.subjects.take(2).joinToString { (it.name ?: it.id ?: "").take(18) }) })
+                        AssessDropdown("Subject", subjectId, state.subjects.map { (it.id ?: "") to (it.name ?: it.id.orEmpty()) }) { subjectId = it }
                         OutlinedTextField(date, { date = it }, label = { Text("Date (YYYY-MM-DD)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                         Row(horizontalArrangement = Arrangement.spacedBy(SchoolOSSpace.sm)) {
                             OutlinedTextField(startTime, { startTime = it }, label = { Text("Start HH:MM") }, modifier = Modifier.weight(1f), singleLine = true)
@@ -134,6 +134,20 @@ private fun AssessmentSchedulingScreen(state: AssessmentSchedulingState, onBack:
                     }
                 }
             }
+        }
+    }
+}
+
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AssessDropdown(label: String, value: String, options: List<Pair<String, String>>, onSelect: (String) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    val selected = options.firstOrNull { it.first == value }?.second ?: value
+    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = !expanded }) {
+        OutlinedTextField(value = selected, onValueChange = {}, readOnly = true, label = { Text(label) }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) }, modifier = Modifier.menuAnchor().fillMaxWidth())
+        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            options.forEach { (id, name) -> DropdownMenuItem(text = { Text(name) }, onClick = { onSelect(id); expanded = false }) }
         }
     }
 }

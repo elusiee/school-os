@@ -131,7 +131,7 @@ private fun TimetableAuthoringScreen(state: TimetableAuthoringState, onBack: () 
     SchoolOSCard { Column(Modifier.padding(SchoolOSSpace.card), verticalArrangement = Arrangement.spacedBy(SchoolOSSpace.md)) {
         DropdownField("Class section", sectionId, state.sections.map { (it.id ?: "") to (it.name ?: it.id.orEmpty()) }) { sectionId = it }
         DropdownField("Subject", subjectId, state.subjects.map { (it.id ?: "") to (it.name ?: it.id.orEmpty()) }) { subjectId = it }
-        OutlinedTextField(teacherId, { teacherId = it }, label = { Text("Teacher ID (UUID)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                        DropdownField("Teacher", teacherId, state.staff.map { (it.id ?: "") to it.displayName }) { teacherId = it }
         DropdownField("Venue (optional)", venueId, listOf("" to "None") + state.venues.map { (it.id ?: "") to (it.name ?: it.id.orEmpty()) }) { venueId = it }
         DropdownFieldSimple("Day", day, listOf("MONDAY","TUESDAY","WEDNESDAY","THURSDAY","FRIDAY","SATURDAY","SUNDAY")) { day = it }
         DropdownField("Start period", startPeriodId, state.periods.map { (it.id ?: "") to ((it.name ?: "") + " " + (it.startTime ?: "")) }) { startPeriodId = it }
