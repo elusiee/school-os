@@ -31,6 +31,18 @@ PENDING_CONTRACT = {
     ("post", "/finance/manual-payments"),
     ("get", "/finance/manual-payments/{}/receipt"),
     ("post", "/finance/transactions/{}/reject-manual"),
+    # Phase 3 teacher authoring (OpenAPI export stale).
+    ("get", "/assignments"),
+    ("post", "/assignments"),
+    ("get", "/assignments/reports/overview"),
+    ("get", "/assignments/{}"),
+    ("put", "/assignments/{}"),
+    ("post", "/assignments/{}/publish"),
+    ("post", "/assignments/{}/archive"),
+    ("get", "/assignments/{}/attachments/{}/content"),
+    ("get", "/assignments/{}/roster"),
+    ("get", "/assignments/{}/stats"),
+    ("patch", "/assignments/{}/tracking/{}"),
     # Older tenant operations that the current OpenAPI export omits but the backend still serves.
     ("get", "/dashboard/organization-overview"),
     ("patch", "/academic-sessions/{}"),

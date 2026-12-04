@@ -57,6 +57,7 @@ object ModuleAccess {
         "LIBRARY_MODULE" to listOf("GET" to "/library/books", "GET" to "/library/loans", "GET" to "/library/reports"),
         "COMMUNICATION_MODULE" to listOf("GET" to "/communication/announcements", "GET" to "/communication/messages", "GET" to "/notifications"),
         "CALENDAR_MODULE" to listOf("GET" to "/calendar-events"),
+        "ASSIGNMENTS_MODULE" to listOf("GET" to "/assignments", "GET" to "/assignments/reports/overview"),
         "FINANCE_MODULE" to listOf("GET" to "/finance/bills", "GET" to "/fee-structures", "GET" to "/finance/transactions", "GET" to "/finance/reports"),
         "PAYMENT_SETTINGS_MODULE" to listOf("GET" to "/finance/payment-settings"),
         "SUBSCRIPTION_MODULE" to listOf("GET" to "/subscription/current"),
