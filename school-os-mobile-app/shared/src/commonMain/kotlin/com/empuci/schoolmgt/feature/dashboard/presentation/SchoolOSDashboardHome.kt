@@ -67,6 +67,7 @@ internal fun SchoolOSDashboardHome(
     onOpenPublicScheduleSettings: () -> Unit = {},
     onOpenAssignments: () -> Unit = {},
     onOpenTimetableAuthoring: () -> Unit = {},
+    onOpenForms: () -> Unit = {},
     onOpenSchool: () -> Unit = {}
 ) {
     val destinations: Map<String, () -> Unit> = mapOf(
@@ -85,6 +86,7 @@ internal fun SchoolOSDashboardHome(
         "PUBLIC_SCHEDULE_SETTINGS_MODULE" to onOpenPublicScheduleSettings,
         "ASSIGNMENTS_MODULE" to onOpenAssignments,
         "TIMETABLE_AUTHORING_MODULE" to onOpenTimetableAuthoring,
+        "FORMS_MODULE" to onOpenForms,
         "SCHOOL_VIEW" to onOpenSchool,
         "STUDENT_VIEW" to onOpenStudents,
         "ACADEMIC_SESSION_VIEW" to onOpenAcademics,

@@ -29,6 +29,7 @@ val PERMISSION_MODULE_TITLES: Map<String, String> = mapOf(
     "LEGAL" to "Legal",
     "AUDIT" to "Audit log",
     "SCHEDULING" to "Timetables & schedules",
+    "FORMS" to "Forms & custom fields",
 )
 
 val PERMISSION_CATALOG: List<PermissionInfo> = listOf(
@@ -143,6 +144,9 @@ val PERMISSION_CATALOG: List<PermissionInfo> = listOf(
     PermissionInfo("TIMETABLE_MANAGE_PERIODS", "Manage Timetable Periods", "Create and update timetable periods.", "SCHEDULING"),
     PermissionInfo("TIMETABLE_MANAGE_ROOMS", "Manage Venues/Rooms", "Create and update venues and rooms.", "SCHEDULING"),
     PermissionInfo("ASSESSMENT_SCHEDULE_VIEW", "View Assessment Schedules", "View personal, invigilation and child assessment schedules.", "SCHEDULING"),
+    PermissionInfo("ASSESSMENT_MANAGE_CANDIDATES", "Manage Assessment Candidates", "Manage candidates for assessment sessions.", "ASSESSMENTS"),
+    PermissionInfo("ASSESSMENT_MANAGE_INVIGILATORS", "Manage Invigilators", "Manage assessment invigilators.", "ASSESSMENTS"),
+    PermissionInfo("ASSESSMENT_PUBLISH", "Publish Assessments", "Publish assessment versions.", "ASSESSMENTS"),
     PermissionInfo("TIMETABLE_MANAGE_PUBLIC_ACCESS", "Manage Public Timetable Access", "Publish timetables and control public visibility.", "SCHEDULING"),
     PermissionInfo("ASSESSMENT_MANAGE_PUBLIC_ACCESS", "Manage Public Assessment Access", "Publish assessment schedules and control public visibility.", "SCHEDULING"),
     PermissionInfo("PARENT_UPDATE", "Update Parents", "Update parent/guardian records", "PARENTS"),

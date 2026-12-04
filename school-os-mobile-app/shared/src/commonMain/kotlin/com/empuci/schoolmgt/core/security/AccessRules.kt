@@ -59,6 +59,7 @@ object ModuleAccess {
         "CALENDAR_MODULE" to listOf("GET" to "/calendar-events"),
         "ASSIGNMENTS_MODULE" to listOf("GET" to "/assignments", "GET" to "/assignments/reports/overview"),
         "TIMETABLE_AUTHORING_MODULE" to listOf("GET" to "/timetables", "GET" to "/venues", "GET" to "/timetable-periods"),
+        "FORMS_MODULE" to listOf("GET" to "/forms", "GET" to "/forms/available", "GET" to "/custom-fields/user-registration"),
         "FINANCE_MODULE" to listOf("GET" to "/finance/bills", "GET" to "/fee-structures", "GET" to "/finance/transactions", "GET" to "/finance/reports"),
         "PAYMENT_SETTINGS_MODULE" to listOf("GET" to "/finance/payment-settings"),
         "SUBSCRIPTION_MODULE" to listOf("GET" to "/subscription/current"),
