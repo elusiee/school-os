@@ -1,14 +1,6 @@
 package com.empuci.schoolmgt.feature.auth.presentation
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.layout.ContentScale
-import com.empuci.schoolmgt.feature.assets.PublicBrandingApi
-import com.empuci.schoolmgt.feature.assets.decodeImageOrNull
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.delay
-import org.koin.compose.koinInject
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -70,15 +62,7 @@ fun LoginScreen(viewModel: LoginViewModel) {
     }
     val scheme = MaterialTheme.colorScheme
     val (heroBrush, heroInk) = schoolOSHeroPalette()
-    // Show the school's own logo (public endpoint) once a plausible school identifier has been typed.
-    val publicBranding: PublicBrandingApi = koinInject()
-    var schoolLogo by remember { mutableStateOf<ImageBitmap?>(null) }
-    LaunchedEffect(state.schoolSlug) {
-        val slug = state.schoolSlug.trim().lowercase()
-        if (!Regex("[a-z0-9-]{3,63}").matches(slug)) { schoolLogo = null; return@LaunchedEffect }
-        delay(800)
-        schoolLogo = try { publicBranding.logo(slug)?.let { decodeImageOrNull(it) } } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
-    }
+    // Intentionally no tenant school logo on the sign-in screen.
 
     Box(
         Modifier.fillMaxSize().background(scheme.background)
@@ -108,9 +92,7 @@ fun LoginScreen(viewModel: LoginViewModel) {
                             Modifier.size(64.dp).clip(SchoolOSShape.card).background(heroInk.copy(alpha = 0.18f)),
                             contentAlignment = Alignment.Center
                         ) {
-                            val logoImage = schoolLogo
-                            if (logoImage != null) Image(logoImage, "School logo", Modifier.size(52.dp), contentScale = ContentScale.Fit)
-                            else Icon(Icons.Default.School, contentDescription = null, modifier = Modifier.size(34.dp), tint = heroInk)
+                            Icon(Icons.Default.School, contentDescription = null, modifier = Modifier.size(34.dp), tint = heroInk)
                         }
                         Spacer(Modifier.height(SchoolOSSpace.md))
                         Text("SchoolOS", color = heroInk, style = MaterialTheme.typography.headlineLarge)

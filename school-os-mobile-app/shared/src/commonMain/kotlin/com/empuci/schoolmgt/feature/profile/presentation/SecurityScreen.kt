@@ -10,6 +10,7 @@ import androidx.compose.material.icons.filled.Security
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.empuci.schoolmgt.core.ui.components.*
@@ -57,7 +58,10 @@ private fun SecurityScreen(state: SecurityState, onBack: () -> Unit, vm: Securit
 
             val setup = state.setup
             if (setup != null) {
-                item { SchoolOSSectionHeading("Finish setup", "Add this secret/URI to your authenticator app, then enter a code") }
+                item { SchoolOSSectionHeading("Finish setup", "Scan the QR code or enter the secret manually, then confirm.") }
+                setup.otpauthUri?.let { uri ->
+                    item { androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth(), contentAlignment = androidx.compose.ui.Alignment.Center) { com.empuci.schoolmgt.core.ui.components.SchoolOSQrCode(uri, size = 200.dp) } }
+                }
                 setup.account?.let { item { SchoolOSKeyValueRow("Account", it) } }
                 setup.secret?.let { item { OutlinedTextField(it, {}, label = { Text("Secret (manual entry)") }, modifier = Modifier.fillMaxWidth(), readOnly = true) } }
                 setup.otpauthUri?.let { item { OutlinedTextField(it, {}, label = { Text("otpauth URI") }, modifier = Modifier.fillMaxWidth(), readOnly = true) } }
