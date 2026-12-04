@@ -59,6 +59,9 @@ data class AssignmentsState(
     val hasMore: Boolean = false,
     val rosterPage: Int = 0,
     val rosterHasMore: Boolean = false,
+    val rosterStatus: String = "",
+    val rosterSearch: String = "",
+    val attachment: Pair<String, ByteArray>? = null,
     val loading: Boolean = false,
     val busy: Boolean = false,
     val error: String? = null,
@@ -133,14 +136,19 @@ class AssignmentsViewModel(
         val id = s.selected?.id ?: return
         if (!s.can("ASSIGNMENT_TRACK")) return
         val page = if (reset) 0 else s.rosterPage + 1
-        val result = api.roster(id, null, page)
+        val result = api.roster(id, s.rosterStatus.ifBlank { null }, page)
+        val rowsAll = if (reset) result.content else s.roster + result.content
+        val q = s.rosterSearch.trim().lowercase()
+        val filtered = if (q.isBlank()) rowsAll else rowsAll.filter { e -> listOfNotNull(e.firstName,e.lastName,e.admissionNumber,e.classSectionName).joinToString(" ").lowercase().contains(q) }
         val stats = if (reset) api.stats(id) else s.stats
-        val rows = if (reset) result.content else s.roster + result.content
-        mutable.value = mutable.value.copy(roster = rows, stats = stats, rosterPage = result.page.number, rosterHasMore = result.page.number + 1 < result.page.totalPages)
+        mutable.value = mutable.value.copy(roster = filtered, stats = stats, rosterPage = result.page.number, rosterHasMore = result.page.number + 1 < result.page.totalPages)
     }
 
     fun loadMoreRoster() = run { if (mutable.value.rosterHasMore) loadRoster(reset = false) }
-    fun closeDetail() { mutable.value = mutable.value.copy(selected = null, roster = emptyList(), stats = null, rosterPage = 0, rosterHasMore = false) }
+    fun setRosterStatus(value: String) = run { mutable.value = mutable.value.copy(rosterStatus = value); loadRoster(reset = true) }
+    fun setRosterSearch(value: String) { mutable.value = mutable.value.copy(rosterSearch = value) }
+    fun applyRosterSearch() = run { loadRoster(reset = true) }
+    fun closeDetail() { mutable.value = mutable.value.copy(selected = null, roster = emptyList(), stats = null, rosterPage = 0, rosterHasMore = false, rosterSearch = "", rosterStatus = "", attachment = null) }
 
     fun startCreate() = run {
         ensureRefs()
@@ -204,7 +212,9 @@ class AssignmentsViewModel(
         val d = mutable.value.draft ?: return@run
         require(d.title.isNotBlank()) { "Title is required" }
         require(d.academicSessionId.isNotBlank()) { "Select an academic session" }
-        require(d.assignedDate.isNotBlank()) { "Assigned date is required" }
+        require(d.assignedDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) { "Assigned date must be YYYY-MM-DD" }
+        if (d.dueDate.isNotBlank()) require(d.dueDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) { "Due date must be YYYY-MM-DD" }
+        if (d.allottedMarks.isNotBlank()) require(d.allottedMarks.toDoubleOrNull() != null && d.allottedMarks.toDouble() >= 0.0) { "Marks must be a valid number" }
         val request = AssignmentWriteRequest(
             title = d.title.trim(),
             description = d.description.trim().ifBlank { null },
@@ -251,6 +261,11 @@ class AssignmentsViewModel(
         refresh()
     }
 
+    fun openAttachment(name: String, assetId: String) = run(busy = true) {
+        val assignmentId = mutable.value.selected?.id ?: return@run
+        mutable.value = mutable.value.copy(attachment = name to api.attachmentContent(assignmentId, assetId))
+    }
+    fun clearAttachment() { mutable.value = mutable.value.copy(attachment = null) }
     fun clearNotice() { mutable.value = mutable.value.copy(notice = null) }
 }
 

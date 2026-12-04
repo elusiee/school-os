@@ -58,4 +58,7 @@ class AssignmentApi(private val client: AuthenticatedSchoolApiClient) {
             contentType(ContentType.Application.Json); setBody(json.encodeToString(request))
         }.bodyAsText()
     )
+
+    suspend fun attachmentContent(assignmentId: String, assetId: String): ByteArray =
+        client.request("/assignments/$assignmentId/attachments/$assetId/content", HttpMethod.Get, scope).body()
 }

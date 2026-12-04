@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.empuci.schoolmgt.core.platform.ReceiptPicker
+import com.empuci.schoolmgt.core.platform.ReceiptPreview
 import com.empuci.schoolmgt.core.ui.components.*
 import com.empuci.schoolmgt.core.ui.theme.*
 import com.empuci.schoolmgt.feature.assignments.data.*
@@ -67,6 +68,17 @@ private fun AssignmentsScreen(state: AssignmentsState, onBack: () -> Unit, vm: A
                     if (state.can("ASSIGNMENT_TRACK")) {
                         item { SchoolOSSectionHeading("Roster", "Track submission and marks") }
                         state.stats?.let { stats -> item { Text("Submitted ${stats.submitted}/${stats.total} · ${stats.completionPercentage}% · Avg ${stats.averageAwardedScore.asText() ?: "-"}", style = MaterialTheme.typography.bodySmall) } }
+                        item {
+                            var q by remember(state.selected?.id) { mutableStateOf(state.rosterSearch) }
+                            OutlinedTextField(q, { q = it; vm.setRosterSearch(it) }, label = { Text("Search student") }, modifier = Modifier.fillMaxWidth(), singleLine = true, trailingIcon = { IconButton(onClick = vm::applyRosterSearch) { Icon(Icons.Default.Search, contentDescription = "Search roster") } })
+                        }
+                        item {
+                            Row(horizontalArrangement = Arrangement.spacedBy(SchoolOSSpace.sm)) {
+                                listOf("" to "All", "PENDING" to "Pending", "SUBMITTED" to "Submitted").forEach { (v,l) ->
+                                    FilterChip(selected = state.rosterStatus == v, onClick = { vm.setRosterStatus(v) }, label = { Text(l) })
+                                }
+                            }
+                        }
                         items(state.roster, key = { it.studentProfileId ?: it.name }) { entry -> RosterRow(entry, state, vm) }
                         if (state.rosterHasMore) item { SchoolOSOutlinedButton(onClick = vm::loadMoreRoster, enabled = !state.loading && !state.busy) { Text("Load more") } }
                         if (state.roster.isEmpty() && !state.loading) item { Text("No roster entries yet.", style = MaterialTheme.typography.bodySmall) }
@@ -120,7 +132,17 @@ private fun AssignmentDetailCard(detail: AssignmentDetailDto, state: Assignments
             InfoLine("Marks", detail.allottedMarks.asText())
             InfoLine("Recipients", detail.recipientCount.toString())
             if (detail.targets.isNotEmpty()) Text("Targets: " + detail.targets.mapNotNull { it.targetLabel ?: it.targetType }.joinToString(), style = MaterialTheme.typography.bodySmall)
-            if (detail.attachments.isNotEmpty()) Text("Attachments: " + detail.attachments.mapNotNull { it.fileName }.joinToString(), style = MaterialTheme.typography.bodySmall)
+            if (detail.attachments.isNotEmpty()) {
+                Text("Attachments", style = MaterialTheme.typography.titleSmall)
+                detail.attachments.forEach { att ->
+                    val assetId = att.assetId
+                    if (assetId != null) {
+                        TextButton(onClick = { vm.openAttachment(att.fileName ?: "Attachment", assetId) }, enabled = !state.busy) { Text(att.fileName ?: "Attachment") }
+                    } else {
+                        Text(att.fileName ?: "Attachment", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(SchoolOSSpace.md)) {
                 if (state.can("ASSIGNMENT_UPDATE") && detail.status == "DRAFT") SchoolOSOutlinedButton(onClick = vm::startEdit, enabled = !state.busy) { Text("Edit") }
                 if (state.can("ASSIGNMENT_PUBLISH") && detail.status == "DRAFT") SchoolOSButton(onClick = vm::publish, enabled = !state.busy) { Text("Publish") }
@@ -196,6 +218,18 @@ private fun AssignmentDraftCard(draft: AssignmentDraft, state: AssignmentsState,
                 SchoolOSButton(onClick = vm::saveDraft, enabled = !state.busy) { Text("Save") }
             }
             Text("MVP+: supports section multi-select and attachment upload. Student-specific targeting can be added next.", style = MaterialTheme.typography.bodySmall)
+        }
+    }
+
+    state.attachment?.let { (name, bytes) ->
+        androidx.compose.ui.window.Dialog(onDismissRequest = vm::clearAttachment) {
+            Surface(shape = MaterialTheme.shapes.large, tonalElevation = 2.dp) {
+                Column(Modifier.padding(SchoolOSSpace.card), verticalArrangement = Arrangement.spacedBy(SchoolOSSpace.md)) {
+                    Text(name, style = MaterialTheme.typography.titleSmall)
+                    ReceiptPreview(bytes = bytes)
+                    SchoolOSOutlinedButton(onClick = vm::clearAttachment) { Text("Close") }
+                }
+            }
         }
     }
 }
