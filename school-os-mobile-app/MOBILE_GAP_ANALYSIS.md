@@ -429,3 +429,49 @@ Note: the backend contract is newer than `school-os-frontend/openapi/derived.jso
 checker keeps an explicit allowlist of the 15 new endpoints until the OpenAPI export is refreshed.
 
 Next: install the debug APK on a connected Android device via `adb` and exercise the flows.
+
+---
+
+## 11. Additional gap discoveries (web -> mobile parity audit, 2026-12-04)
+
+This section extends sections 5-8 after Phase 1 and Phase 2 were implemented on mobile (see sections 9-10 and local commits up to `e85e6d6`). It is based on a fresh comparison of `school-os-frontend/src/app/navigation.ts` + `router.tsx` + feature folders against current mobile routes/features.
+
+### Status snapshot (already closed / partially closed)
+
+- **Closed on mobile:** subscription/current plan/payments/resources/checkout/verify + `SubscriptionGate` (Phase 1); payment settings/currency/manual transfer proof/reject/transaction filters (Phase 1); parent schedule/assessments/assignments + public schedule settings + `LegalGate` (Phase 2).
+- **Partially present:** communication exists as one combined screen (`Announcements/Messages/Alerts/History`) but does not match web split surfaces/behavior; assets/files exist inside Settings (`AssetLibrary`) but not as a dedicated Files module; report cards exist (review/PDF) but report-card designer is missing; profile exists as a basic screen but not web "My profile" + "Security".
+
+### Newly discovered / under-specified gaps
+
+| Domain | Web surface (reference) | Mobile status | Gap / notes |
+|---|---|---|---|
+| Gate & student safety (staff) | `/gate` (`features/gate/gate-page.tsx`, `lib/api/gate.ts`): dashboard/campus roster/late/early/activity/reports/scanner/settings; arrival/departure recording; pickup credential verify/release/exceptional release; pickup/reconciliation reports + CSV export; student ID card scan/photo flows (`lib/api/student-id-cards.ts`) | **Missing** | Entire module absent (no routes/API/permission wiring for gate ops). Needs `/gate/*` + `/gate/student-cards/*`, camera/barcode scan UX, pickup verification/release, reports, branch-scoped settings. High value but mobile-specific (camera/scanner/QR). |
+| Child safety & pickup (parent portal) | `/child-safety` (`features/parents/child-safety-page.tsx`) using parent gate summary/timeline/authorizations/photo endpoints | **Missing** | Parent portal has children/schedule/assignments/finance but no movement timeline, pickup authorizations, or gate photo/status. Depends on gate contracts + parent-portal scope rules. |
+| Organization overview | `/organization-overview` (`features/dashboard/organization-dashboard-page.tsx`, `ORGANIZATION_DASHBOARD_VIEW`) cross-campus stats/setup/attention slices | **Missing as screen** | `EndpointAccess` already has `GET /dashboard/organization-overview` and `PermissionCatalog` has `ORGANIZATION_DASHBOARD_VIEW`, but no mobile API/screen/route/module. Low-risk, high-value owner view. |
+| Account profile & security | `/account/profile`, `/account/security` (`features/settings/profile-page.tsx`, `security-page.tsx`, `lib/api/two-factor.ts`, `lib/api/school-recaptcha.ts`): identity/roles/permissions view, 2FA setup/confirm/disable/recovery codes, 2FA login challenge, change-password/security UX, recaptcha settings | **Missing / partial** | Mobile has basic profile screen only. Missing 2FA (`/auth/2fa/*` + login challenge), recovery-code UX, change-password flow, and recaptcha settings (`/organizations/recaptcha`). |
+| Communication parity | Web splits News (`/communication/news`), Announcements/Broadcasts (`/communication/broadcasts`), Messages (`/communication/messages`), Notifications (`/notifications`) with distinct permissions/entitlements/workflows | **Partial** | Mobile combines announcements/messages/alerts/history in `CommunicationScreen`; broadcast is separate. Gaps: no dedicated News surface; no unread-count badge (`GET /notifications/unread-count`); message thread/detail and announcement publish/archive/detail parity need verification; notification preferences/manage parity incomplete. |
+| Files / asset management | `/files` (`features/files/files-page.tsx`) dedicated list/filter/upload/usage/delete/preview module | **Partial** | Mobile `AssetLibraryScreen` is settings-only, not a first-class module/nav entry; verify search/filter/category/quota/delete-constraint parity. |
+| Report card designer | `/report-card-designer` (`features/report-cards/designer/*`, ~49 files): template selection/customization/assignment, signatories, fee policy, assessment/skill/remark/trait config | **Missing** | Mobile can review/generate/finalize/download report cards but cannot design/assign templates. Large admin feature. |
+| Forms & custom fields | `/forms` + builder/fill/submissions (`features/forms/*`), `/admin/custom-fields` (`custom-fields-settings-page.tsx`) | **Missing** | No mobile routes/APIs/screens. Needs form list/builder (admin), fill/submit (user), submissions review, custom-field config for user-registration/student-onboarding. |
+| Student ID cards / scan artifacts | `lib/api/student-id-cards.ts` (issue/view/revoke/status/settings, scan, profile photo upload/remove) used by gate/student flows | **Missing** | No mobile API/UI. Natural companion to gate module; also useful from student profile. |
+| Tenant lifecycle / data rights | Tenant export/deletion (`lib/api/tenant-lifecycle.ts`) plus legal/privacy flows | **Partial** | Legal data-request exists on mobile; tenant export/deletion request/cancel/download handling missing. |
+| Parent portal depth | Web has child-safety, child schedule, child assignments, parent-specific navigation | **Partial** | Mobile now has schedule/assignments; still missing child safety/pickup and parent-specific notification/message refinements. |
+| Public web-only surfaces | Public timetable/assessments/policies/privacy-request/register/impersonate pages | **N/A (mostly)** | Not primary mobile-app targets except deep links; public policy/privacy links may still be useful from login/legal screens. |
+
+### Suggested phase adjustments (next)
+
+- **Phase 3 - Comeback (paused):** teacher authoring (assignments, timetable authoring, assessment sessions/candidates/invigilators/changes, forms). Keep as next implementation phase when resumed.
+- **Phase 4 (security/admin completeness, expand):** account security (2FA setup/confirm/disable/recovery + login challenge), change-password, profile parity, recaptcha settings, tenant export/deletion, notification unread count, Files module parity, organization overview screen.
+- **Phase 5 (operations/safety, new):** Gate & student safety staff module + child-safety parent module + student ID card issuance/scan/pickup credentials (mobile camera/scanner + secure QR/token handling). Separate phase due to distinct operational domain.
+- **Phase 6 (admin/design parity, new):** Report card designer, custom-fields admin, richer form builder/submission management, deeper communication/news parity, remaining web-only admin surfaces.
+
+### Evidence (primary references)
+
+- Web nav/routes: `school-os-frontend/src/app/navigation.ts`, `school-os-frontend/src/app/router.tsx`
+- Gate: `school-os-frontend/src/features/gate/gate-page.tsx`, `school-os-frontend/src/lib/api/gate.ts`, `school-os-frontend/src/lib/api/student-id-cards.ts`
+- Child safety: `school-os-frontend/src/features/parents/child-safety-page.tsx`
+- Org overview: `school-os-frontend/src/features/dashboard/organization-dashboard-page.tsx`
+- Account/security: `school-os-frontend/src/features/settings/profile-page.tsx`, `school-os-frontend/src/features/settings/security-page.tsx`, `school-os-frontend/src/lib/api/two-factor.ts`, `school-os-frontend/src/lib/api/school-recaptcha.ts`, `school-os-frontend/src/lib/api/tenant-lifecycle.ts`
+- Communication/forms/files: `school-os-frontend/src/features/communication/*`, `school-os-frontend/src/features/forms/*`, `school-os-frontend/src/features/files/*`
+- Report card designer: `school-os-frontend/src/features/report-cards/designer/*`
+- Mobile current surface: `school-os-mobile-app/shared/src/commonMain/kotlin/com/empuci/schoolmgt/core/navigation/AppRoute.kt`, `school-os-mobile-app/shared/src/commonMain/kotlin/com/empuci/schoolmgt/feature/dashboard/presentation/DashboardScreen.kt`, `school-os-mobile-app/shared/src/commonMain/kotlin/com/empuci/schoolmgt/feature/communication/*`, `school-os-mobile-app/shared/src/commonMain/kotlin/com/empuci/schoolmgt/feature/settings/AssetLibraryScreen.kt`, `school-os-mobile-app/shared/src/commonMain/kotlin/com/empuci/schoolmgt/feature/reportcards/*`
