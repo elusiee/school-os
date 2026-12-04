@@ -320,7 +320,9 @@ fun DashboardRoute(session: UserSession) {
             onOpenLibrary = { selectMenuModule("LIBRARY_MODULE") },
             onOpenCommunication = { selectMenuModule("COMMUNICATION_MODULE") },
             onOpenCalendar = { navigate(AppRoute.Calendar) },
-            onOpenFinance = { navigate(AppRoute.Finance) }
+            onOpenFinance = { navigate(AppRoute.Finance) },
+            onOpenPaymentSettings = { navigate(AppRoute.PaymentSettings) },
+            onOpenSubscription = { navigate(AppRoute.Subscription) }
         )
     }
     }
@@ -386,6 +388,8 @@ private fun SchoolDashboard(
     onOpenCommunication: () -> Unit,
     onOpenCalendar: () -> Unit,
     onOpenFinance: () -> Unit,
+    onOpenPaymentSettings: () -> Unit,
+    onOpenSubscription: () -> Unit,
     onOpenReportCards: () -> Unit
 ) {
     val branches = remember(session) { PermissionEvaluator.explicitBranches(session) }
@@ -472,6 +476,8 @@ private fun SchoolDashboard(
                 onOpenCommunication = onOpenCommunication,
                 onOpenCalendar = onOpenCalendar,
                 onOpenFinance = onOpenFinance,
+                onOpenPaymentSettings = onOpenPaymentSettings,
+                onOpenSubscription = onOpenSubscription,
                 onOpenReportCards = onOpenReportCards,
                 onOpenSchool = { onTabChange(3) }
             )
@@ -533,6 +539,8 @@ private fun HomeContent(
     onOpenCommunication: () -> Unit,
     onOpenCalendar: () -> Unit,
     onOpenFinance: () -> Unit,
+    onOpenPaymentSettings: () -> Unit,
+    onOpenSubscription: () -> Unit,
     onOpenReportCards: () -> Unit,
     onOpenSchool: () -> Unit
 ) {
@@ -573,6 +581,8 @@ private fun HomeContent(
                 onOpenCommunication = onOpenCommunication,
                 onOpenCalendar = onOpenCalendar,
                 onOpenFinance = onOpenFinance,
+                onOpenPaymentSettings = onOpenPaymentSettings,
+                onOpenSubscription = onOpenSubscription,
                 onOpenReportCards = onOpenReportCards,
                 onOpenSchool = onOpenSchool
     )

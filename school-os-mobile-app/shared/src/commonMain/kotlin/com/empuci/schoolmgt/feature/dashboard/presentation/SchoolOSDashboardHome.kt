@@ -61,6 +61,8 @@ internal fun SchoolOSDashboardHome(
     onOpenCommunication: () -> Unit = {},
     onOpenCalendar: () -> Unit = {},
     onOpenFinance: () -> Unit = {},
+    onOpenPaymentSettings: () -> Unit = {},
+    onOpenSubscription: () -> Unit = {},
     onOpenSchool: () -> Unit = {}
 ) {
     val destinations: Map<String, () -> Unit> = mapOf(
@@ -73,6 +75,8 @@ internal fun SchoolOSDashboardHome(
         "COMMUNICATION_MODULE" to onOpenCommunication,
         "CALENDAR_MODULE" to onOpenCalendar,
         "FINANCE_MODULE" to onOpenFinance,
+        "PAYMENT_SETTINGS_MODULE" to onOpenPaymentSettings,
+        "SUBSCRIPTION_MODULE" to onOpenSubscription,
         "SCHOOL_VIEW" to onOpenSchool,
         "STUDENT_VIEW" to onOpenStudents,
         "ACADEMIC_SESSION_VIEW" to onOpenAcademics,
