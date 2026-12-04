@@ -101,6 +101,11 @@ sealed interface AppRoute {
         override val moduleId = "ASSIGNMENTS_MODULE"
     }
 
+    data object TimetableAuthoring : AppRoute {
+        override val key = "TIMETABLE_AUTHORING"
+        override val moduleId = "TIMETABLE_AUTHORING_MODULE"
+    }
+
     data object ReportCards : AppRoute {
         override val key = "REPORT_CARDS"
         override val moduleId = "RESULT_VIEW"
@@ -185,6 +190,7 @@ sealed interface AppRoute {
             "PARENT_PORTAL_SCHEDULE_MODULE" -> ParentPortal
             "PUBLIC_SCHEDULE_SETTINGS_MODULE" -> PublicScheduleSettings
             "ASSIGNMENTS_MODULE" -> Assignments
+            "TIMETABLE_AUTHORING_MODULE" -> TimetableAuthoring
             "STUDENT_VIEW" -> Students
             "MANAGE_ACCESS" -> AccessAdmin
             "ACADEMIC_SESSION_VIEW" -> Academics
@@ -203,7 +209,7 @@ sealed interface AppRoute {
         private val all: List<AppRoute> = listOf(
             Home, Onboarding, Campuses, GradeScales, Settings, Broadcast, Reports, Library,
             Legal, Support, Calendar, Finance, PaymentSettings, Subscription, ParentPortal, PublicScheduleSettings,
-            Assignments, ReportCards, Assessment, Attendance, Parents,
+            Assignments, TimetableAuthoring, ReportCards, Assessment, Attendance, Parents,
             Staff, AcademicSetup, Academics, AccessAdmin, Students, MyAccess, Profile, School
         )
     }

@@ -143,6 +143,7 @@ private val knownModules = listOf(
     ModuleEntry("My schedule", "PARENT_PORTAL_SCHEDULE_MODULE", "Your timetable, assessments and linked children", Icons.Filled.CalendarMonth),
     ModuleEntry("Public schedule access", "PUBLIC_SCHEDULE_SETTINGS_MODULE", "Publish timetables and assessments", Icons.Filled.Public),
     ModuleEntry("Assignments", "ASSIGNMENTS_MODULE", "Create, publish and track assignments", Icons.Filled.Assignment),
+    ModuleEntry("Timetable authoring", "TIMETABLE_AUTHORING_MODULE", "Venues, periods and timetables", Icons.Filled.CalendarMonth),
     ModuleEntry("Report cards", "RESULT_VIEW", "Review and download PDFs", Icons.Filled.DateRange)
 )
 
@@ -275,6 +276,7 @@ fun DashboardRoute(session: UserSession) {
         AppRoute.ParentPortal -> com.empuci.schoolmgt.feature.parentportal.presentation.ParentPortalRoute(onBack = ::navigateHome)
         AppRoute.PublicScheduleSettings -> com.empuci.schoolmgt.feature.parentportal.presentation.PublicScheduleSettingsRoute(onBack = ::navigateHome)
         AppRoute.Assignments -> com.empuci.schoolmgt.feature.assignments.presentation.AssignmentsRoute(onBack = ::navigateHome)
+        AppRoute.TimetableAuthoring -> com.empuci.schoolmgt.feature.timetables.presentation.TimetableAuthoringRoute(onBack = ::navigateHome)
         AppRoute.Support -> com.empuci.schoolmgt.feature.support.SupportRoute(onBack = ::navigateHome)
         is AppRoute.Communication -> {
             val tab = runCatching {
@@ -331,7 +333,8 @@ fun DashboardRoute(session: UserSession) {
             onOpenSubscription = { navigate(AppRoute.Subscription) },
             onOpenParentPortal = { navigate(AppRoute.ParentPortal) },
             onOpenPublicScheduleSettings = { navigate(AppRoute.PublicScheduleSettings) },
-            onOpenAssignments = { navigate(AppRoute.Assignments) }
+            onOpenAssignments = { navigate(AppRoute.Assignments) },
+            onOpenTimetableAuthoring = { navigate(AppRoute.TimetableAuthoring) }
         )
     }
     }
@@ -402,6 +405,7 @@ private fun SchoolDashboard(
     onOpenParentPortal: () -> Unit,
     onOpenPublicScheduleSettings: () -> Unit,
     onOpenAssignments: () -> Unit,
+    onOpenTimetableAuthoring: () -> Unit,
     onOpenReportCards: () -> Unit
 ) {
     val branches = remember(session) { PermissionEvaluator.explicitBranches(session) }
@@ -493,6 +497,7 @@ private fun SchoolDashboard(
                 onOpenParentPortal = onOpenParentPortal,
                 onOpenPublicScheduleSettings = onOpenPublicScheduleSettings,
                 onOpenAssignments = onOpenAssignments,
+                onOpenTimetableAuthoring = onOpenTimetableAuthoring,
                 onOpenReportCards = onOpenReportCards,
                 onOpenSchool = { onTabChange(3) }
             )
@@ -559,6 +564,7 @@ private fun HomeContent(
     onOpenParentPortal: () -> Unit,
     onOpenPublicScheduleSettings: () -> Unit,
     onOpenAssignments: () -> Unit,
+    onOpenTimetableAuthoring: () -> Unit,
     onOpenReportCards: () -> Unit,
     onOpenSchool: () -> Unit
 ) {
@@ -604,6 +610,7 @@ private fun HomeContent(
                 onOpenParentPortal = onOpenParentPortal,
                 onOpenPublicScheduleSettings = onOpenPublicScheduleSettings,
                 onOpenAssignments = onOpenAssignments,
+                onOpenTimetableAuthoring = onOpenTimetableAuthoring,
                 onOpenReportCards = onOpenReportCards,
                 onOpenSchool = onOpenSchool
     )
