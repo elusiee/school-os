@@ -105,6 +105,13 @@ PENDING_CONTRACT = {
     ("patch", "/assignments/{}/tracking/{}"),
     # Older tenant operations that the current OpenAPI export omits but the backend still serves.
     ("get", "/dashboard/organization-overview"),
+    ("get", "/organizations/me/exports"),
+    ("post", "/organizations/me/exports"),
+    ("get", "/organizations/me/exports/{}/download"),
+    ("post", "/organizations/me/deletion-request"),
+    ("post", "/organizations/me/deletion-cancel"),
+    ("get", "/organizations/recaptcha"),
+    ("put", "/organizations/recaptcha"),
     ("patch", "/academic-sessions/{}"),
     ("patch", "/academic-sessions/terms/{}"),
     ("post", "/academic-sessions/terms/{}/activate"),

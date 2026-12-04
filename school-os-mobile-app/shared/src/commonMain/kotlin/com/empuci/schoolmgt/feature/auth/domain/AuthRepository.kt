@@ -1,8 +1,9 @@
 package com.empuci.schoolmgt.feature.auth.domain
 
 
-interface AuthRepository {
+import com.empuci.schoolmgt.feature.auth.data.model.LoginOutcome
 
+interface AuthRepository {
 
     suspend fun login(
 
@@ -13,8 +14,13 @@ interface AuthRepository {
         password:String,
         recaptchaToken: String? = null
 
-    ):Result<Unit>
+    ):Result<LoginOutcome>
 
+    suspend fun completeTwoFactorLogin(
+        schoolSlug: String,
+        challengeToken: String,
+        code: String,
+    ): Result<Unit>
 
     suspend fun logout()
 

@@ -146,6 +146,8 @@ private val knownModules = listOf(
     ModuleEntry("Timetable authoring", "TIMETABLE_AUTHORING_MODULE", "Venues, periods and timetables", Icons.Filled.CalendarMonth),
     ModuleEntry("Forms", "FORMS_MODULE", "Forms, submissions and custom fields", Icons.Filled.Description),
     ModuleEntry("Assessment scheduling", "ASSESSMENT_SCHEDULING_MODULE", "Assessment versions, sessions and invigilators", Icons.Filled.EventNote),
+    ModuleEntry("Files", "FILES_MODULE", "School files and uploads", Icons.Filled.Folder),
+    ModuleEntry("Organization overview", "ORGANIZATION_OVERVIEW_MODULE", "Cross-campus summary", Icons.Filled.Business),
     ModuleEntry("Report cards", "RESULT_VIEW", "Review and download PDFs", Icons.Filled.DateRange)
 )
 
@@ -281,6 +283,10 @@ fun DashboardRoute(session: UserSession) {
         AppRoute.TimetableAuthoring -> com.empuci.schoolmgt.feature.timetables.presentation.TimetableAuthoringRoute(onBack = ::navigateHome)
         AppRoute.Forms -> com.empuci.schoolmgt.feature.forms.presentation.FormsRoute(onBack = ::navigateHome)
         AppRoute.AssessmentScheduling -> com.empuci.schoolmgt.feature.assessmentscheduling.presentation.AssessmentSchedulingRoute(onBack = ::navigateHome)
+        AppRoute.Files -> com.empuci.schoolmgt.feature.assets.AssetLibraryRoute(onBack = ::navigateHome)
+        AppRoute.OrganizationOverview -> com.empuci.schoolmgt.feature.dashboard.presentation.OrganizationOverviewRoute(onBack = ::navigateHome)
+        AppRoute.Security -> com.empuci.schoolmgt.feature.profile.presentation.SecurityRoute(onBack = ::navigateHome)
+        AppRoute.TenantData -> com.empuci.schoolmgt.feature.profile.presentation.TenantDataRoute(onBack = ::navigateHome)
         AppRoute.Support -> com.empuci.schoolmgt.feature.support.SupportRoute(onBack = ::navigateHome)
         is AppRoute.Communication -> {
             val tab = runCatching {
@@ -340,7 +346,11 @@ fun DashboardRoute(session: UserSession) {
             onOpenAssignments = { navigate(AppRoute.Assignments) },
             onOpenTimetableAuthoring = { navigate(AppRoute.TimetableAuthoring) },
             onOpenForms = { navigate(AppRoute.Forms) },
-            onOpenAssessmentScheduling = { navigate(AppRoute.AssessmentScheduling) }
+            onOpenAssessmentScheduling = { navigate(AppRoute.AssessmentScheduling) },
+            onOpenFiles = { navigate(AppRoute.Files) },
+            onOpenOrganizationOverview = { navigate(AppRoute.OrganizationOverview) },
+            onOpenSecurity = { navigate(AppRoute.Security) },
+            onOpenTenantData = { navigate(AppRoute.TenantData) }
         )
     }
     }
@@ -414,6 +424,10 @@ private fun SchoolDashboard(
     onOpenTimetableAuthoring: () -> Unit,
     onOpenForms: () -> Unit,
     onOpenAssessmentScheduling: () -> Unit,
+    onOpenFiles: () -> Unit,
+    onOpenOrganizationOverview: () -> Unit,
+    onOpenSecurity: () -> Unit,
+    onOpenTenantData: () -> Unit,
     onOpenReportCards: () -> Unit
 ) {
     val branches = remember(session) { PermissionEvaluator.explicitBranches(session) }
@@ -508,6 +522,8 @@ private fun SchoolDashboard(
                 onOpenTimetableAuthoring = onOpenTimetableAuthoring,
                 onOpenForms = onOpenForms,
                 onOpenAssessmentScheduling = onOpenAssessmentScheduling,
+                onOpenFiles = onOpenFiles,
+                onOpenOrganizationOverview = onOpenOrganizationOverview,
                 onOpenReportCards = onOpenReportCards,
                 onOpenSchool = { onTabChange(3) }
             )
@@ -526,7 +542,9 @@ private fun SchoolDashboard(
                 onLogout = onLogout,
                 loggingOut = loggingOut,
                 onOpenSupport = onOpenSupport,
-                onOpenLegal = onOpenLegal
+                onOpenLegal = onOpenLegal,
+                onOpenSecurity = onOpenSecurity,
+                onOpenTenantData = onOpenTenantData
             )
             else -> Box(Modifier.padding(innerPadding).fillMaxSize(), contentAlignment = Alignment.TopCenter) { Column(Modifier.widthIn(max = SchoolOSSize.contentMax).fillMaxWidth().padding(SchoolOSSpace.screen),
                 verticalArrangement = Arrangement.spacedBy(SchoolOSSpace.md)) {
@@ -577,6 +595,8 @@ private fun HomeContent(
     onOpenTimetableAuthoring: () -> Unit,
     onOpenForms: () -> Unit,
     onOpenAssessmentScheduling: () -> Unit,
+    onOpenFiles: () -> Unit,
+    onOpenOrganizationOverview: () -> Unit,
     onOpenReportCards: () -> Unit,
     onOpenSchool: () -> Unit
 ) {
@@ -625,6 +645,8 @@ private fun HomeContent(
                 onOpenTimetableAuthoring = onOpenTimetableAuthoring,
                 onOpenForms = onOpenForms,
                 onOpenAssessmentScheduling = onOpenAssessmentScheduling,
+                onOpenFiles = onOpenFiles,
+                onOpenOrganizationOverview = onOpenOrganizationOverview,
                 onOpenReportCards = onOpenReportCards,
                 onOpenSchool = onOpenSchool
     )
@@ -638,7 +660,7 @@ private fun WhitePanel(content: @Composable ColumnScope.() -> Unit) = SchoolOSPa
 
 @Composable
 private fun ProfileContent(modifier: Modifier, session: UserSession, schoolName: String,
-    onLogout: () -> Unit, loggingOut: Boolean, onOpenSupport: () -> Unit = {}, onOpenLegal: () -> Unit = {}) {
+    onLogout: () -> Unit, loggingOut: Boolean, onOpenSupport: () -> Unit = {}, onOpenLegal: () -> Unit = {}, onOpenSecurity: () -> Unit = {}, onOpenTenantData: () -> Unit = {}) {
     val theme = LocalThemeController.current
     Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), contentAlignment = Alignment.TopCenter) {
         LazyColumn(Modifier.widthIn(max = SchoolOSSize.contentMax).fillMaxWidth(),
@@ -660,6 +682,8 @@ private fun ProfileContent(modifier: Modifier, session: UserSession, schoolName:
                 SchoolOSListRow("${session.user.firstName} ${session.user.lastName}", session.user.email, icon = Icons.Default.Person)
                 SchoolOSListRow("School", schoolName)
                 SchoolOSListRow("Assignments", session.user.assignments.size.toString())
+                SchoolOSListRow("Security", "Change password and two-factor authentication", icon = Icons.Default.Security, onClick = onOpenSecurity)
+                SchoolOSListRow("Data & privacy", "Exports, reCAPTCHA and deletion requests", icon = Icons.Default.Lock, onClick = onOpenTenantData)
             } }
             item { SchoolOSSection("Appearance", subtitle = "Choose how SchoolOS looks on this device") {
                 SchoolOSSegmented(theme.mode, ThemeMode.entries.map { it to it.name }, theme::select)

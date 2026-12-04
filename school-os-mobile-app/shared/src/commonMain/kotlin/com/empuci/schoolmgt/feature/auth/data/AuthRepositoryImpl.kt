@@ -3,6 +3,7 @@ package com.empuci.schoolmgt.feature.auth.data
 
 import com.empuci.schoolmgt.core.security.SessionManager
 import com.empuci.schoolmgt.core.security.UserSession
+import com.empuci.schoolmgt.feature.auth.data.model.LoginOutcome
 import com.empuci.schoolmgt.feature.auth.domain.AuthRepository
 import kotlinx.coroutines.CancellationException
 
@@ -16,32 +17,49 @@ class AuthRepositoryImpl(
         email: String,
         password: String,
         recaptchaToken: String?
-    ): Result<Unit> {
+    ): Result<LoginOutcome> {
 
         return try {
             val slug = schoolSlug.trim().lowercase()
-
-            val response = api.login(
-                schoolSlug = slug,
-                email = email.trim(),
-                password = password,
-                recaptchaToken = recaptchaToken
-            )
-
-            val session = UserSession(
-                schoolSlug = slug,
-                accessToken = response.accessToken,
-                refreshToken = response.refreshToken,
-                user = response.user
-            )
-
-            sessionManager.openSession(session)
-
-            Result.success(Unit)
-
+            when (val result = api.login(slug, email.trim(), password, recaptchaToken)) {
+                is LoginApiResult.Authenticated -> {
+                    val response = result.response
+                    sessionManager.openSession(
+                        UserSession(
+                            schoolSlug = slug,
+                            accessToken = response.accessToken,
+                            refreshToken = response.refreshToken,
+                            user = response.user
+                        )
+                    )
+                    Result.success(LoginOutcome.Authenticated)
+                }
+                is LoginApiResult.Challenge -> Result.success(
+                    LoginOutcome.TwoFactorRequired(result.challenge.challengeToken, result.challenge.expiresIn)
+                )
+            }
         } catch (exception: CancellationException) {
             throw exception
+        } catch (exception: Exception) {
+            Result.failure(exception)
+        }
+    }
 
+    override suspend fun completeTwoFactorLogin(schoolSlug: String, challengeToken: String, code: String): Result<Unit> {
+        return try {
+            val slug = schoolSlug.trim().lowercase()
+            val response = api.completeTwoFactorLogin(slug, challengeToken, code)
+            sessionManager.openSession(
+                UserSession(
+                    schoolSlug = slug,
+                    accessToken = response.accessToken,
+                    refreshToken = response.refreshToken,
+                    user = response.user
+                )
+            )
+            Result.success(Unit)
+        } catch (exception: CancellationException) {
+            throw exception
         } catch (exception: Exception) {
             Result.failure(exception)
         }

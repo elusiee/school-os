@@ -219,4 +219,13 @@ val appModule = module {
     single { com.empuci.schoolmgt.feature.dashboard.presentation.DashboardSummaryApi(get()) }
     single { com.empuci.schoolmgt.feature.dashboard.presentation.DashboardSummaryRepository(get()) }
     viewModel { com.empuci.schoolmgt.feature.dashboard.presentation.DashboardSummaryViewModel(get(), get()) }
+
+    single { com.empuci.schoolmgt.feature.dashboard.presentation.OrganizationOverviewApi(get()) }
+    viewModel { com.empuci.schoolmgt.feature.dashboard.presentation.OrganizationOverviewViewModel(get()) }
+
+    single { com.empuci.schoolmgt.feature.profile.data.SecurityApi(get(), get()) }
+    viewModel { com.empuci.schoolmgt.feature.profile.presentation.SecurityViewModel(get()) }
+
+    single { com.empuci.schoolmgt.feature.profile.data.TenantDataApi(get()) }
+    viewModel { com.empuci.schoolmgt.feature.profile.presentation.TenantDataViewModel(get()) }
 }

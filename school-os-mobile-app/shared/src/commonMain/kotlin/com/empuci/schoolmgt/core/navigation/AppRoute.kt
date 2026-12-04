@@ -116,6 +116,26 @@ sealed interface AppRoute {
         override val moduleId = "ASSESSMENT_SCHEDULING_MODULE"
     }
 
+    data object Files : AppRoute {
+        override val key = "FILES"
+        override val moduleId = "FILES_MODULE"
+    }
+
+    data object OrganizationOverview : AppRoute {
+        override val key = "ORGANIZATION_OVERVIEW"
+        override val moduleId = "ORGANIZATION_OVERVIEW_MODULE"
+    }
+
+    data object Security : AppRoute {
+        override val key = "SECURITY"
+        override val moduleId = "SECURITY"
+    }
+
+    data object TenantData : AppRoute {
+        override val key = "TENANT_DATA"
+        override val moduleId = "TENANT_DATA"
+    }
+
     data object ReportCards : AppRoute {
         override val key = "REPORT_CARDS"
         override val moduleId = "RESULT_VIEW"
@@ -203,6 +223,8 @@ sealed interface AppRoute {
             "TIMETABLE_AUTHORING_MODULE" -> TimetableAuthoring
             "FORMS_MODULE" -> Forms
             "ASSESSMENT_SCHEDULING_MODULE" -> AssessmentScheduling
+            "FILES_MODULE" -> Files
+            "ORGANIZATION_OVERVIEW_MODULE" -> OrganizationOverview
             "STUDENT_VIEW" -> Students
             "MANAGE_ACCESS" -> AccessAdmin
             "ACADEMIC_SESSION_VIEW" -> Academics
@@ -214,6 +236,8 @@ sealed interface AppRoute {
             "RESULT_VIEW" -> ReportCards
             "MY_ACCESS" -> MyAccess
             "PROFILE" -> Profile
+            "SECURITY" -> Security
+            "TENANT_DATA" -> TenantData
             "SCHOOL_VIEW" -> School
             else -> null
         }
@@ -221,8 +245,8 @@ sealed interface AppRoute {
         private val all: List<AppRoute> = listOf(
             Home, Onboarding, Campuses, GradeScales, Settings, Broadcast, Reports, Library,
             Legal, Support, Calendar, Finance, PaymentSettings, Subscription, ParentPortal, PublicScheduleSettings,
-            Assignments, TimetableAuthoring, Forms, AssessmentScheduling, ReportCards, Assessment, Attendance, Parents,
-            Staff, AcademicSetup, Academics, AccessAdmin, Students, MyAccess, Profile, School
+            Assignments, TimetableAuthoring, Forms, AssessmentScheduling, Files, OrganizationOverview, ReportCards, Assessment, Attendance, Parents,
+            Staff, AcademicSetup, Academics, AccessAdmin, Students, MyAccess, Profile, Security, TenantData, School
         )
     }
 }

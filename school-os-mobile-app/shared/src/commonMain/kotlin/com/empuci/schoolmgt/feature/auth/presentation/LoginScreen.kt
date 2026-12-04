@@ -46,23 +46,27 @@ fun LoginScreen(viewModel: LoginViewModel) {
     }
     var passwordVisible by remember(state.form) { mutableStateOf(false) }
     val uri = LocalUriHandler.current
-    val title = when (state.form) {
-        AuthForm.LOGIN -> "Welcome back"
-        AuthForm.REGISTER -> "Register your school"
-        AuthForm.FORGOT -> "Forgot password"
-        AuthForm.RESET -> "Reset password"
+    val twoFactorPending = state.form == AuthForm.LOGIN && state.twoFactorChallengeToken != null
+    val title = when {
+        twoFactorPending -> "Two-factor verification"
+        state.form == AuthForm.LOGIN -> "Welcome back"
+        state.form == AuthForm.REGISTER -> "Register your school"
+        state.form == AuthForm.FORGOT -> "Forgot password"
+        else -> "Reset password"
     }
-    val subtitle = when (state.form) {
-        AuthForm.LOGIN -> "Sign in to your school workspace"
-        AuthForm.REGISTER -> "Create your school workspace in minutes"
-        AuthForm.FORGOT -> "We will email you reset instructions"
-        AuthForm.RESET -> "Enter your token and choose a new password"
+    val subtitle = when {
+        twoFactorPending -> "Enter the code from your authenticator app, or a recovery code"
+        state.form == AuthForm.LOGIN -> "Sign in to your school workspace"
+        state.form == AuthForm.REGISTER -> "Create your school workspace in minutes"
+        state.form == AuthForm.FORGOT -> "We will email you reset instructions"
+        else -> "Enter your token and choose a new password"
     }
-    val action = when (state.form) {
-        AuthForm.LOGIN -> "SIGN IN"
-        AuthForm.REGISTER -> "REGISTER SCHOOL"
-        AuthForm.FORGOT -> "SEND RESET INSTRUCTIONS"
-        AuthForm.RESET -> "RESET PASSWORD"
+    val action = when {
+        twoFactorPending -> "VERIFY CODE"
+        state.form == AuthForm.LOGIN -> "SIGN IN"
+        state.form == AuthForm.REGISTER -> "REGISTER SCHOOL"
+        state.form == AuthForm.FORGOT -> "SEND RESET INSTRUCTIONS"
+        else -> "RESET PASSWORD"
     }
     val scheme = MaterialTheme.colorScheme
     val (heroBrush, heroInk) = schoolOSHeroPalette()
@@ -122,48 +126,55 @@ fun LoginScreen(viewModel: LoginViewModel) {
                             SchoolOSTextField(state.schoolSlug,
                                 { value -> viewModel.edit { it.copy(schoolSlug = value) } },
                                 "School Identifier", modifier = Modifier.fillMaxWidth(),
-                                enabled = !state.isLoading, singleLine = true)
-                            if (state.form == AuthForm.REGISTER) {
-                                SchoolOSTextField(state.organizationName,
-                                    { value -> viewModel.edit { it.copy(organizationName = value) } },
-                                    "School name", enabled = !state.isLoading, singleLine = true)
-                                SchoolOSTextField(state.organizationEmail,
-                                    { value -> viewModel.edit { it.copy(organizationEmail = value) } },
-                                    "School email", enabled = !state.isLoading, singleLine = true,
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
-                                SchoolOSTextField(state.firstName,
-                                    { value -> viewModel.edit { it.copy(firstName = value) } },
-                                    "Owner first name", enabled = !state.isLoading, singleLine = true)
-                                SchoolOSTextField(state.lastName,
-                                    { value -> viewModel.edit { it.copy(lastName = value) } },
-                                    "Owner last name", enabled = !state.isLoading, singleLine = true)
-                            }
-                            if (state.form != AuthForm.RESET) {
-                                SchoolOSTextField(state.email,
-                                    { value -> viewModel.edit { it.copy(email = value) } },
-                                    if (state.form == AuthForm.REGISTER) "Owner email" else "Email",
-                                    modifier = Modifier.fillMaxWidth(), enabled = !state.isLoading,
-                                    singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
-                            }
-                            if (state.form == AuthForm.RESET) {
-                                SchoolOSTextField(state.resetToken,
-                                    { value -> viewModel.edit { it.copy(resetToken = value) } },
-                                    "Reset token from email", enabled = !state.isLoading)
-                            }
-                            if (state.form != AuthForm.FORGOT) {
-                                SchoolOSTextField(state.password,
-                                    { value -> viewModel.edit { it.copy(password = value) } },
-                                    if (state.form == AuthForm.RESET) "New password" else "Password",
-                                    modifier = Modifier.fillMaxWidth(), enabled = !state.isLoading, singleLine = true,
-                                    visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                                    trailing = {
-                                        SchoolOSIconButton(onClick = { passwordVisible = !passwordVisible }) {
-                                            SchoolOSActionIcon(
-                                                if (passwordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                                if (passwordVisible) "Hide password" else "Show password")
-                                        }
-                                    })
+                                enabled = !state.isLoading && !twoFactorPending, singleLine = true)
+                            if (twoFactorPending) {
+                                SchoolOSTextField(state.twoFactorCode,
+                                    { value -> viewModel.edit { it.copy(twoFactorCode = value) } },
+                                    "Verification code", modifier = Modifier.fillMaxWidth(), enabled = !state.isLoading,
+                                    singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                            } else {
+                                if (state.form == AuthForm.REGISTER) {
+                                    SchoolOSTextField(state.organizationName,
+                                        { value -> viewModel.edit { it.copy(organizationName = value) } },
+                                        "School name", enabled = !state.isLoading, singleLine = true)
+                                    SchoolOSTextField(state.organizationEmail,
+                                        { value -> viewModel.edit { it.copy(organizationEmail = value) } },
+                                        "School email", enabled = !state.isLoading, singleLine = true,
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
+                                    SchoolOSTextField(state.firstName,
+                                        { value -> viewModel.edit { it.copy(firstName = value) } },
+                                        "Owner first name", enabled = !state.isLoading, singleLine = true)
+                                    SchoolOSTextField(state.lastName,
+                                        { value -> viewModel.edit { it.copy(lastName = value) } },
+                                        "Owner last name", enabled = !state.isLoading, singleLine = true)
+                                }
+                                if (state.form != AuthForm.RESET) {
+                                    SchoolOSTextField(state.email,
+                                        { value -> viewModel.edit { it.copy(email = value) } },
+                                        if (state.form == AuthForm.REGISTER) "Owner email" else "Email",
+                                        modifier = Modifier.fillMaxWidth(), enabled = !state.isLoading,
+                                        singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
+                                }
+                                if (state.form == AuthForm.RESET) {
+                                    SchoolOSTextField(state.resetToken,
+                                        { value -> viewModel.edit { it.copy(resetToken = value) } },
+                                        "Reset token from email", enabled = !state.isLoading)
+                                }
+                                if (state.form != AuthForm.FORGOT) {
+                                    SchoolOSTextField(state.password,
+                                        { value -> viewModel.edit { it.copy(password = value) } },
+                                        if (state.form == AuthForm.RESET) "New password" else "Password",
+                                        modifier = Modifier.fillMaxWidth(), enabled = !state.isLoading, singleLine = true,
+                                        visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                                        trailing = {
+                                            SchoolOSIconButton(onClick = { passwordVisible = !passwordVisible }) {
+                                                SchoolOSActionIcon(
+                                                    if (passwordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                                    if (passwordVisible) "Hide password" else "Show password")
+                                            }
+                                        })
+                                }
                             }
                         }
                         Spacer(Modifier.height(SchoolOSSpace.xl))
@@ -190,13 +201,15 @@ fun LoginScreen(viewModel: LoginViewModel) {
                         }
                         Spacer(Modifier.height(SchoolOSSpace.sm))
                         SchoolOSCenteredAction {
-                            if (state.form == AuthForm.LOGIN) {
+                            if (twoFactorPending) {
+                                SchoolOSTextButton({ viewModel.cancelTwoFactor() }, enabled = !state.isLoading) { Text("Back to sign in") }
+                            } else if (state.form == AuthForm.LOGIN) {
                                 SchoolOSTextButton({ viewModel.form(AuthForm.FORGOT) }, enabled = !state.isLoading) { Text("Forgot password?") }
                                 SchoolOSTextButton({ viewModel.form(AuthForm.REGISTER) }, enabled = !state.isLoading) { Text("Register a school") }
                             } else {
                                 SchoolOSTextButton({ viewModel.form(AuthForm.LOGIN) }, enabled = !state.isLoading) { Text("Back to sign in") }
                             }
-                            if (state.form == AuthForm.FORGOT) {
+                            if (!twoFactorPending && state.form == AuthForm.FORGOT) {
                                 SchoolOSTextButton({ viewModel.form(AuthForm.RESET) }, enabled = !state.isLoading) { Text("I have a reset token") }
                             }
                         }

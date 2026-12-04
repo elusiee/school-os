@@ -3,6 +3,7 @@ package com.empuci.schoolmgt.feature.auth.data
 import com.empuci.schoolmgt.core.security.UserSession
 import com.empuci.schoolmgt.feature.auth.data.model.AuthResponse
 import com.empuci.schoolmgt.feature.auth.data.model.LoginRequest
+import com.empuci.schoolmgt.feature.auth.data.model.TwoFactorChallengeResponse
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.expectSuccess
@@ -27,6 +28,11 @@ private data class RefreshTokenResponse(val accessToken: String)
 
 class InvalidSessionException : Exception("Session is no longer valid")
 
+sealed interface LoginApiResult {
+    data class Authenticated(val response: AuthResponse) : LoginApiResult
+    data class Challenge(val challenge: TwoFactorChallengeResponse) : LoginApiResult
+}
+
 class AuthApi(private val client: HttpClient) {
     // DEVELOPMENT ONLY. Replace with platform configuration + HTTPS for production.
     private val baseUrl = SchoolApiConfig.baseUrl
@@ -34,18 +40,42 @@ class AuthApi(private val client: HttpClient) {
     private fun path(schoolSlug: String, endpoint: String) =
         "$baseUrl/$schoolSlug/api/v1/auth/$endpoint"
 
-    suspend fun login(schoolSlug: String, email: String, password: String, recaptchaToken: String? = null): AuthResponse {
+    @Serializable
+    private data class TwoFactorLoginRequest(val challengeToken: String, val code: String)
+
+    suspend fun login(schoolSlug: String, email: String, password: String, recaptchaToken: String? = null): LoginApiResult {
         val response = client.post(path(schoolSlug, "login")) {
             expectSuccess = false
             contentType(ContentType.Application.Json)
             setBody(LoginRequest(email, password, recaptchaToken))
         }
+        val body = response.bodyAsText()
         if (response.status.value !in 200..299) {
-            val body = response.bodyAsText()
             val message = runCatching { Json.parseToJsonElement(body).jsonObject["message"]?.jsonPrimitive?.contentOrNull }.getOrNull()
             throw SchoolApiHttpException(response.status.value, message)
         }
-        return response.body()
+        val obj = runCatching { Json.parseToJsonElement(body).jsonObject }.getOrNull()
+        val requires2fa = obj?.get("requiresTwoFactor")?.jsonPrimitive?.booleanOrNull == true
+        return if (requires2fa) {
+            val challenge = Json { ignoreUnknownKeys = true }.decodeFromString<TwoFactorChallengeResponse>(body)
+            LoginApiResult.Challenge(challenge)
+        } else {
+            LoginApiResult.Authenticated(Json { ignoreUnknownKeys = true }.decodeFromString<AuthResponse>(body))
+        }
+    }
+
+    suspend fun completeTwoFactorLogin(schoolSlug: String, challengeToken: String, code: String): AuthResponse {
+        val response = client.post(path(schoolSlug, "2fa/login")) {
+            expectSuccess = false
+            contentType(ContentType.Application.Json)
+            setBody(TwoFactorLoginRequest(challengeToken, code.trim()))
+        }
+        val body = response.bodyAsText()
+        if (response.status.value !in 200..299) {
+            val message = runCatching { Json.parseToJsonElement(body).jsonObject["message"]?.jsonPrimitive?.contentOrNull }.getOrNull()
+            throw SchoolApiHttpException(response.status.value, message)
+        }
+        return Json { ignoreUnknownKeys = true }.decodeFromString<AuthResponse>(body)
     }
 
     /** 401 triggers refresh; other failures remain errors (e.g. 403 is not a logout). */

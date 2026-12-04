@@ -59,3 +59,16 @@ data class ResourceScopeDto(
     val type: String? = null,
     val resourceId: String? = null
 )
+
+@Serializable
+data class TwoFactorChallengeResponse(
+    val requiresTwoFactor: Boolean = false,
+    val challengeToken: String = "",
+    val expiresIn: Long = 0
+)
+
+sealed interface LoginOutcome {
+    data object Authenticated : LoginOutcome
+    data class TwoFactorRequired(val challengeToken: String, val expiresIn: Long) : LoginOutcome
+}
+

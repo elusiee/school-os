@@ -183,6 +183,8 @@ val PERMISSION_CATALOG: List<PermissionInfo> = listOf(
     PermissionInfo("BRANCH_UPDATE", "Update Branches", "Update school branches", "SCHOOL"),
     PermissionInfo("BRANCH_VIEW", "View Branches", "View school branches", "SCHOOL"),
     PermissionInfo("SCHOOL_SETTINGS_UPDATE", "Update School Settings", "Update school settings", "SCHOOL"),
+    PermissionInfo("SCHOOL_EXPORT", "Export School Data", "Request and download school data exports.", "SCHOOL"),
+    PermissionInfo("SCHOOL_DELETE", "Delete School Data", "Request or cancel school deletion.", "SCHOOL"),
     PermissionInfo("SCHOOL_SETTINGS_VIEW", "View School Settings", "View school settings", "SCHOOL"),
     PermissionInfo("SCHOOL_UPDATE", "Update School", "Update school information", "SCHOOL"),
     PermissionInfo("SCHOOL_VIEW", "View School", "View school information", "SCHOOL"),

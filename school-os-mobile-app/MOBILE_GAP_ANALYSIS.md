@@ -461,9 +461,39 @@ This section extends sections 5-8 after Phase 1 and Phase 2 were implemented on 
 ### Suggested phase adjustments (next)
 
 - **Phase 3 - Comeback:** CLOSED/SEALED (2026-12-04, local commits `8b1fb4a`..`d16638c` + seal commit). See section 12.
-- **Phase 4 (security/admin completeness, expand):** account security (2FA setup/confirm/disable/recovery + login challenge), change-password, profile parity, recaptcha settings, tenant export/deletion, notification unread count, Files module parity, organization overview screen.
+- **Phase 4 (security/admin completeness, expand):** CLOSED/SEALED (2026-12-04, local commits on `main`). See section 13.
 - **Phase 5 (operations/safety, new):** Gate & student safety staff module + child-safety parent module + student ID card issuance/scan/pickup credentials (mobile camera/scanner + secure QR/token handling). Separate phase due to distinct operational domain.
 - **Phase 6 (admin/design parity, new):** Report card designer, custom-fields admin, richer form builder/submission management, deeper communication/news parity, remaining web-only admin surfaces.
+
+---
+
+## 13. Phase 4 closure (2026-12-04, sealed)
+
+Phase 4 (security/admin completeness) is closed for mobile MVP parity.
+
+### Delivered
+- **Auth 2FA login challenge:** mobile login now handles `requiresTwoFactor` challenge responses and completes login via `/auth/2fa/login` (code/recovery-code step in login screen).
+- **Account security screen:** change password (`/auth/change-password`) + 2FA status/setup/confirm/disable/recovery-code regeneration (`/auth/2fa/*`) from Profile > Security.
+- **Data & privacy screen:** school data export request/list (`/organizations/me/exports`), school deletion request/cancel (`/organizations/me/deletion-request|deletion-cancel`), and reCAPTCHA settings (`/organizations/recaptcha`) from Profile > Data & privacy.
+- **Files module parity:** existing asset library exposed as first-class `Files` module/route (`/assets`).
+- **Organization overview:** read-only org-wide overview screen (`/dashboard/organization-overview`).
+- **Access/contract wiring:** routes/dashboard wiring/DI updated; EndpointAccess/PermissionCatalog updated (incl. `SCHOOL_EXPORT`, `SCHOOL_DELETE`); contract allowlist updated.
+
+### Seal validation (local)
+- `python scripts/check_endpoint_contract.py` ✅ (311 rules match OpenAPI contract)
+- `./gradlew :shared:compileAndroidMain` ✅
+- `./gradlew :shared:check :androidApp:assembleDebug` ✅ (BUILD SUCCESSFUL)
+- Local debug install + device smoke (`http://192.168.1.5:8080`, ADB device `adb-1404945547016880-ONow6z._adb-tls-connect._tcp`): Profile shows Security/Data & privacy entries; Security screen loaded and displayed live 2FA status.
+
+### Known residuals (post-Phase-4 backlog)
+- Notification unread-count badge (`/notifications/unread-count`) not added (no backend endpoint found in current API source).
+- Profile parity is still MVP (no full identity/roles/permissions detail redesign beyond existing profile + new security/data screens).
+- Tenant export download is not implemented as in-app file download/share flow (list/request only).
+- No in-app QR rendering for otpauth URI (secret/URI shown for manual entry).
+- Full owner+parent regression pass and production APK smoke still recommended before release.
+
+### Release/build note
+- Production-URL debug APK rebuilt by `:androidApp:assembleDebug` (no `-PschoolApiBaseUrl` override). Device currently has a local-test APK installed (`-PschoolApiBaseUrl=http://192.168.1.5:8080`) from smoke testing. No push performed.
 
 ---
 
