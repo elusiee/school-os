@@ -66,6 +66,9 @@ val appModule = module {
     single { com.empuci.schoolmgt.feature.forms.data.FormApi(get()) }
     viewModel { com.empuci.schoolmgt.feature.forms.presentation.FormsViewModel(get(), get()) }
 
+    single { com.empuci.schoolmgt.feature.assessmentscheduling.data.AssessmentSchedulingApi(get()) }
+    viewModel { com.empuci.schoolmgt.feature.assessmentscheduling.presentation.AssessmentSchedulingViewModel(get(), get(), get(), get()) }
+
     single { com.empuci.schoolmgt.feature.finance.data.FinanceApi(get()) }
     single<com.empuci.schoolmgt.feature.finance.domain.FinanceRepository> { com.empuci.schoolmgt.feature.finance.domain.FinanceRepositoryImpl(get()) }
     viewModel { com.empuci.schoolmgt.feature.finance.presentation.FinanceViewModel(get(), get()) }
