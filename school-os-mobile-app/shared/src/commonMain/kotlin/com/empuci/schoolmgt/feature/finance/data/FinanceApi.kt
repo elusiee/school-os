@@ -29,7 +29,12 @@ class FinanceApi(private val client: AuthenticatedSchoolApiClient) {
             listOfNotNull(r.text("firstName"),r.text("lastName")).joinToString(" ") + (r.text("admissionNumber")?.let { " · $it" } ?: "")) } },
             rows.isNotEmpty() && ((o["last"] as? JsonPrimitive)?.booleanOrNull == false))
     }
-    suspend fun children(): List<FinanceChoice> = financeArray(get("/parents/me/children")).map { it.jsonObject.let { r ->
+    suspend fun children(): List<FinanceChoice> = financeArray(
+        // Relationship-scoped, not campus-scoped: the backend explicitly exempts this
+        // route from branch enforcement so a parent can discover their children's campus
+        // before any working campus has been selected.
+        client.get("/parents/me/children", SchoolRequestScope.ORGANIZATION).bodyAsText()
+    ).map { it.jsonObject.let { r ->
         FinanceChoice(r.text("studentProfileId") ?: r.id(), listOfNotNull(r.text("firstName"), r.text("lastName")).joinToString(" ").ifEmpty { r.text("studentName") ?: "Linked student" }, r.text("branchId")) } }
     suspend fun fees(sessionId: String): List<FeeItem> {
         val raw = client.request("/fee-structures", HttpMethod.Get, scope) { url.parameters.append("academicSessionId", id(sessionId)) }.bodyAsText()

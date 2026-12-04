@@ -76,7 +76,10 @@ internal fun FinanceScreen(s: FinanceState, vm: FinanceViewModel, onBack: () -> 
                 }
                 LazyColumn(Modifier.fillMaxSize().widthIn(max=SchoolOSSize.contentMax).align(Alignment.CenterHorizontally),
                     contentPadding=PaddingValues(SchoolOSSpace.screen),verticalArrangement=Arrangement.spacedBy(SchoolOSSpace.md)) {
-                    if(s.branchId==null) item { FinanceHint("No working campus yet. Create one in the Campuses module, or select an existing campus in the switcher, then return here.") }
+                    if(s.branchId==null) item { FinanceHint(
+                        if(s.can("PARENT_PORTAL_VIEW")) "Loading your linked child's campus… If this does not clear, ask the school to assign a campus to your child."
+                        else "No working campus yet. Create one in the Campuses module, or select an existing campus in the switcher, then return here."
+                    ) }
                     if(tabs.isEmpty()) item { FinanceHint("No finance permissions are available for this campus.") }
                     s.error?.let { item { FinanceError(it) } }
                     if(s.uncertain) item {

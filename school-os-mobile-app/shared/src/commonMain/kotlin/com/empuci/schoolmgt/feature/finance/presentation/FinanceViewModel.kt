@@ -44,7 +44,30 @@ class FinanceViewModel(private val repository: FinanceRepository, private val se
                 studentPage=0;studentQuery=""
                 _state.value = FinanceState(branchId=branch,permissions=permissions)
                 if(branch != null && FinancePermissions.visible(permissions)) refresh()
+                else if(branch == null && isParentPortal(permissions)) adoptPortalCampus()
             }
+        }
+    }
+    private fun isParentPortal(permissions: Set<String>) = "PARENT_PORTAL_VIEW" in permissions
+
+    /** Parent sessions are organization-scoped and carry no branch grant. Discover their
+     * linked children without a branch header, then use a child's campus as the working
+     * context so the branch-scoped bills and payments endpoints become available. */
+    private suspend fun adoptPortalCampus() {
+        try {
+            val rows = repository.children()
+            val campus = rows.firstNotNullOfOrNull { it.branchId }
+            if (campus != null) sessionManager.usePortalCampus(campus)
+            else _state.value = _state.value.copy(
+                students = rows, studentMore = false,
+                error = "Your linked children have no campus assigned yet. Ask the school to assign one."
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            _state.value = _state.value.copy(
+                error = "Could not load your linked children: ${e.message ?: "request failed"}"
+            )
         }
     }
     private fun requirePermission(code: String) {
@@ -82,17 +105,7 @@ class FinanceViewModel(private val repository: FinanceRepository, private val se
     fun refresh() = run {
         val s=_state.value
         if(!FinancePermissions.visible(s.permissions)) return@run
-        // Parents have organization-scoped access and no branch in the token. Adopt the
-        // campus of a linked child so branch-scoped bills and payments become usable.
-        if(s.branchId==null && (s.can("PARENT_PORTAL_VIEW") || s.can("PARENT_VIEW"))) {
-            optional {
-                val rows=repository.children()
-                val childCampus=rows.firstNotNullOfOrNull{it.branchId}
-                if(childCampus!=null) sessionManager.usePortalCampus(childCampus)
-                else _state.value=_state.value.copy(students=rows,studentMore=false)
-            }
-            return@run
-        }
+        // Portal campus adoption happens in the session collector before refresh is reachable.
         if(s.branchId==null) return@run
         if(s.can("ACADEMIC_SESSION_VIEW")) optional {
             requirePermission("ACADEMIC_SESSION_VIEW")
@@ -102,7 +115,9 @@ class FinanceViewModel(private val repository: FinanceRepository, private val se
         }
         if(s.can("CLASS_VIEW")) optional { requirePermission("CLASS_VIEW");_state.value=_state.value.copy(classes=repository.classes()) }
         optional { loadFees() };optional { loadBills() };optional { loadTransactions() };optional { loadReport() }
-        optional {
+        // The currency endpoint is explicitly staff-only on the backend. Parents see
+        // the default display currency; their portal-safe instructions carry no currency.
+        if (s.can("SCHOOL_SETTINGS_UPDATE")) optional {
             val loaded = repository.currency()
             _state.value = _state.value.copy(currency = loaded)
         }
