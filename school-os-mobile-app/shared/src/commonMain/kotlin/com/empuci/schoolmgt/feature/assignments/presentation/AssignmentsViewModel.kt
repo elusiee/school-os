@@ -12,6 +12,8 @@ import com.empuci.schoolmgt.feature.academicsetup.data.SchoolClassSectionDto
 import com.empuci.schoolmgt.feature.academicsetup.data.SchoolSubjectDto
 import com.empuci.schoolmgt.feature.academics.data.AcademicSessionDto
 import com.empuci.schoolmgt.feature.academics.domain.AcademicRepository
+import com.empuci.schoolmgt.feature.assets.Asset
+import com.empuci.schoolmgt.feature.assets.AssetRepository
 import com.empuci.schoolmgt.feature.assignments.data.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -30,10 +32,12 @@ data class AssignmentDraft(
     val academicSessionId: String = "",
     val subjectId: String = "",
     val classId: String = "",
-    val classSectionId: String = "",
+    val classSectionIds: Set<String> = emptySet(),
     val assignedDate: String = "",
     val dueDate: String = "",
     val allottedMarks: String = "",
+    val attachmentIds: List<String> = emptyList(),
+    val attachmentNames: List<String> = emptyList(),
 )
 
 data class AssignmentsState(
@@ -49,6 +53,12 @@ data class AssignmentsState(
     val sections: List<SchoolClassSectionDto> = emptyList(),
     val subjects: List<SchoolSubjectDto> = emptyList(),
     val draft: AssignmentDraft? = null,
+    val statusFilter: String = "",
+    val search: String = "",
+    val page: Int = 0,
+    val hasMore: Boolean = false,
+    val rosterPage: Int = 0,
+    val rosterHasMore: Boolean = false,
     val loading: Boolean = false,
     val busy: Boolean = false,
     val error: String? = null,
@@ -61,6 +71,7 @@ class AssignmentsViewModel(
     private val api: AssignmentApi,
     private val academics: AcademicRepository,
     private val setup: AcademicSetupRepository,
+    private val assets: AssetRepository,
     private val sessionManager: SessionManager,
 ) : ViewModel() {
     private val mutable = MutableStateFlow(AssignmentsState())
@@ -95,37 +106,62 @@ class AssignmentsViewModel(
 
     fun refresh() = run {
         val s = mutable.value
-        if (s.can("ASSIGNMENT_VIEW")) mutable.value = mutable.value.copy(rows = api.list(null, null, 0).content)
+        if (s.can("ASSIGNMENT_VIEW")) loadList(reset = true)
         if (s.can("ASSIGNMENT_VIEW_REPORTS")) mutable.value = mutable.value.copy(overview = api.overview())
     }
 
-    fun open(id: String) = run {
-        val detail = api.detail(id)
-        val roster = if (mutable.value.can("ASSIGNMENT_TRACK")) api.roster(id, null, 0).content else emptyList()
-        val stats = if (mutable.value.can("ASSIGNMENT_TRACK")) api.stats(id) else null
-        mutable.value = mutable.value.copy(selected = detail, roster = roster, stats = stats)
+    private suspend fun loadList(reset: Boolean) {
+        val s = mutable.value
+        val page = if (reset) 0 else s.page + 1
+        val result = api.list(s.statusFilter.ifBlank { null }, s.search.ifBlank { null }, page)
+        val rows = if (reset) result.content else s.rows + result.content
+        mutable.value = mutable.value.copy(rows = rows, page = result.page.number, hasMore = result.page.number + 1 < result.page.totalPages)
     }
 
-    fun closeDetail() { mutable.value = mutable.value.copy(selected = null, roster = emptyList(), stats = null) }
+    fun loadMore() = run { if (mutable.value.hasMore) loadList(reset = false) }
+    fun setSearch(value: String) { mutable.value = mutable.value.copy(search = value) }
+    fun applyFilters(status: String) = run { mutable.value = mutable.value.copy(statusFilter = status); loadList(reset = true) }
+
+    fun open(id: String) = run {
+        val detail = api.detail(id)
+        mutable.value = mutable.value.copy(selected = detail, roster = emptyList(), stats = null, rosterPage = 0, rosterHasMore = false)
+        loadRoster(reset = true)
+    }
+
+    private suspend fun loadRoster(reset: Boolean) {
+        val s = mutable.value
+        val id = s.selected?.id ?: return
+        if (!s.can("ASSIGNMENT_TRACK")) return
+        val page = if (reset) 0 else s.rosterPage + 1
+        val result = api.roster(id, null, page)
+        val stats = if (reset) api.stats(id) else s.stats
+        val rows = if (reset) result.content else s.roster + result.content
+        mutable.value = mutable.value.copy(roster = rows, stats = stats, rosterPage = result.page.number, rosterHasMore = result.page.number + 1 < result.page.totalPages)
+    }
+
+    fun loadMoreRoster() = run { if (mutable.value.rosterHasMore) loadRoster(reset = false) }
+    fun closeDetail() { mutable.value = mutable.value.copy(selected = null, roster = emptyList(), stats = null, rosterPage = 0, rosterHasMore = false) }
 
     fun startCreate() = run {
         ensureRefs()
         mutable.value = mutable.value.copy(draft = AssignmentDraft(
             academicSessionId = mutable.value.sessions.firstOrNull { it.isCurrent == true }?.id ?: mutable.value.sessions.firstOrNull()?.id.orEmpty(),
-            assignedDate = today()
         ))
     }
 
     fun startEdit() = run {
         val d = mutable.value.selected ?: return@run
         ensureRefs()
+        val sectionIds = d.targets.filter { it.targetType == "CLASS_SECTION" }.mapNotNull { it.targetId }.toSet()
         mutable.value = mutable.value.copy(draft = AssignmentDraft(
             id = d.id, title = d.title.orEmpty(), description = d.description.orEmpty(),
             assignmentType = d.assignmentType ?: "HOMEWORK", audience = d.audience ?: "CLASS_SECTION",
             academicSessionId = d.academicSessionId.orEmpty(), subjectId = d.subjectId.orEmpty(),
-            classSectionId = d.targets.firstOrNull { it.targetType == "CLASS_SECTION" }?.targetId.orEmpty(),
+            classSectionIds = sectionIds,
             assignedDate = d.assignedDate.orEmpty(), dueDate = d.dueDate.orEmpty(),
-            allottedMarks = d.allottedMarks.asText().orEmpty()
+            allottedMarks = d.allottedMarks.asText().orEmpty(),
+            attachmentIds = d.attachments.mapNotNull { it.assetId },
+            attachmentNames = d.attachments.map { it.fileName ?: "Attachment" },
         ))
     }
 
@@ -146,6 +182,24 @@ class AssignmentsViewModel(
     fun updateDraft(mut: (AssignmentDraft) -> AssignmentDraft) { mutable.value.draft?.let { mutable.value = mutable.value.copy(draft = mut(it)) } }
     fun cancelDraft() { mutable.value = mutable.value.copy(draft = null) }
 
+    fun toggleSection(id: String) = updateDraft { d ->
+        val next = d.classSectionIds.toMutableSet().apply { if (!add(id)) remove(id) }
+        d.copy(classSectionIds = next)
+    }
+
+    fun uploadAttachment(fileName: String, bytes: ByteArray) = run(busy = true) {
+        val mime = guessMime(fileName)
+        val asset = assets.upload(fileName, mime, bytes, "DOCUMENT", fileName, mutable.value.branchId)
+        mutable.value.draft?.let { d ->
+            mutable.value = mutable.value.copy(draft = d.copy(attachmentIds = d.attachmentIds + asset.id, attachmentNames = d.attachmentNames + asset.name))
+        }
+        mutable.value = mutable.value.copy(notice = "Attachment uploaded")
+    }
+
+    fun removeAttachment(index: Int) = updateDraft { d ->
+        d.copy(attachmentIds = d.attachmentIds.filterIndexed { i, _ -> i != index }, attachmentNames = d.attachmentNames.filterIndexed { i, _ -> i != index })
+    }
+
     fun saveDraft() = run(busy = true) {
         val d = mutable.value.draft ?: return@run
         require(d.title.isNotBlank()) { "Title is required" }
@@ -158,17 +212,22 @@ class AssignmentsViewModel(
             audience = d.audience,
             branchId = if (d.audience == "BRANCH") mutable.value.branchId else null,
             classId = d.classId.ifBlank { null },
-            classSectionIds = when (d.audience) { "CLASS_SECTION", "SUBJECT" -> listOf(d.classSectionId).filter { it.isNotBlank() }; "CLASS_SECTIONS" -> listOf(d.classSectionId).filter { it.isNotBlank() }; else -> null },
+            classSectionIds = when (d.audience) {
+                "CLASS_SECTION", "SUBJECT", "CLASS_SECTIONS" -> d.classSectionIds.toList().ifEmpty { null }
+                else -> null
+            },
             subjectId = d.subjectId.ifBlank { null },
             studentIds = null,
             academicSessionId = d.academicSessionId,
             assignedDate = d.assignedDate,
             dueDate = d.dueDate.ifBlank { null },
             allottedMarks = d.allottedMarks.toDoubleOrNull(),
+            attachmentAssetIds = d.attachmentIds.ifEmpty { null },
         )
         val saved = if (d.id == null) api.create(request) else api.update(d.id, request)
         mutable.value = mutable.value.copy(draft = null, selected = saved, notice = if (d.id == null) "Assignment created" else "Assignment updated")
         refresh()
+        loadRoster(reset = true)
     }
 
     fun publish() = run(busy = true) {
@@ -180,22 +239,26 @@ class AssignmentsViewModel(
     fun archive() = run(busy = true) {
         val id = mutable.value.selected?.id ?: return@run
         api.archive(id)
-        mutable.value = mutable.value.copy(selected = null, notice = "Assignment archived")
+        mutable.value = mutable.value.copy(selected = null, roster = emptyList(), stats = null, notice = "Assignment archived")
         refresh()
     }
 
     fun recordCompletion(studentId: String, status: String, score: String, feedback: String) = run(busy = true) {
         val id = mutable.value.selected?.id ?: return@run
         api.recordCompletion(id, studentId, RecordCompletionRequest(status, score.toDoubleOrNull(), feedback.ifBlank { null }))
-        mutable.value = mutable.value.copy(
-            roster = if (mutable.value.can("ASSIGNMENT_TRACK")) api.roster(id, null, 0).content else mutable.value.roster,
-            stats = if (mutable.value.can("ASSIGNMENT_TRACK")) api.stats(id) else mutable.value.stats,
-            notice = "Tracking updated"
-        )
+        loadRoster(reset = true)
+        mutable.value = mutable.value.copy(notice = "Tracking updated")
         refresh()
     }
 
     fun clearNotice() { mutable.value = mutable.value.copy(notice = null) }
 }
 
-private fun today(): String = ""
+private fun guessMime(name: String): String = when {
+    name.endsWith(".pdf", true) -> "application/pdf"
+    name.endsWith(".png", true) -> "image/png"
+    name.endsWith(".jpg", true) || name.endsWith(".jpeg", true) -> "image/jpeg"
+    name.endsWith(".doc", true) -> "application/msword"
+    name.endsWith(".docx", true) -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    else -> "application/octet-stream"
+}

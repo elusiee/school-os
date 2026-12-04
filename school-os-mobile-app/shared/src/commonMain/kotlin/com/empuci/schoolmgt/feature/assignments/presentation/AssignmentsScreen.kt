@@ -3,6 +3,7 @@ package com.empuci.schoolmgt.feature.assignments.presentation
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -10,6 +11,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.empuci.schoolmgt.core.platform.ReceiptPicker
 import com.empuci.schoolmgt.core.ui.components.*
 import com.empuci.schoolmgt.core.ui.theme.*
 import com.empuci.schoolmgt.feature.assignments.data.*
@@ -26,6 +28,7 @@ fun AssignmentsRoute(onBack: () -> Unit, vm: AssignmentsViewModel = koinViewMode
 private fun AssignmentsScreen(state: AssignmentsState, onBack: () -> Unit, vm: AssignmentsViewModel) {
     val draft = state.draft
     val selected = state.selected
+    var search by remember(state.search) { mutableStateOf(state.search) }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -65,10 +68,23 @@ private fun AssignmentsScreen(state: AssignmentsState, onBack: () -> Unit, vm: A
                         item { SchoolOSSectionHeading("Roster", "Track submission and marks") }
                         state.stats?.let { stats -> item { Text("Submitted ${stats.submitted}/${stats.total} · ${stats.completionPercentage}% · Avg ${stats.averageAwardedScore.asText() ?: "-"}", style = MaterialTheme.typography.bodySmall) } }
                         items(state.roster, key = { it.studentProfileId ?: it.name }) { entry -> RosterRow(entry, state, vm) }
+                        if (state.rosterHasMore) item { SchoolOSOutlinedButton(onClick = vm::loadMoreRoster, enabled = !state.loading && !state.busy) { Text("Load more") } }
                         if (state.roster.isEmpty() && !state.loading) item { Text("No roster entries yet.", style = MaterialTheme.typography.bodySmall) }
                     }
                 }
                 else -> {
+                    item {
+                        OutlinedTextField(search, { search = it }, label = { Text("Search assignments") }, modifier = Modifier.fillMaxWidth(), singleLine = true, trailingIcon = {
+                            IconButton(onClick = { vm.setSearch(search); vm.applyFilters(state.statusFilter) }, enabled = !state.loading) { Icon(Icons.Default.Search, contentDescription = "Search") }
+                        })
+                    }
+                    item {
+                        Row(horizontalArrangement = Arrangement.spacedBy(SchoolOSSpace.sm)) {
+                            listOf("" to "All", "DRAFT" to "Draft", "PUBLISHED" to "Published", "ARCHIVED" to "Archived").forEach { (value, label) ->
+                                FilterChip(selected = state.statusFilter == value, onClick = { vm.setSearch(search); vm.applyFilters(value) }, label = { Text(label) })
+                            }
+                        }
+                    }
                     state.overview?.let { o -> item { SchoolOSCard { Column(Modifier.padding(SchoolOSSpace.card), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("Overview", style = MaterialTheme.typography.titleSmall)
                         Text("Total ${o.total} · Drafts ${o.drafts} · Published ${o.published} · Archived ${o.archived}", style = MaterialTheme.typography.bodySmall)
@@ -83,6 +99,7 @@ private fun AssignmentsScreen(state: AssignmentsState, onBack: () -> Unit, vm: A
                             onClick = { row.id?.let(vm::open) }
                         )
                     }
+                    if (state.hasMore) item { SchoolOSOutlinedButton(onClick = vm::loadMore, enabled = !state.loading && !state.busy) { Text("Load more") } }
                 }
             }
         }
@@ -149,16 +166,36 @@ private fun AssignmentDraftCard(draft: AssignmentDraft, state: AssignmentsState,
             DropdownFieldSimple("Audience", draft.audience, listOf("CLASS_SECTION","CLASS_SECTIONS","CLASS","SUBJECT","BRANCH","SCHOOL")) { vm.updateDraft { d -> d.copy(audience = it) } }
             DropdownField("Session", draft.academicSessionId, state.sessions.map { it.id.orEmpty() to (it.name ?: it.id.orEmpty()) }) { vm.updateDraft { d -> d.copy(academicSessionId = it) } }
             DropdownField("Subject (optional)", draft.subjectId, listOf("" to "None") + state.subjects.map { it.id.orEmpty() to (it.name ?: it.id.orEmpty()) }) { vm.updateDraft { d -> d.copy(subjectId = it) } }
-            DropdownField("Class (optional)", draft.classId, listOf("" to "None") + state.classes.map { it.id.orEmpty() to (it.name ?: it.id.orEmpty()) }) { vm.updateDraft { d -> d.copy(classId = it, classSectionId = "") } }
-            DropdownField("Class section", draft.classSectionId, listOf("" to "Select section") + sectionOptions.map { it.id.orEmpty() to (it.name ?: it.id.orEmpty()) }) { vm.updateDraft { d -> d.copy(classSectionId = it) } }
+            DropdownField("Class (optional)", draft.classId, listOf("" to "None") + state.classes.map { it.id.orEmpty() to (it.name ?: it.id.orEmpty()) }) { vm.updateDraft { d -> d.copy(classId = it, classSectionIds = emptySet()) } }
+            if (draft.audience in listOf("CLASS_SECTION", "CLASS_SECTIONS", "SUBJECT")) {
+                Text("Class sections", style = MaterialTheme.typography.titleSmall)
+                sectionOptions.forEach { section ->
+                    val id = section.id ?: return@forEach
+                    val selected = id in draft.classSectionIds
+                    Row(horizontalArrangement = Arrangement.spacedBy(SchoolOSSpace.sm)) {
+                        FilterChip(selected = selected, onClick = { vm.toggleSection(id) }, label = { Text(section.name ?: id) })
+                    }
+                }
+                if (sectionOptions.isEmpty()) Text("No class sections available.", style = MaterialTheme.typography.bodySmall)
+            }
             OutlinedTextField(draft.assignedDate, { vm.updateDraft { d -> d.copy(assignedDate = it) } }, label = { Text("Assigned date (YYYY-MM-DD)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
             OutlinedTextField(draft.dueDate, { vm.updateDraft { d -> d.copy(dueDate = it) } }, label = { Text("Due date (optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
             OutlinedTextField(draft.allottedMarks, { vm.updateDraft { d -> d.copy(allottedMarks = it) } }, label = { Text("Marks (optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+
+            Text("Attachments", style = MaterialTheme.typography.titleSmall)
+            draft.attachmentNames.forEachIndexed { index, name ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(name, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { vm.removeAttachment(index) }, enabled = !state.busy) { Text("Remove") }
+                }
+            }
+            ReceiptPicker(enabled = !state.busy, onPicked = { name, bytes -> vm.uploadAttachment(name, bytes) }, onError = { vm.clearNotice(); })
+
             Row(horizontalArrangement = Arrangement.spacedBy(SchoolOSSpace.md)) {
                 SchoolOSOutlinedButton(onClick = vm::cancelDraft, enabled = !state.busy) { Text("Cancel") }
                 SchoolOSButton(onClick = vm::saveDraft, enabled = !state.busy) { Text("Save") }
             }
-            Text("MVP note: target selection is simplified (single class section). Full multi-target and attachment upload can be added next.", style = MaterialTheme.typography.bodySmall)
+            Text("MVP+: supports section multi-select and attachment upload. Student-specific targeting can be added next.", style = MaterialTheme.typography.bodySmall)
         }
     }
 }
