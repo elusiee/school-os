@@ -139,7 +139,9 @@ interface LegalRepository {
 }
 
 class LegalApi(private val client: AuthenticatedSchoolApiClient) : LegalRepository {
-    private val scope = SchoolRequestScope.ORGANIZATION
+    // The backend evaluates organization-level acceptance rights with BranchContext, so
+    // even an organization-scoped caller must send a valid campus header here.
+    private val scope = SchoolRequestScope.ACTIVE_BRANCH
 
     override suspend fun requirements() = decodeRequirements(client.get("/legal/requirements", scope).bodyAsText())
 

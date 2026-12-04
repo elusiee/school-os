@@ -57,7 +57,7 @@ class LegalViewModel(
 
     fun load() = run {
         val documents = public.documents(); currentCoroutineContext().ensureActive()
-        val requirements = if (mutable.value.signedIn) repository.requirements() else emptyList()
+        val requirements = if (mutable.value.signedIn && session.activeBranchId.value != null) repository.requirements() else emptyList()
         currentCoroutineContext().ensureActive()
         mutable.value = mutable.value.copy(documents = documents, requirements = requirements)
     }

@@ -140,6 +140,8 @@ private val knownModules = listOf(
     ModuleEntry("School fees & finance", "FINANCE_MODULE", "Fees, invoices & payments", Icons.Filled.AccountBalance),
     ModuleEntry("Payment settings", "PAYMENT_SETTINGS_MODULE", "Bank details, currency and Paystack keys", Icons.Filled.Payment),
     ModuleEntry("Subscription & limits", "SUBSCRIPTION_MODULE", "School plan, entitlements and billing", Icons.Filled.CreditCard),
+    ModuleEntry("My schedule", "PARENT_PORTAL_SCHEDULE_MODULE", "Your timetable, assessments and linked children", Icons.Filled.CalendarMonth),
+    ModuleEntry("Public schedule access", "PUBLIC_SCHEDULE_SETTINGS_MODULE", "Publish timetables and assessments", Icons.Filled.Public),
     ModuleEntry("Report cards", "RESULT_VIEW", "Review and download PDFs", Icons.Filled.DateRange)
 )
 
@@ -269,6 +271,8 @@ fun DashboardRoute(session: UserSession) {
         AppRoute.Reports -> com.empuci.schoolmgt.feature.reports.ReportsRoute(onBack = ::navigateHome)
         AppRoute.Library -> com.empuci.schoolmgt.feature.library.LibraryRoute(onBack = ::navigateHome)
         AppRoute.Legal -> com.empuci.schoolmgt.feature.legal.LegalRoute(onBack = ::navigateHome)
+        AppRoute.ParentPortal -> com.empuci.schoolmgt.feature.parentportal.presentation.ParentPortalRoute(onBack = ::navigateHome)
+        AppRoute.PublicScheduleSettings -> com.empuci.schoolmgt.feature.parentportal.presentation.PublicScheduleSettingsRoute(onBack = ::navigateHome)
         AppRoute.Support -> com.empuci.schoolmgt.feature.support.SupportRoute(onBack = ::navigateHome)
         is AppRoute.Communication -> {
             val tab = runCatching {
@@ -322,7 +326,9 @@ fun DashboardRoute(session: UserSession) {
             onOpenCalendar = { navigate(AppRoute.Calendar) },
             onOpenFinance = { navigate(AppRoute.Finance) },
             onOpenPaymentSettings = { navigate(AppRoute.PaymentSettings) },
-            onOpenSubscription = { navigate(AppRoute.Subscription) }
+            onOpenSubscription = { navigate(AppRoute.Subscription) },
+            onOpenParentPortal = { navigate(AppRoute.ParentPortal) },
+            onOpenPublicScheduleSettings = { navigate(AppRoute.PublicScheduleSettings) }
         )
     }
     }
@@ -390,6 +396,8 @@ private fun SchoolDashboard(
     onOpenFinance: () -> Unit,
     onOpenPaymentSettings: () -> Unit,
     onOpenSubscription: () -> Unit,
+    onOpenParentPortal: () -> Unit,
+    onOpenPublicScheduleSettings: () -> Unit,
     onOpenReportCards: () -> Unit
 ) {
     val branches = remember(session) { PermissionEvaluator.explicitBranches(session) }
@@ -478,6 +486,8 @@ private fun SchoolDashboard(
                 onOpenFinance = onOpenFinance,
                 onOpenPaymentSettings = onOpenPaymentSettings,
                 onOpenSubscription = onOpenSubscription,
+                onOpenParentPortal = onOpenParentPortal,
+                onOpenPublicScheduleSettings = onOpenPublicScheduleSettings,
                 onOpenReportCards = onOpenReportCards,
                 onOpenSchool = { onTabChange(3) }
             )
@@ -541,6 +551,8 @@ private fun HomeContent(
     onOpenFinance: () -> Unit,
     onOpenPaymentSettings: () -> Unit,
     onOpenSubscription: () -> Unit,
+    onOpenParentPortal: () -> Unit,
+    onOpenPublicScheduleSettings: () -> Unit,
     onOpenReportCards: () -> Unit,
     onOpenSchool: () -> Unit
 ) {
@@ -583,6 +595,8 @@ private fun HomeContent(
                 onOpenFinance = onOpenFinance,
                 onOpenPaymentSettings = onOpenPaymentSettings,
                 onOpenSubscription = onOpenSubscription,
+                onOpenParentPortal = onOpenParentPortal,
+                onOpenPublicScheduleSettings = onOpenPublicScheduleSettings,
                 onOpenReportCards = onOpenReportCards,
                 onOpenSchool = onOpenSchool
     )

@@ -27,6 +27,7 @@ val PERMISSION_MODULE_TITLES: Map<String, String> = mapOf(
     "NOTIFICATIONS" to "Notifications",
     "LEGAL" to "Legal",
     "AUDIT" to "Audit log",
+    "SCHEDULING" to "Timetables & schedules",
 )
 
 val PERMISSION_CATALOG: List<PermissionInfo> = listOf(
@@ -125,6 +126,10 @@ val PERMISSION_CATALOG: List<PermissionInfo> = listOf(
     PermissionInfo("PARENT_CREATE", "Create Parents", "Create parent/guardian records", "PARENTS"),
     PermissionInfo("PARENT_DELETE", "Delete Parents", "Delete parent/guardian records", "PARENTS"),
     PermissionInfo("PARENT_PORTAL_VIEW", "View Parent Portal", "Access the parent portal and only the children linked to this account.", "PARENTS"),
+    PermissionInfo("TIMETABLE_VIEW", "View Timetables", "View published class and personal timetables.", "SCHEDULING"),
+    PermissionInfo("ASSESSMENT_SCHEDULE_VIEW", "View Assessment Schedules", "View personal, invigilation and child assessment schedules.", "SCHEDULING"),
+    PermissionInfo("TIMETABLE_MANAGE_PUBLIC_ACCESS", "Manage Public Timetable Access", "Publish timetables and control public visibility.", "SCHEDULING"),
+    PermissionInfo("ASSESSMENT_MANAGE_PUBLIC_ACCESS", "Manage Public Assessment Access", "Publish assessment schedules and control public visibility.", "SCHEDULING"),
     PermissionInfo("PARENT_UPDATE", "Update Parents", "Update parent/guardian records", "PARENTS"),
     PermissionInfo("PARENT_VIEW", "View Parents", "View parent/guardian records", "PARENTS"),
     PermissionInfo("PERMISSION_VIEW", "View Permissions", "View available permissions", "RBAC"),

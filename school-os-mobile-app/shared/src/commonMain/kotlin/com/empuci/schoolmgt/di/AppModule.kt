@@ -51,6 +51,12 @@ val appModule = module {
     single { com.empuci.schoolmgt.feature.settings.SchoolSettingsStore(get(),get()) }
     viewModel { com.empuci.schoolmgt.feature.settings.SchoolSettingsViewModel(get()) }
 
+    single { com.empuci.schoolmgt.feature.parentportal.data.ParentPortalApi(get()) }
+    single<com.empuci.schoolmgt.feature.parentportal.domain.ParentPortalRepository> {
+        com.empuci.schoolmgt.feature.parentportal.domain.ParentPortalRepositoryImpl(get())
+    }
+    viewModel { com.empuci.schoolmgt.feature.parentportal.presentation.ParentPortalViewModel(get(), get(), get()) }
+
     single { com.empuci.schoolmgt.feature.finance.data.FinanceApi(get()) }
     single<com.empuci.schoolmgt.feature.finance.domain.FinanceRepository> { com.empuci.schoolmgt.feature.finance.domain.FinanceRepositoryImpl(get()) }
     viewModel { com.empuci.schoolmgt.feature.finance.presentation.FinanceViewModel(get(), get()) }
@@ -155,6 +161,7 @@ val appModule = module {
     single<com.empuci.schoolmgt.feature.legal.LegalRepository> { com.empuci.schoolmgt.feature.legal.LegalApi(get()) }
     single { com.empuci.schoolmgt.feature.legal.PublicLegalApi(get()) }
     viewModel { com.empuci.schoolmgt.feature.legal.LegalViewModel(get(), get(), get()) }
+    viewModel { com.empuci.schoolmgt.feature.legal.LegalGateViewModel(get(), get()) }
 
     // Phase 6: files library and school logo.
     single<com.empuci.schoolmgt.feature.assets.AssetRepository> { com.empuci.schoolmgt.feature.assets.AssetApi(get()) }
