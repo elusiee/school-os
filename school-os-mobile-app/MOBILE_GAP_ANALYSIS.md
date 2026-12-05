@@ -582,3 +582,17 @@ the parent child-safety workspace, and student ID card workflows.
 - A real-device smoke against a running backend is still recommended before release (no ADB
   device was attached during this seal). Production-URL debug APK rebuilt by `:androidApp:assembleDebug`;
   no push performed.
+
+
+## 15. Phase 6 started (2026-12-05, in progress)
+
+Phase 6 target (per section 11): admin/design parity (report card designer, custom-fields admin, richer form builder/submission management, deeper communication/news parity, remaining web-only admin surfaces).
+
+### Delivered so far (Phase 6A slice)
+- **Forms admin parity** (`feature/forms/`): create/update/delete forms, add/toggle fields, submission detail view, and submission CSV export (text preview) wired to existing backend endpoints.
+- Added endpoint rules/allowlist for form delete/field/export endpoints; contract check passes (346 rules).
+
+### Next Phase 6 slices
+- Richer form builder (field reorder/options/edit, form settings), form-submission UX polish.
+- Custom-fields admin (backend currently exposes read-only custom-field endpoints; confirm CRUD contract before UI).
+- Report card designer / deeper communication-news parity / remaining admin-only web surfaces (large; split into sub-phases).

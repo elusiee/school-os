@@ -21,8 +21,10 @@ data class FormsState(
     val selected: FormDetailDto? = null,
     val answers: Map<String, String> = emptyMap(),
     val submissions: List<SubmissionDto> = emptyList(),
+    val selectedSubmission: SubmissionDto? = null,
     val customUser: List<CustomFieldDto> = emptyList(),
     val customStudent: List<CustomFieldDto> = emptyList(),
+    val exportCsv: String? = null,
     val loading: Boolean = false,
     val busy: Boolean = false,
     val error: String? = null,
@@ -58,9 +60,9 @@ class FormsViewModel(private val api: FormApi, private val sessionManager: Sessi
         }
     }
 
-    fun openForm(id:String) = run { mutable.value = mutable.value.copy(selected = api.get(id), submissions = if (mutable.value.can("FORM_SUBMISSION_VIEW")) runCatching { api.submissions(id) }.getOrDefault(emptyList()) else emptyList(), answers = emptyMap()) }
-    fun openForFill(id:String) = run { mutable.value = mutable.value.copy(selected = api.fill(id), answers = emptyMap(), submissions = emptyList()) }
-    fun close() { mutable.value = mutable.value.copy(selected = null, answers = emptyMap(), submissions = emptyList()) }
+    fun openForm(id:String) = run { mutable.value = mutable.value.copy(selected = api.get(id), submissions = if (mutable.value.can("FORM_SUBMISSION_VIEW")) runCatching { api.submissions(id) }.getOrDefault(emptyList()) else emptyList(), answers = emptyMap(), selectedSubmission = null, exportCsv = null) }
+    fun openForFill(id:String) = run { mutable.value = mutable.value.copy(selected = api.fill(id), answers = emptyMap(), submissions = emptyList(), selectedSubmission = null, exportCsv = null) }
+    fun close() { mutable.value = mutable.value.copy(selected = null, answers = emptyMap(), submissions = emptyList(), selectedSubmission = null, exportCsv = null) }
     fun setAnswer(key:String, value:String){ mutable.value = mutable.value.copy(answers = mutable.value.answers + (key to value)) }
     fun submit() = run(busy=true) {
         val form = mutable.value.selected ?: return@run
@@ -70,7 +72,42 @@ class FormsViewModel(private val api: FormApi, private val sessionManager: Sessi
         mutable.value = mutable.value.copy(notice = "Form submitted", selected = null, answers = emptyMap())
         refresh()
     }
+    fun createForm(title:String, description:String, scope:String) = run(busy=true) {
+        val created = api.create(CreateFormRequest(title.trim(), description.trim().ifBlank { null }, scope.trim().ifBlank { null }))
+        mutable.value = mutable.value.copy(notice = "Form created", selected = created)
+        refresh()
+    }
+    fun updateForm(title:String, description:String) = run(busy=true) {
+        val id = mutable.value.selected?.id ?: return@run
+        mutable.value = mutable.value.copy(selected = api.update(id, UpdateFormRequest(title.trim().ifBlank { null }, description.trim().ifBlank { null })), notice = "Form updated")
+        refresh()
+    }
+    fun deleteForm() = run(busy=true) {
+        val id = mutable.value.selected?.id ?: return@run
+        api.delete(id)
+        mutable.value = mutable.value.copy(selected = null, notice = "Form deleted")
+        refresh()
+    }
+    fun addField(key:String, label:String, type:String, required:Boolean, placeholder:String) = run(busy=true) {
+        val id = mutable.value.selected?.id ?: return@run
+        api.addField(id, CreateFieldRequest(key.trim(), label.trim(), type.trim().ifBlank { "TEXT" }, required, placeholder.trim().ifBlank { null }))
+        mutable.value = mutable.value.copy(selected = api.get(id), notice = "Field added")
+    }
+    fun toggleField(fieldId:String, active:Boolean) = run(busy=true) {
+        val formId = mutable.value.selected?.id ?: return@run
+        if (active) api.activateField(formId, fieldId) else api.deactivateField(formId, fieldId)
+        mutable.value = mutable.value.copy(selected = api.get(formId), notice = if (active) "Field activated" else "Field deactivated")
+    }
     fun publish() = run(busy=true){ val id=mutable.value.selected?.id ?: return@run; mutable.value=mutable.value.copy(selected=api.publish(id), notice="Form published"); refresh() }
     fun closeForm() = run(busy=true){ val id=mutable.value.selected?.id ?: return@run; mutable.value=mutable.value.copy(selected=api.close(id), notice="Form closed"); refresh() }
+    fun openSubmission(submissionId:String) = run {
+        val formId = mutable.value.selected?.id ?: return@run
+        mutable.value = mutable.value.copy(selectedSubmission = api.submission(formId, submissionId))
+    }
+    fun exportSubmissions() = run(busy=true) {
+        val formId = mutable.value.selected?.id ?: return@run
+        mutable.value = mutable.value.copy(exportCsv = api.exportSubmissions(formId), notice = "Submissions export ready")
+    }
+    fun clearExport(){ mutable.value = mutable.value.copy(exportCsv = null) }
     fun clearNotice(){ mutable.value = mutable.value.copy(notice=null) }
 }

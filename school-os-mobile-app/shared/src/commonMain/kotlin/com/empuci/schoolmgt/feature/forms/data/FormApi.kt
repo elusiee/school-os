@@ -14,14 +14,25 @@ import kotlinx.serialization.json.Json
 class FormApi(private val client: AuthenticatedSchoolApiClient) {
     private val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
     private val scope = SchoolRequestScope.ACTIVE_BRANCH
+
     suspend fun list(): List<FormSummaryDto> = json.decodeFromString(client.get("/forms", scope).bodyAsText())
     suspend fun available(): List<FormSummaryDto> = json.decodeFromString(client.get("/forms/available", scope).bodyAsText())
     suspend fun get(id:String): FormDetailDto = json.decodeFromString(client.get("/forms/$id", scope).bodyAsText())
     suspend fun fill(id:String): FormDetailDto = json.decodeFromString(client.get("/forms/$id/fill", scope).bodyAsText())
-    suspend fun submit(id:String, req: SubmissionRequest): SubmissionDto = json.decodeFromString(client.request("/forms/$id/submissions", HttpMethod.Post, scope){ contentType(ContentType.Application.Json); setBody(json.encodeToString(req)) }.bodyAsText())
-    suspend fun submissions(id:String): List<SubmissionDto> = json.decodeFromString(client.request("/forms/$id/submissions", HttpMethod.Get, scope).bodyAsText())
+    suspend fun create(req: CreateFormRequest): FormDetailDto = json.decodeFromString(client.request("/forms", HttpMethod.Post, scope){ contentType(ContentType.Application.Json); setBody(json.encodeToString(req)) }.bodyAsText())
+    suspend fun update(id:String, req: UpdateFormRequest): FormDetailDto = json.decodeFromString(client.request("/forms/$id", HttpMethod.Put, scope){ contentType(ContentType.Application.Json); setBody(json.encodeToString(req)) }.bodyAsText())
+    suspend fun delete(id:String) { client.request("/forms/$id", HttpMethod.Delete, scope) }
     suspend fun publish(id:String): FormDetailDto = json.decodeFromString(client.request("/forms/$id/publish", HttpMethod.Post, scope).bodyAsText())
     suspend fun close(id:String): FormDetailDto = json.decodeFromString(client.request("/forms/$id/close", HttpMethod.Post, scope).bodyAsText())
+    suspend fun addField(formId:String, req: CreateFieldRequest): FieldDto = json.decodeFromString(client.request("/forms/$formId/fields", HttpMethod.Post, scope){ contentType(ContentType.Application.Json); setBody(json.encodeToString(req)) }.bodyAsText())
+    suspend fun updateField(formId:String, fieldId:String, req: UpdateFieldRequest): FieldDto = json.decodeFromString(client.request("/forms/$formId/fields/$fieldId", HttpMethod.Put, scope){ contentType(ContentType.Application.Json); setBody(json.encodeToString(req)) }.bodyAsText())
+    suspend fun activateField(formId:String, fieldId:String): FieldDto = json.decodeFromString(client.request("/forms/$formId/fields/$fieldId/activate", HttpMethod.Post, scope).bodyAsText())
+    suspend fun deactivateField(formId:String, fieldId:String): FieldDto = json.decodeFromString(client.request("/forms/$formId/fields/$fieldId/deactivate", HttpMethod.Post, scope).bodyAsText())
+    suspend fun reorderFields(formId:String, req: FieldOrderRequest): FormDetailDto = json.decodeFromString(client.request("/forms/$formId/field-order", HttpMethod.Put, scope){ contentType(ContentType.Application.Json); setBody(json.encodeToString(req)) }.bodyAsText())
+    suspend fun submit(id:String, req: SubmissionRequest): SubmissionDto = json.decodeFromString(client.request("/forms/$id/submissions", HttpMethod.Post, scope){ contentType(ContentType.Application.Json); setBody(json.encodeToString(req)) }.bodyAsText())
+    suspend fun submissions(id:String): List<SubmissionDto> = json.decodeFromString(client.request("/forms/$id/submissions", HttpMethod.Get, scope).bodyAsText())
+    suspend fun submission(formId:String, submissionId:String): SubmissionDto = json.decodeFromString(client.get("/forms/$formId/submissions/$submissionId", scope).bodyAsText())
+    suspend fun exportSubmissions(formId:String): String = client.get("/forms/$formId/submissions/export", scope).bodyAsText()
     suspend fun userRegistrationFields(): List<CustomFieldDto> = json.decodeFromString(client.get("/custom-fields/user-registration", scope).bodyAsText())
     suspend fun studentOnboardingFields(): List<CustomFieldDto> = json.decodeFromString(client.get("/custom-fields/student-onboarding", scope).bodyAsText())
 }

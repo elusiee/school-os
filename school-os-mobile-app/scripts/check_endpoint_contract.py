@@ -123,6 +123,14 @@ PENDING_CONTRACT = {
     ("post", "/users/{}/restore"),
     ("post", "/students/{}/archive"),
     ("post", "/students/{}/restore"),
+    # Phase 6 forms/admin parity (OpenAPI export may be stale).
+    ("delete", "/forms/{}"),
+    ("get", "/forms/{}/submissions/export"),
+    ("post", "/forms/{}/fields"),
+    ("put", "/forms/{}/fields/{}"),
+    ("post", "/forms/{}/fields/{}/deactivate"),
+    ("post", "/forms/{}/fields/{}/activate"),
+    ("put", "/forms/{}/field-order"),
     # Phase 5 gate, student safety and student ID cards (OpenAPI export stale).
     ("post", "/gate/arrivals"),
     ("post", "/gate/departures"),
