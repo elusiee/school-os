@@ -61,7 +61,7 @@ private fun FormsScreen(state: FormsState, onBack: () -> Unit, vm: FormsViewMode
                         if (state.can("FORM_PUBLISH") && selected.status == "PUBLISHED") SchoolOSOutlinedButton(onClick = vm::closeForm, enabled = !state.busy) { Text("Close") }
                     }
                 }
-                if (state.can("FORM_DELETE")) item { SchoolOSOutlinedButton(onClick = vm::deleteForm, enabled = !state.busy, fullWidth = true) { Text("Delete form") } }
+                if (state.can("FORM_DELETE")) item { SchoolOSOutlinedButton(onClick = vm::deleteForm, enabled = !state.busy) { Text("Delete form") } }
 
                 if (state.can("FORM_SUBMISSION_VIEW")) {
                     item {
@@ -69,7 +69,7 @@ private fun FormsScreen(state: FormsState, onBack: () -> Unit, vm: FormsViewMode
                             SchoolOSSectionHeading("Submissions", "${state.submissions.size} responses")
                         }
                     }
-                    if (state.can("FORM_SUBMISSION_EXPORT")) item { SchoolOSOutlinedButton(onClick = vm::exportSubmissions, enabled = !state.busy, fullWidth = true) { Text("Export CSV") } }
+                    if (state.can("FORM_SUBMISSION_EXPORT")) item { SchoolOSOutlinedButton(onClick = vm::exportSubmissions, enabled = !state.busy) { Text("Export CSV") } }
                     state.exportCsv?.let { csv -> item { SchoolOSPanel { Text("CSV export (copy/share from here)", style = MaterialTheme.typography.labelLarge); OutlinedTextField(csv, {}, modifier = Modifier.fillMaxWidth(), minLines = 4, readOnly = true); SchoolOSTextButton(onClick = vm::clearExport) { Text("Hide export") } } } }
                     items(state.submissions, key = { it.id ?: (it.submittedAt ?: "") }) { sub ->
                         SchoolOSListRow(sub.submittedBy ?: "Submission", sub.submittedAt ?: "", icon = Icons.Default.Description, onClick = { sub.id?.let(vm::openSubmission) })
@@ -113,7 +113,7 @@ private fun CreateFormBlock(onCreate: (String, String, String) -> Unit, busy: Bo
         SchoolOSTextField(title, { title = it }, "Title")
         SchoolOSTextField(description, { description = it }, "Description (optional)")
         SchoolOSChoiceField("Scope", listOf("ORGANIZATION" to "Organization", "BRANCH" to "Branch"), scope, { scope = it })
-        SchoolOSButton("Create form", onClick = { onCreate(title, description, scope); title = ""; description = "" }, enabled = !busy && title.isNotBlank(), fullWidth = true)
+        SchoolOSButton("Create form", onClick = { onCreate(title, description, scope); title = ""; description = "" }, enabled = !busy && title.isNotBlank())
     }
 }
 
@@ -130,6 +130,6 @@ private fun AddFieldBlock(onAdd: (String, String, String, Boolean, String) -> Un
         SchoolOSChoiceField("Type", listOf("TEXT" to "Text", "TEXTAREA" to "Long text", "NUMBER" to "Number", "DATE" to "Date", "SELECT" to "Select"), type, { type = it })
         SchoolOSSwitchRow("Required", required, { required = it })
         SchoolOSTextField(placeholder, { placeholder = it }, "Placeholder (optional)")
-        SchoolOSButton("Add field", onClick = { onAdd(key, label, type, required, placeholder); key = ""; label = ""; placeholder = ""; required = false }, enabled = !busy && key.isNotBlank() && label.isNotBlank(), fullWidth = true)
+        SchoolOSButton("Add field", onClick = { onAdd(key, label, type, required, placeholder); key = ""; label = ""; placeholder = ""; required = false }, enabled = !busy && key.isNotBlank() && label.isNotBlank())
     }
 }

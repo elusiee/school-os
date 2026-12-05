@@ -145,7 +145,7 @@ private fun LazyListScope.dashboardTab(state: GateState, vm: GateViewModel, form
                 SchoolOSButton("Record arrival", onClick = {
                     vm.recordMovement(forms.arrival, true, "MANUAL")
                     forms.arrival = ""
-                }, enabled = !state.busy && state.can("GATE_ARRIVAL_RECORD") && forms.arrival.isNotBlank(), fullWidth = true)
+                }, enabled = !state.busy && state.can("GATE_ARRIVAL_RECORD") && forms.arrival.isNotBlank())
             }
         }
     }
@@ -175,7 +175,7 @@ private fun LazyListScope.onCampusTab(state: GateState, vm: GateViewModel, forms
             SchoolOSButton("Record departure", onClick = {
                 vm.recordMovement(forms.arrival, false, "MANUAL")
                 forms.arrival = ""
-            }, enabled = !state.busy && state.can("GATE_DEPARTURE_RECORD") && forms.arrival.isNotBlank(), fullWidth = true)
+            }, enabled = !state.busy && state.can("GATE_DEPARTURE_RECORD") && forms.arrival.isNotBlank())
         }
     }
     paging(state, vm)
@@ -266,7 +266,7 @@ private fun LazyListScope.settingsTab(state: GateState, vm: GateViewModel, forms
                         isActive = draft.active
                     )
                 )
-            }, fullWidth = true)
+            })
         }
     }
     item {
@@ -300,7 +300,7 @@ private fun LazyListScope.pickupTab(state: GateState, vm: GateViewModel, forms: 
             SchoolOSButton("Verify credential", onClick = {
                 vm.verifyPickup(forms.verifyCode, forms.verifySecret)
                 forms.verifySecret = ""
-            }, enabled = !state.busy && forms.verifyCode.isNotBlank() && forms.verifySecret.isNotBlank(), fullWidth = true)
+            }, enabled = !state.busy && forms.verifyCode.isNotBlank() && forms.verifySecret.isNotBlank())
         }
     }
     state.verification?.let { credential ->
@@ -318,7 +318,7 @@ private fun LazyListScope.pickupTab(state: GateState, vm: GateViewModel, forms: 
                     vm.releasePickup(forms.verifySecret, forms.collectorId, forms.collectorName, forms.collectorVerification)
                     forms.verifySecret = ""
                 }, enabled = !state.busy && credential.status == "VALID" && forms.collectorId.isNotBlank()
-                    && forms.verifySecret.isNotBlank(), fullWidth = true)
+                    && forms.verifySecret.isNotBlank())
                 Text("Re-enter the one-time secret to release; it is not stored after verification.",
                     style = MaterialTheme.typography.bodySmall)
             }
@@ -340,7 +340,7 @@ private fun LazyListScope.pickupTab(state: GateState, vm: GateViewModel, forms: 
                     vm.exceptionalRelease(forms.exAuthorization, forms.exCollector, forms.exName, "VISUAL_ID_CHECK", forms.exReason)
                     forms.exAuthorization = ""; forms.exCollector = ""; forms.exName = ""; forms.exReason = ""
                 }, enabled = !state.busy && forms.exAuthorization.isNotBlank() && forms.exCollector.isNotBlank()
-                    && forms.exName.isNotBlank() && forms.exReason.isNotBlank(), fullWidth = true) {
+                    && forms.exName.isNotBlank() && forms.exReason.isNotBlank()) {
                     Text("Record exceptional release")
                 }
             }
@@ -354,7 +354,7 @@ private fun LazyListScope.cardsTab(state: GateState, vm: GateViewModel, forms: G
         SchoolOSPanel {
             SchoolOSTextField(forms.scanned, { forms.scanned = it }, "SCHOOL-OS-ID:<token> or GATE:<student id>")
             SchoolOSButton("Scan card", onClick = { vm.scanCard(forms.scanned); forms.scanned = "" },
-                enabled = !state.busy && forms.scanned.isNotBlank(), fullWidth = true)
+                enabled = !state.busy && forms.scanned.isNotBlank())
         }
     }
     state.scanResult?.let { result ->
@@ -384,11 +384,11 @@ private fun LazyListScope.cardsTab(state: GateState, vm: GateViewModel, forms: G
                 }
             }
             SchoolOSOutlinedButton(onClick = vm::viewCard,
-                enabled = !state.busy && state.cardStudentId.isNotBlank(), fullWidth = true) {
+                enabled = !state.busy && state.cardStudentId.isNotBlank()) {
                 Text("View / reprint")
             }
             SchoolOSOutlinedButton(onClick = vm::revokeCard,
-                enabled = !state.busy && state.cardStudentId.isNotBlank(), fullWidth = true) {
+                enabled = !state.busy && state.cardStudentId.isNotBlank()) {
                 Text("Revoke card")
             }
         }
@@ -421,7 +421,7 @@ private fun LazyListScope.cardsTab(state: GateState, vm: GateViewModel, forms: G
                         SchoolOSButton("Save card design", onClick = {
                             vm.saveCardSettings(StudentIdCardConfigRequest(design.layout, design.primary, design.accent,
                                 design.showBranch, design.showClass, design.instructions.ifBlank { null }))
-                        }, fullWidth = true)
+                        })
                     }
                 }
             }

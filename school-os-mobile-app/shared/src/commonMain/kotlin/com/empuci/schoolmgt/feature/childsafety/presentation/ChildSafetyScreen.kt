@@ -78,7 +78,7 @@ fun ChildSafetyRoute(onBack: () -> Unit, vm: ChildSafetyViewModel = koinViewMode
                         SchoolOSKeyValueRow("Expires", issued.expiresAt.orEmpty())
                         Text("The secret cannot be retrieved again after you close this card.",
                             style = MaterialTheme.typography.bodySmall)
-                        SchoolOSOutlinedButton(onClick = vm::dismissIssued, fullWidth = true) { Text("Done") }
+                        SchoolOSOutlinedButton(onClick = vm::dismissIssued) { Text("Done") }
                     }
                 }
             }
@@ -114,7 +114,7 @@ fun ChildSafetyRoute(onBack: () -> Unit, vm: ChildSafetyViewModel = koinViewMode
                     SchoolOSButton("Authorize pickup", onClick = {
                         vm.authorize(forms.type, forms.collectorName, forms.relationship, forms.phone, days ?: 30)
                     }, enabled = !state.busy && days != null && days in 1..30
-                        && (forms.type == "SELF" || forms.collectorName.isNotBlank()), fullWidth = true)
+                        && (forms.type == "SELF" || forms.collectorName.isNotBlank()))
                 }
             }
 
