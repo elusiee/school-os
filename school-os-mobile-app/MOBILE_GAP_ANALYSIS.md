@@ -535,3 +535,50 @@ Phase 3 (teacher authoring comeback) is closed for mobile MVP parity.
 - Communication/forms/files: `school-os-frontend/src/features/communication/*`, `school-os-frontend/src/features/forms/*`, `school-os-frontend/src/features/files/*`
 - Report card designer: `school-os-frontend/src/features/report-cards/designer/*`
 - Mobile current surface: `school-os-mobile-app/shared/src/commonMain/kotlin/com/empuci/schoolmgt/core/navigation/AppRoute.kt`, `school-os-mobile-app/shared/src/commonMain/kotlin/com/empuci/schoolmgt/feature/dashboard/presentation/DashboardScreen.kt`, `school-os-mobile-app/shared/src/commonMain/kotlin/com/empuci/schoolmgt/feature/communication/*`, `school-os-mobile-app/shared/src/commonMain/kotlin/com/empuci/schoolmgt/feature/settings/AssetLibraryScreen.kt`, `school-os-mobile-app/shared/src/commonMain/kotlin/com/empuci/schoolmgt/feature/reportcards/*`
+
+---
+
+## 14. Phase 5 closure (2026-12-05, sealed)
+
+Phase 5 (operations/safety) is closed for mobile MVP parity. It covers the gate staff workspace,
+the parent child-safety workspace, and student ID card workflows.
+
+### Delivered
+- **Gate staff module** (`feature/gate/`): API + screen + ViewModel for the dashboard/counters,
+  on-campus roster (search + paging), manual arrival/departure recording, activity history,
+  late arrivals, pickup and reconciliation reports, per-branch gate settings, pickup credential
+  verify/release/exceptional release, and student ID card scan/issue/reprint/revoke/design.
+  Every operation is branch-scoped via `X-Active-Branch` and gated by the real backend permission
+  (`GATE_*`, `PICKUP_*`, `SCHOOL_SETTINGS_*`, `STUDENT_*`); the UI hides tabs the user cannot call.
+  Pickup codes/secrets are never persisted; the secret must be re-entered for release.
+- **Parent child-safety module** (`feature/childsafety/`): cross-branch child picker
+  (`/parents/me/children/summary`), today's presence, movement timeline, pickup authorizations
+  (SELF/DELEGATED, 1–30 days) with one-time code + QR (`PICKUP:<code>:<secret>`) shown once, and
+  cancellation. Uses `SchoolRequestScope.ORGANIZATION` so a parent's children on other campuses
+  remain visible.
+- **Access/contract wiring**: typed routes `Gate` / `ChildSafety`, dashboard modules and drawer
+  entries, Koin registrations, ten new `GATE`/`PICKUP` permission codes, 28 endpoint rules, and
+  allowlist entries for the stale OpenAPI export (`python scripts/check_endpoint_contract.py`
+  now validates **339** rules).
+- **Tests**: six Ktor-mock/logic tests covering gate query filters, mutation paths, pickup/card
+  endpoints, parent paths/authorization QR, QR payload helpers and request body field names.
+
+### Seal validation (local)
+- `python scripts/check_endpoint_contract.py` ✅ (339 rules)
+- `./gradlew :shared:check` ✅ (all host tests pass)
+- `./gradlew :shared:compileAndroidMain` ✅
+- `./gradlew :androidApp:assembleDebug` ✅ and `./gradlew :shared:compileKotlinIosSimulatorArm64` ✅
+
+### Known residuals (post-Phase-5 backlog, not blocking closure)
+- **Camera/barcode scanning is not implemented.** The scanner tab accepts a pasted QR value
+  (`SCHOOL-OS-ID:<token>`, legacy `GATE:<student id>`, `PICKUP:<code>:<secret>`); adding CameraX /
+  ML Kit (Android) and AVFoundation (iOS) with camera permissions is a follow-up.
+- Gate photos (`/gate/campus/{id}/photo`, `/parents/me/gate/children/{id}/photo`) and card
+  signatory assets are not rendered; list rows show names/admission numbers instead.
+- CSV export for gate activity/pickup reports is web-only in this MVP.
+- "Exceptional release policy" is read-only (`STAFF_ONLY` is sent on save); the gate settings
+  screen exposes the other documented fields.
+- Parent authorization cancel reason is sent as `null`; no dedicated UI field in this MVP.
+- A real-device smoke against a running backend is still recommended before release (no ADB
+  device was attached during this seal). Production-URL debug APK rebuilt by `:androidApp:assembleDebug`;
+  no push performed.

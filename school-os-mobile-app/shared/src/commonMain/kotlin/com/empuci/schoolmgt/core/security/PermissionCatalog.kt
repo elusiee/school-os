@@ -30,6 +30,7 @@ val PERMISSION_MODULE_TITLES: Map<String, String> = mapOf(
     "AUDIT" to "Audit log",
     "SCHEDULING" to "Timetables & schedules",
     "FORMS" to "Forms & custom fields",
+    "GATE" to "Gate & student safety",
 )
 
 val PERMISSION_CATALOG: List<PermissionInfo> = listOf(
@@ -210,4 +211,14 @@ val PERMISSION_CATALOG: List<PermissionInfo> = listOf(
     PermissionInfo("USER_RESET_PASSWORD", "Reset User Password", "Reset passwords for user accounts", "USERS"),
     PermissionInfo("USER_UPDATE", "Update Users", "Update user accounts", "USERS"),
     PermissionInfo("USER_VIEW", "View Users", "View user accounts", "USERS"),
+    PermissionInfo("GATE_DASHBOARD_VIEW", "View Gate Dashboard", "See arrivals, departures and students on campus.", "GATE"),
+    PermissionInfo("GATE_ARRIVAL_RECORD", "Record Arrivals", "Record a student's arrival at the gate.", "GATE"),
+    PermissionInfo("GATE_DEPARTURE_RECORD", "Record Departures", "Record a student's departure from the gate.", "GATE"),
+    PermissionInfo("GATE_CAMPUS_VIEW", "View On-Campus Roster", "See which students are currently on campus.", "GATE"),
+    PermissionInfo("GATE_HISTORY_VIEW", "View Gate History", "Search the gate movement history.", "GATE"),
+    PermissionInfo("GATE_REPORT_VIEW", "View Gate Reports", "See pickup and reconciliation reports.", "GATE"),
+    PermissionInfo("GATE_SETTINGS_MANAGE", "Manage Gate Settings", "Configure gate hours, grace periods and pickup rules.", "GATE"),
+    PermissionInfo("PICKUP_VERIFY", "Verify Pickup Credentials", "Verify a one-time pickup code or QR secret.", "GATE"),
+    PermissionInfo("PICKUP_RELEASE", "Release Students", "Complete a verified pickup release.", "GATE"),
+    PermissionInfo("PICKUP_EXCEPTIONAL_RELEASE", "Exceptional Release", "Release a student through the staff override workflow.", "GATE"),
 )

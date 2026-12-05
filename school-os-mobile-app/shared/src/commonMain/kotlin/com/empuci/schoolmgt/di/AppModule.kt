@@ -228,4 +228,10 @@ val appModule = module {
 
     single { com.empuci.schoolmgt.feature.profile.data.TenantDataApi(get()) }
     viewModel { com.empuci.schoolmgt.feature.profile.presentation.TenantDataViewModel(get()) }
+
+    // Phase 5: gate, student safety and pickup credentials.
+    single { com.empuci.schoolmgt.feature.gate.data.GateApi(get()) }
+    viewModel { com.empuci.schoolmgt.feature.gate.presentation.GateViewModel(get(), get()) }
+    single { com.empuci.schoolmgt.feature.childsafety.data.ChildSafetyApi(get()) }
+    viewModel { com.empuci.schoolmgt.feature.childsafety.presentation.ChildSafetyViewModel(get(), get()) }
 }

@@ -148,6 +148,8 @@ private val knownModules = listOf(
     ModuleEntry("Assessment scheduling", "ASSESSMENT_SCHEDULING_MODULE", "Assessment versions, sessions and invigilators", Icons.Filled.EventNote),
     ModuleEntry("Files", "FILES_MODULE", "School files and uploads", Icons.Filled.Folder),
     ModuleEntry("Organization overview", "ORGANIZATION_OVERVIEW_MODULE", "Cross-campus summary", Icons.Filled.Business),
+    ModuleEntry("Gate & student safety", "GATE_MODULE", "Arrivals, departures, pickup and student ID cards", Icons.Filled.Security),
+    ModuleEntry("Child safety & pickup", "CHILD_SAFETY_MODULE", "Your child's presence, pickup codes and timeline", Icons.Filled.ChildCare),
     ModuleEntry("Report cards", "RESULT_VIEW", "Review and download PDFs", Icons.Filled.DateRange)
 )
 
@@ -285,6 +287,8 @@ fun DashboardRoute(session: UserSession) {
         AppRoute.AssessmentScheduling -> com.empuci.schoolmgt.feature.assessmentscheduling.presentation.AssessmentSchedulingRoute(onBack = ::navigateHome)
         AppRoute.Files -> com.empuci.schoolmgt.feature.assets.AssetLibraryRoute(onBack = ::navigateHome)
         AppRoute.OrganizationOverview -> com.empuci.schoolmgt.feature.dashboard.presentation.OrganizationOverviewRoute(onBack = ::navigateHome)
+        AppRoute.Gate -> com.empuci.schoolmgt.feature.gate.presentation.GateRoute(onBack = ::navigateHome)
+        AppRoute.ChildSafety -> com.empuci.schoolmgt.feature.childsafety.presentation.ChildSafetyRoute(onBack = ::navigateHome)
         AppRoute.Security -> com.empuci.schoolmgt.feature.profile.presentation.SecurityRoute(onBack = ::navigateHome)
         AppRoute.TenantData -> com.empuci.schoolmgt.feature.profile.presentation.TenantDataRoute(onBack = ::navigateHome)
         AppRoute.Support -> com.empuci.schoolmgt.feature.support.SupportRoute(onBack = ::navigateHome)
@@ -349,6 +353,8 @@ fun DashboardRoute(session: UserSession) {
             onOpenAssessmentScheduling = { navigate(AppRoute.AssessmentScheduling) },
             onOpenFiles = { navigate(AppRoute.Files) },
             onOpenOrganizationOverview = { navigate(AppRoute.OrganizationOverview) },
+            onOpenGate = { navigate(AppRoute.Gate) },
+            onOpenChildSafety = { navigate(AppRoute.ChildSafety) },
             onOpenSecurity = { navigate(AppRoute.Security) },
             onOpenTenantData = { navigate(AppRoute.TenantData) }
         )
@@ -426,6 +432,8 @@ private fun SchoolDashboard(
     onOpenAssessmentScheduling: () -> Unit,
     onOpenFiles: () -> Unit,
     onOpenOrganizationOverview: () -> Unit,
+    onOpenGate: () -> Unit,
+    onOpenChildSafety: () -> Unit,
     onOpenSecurity: () -> Unit,
     onOpenTenantData: () -> Unit,
     onOpenReportCards: () -> Unit
@@ -524,6 +532,8 @@ private fun SchoolDashboard(
                 onOpenAssessmentScheduling = onOpenAssessmentScheduling,
                 onOpenFiles = onOpenFiles,
                 onOpenOrganizationOverview = onOpenOrganizationOverview,
+                onOpenGate = onOpenGate,
+                onOpenChildSafety = onOpenChildSafety,
                 onOpenReportCards = onOpenReportCards,
                 onOpenSchool = { onTabChange(3) }
             )
@@ -597,6 +607,8 @@ private fun HomeContent(
     onOpenAssessmentScheduling: () -> Unit,
     onOpenFiles: () -> Unit,
     onOpenOrganizationOverview: () -> Unit,
+    onOpenGate: () -> Unit,
+    onOpenChildSafety: () -> Unit,
     onOpenReportCards: () -> Unit,
     onOpenSchool: () -> Unit
 ) {
@@ -647,6 +659,8 @@ private fun HomeContent(
                 onOpenAssessmentScheduling = onOpenAssessmentScheduling,
                 onOpenFiles = onOpenFiles,
                 onOpenOrganizationOverview = onOpenOrganizationOverview,
+                onOpenGate = onOpenGate,
+                onOpenChildSafety = onOpenChildSafety,
                 onOpenReportCards = onOpenReportCards,
                 onOpenSchool = onOpenSchool
     )

@@ -67,7 +67,11 @@ object ModuleAccess {
         "PAYMENT_SETTINGS_MODULE" to listOf("GET" to "/finance/payment-settings"),
         "SUBSCRIPTION_MODULE" to listOf("GET" to "/subscription/current"),
         "RESULT_VIEW" to listOf("GET" to "/report-card/results/staff/student/{studentId}/term/{termId}"),
-        "MANAGE_ACCESS" to listOf("GET" to "/users", "GET" to "/roles")
+        "MANAGE_ACCESS" to listOf("GET" to "/users", "GET" to "/roles"),
+        "GATE_MODULE" to listOf("GET" to "/gate/dashboard", "GET" to "/gate/campus", "GET" to "/gate/activity",
+            "GET" to "/gate/reports/pickups", "POST" to "/gate/pickups/verify", "POST" to "/gate/student-cards/scan"),
+        "CHILD_SAFETY_MODULE" to listOf("GET" to "/parents/me/gate/children/{studentId}/summary",
+            "GET" to "/parents/me/gate/children/{studentId}/timeline")
     )
 
     fun visible(moduleId: String, granted: Set<String>): Boolean {

@@ -18,6 +18,8 @@ class AppRouteTest {
         AppRoute.Legal,
         AppRoute.Support,
         AppRoute.Communication("INBOX", 3),
+        AppRoute.Gate,
+        AppRoute.ChildSafety,
         AppRoute.Calendar,
         AppRoute.Finance,
         AppRoute.ReportCards,
@@ -43,6 +45,8 @@ class AppRouteTest {
     fun moduleIdsResolveToTypedRoutes() {
         assertEquals(AppRoute.Students, AppRoute.fromModuleId("STUDENT_VIEW"))
         assertEquals(AppRoute.Finance, AppRoute.fromModuleId("FINANCE_MODULE"))
+        assertEquals(AppRoute.Gate, AppRoute.fromModuleId("GATE_MODULE"))
+        assertEquals(AppRoute.ChildSafety, AppRoute.fromModuleId("CHILD_SAFETY_MODULE"))
         assertNull(AppRoute.fromModuleId("UNKNOWN_MODULE"))
     }
 

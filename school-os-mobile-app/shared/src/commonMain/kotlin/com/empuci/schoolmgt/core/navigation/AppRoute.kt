@@ -126,6 +126,16 @@ sealed interface AppRoute {
         override val moduleId = "ORGANIZATION_OVERVIEW_MODULE"
     }
 
+    data object Gate : AppRoute {
+        override val key = "GATE"
+        override val moduleId = "GATE_MODULE"
+    }
+
+    data object ChildSafety : AppRoute {
+        override val key = "CHILD_SAFETY"
+        override val moduleId = "CHILD_SAFETY_MODULE"
+    }
+
     data object Security : AppRoute {
         override val key = "SECURITY"
         override val moduleId = "SECURITY"
@@ -225,6 +235,8 @@ sealed interface AppRoute {
             "ASSESSMENT_SCHEDULING_MODULE" -> AssessmentScheduling
             "FILES_MODULE" -> Files
             "ORGANIZATION_OVERVIEW_MODULE" -> OrganizationOverview
+            "GATE_MODULE" -> Gate
+            "CHILD_SAFETY_MODULE" -> ChildSafety
             "STUDENT_VIEW" -> Students
             "MANAGE_ACCESS" -> AccessAdmin
             "ACADEMIC_SESSION_VIEW" -> Academics
@@ -245,7 +257,7 @@ sealed interface AppRoute {
         private val all: List<AppRoute> = listOf(
             Home, Onboarding, Campuses, GradeScales, Settings, Broadcast, Reports, Library,
             Legal, Support, Calendar, Finance, PaymentSettings, Subscription, ParentPortal, PublicScheduleSettings,
-            Assignments, TimetableAuthoring, Forms, AssessmentScheduling, Files, OrganizationOverview, ReportCards, Assessment, Attendance, Parents,
+            Assignments, TimetableAuthoring, Forms, AssessmentScheduling, Files, OrganizationOverview, Gate, ChildSafety, ReportCards, Assessment, Attendance, Parents,
             Staff, AcademicSetup, Academics, AccessAdmin, Students, MyAccess, Profile, Security, TenantData, School
         )
     }
