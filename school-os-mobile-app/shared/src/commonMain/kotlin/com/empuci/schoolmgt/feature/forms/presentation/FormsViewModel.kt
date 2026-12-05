@@ -72,8 +72,8 @@ class FormsViewModel(private val api: FormApi, private val sessionManager: Sessi
         mutable.value = mutable.value.copy(notice = "Form submitted", selected = null, answers = emptyMap())
         refresh()
     }
-    fun createForm(title:String, description:String, scope:String) = run(busy=true) {
-        val created = api.create(CreateFormRequest(title.trim(), description.trim().ifBlank { null }, scope.trim().ifBlank { null }))
+    fun createForm(title:String, description:String) = run(busy=true) {
+        val created = api.create(CreateFormRequest(title.trim(), description.trim().ifBlank { null }))
         mutable.value = mutable.value.copy(notice = "Form created", selected = created)
         refresh()
     }
@@ -88,9 +88,10 @@ class FormsViewModel(private val api: FormApi, private val sessionManager: Sessi
         mutable.value = mutable.value.copy(selected = null, notice = "Form deleted")
         refresh()
     }
-    fun addField(key:String, label:String, type:String, required:Boolean, placeholder:String) = run(busy=true) {
+    fun addField(key:String, label:String, type:String, required:Boolean, helpText:String) = run(busy=true) {
         val id = mutable.value.selected?.id ?: return@run
-        api.addField(id, CreateFieldRequest(key.trim(), label.trim(), type.trim().ifBlank { "TEXT" }, required, placeholder.trim().ifBlank { null }))
+        val fieldKey = key.trim().lowercase().replace(Regex("[^a-z0-9_]+"), "_").trim('_')
+        api.addField(id, CreateFieldRequest(fieldKey = fieldKey, label = label.trim(), type = type.trim().ifBlank { "TEXT" }, required = required, helpText = helpText.trim().ifBlank { null }))
         mutable.value = mutable.value.copy(selected = api.get(id), notice = "Field added")
     }
     fun toggleField(fieldId:String, active:Boolean) = run(busy=true) {

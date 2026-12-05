@@ -39,11 +39,11 @@ private fun FormsScreen(state: FormsState, onBack: () -> Unit, vm: FormsViewMode
             if (selected != null) {
                 item { Text(listOfNotNull(selected.status?.prettyLabel(), selected.scope?.prettyLabel()).joinToString(" · "), style = MaterialTheme.typography.bodySmall) }
                 item { selected.description?.let { Text(it, style = MaterialTheme.typography.bodyMedium) } }
-                items(selected.fields, key = { it.id ?: it.key ?: it.label.orEmpty() }) { field ->
-                    val key = field.key ?: field.id ?: field.label.orEmpty()
+                items(selected.fields, key = { it.id ?: it.fieldKey ?: it.label.orEmpty() }) { field ->
+                    val key = field.fieldKey ?: field.id ?: field.label.orEmpty()
                     val value = state.answers[key] ?: ""
                     Column(verticalArrangement = Arrangement.spacedBy(SchoolOSSpace.xs)) {
-                        OutlinedTextField(value, { vm.setAnswer(key, it) }, label = { Text((field.label ?: key) + if (field.required == true) " *" else "") }, modifier = Modifier.fillMaxWidth(), singleLine = field.fieldType != "TEXTAREA", supportingText = { field.placeholder?.let { Text(it) } })
+                        OutlinedTextField(value, { vm.setAnswer(key, it) }, label = { Text((field.label ?: key) + if (field.required == true) " *" else "") }, modifier = Modifier.fillMaxWidth(), singleLine = field.type != "TEXTAREA", supportingText = { field.helpText?.let { Text(it) } })
                         if (state.can("FORM_UPDATE") && field.id != null) {
                             val active = field.active != false
                             SchoolOSTextButton(onClick = { vm.toggleField(field.id!!, !active) }) { Text(if (active) "Deactivate field" else "Activate field") }
@@ -87,7 +87,7 @@ private fun FormsScreen(state: FormsState, onBack: () -> Unit, vm: FormsViewMode
                         items(state.available, key = { it.id ?: it.title.orEmpty() }) { f -> SchoolOSListRow(f.title ?: "Form", listOfNotNull(f.status?.prettyLabel(), f.description).joinToString(" · "), icon = Icons.Default.EditNote, onClick = { f.id?.let(vm::openForFill) }) }
                     }
                     1 -> {
-                        if (state.can("FORM_CREATE")) item { CreateFormBlock(onCreate = vm::createForm, busy = state.busy) }
+                        if (state.can("FORM_CREATE")) item { CreateFormBlock(onCreate = { t, d -> vm.createForm(t, d) }, busy = state.busy) }
                         if (state.forms.isEmpty() && !state.loading) item { Text("No forms found.", style = MaterialTheme.typography.bodySmall) }
                         items(state.forms, key = { it.id ?: it.title.orEmpty() }) { f -> SchoolOSListRow(f.title ?: "Form", listOfNotNull(f.status?.prettyLabel(), f.scope?.prettyLabel(), f.updatedAt?.take(10)).joinToString(" · "), icon = Icons.Default.Description, onClick = { f.id?.let(vm::openForm) }) }
                     }
@@ -104,16 +104,14 @@ private fun FormsScreen(state: FormsState, onBack: () -> Unit, vm: FormsViewMode
 }
 
 @Composable
-private fun CreateFormBlock(onCreate: (String, String, String) -> Unit, busy: Boolean) {
+private fun CreateFormBlock(onCreate: (String, String) -> Unit, busy: Boolean) {
     var title by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
-    var scope by remember { mutableStateOf("ORGANIZATION") }
     SchoolOSPanel {
         SchoolOSSectionHeading("Create form", "Draft a new form")
         SchoolOSTextField(title, { title = it }, "Title")
         SchoolOSTextField(description, { description = it }, "Description (optional)")
-        SchoolOSChoiceField("Scope", listOf("ORGANIZATION" to "Organization", "BRANCH" to "Branch"), scope, { scope = it })
-        SchoolOSButton("Create form", onClick = { onCreate(title, description, scope); title = ""; description = "" }, enabled = !busy && title.isNotBlank())
+        SchoolOSButton("Create form", onClick = { onCreate(title, description); title = ""; description = "" }, enabled = !busy && title.isNotBlank())
     }
 }
 
@@ -123,13 +121,13 @@ private fun AddFieldBlock(onAdd: (String, String, String, Boolean, String) -> Un
     var label by remember { mutableStateOf("") }
     var type by remember { mutableStateOf("TEXT") }
     var required by remember { mutableStateOf(false) }
-    var placeholder by remember { mutableStateOf("") }
+    var helpText by remember { mutableStateOf("") }
     SchoolOSPanel {
-        SchoolOSTextField(key, { key = it }, "Field key")
+        SchoolOSTextField(key, { key = it.lowercase().replace(Regex("[^a-z0-9_]"), "_") }, "Field key (lowercase_underscore)")
         SchoolOSTextField(label, { label = it }, "Label")
-        SchoolOSChoiceField("Type", listOf("TEXT" to "Text", "TEXTAREA" to "Long text", "NUMBER" to "Number", "DATE" to "Date", "SELECT" to "Select"), type, { type = it })
+        SchoolOSChoiceField("Type", listOf("TEXT" to "Text", "TEXTAREA" to "Long text", "NUMBER" to "Number", "DATE" to "Date", "BOOLEAN" to "Yes/No", "SELECT" to "Select", "MULTI_SELECT" to "Multi select", "EMAIL" to "Email", "PHONE" to "Phone", "URL" to "URL"), type, { type = it })
         SchoolOSSwitchRow("Required", required, { required = it })
-        SchoolOSTextField(placeholder, { placeholder = it }, "Placeholder (optional)")
-        SchoolOSButton("Add field", onClick = { onAdd(key, label, type, required, placeholder); key = ""; label = ""; placeholder = ""; required = false }, enabled = !busy && key.isNotBlank() && label.isNotBlank())
+        SchoolOSTextField(helpText, { helpText = it }, "Help text (optional)")
+        SchoolOSButton("Add field", onClick = { onAdd(key, label, type, required, helpText); key = ""; label = ""; helpText = ""; required = false }, enabled = !busy && key.isNotBlank() && label.isNotBlank())
     }
 }
