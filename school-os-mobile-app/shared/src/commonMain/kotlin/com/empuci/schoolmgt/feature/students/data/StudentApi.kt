@@ -9,13 +9,17 @@ import com.empuci.schoolmgt.feature.students.data.model.StudentUpdateRequest
 import com.empuci.schoolmgt.feature.students.data.model.StudentSectionChoice
 import com.empuci.schoolmgt.feature.students.data.model.StudentSessionChoice
 import com.empuci.schoolmgt.feature.students.data.model.StudentTermChoice
+import io.ktor.client.request.header
 import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
 import io.ktor.http.contentType
 import com.empuci.schoolmgt.feature.students.domain.StudentSearchCriteria
 import io.ktor.client.call.body
 import io.ktor.http.HttpMethod
+import io.ktor.client.statement.bodyAsBytes
 import io.ktor.client.statement.bodyAsText
+import io.ktor.client.statement.readRawBytes
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -195,6 +199,54 @@ suspend fun bulkUpload(
         ))
     }
     return response.bodyAsText().trim().trim('"').ifBlank { "Upload accepted by server." }
+}
+
+/**
+ * Profile photo bytes. The backend endpoint produces only image MIME types, so the request MUST
+ * carry an image Accept header. Ktor's ContentNegotiation defaults to Accept: application/json,
+ * which makes Spring answer 406 Not Acceptable and the photo never reaches the app.
+ */
+suspend fun getPhoto(studentId: String): ByteArray? {
+    suspend fun fetch(scope: SchoolRequestScope): ByteArray? = try {
+        schoolApi.request(
+            endpoint = "/students/${studentId.trim()}/photo",
+            method = HttpMethod.Get,
+            scope = scope
+        ) {
+            headers[HttpHeaders.Accept] = "image/png, image/jpeg, image/webp, */*"
+        }.bodyAsBytes().takeIf { it.isNotEmpty() }
+    } catch (e: com.empuci.schoolmgt.core.network.SchoolApiHttpException) {
+        if (e.statusCode == 404) null else throw e
+    }
+    return fetch(SchoolRequestScope.ACTIVE_BRANCH)
+        ?: fetch(SchoolRequestScope.ORGANIZATION)
+}
+
+suspend fun uploadPhoto(studentId: String, fileName: String, bytes: ByteArray) {
+    require(bytes.isNotEmpty() && bytes.size <= 5 * 1024 * 1024) { "Choose a nonempty image smaller than 5 MB." }
+    val safeName = fileName.substringAfterLast('/').substringAfterLast('\\')
+    schoolApi.request(
+        endpoint = "/students/${studentId.trim()}/photo",
+        method = HttpMethod.Post,
+        scope = SchoolRequestScope.ACTIVE_BRANCH
+    ) {
+        setBody(io.ktor.client.request.forms.MultiPartFormDataContent(
+            io.ktor.client.request.forms.formData {
+                append("file", bytes, io.ktor.http.Headers.build {
+                    append(io.ktor.http.HttpHeaders.ContentDisposition, "filename=\"$safeName\"")
+                    append(io.ktor.http.HttpHeaders.ContentType, "application/octet-stream")
+                })
+            }
+        ))
+    }
+}
+
+suspend fun removePhoto(studentId: String) {
+    schoolApi.request(
+        endpoint = "/students/${studentId.trim()}/photo",
+        method = HttpMethod.Delete,
+        scope = SchoolRequestScope.ACTIVE_BRANCH
+    )
 }
 
 private fun kotlinx.serialization.json.JsonElement?.asTextOrNull(): String? =

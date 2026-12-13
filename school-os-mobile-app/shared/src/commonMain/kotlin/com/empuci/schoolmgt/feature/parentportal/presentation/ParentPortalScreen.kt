@@ -18,9 +18,9 @@ import com.empuci.schoolmgt.feature.parentportal.data.*
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
-fun ParentPortalRoute(onBack: () -> Unit, vm: ParentPortalViewModel = koinViewModel()) {
+fun ParentPortalRoute(onBack: () -> Unit, vm: ParentPortalViewModel = koinViewModel(), initialChildId: String? = null, initialTab: String = "Timetable") {
     val state by vm.state.collectAsStateWithLifecycle()
-    LaunchedEffect(Unit) { vm.refresh() }
+    LaunchedEffect(Unit) { vm.refresh(initialChildId, initialTab) }
     ParentPortalScreen(state, vm, onBack)
 }
 
@@ -176,9 +176,10 @@ fun PublicScheduleSettingsRoute(onBack: () -> Unit, vm: ParentPortalViewModel = 
     var invigilators by remember(settings) { mutableStateOf(settings?.publicAssessmentsShowInvigilatorNames == true) }
     var venues by remember(settings) { mutableStateOf(settings?.publicAssessmentsShowVenues == true) }
     var assessmentIndex by remember(settings) { mutableStateOf(settings?.publicAssessmentsSearchEngineIndexing == true) }
+    var formsEnabled by remember(settings) { mutableStateOf(settings?.publicFormsEnabled == true) }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = {
-            SchoolOSTopBar("Public schedule access", leading = {
+            SchoolOSTopBar("Public schedule & form access", leading = {
                 SchoolOSIconAction(onClick = onBack, enabled = !state.busy, description = "Back", icon = Icons.Default.ArrowBack)
             })
         }) { padding ->
@@ -203,7 +204,18 @@ fun PublicScheduleSettingsRoute(onBack: () -> Unit, vm: ParentPortalViewModel = 
                             }, enabled = !state.busy && state.canManageTimetableAccess) { Text("Save timetable access") }
                         }
                     }
-                    item { SchoolOSSectionHeading("Published assessments", "Applies to the public assessment schedule") }
+                    item { SchoolOSSectionHeading("Published forms", "Control whether published forms can be opened from a shared link") }
+                item {
+                    SwitchRow("Allow public form access", formsEnabled) { formsEnabled = it }
+                    Text("Published standalone forms that allow public access can be opened and submitted from a shared link without signing in.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    SchoolOSCenteredAction {
+                        SchoolOSOutlinedButton(onClick = {
+                            vm.saveFormAccess(formsEnabled)
+                        }, enabled = !state.busy && state.canManageFormAccess) { Text("Save form access") }
+                    }
+                }
+                item { SchoolOSSectionHeading("Published assessments", "Applies to the public assessment schedule") }
                     item {
                         SwitchRow("Assessments are public", assessmentsEnabled) { assessmentsEnabled = it }
                         SwitchRow("Show invigilator names", invigilators) { invigilators = it }

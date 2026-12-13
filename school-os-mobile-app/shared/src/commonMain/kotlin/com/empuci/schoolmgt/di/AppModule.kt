@@ -56,6 +56,7 @@ val appModule = module {
         com.empuci.schoolmgt.feature.parentportal.domain.ParentPortalRepositoryImpl(get())
     }
     viewModel { com.empuci.schoolmgt.feature.parentportal.presentation.ParentPortalViewModel(get(), get(), get()) }
+    viewModel { com.empuci.schoolmgt.feature.parentportal.presentation.MyChildrenViewModel(get(), get()) }
 
     single { com.empuci.schoolmgt.feature.assignments.data.AssignmentApi(get()) }
     viewModel { com.empuci.schoolmgt.feature.assignments.presentation.AssignmentsViewModel(get(), get(), get(), get(), get()) }
@@ -107,6 +108,7 @@ val appModule = module {
     }
     single { com.empuci.schoolmgt.feature.auth.data.PublicAuthApi(get()) }
     single { com.empuci.schoolmgt.feature.auth.data.PublicAuthRepository(get()) }
+    single { com.empuci.schoolmgt.feature.auth.data.SchoolDiscoveryApi(get()) }
 
     single {
         SessionManager(
@@ -125,7 +127,8 @@ val appModule = module {
     viewModel {
         LoginViewModel(
             publicAuth = get(),
-            authRepository = get()
+            authRepository = get(),
+            discoveryApi = get(),
         )
     }
 
@@ -148,7 +151,8 @@ val appModule = module {
         StudentsViewModel(
             settingsStore = get(),
             repository = get(),
-            sessionManager = get()
+            sessionManager = get(),
+            gateApi = get()
         )
     }
 
@@ -231,7 +235,9 @@ val appModule = module {
 
     // Phase 5: gate, student safety and pickup credentials.
     single { com.empuci.schoolmgt.feature.gate.data.GateApi(get()) }
-    viewModel { com.empuci.schoolmgt.feature.gate.presentation.GateViewModel(get(), get()) }
+    viewModel { com.empuci.schoolmgt.feature.gate.presentation.GateViewModel(get(), get(), get(), get()) }
+viewModel { com.empuci.schoolmgt.feature.studentsafety.presentation.StudentSafetyViewModel(get(), get()) }
     single { com.empuci.schoolmgt.feature.childsafety.data.ChildSafetyApi(get()) }
     viewModel { com.empuci.schoolmgt.feature.childsafety.presentation.ChildSafetyViewModel(get(), get()) }
+    viewModel { com.empuci.schoolmgt.feature.dashboard.presentation.ParentDashboardViewModel(get()) }
 }

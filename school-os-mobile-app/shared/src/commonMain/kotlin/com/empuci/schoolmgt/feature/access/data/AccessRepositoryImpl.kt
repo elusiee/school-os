@@ -6,6 +6,7 @@ import com.empuci.schoolmgt.feature.access.domain.AccessRepository
 
 class AccessRepositoryImpl(private val api: AccessApi) : AccessRepository {
     override suspend fun user(userId: String, scope: SchoolRequestScope) = api.user(userId, scope)
+    override suspend fun userRegistrationForm() = api.userRegistrationForm()
     override suspend fun effectiveAssignments(userId: String, scope: SchoolRequestScope) = api.effectiveAssignments(userId, scope)
 
     override suspend fun users(page: Int, search: String, scope: SchoolRequestScope) = api.users(page, search, scope)

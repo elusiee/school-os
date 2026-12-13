@@ -1,0 +1,7 @@
+<!DOCTYPE html>
+<html><body style="font-family:Arial,sans-serif;color:#222;">
+  <h2>Interview cancelled</h2>
+  <p>Hello <span th:text="${candidateName}">Candidate</span>,</p>
+  <p>Your interview for <strong th:text="${vacancyTitle}">the vacancy</strong> at <strong th:text="${schoolName}">the school</strong> has been cancelled.</p>
+  <p th:if="${messageForCandidate}"><strong>Message:</strong> <span th:text="${messageForCandidate}">message</span></p>
+</body></html>

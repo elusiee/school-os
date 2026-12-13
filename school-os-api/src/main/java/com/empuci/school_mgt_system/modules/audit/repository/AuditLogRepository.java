@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.*;
 import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 public interface AuditLogRepository extends JpaRepository<AuditLog, UUID>, JpaSpecificationExecutor<AuditLog> {
@@ -26,4 +27,6 @@ public interface AuditLogRepository extends JpaRepository<AuditLog, UUID>, JpaSp
                           @Param("from") Instant from,
                           @Param("to") Instant to,
                           Pageable pageable);
+
+    List<AuditLog> findByOrganizationIdAndEntityTypeAndEntityIdOrderByCreatedAtDesc(UUID organizationId, String entityType, UUID entityId);
 }

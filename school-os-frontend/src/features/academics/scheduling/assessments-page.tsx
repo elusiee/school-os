@@ -3,13 +3,15 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { Plus } from 'lucide-react'
+import { Plus, Share2 } from 'lucide-react'
 import { useSectionOptions, useSessionTerm } from '../options'
 import { SectionCheckboxes } from './components'
 import { ASSESSMENT_TYPES, isoDate, label, prettyDate, publicationLabel, publicationTone } from './model'
 import { RowMenu, useRefresh, useRun } from '@/features/shared/actions'
+import { useToasts } from '@/stores/toast'
 import { usePermissions } from '@/lib/permissions/use-permissions'
 import { useAuth } from '@/stores/auth'
+import { useWorkspace } from '@/stores/workspace'
 import {
   getListAssessmentsQueryKey, useCreateAssessment, useDeleteAssessment, useListAssessments,
 } from '@/lib/api/generated/endpoints/assessment-controller/assessment-controller'
@@ -104,6 +106,14 @@ export function AssessmentsPage() {
   const run = useRun()
   const refresh = useRefresh()
   const navigate = useNavigate()
+  const toast = useToasts((s) => s.push)
+  const branchId = useWorkspace((s) => s.activeBranchId)
+  const copyPublicLink = async () => {
+    const qs = branchId ? `?branchId=${encodeURIComponent(branchId)}` : ''
+    const url = `${window.location.origin}/${slug}/public/assessments${qs}`
+    try { await navigator.clipboard.writeText(url); toast('Public assessment link copied.', 'ok'); return } catch {}
+    window.prompt('Copy public link', url)
+  }
   const st = useSessionTerm()
   const { options: sectionOptions } = useSectionOptions()
   const [academicSessionId, setAcademicSessionId] = useState('')
@@ -135,6 +145,17 @@ export function AssessmentsPage() {
       .sort((a, b) => isoDate(b.startDate).localeCompare(isoDate(a.startDate)))
   }, [list.data, type, status, classSectionId, from, to, search])
 
+  const copyAssessmentLink = async (a: AssessmentSummaryResponse) => {
+    const qs = new URLSearchParams()
+    if (branchId) qs.set('branchId', branchId)
+    if (a.academicSessionId) qs.set('sessionId', a.academicSessionId)
+    if (a.termId) qs.set('termId', a.termId)
+    if (a.id) qs.set('assessmentId', a.id)
+    const url = `${window.location.origin}/${slug}/public/assessments${qs.toString() ? `?${qs}` : ''}`
+    try { await navigator.clipboard.writeText(url); toast('Public assessment link copied.', 'ok'); return } catch {}
+    window.prompt('Copy public link', url)
+  }
+
   const columns: Column<AssessmentSummaryResponse>[] = [
     {
       header: 'Assessment', primary: true,
@@ -152,6 +173,7 @@ export function AssessmentsPage() {
       header: '', className: 'w-10 text-right',
       cell: (a) => <RowMenu label={a.name ?? 'assessment'} actions={[
         { label: 'Open assessment', onSelect: () => void navigate({ to: `/${slug}/academics/assessments/${a.id}` as never }) },
+        { label: 'Copy public link', onSelect: () => void copyAssessmentLink(a) },
         { label: 'Delete assessment', danger: true, separatorBefore: true, hidden: !has('ASSESSMENT_DELETE') || !!a.activeVersionId, onSelect: () => setToDelete(a) },
       ]} />,
     },
@@ -160,7 +182,7 @@ export function AssessmentsPage() {
   return (
     <>
       <PageHeader title="Assessments & examinations" description="Quizzes, tests and examinations with their sessions, candidates and invigilators."
-        actions={has('ASSESSMENT_CREATE') ? <Button onClick={() => setCreateOpen(true)}><Plus className="h-4 w-4" aria-hidden />New assessment</Button> : undefined} />
+        actions={<div className="flex items-center gap-2"><Button variant="secondary" onClick={() => void copyPublicLink()}><Share2 className="h-4 w-4" aria-hidden />Copy public link</Button>{has('ASSESSMENT_CREATE') ? <Button onClick={() => setCreateOpen(true)}><Plus className="h-4 w-4" aria-hidden />New assessment</Button> : null}</div>} />
 
       <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div><label htmlFor="as-filter-session" className="mb-1 block text-xs font-medium text-ink-2">Session</label>

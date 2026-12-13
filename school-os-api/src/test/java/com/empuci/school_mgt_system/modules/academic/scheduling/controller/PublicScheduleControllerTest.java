@@ -30,12 +30,12 @@ class PublicScheduleControllerTest {
 
     @Test
     void publicTimetableIsNeverCachedAndIsNotIndexedUnlessEnabled() {
-        when(service.timetable(eq("springfield"), isNull(), isNull()))
-                .thenReturn(new PublicTimetableResponse("Springfield High", "Main", "2026/2027",
-                        "First Term", OffsetDateTime.now(), false, List.of(), List.of()));
+        when(service.timetable(eq("springfield"), isNull(), isNull(), isNull()))
+                .thenReturn(new PublicTimetableResponse("Springfield High", "Main", UUID.randomUUID(), "2026/2027",
+                        UUID.randomUUID(), "First Term", OffsetDateTime.now(), false, List.of(), List.of(), List.of()));
 
         ResponseEntity<PublicTimetableResponse> response =
-                controller.timetable("springfield", null, null);
+                controller.timetable("springfield", null, null, null);
 
         assertThat(response.getHeaders().getCacheControl()).contains("no-store");
         assertThat(response.getHeaders().getFirst("X-Robots-Tag"))
@@ -45,12 +45,12 @@ class PublicScheduleControllerTest {
 
     @Test
     void publicAssessmentIndexingHeaderFollowsTheConfiguredSetting() {
-        when(service.assessments(eq("springfield"), any(), isNull(), isNull(), isNull()))
-                .thenReturn(new PublicAssessmentResponse("Springfield High", "Main", "2026/2027",
-                        "First Term", OffsetDateTime.now(), true, List.of()));
+        when(service.assessments(eq("springfield"), any(), isNull(), isNull(), isNull(), isNull(), isNull()))
+                .thenReturn(new PublicAssessmentResponse("Springfield High", "Main", UUID.randomUUID(), "2026/2027",
+                        UUID.randomUUID(), "First Term", OffsetDateTime.now(), true, List.of(), List.of()));
 
         ResponseEntity<PublicAssessmentResponse> response =
-                controller.assessments("springfield", UUID.randomUUID(), null, null, null);
+                controller.assessments("springfield", UUID.randomUUID(), null, null, null, null, null);
 
         assertThat(response.getHeaders().getCacheControl()).contains("no-store");
         assertThat(response.getHeaders().getFirst("X-Robots-Tag")).isEqualTo("all");

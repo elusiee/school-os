@@ -1,0 +1,52 @@
+{
+  "slug": "module-recruitment-applications",
+  "title": "Recruitment: Applications",
+  "group": "modules",
+  "order": 47,
+  "summary": "Review candidate applications and move them through the hiring workflow.",
+  "evidence": "Verified in recruitment-applications-page.tsx and navigation rules",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "Applications shows candidates who applied to vacancies, with tools to review details and update status according to permissions."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Navigation",
+      "id": "navigation"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Group",
+        "Label",
+        "Address"
+      ],
+      "rows": [
+        [
+          "**Recruitment**",
+          "Applications",
+          "`/{schoolSlug}/careers/recruitment/applications`"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Access",
+      "id": "access"
+    },
+    {
+      "type": "paragraph",
+      "text": "Requires `CAREER\\_APPLICATION\\_VIEW` to view. Status updates, notes, and review actions require `CAREER\\_APPLICATION\\_MANAGE`."
+    },
+    {
+      "type": "figure",
+      "src": "assets/screenshots/recruitment-applications.png",
+      "alt": "Recruitment applications page showing candidate applications",
+      "caption": "**Recruitment: Applications.** Candidate applications review screen."
+    }
+  ]
+}

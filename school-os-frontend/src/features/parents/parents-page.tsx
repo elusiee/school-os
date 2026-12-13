@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { keepPreviousData } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Plus, Unlink } from 'lucide-react'
 import { RowMenu, useRefresh, useRun } from '@/features/shared/actions'
 import { StudentPicker } from '@/features/shared/student-picker'
@@ -15,6 +15,9 @@ import { ConfirmDialog, Modal } from '@/components/ui/dialog'
 import { Badge, Card, Field, Skeleton } from '@/components/ui/primitives'
 import { Select, Switch } from '@/components/ui/controls'
 import { EmptyState, ErrorState, PageHeader } from '@/components/ui/states'
+import { apiRequest } from '@/lib/api/mutator'
+
+type BranchOption = { id: string; name: string }
 
 const PAGE_SIZE = 20
 const RELATIONSHIPS = [['MOTHER', 'Mother'], ['FATHER', 'Father'], ['GUARDIAN', 'Guardian']] as const
@@ -93,9 +96,17 @@ export function ParentsPage() {
   const { has } = usePermissions()
   const { date } = useLocale()
   const [page, setPage] = useState(0)
+  const [branchId, setBranchId] = useState<string | undefined>(undefined)
   const [viewing, setViewing] = useState<UserResponse | null>(null)
   const [linking, setLinking] = useState<UserResponse | null>(null)
-  const list = useListParents({ page, size: PAGE_SIZE }, { query: { placeholderData: keepPreviousData } })
+
+  const { data: branches } = useQuery({
+    queryKey: ['branches'],
+    queryFn: () => apiRequest<BranchOption[]>({ url: '/branches', method: 'GET' }),
+    staleTime: 5 * 60 * 1000,
+  })
+
+  const list = useListParents({ page, size: PAGE_SIZE, branchId: branchId || undefined }, { query: { placeholderData: keepPreviousData } })
   const rows = list.data?.content ?? []
   const columns: Column<UserResponse>[] = [
     { header: 'Parent or guardian', primary: true, cell: (u) => <div><p className="font-medium text-ink">{fullName(u)}</p><p className="text-xs text-ink-3">{u.email}</p></div> },
@@ -106,9 +117,31 @@ export function ParentsPage() {
   ]
   return (
     <>
-      <PageHeader title="Parents & guardians" description="Parents in this branch, and the students they are linked to. Parent accounts are created from Users." />
+      <PageHeader title="Parents & guardians" description={branchId ? 'Parents linked to students in the selected branch.' : 'Parents across the school (all branches), based on linked students.'} />
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <div className="w-full max-w-xs">
+          <Field id="parents-branch-filter" label="Branch">
+            {(a) => (
+              <Select
+                {...a}
+                value={branchId ?? ''}
+                onChange={(e) => {
+                  const v = e.target.value
+                  setBranchId(v ? v : undefined)
+                  setPage(0)
+                }}
+              >
+                <option value="">All branches</option>
+                {(branches ?? []).map((b) => (
+                  <option key={b.id} value={b.id}>{b.name}</option>
+                ))}
+              </Select>
+            )}
+          </Field>
+        </div>
+      </div>
       {list.isError ? <ErrorState error={list.error} onRetry={() => list.refetch()} />
-        : !list.isPending && rows.length === 0 ? <EmptyState title="No parents yet" description="Create a user with the parent role, and they will appear here." />
+        : !list.isPending && rows.length === 0 ? <EmptyState title="No parents yet" description={branchId ? 'No parents linked to students in this branch.' : 'Create a user with the parent role and link them to students, or check other branches.'} />
         : <>
             <div className={list.isPlaceholderData ? 'opacity-60 transition-opacity' : ''}><DataTable columns={columns} rows={rows} rowKey={(u) => u.id ?? u.email ?? ''} loading={list.isPending} onRowClick={has('PARENT_VIEW') ? setViewing : undefined} rowLabel={(u) => `Linked students of ${fullName(u)}`} /></div>
             <Pagination page={page} meta={list.data?.page} size={PAGE_SIZE} onPage={setPage} />

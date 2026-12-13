@@ -83,7 +83,7 @@
 <p>Create a new draft version, make the changes, and publish again. Editing the old version is deliberately impossible; this is what keeps a printed timetable and a parent's view consistent with what actually happened.</p>
 
 <h3 id="public">Public schedule access</h3>
-<p>The public timetable is off by default. When enabled, only the latest published version is shown. You can independently choose whether teacher names and room names appear and whether search engines may index the page. The public address is <code>/{schoolSlug}/public/timetable</code> and needs no sign-in.</p>
+<p>The public timetable is off by default. When enabled, only the latest published version is shown. You can independently choose whether teacher names and room names appear and whether search engines may index the page. The public address is <code>/{schoolSlug}/public/timetable</code> and needs no sign-in. Manage this from <a href="#/module-public-schedule-access">Public schedule access</a>, where assessment and form public access are controlled separately.</p>
 
 <h2 id="fields">Fields and validation</h2>
 <div class="table-wrap">
@@ -193,7 +193,7 @@
 <p>Create a new draft version and publish again. Published versions are never altered; this protects candidates, rooms and invigilators from silent changes.</p>
 
 <h3 id="public">Public assessment schedule</h3>
-<p>Public access is off by default and controlled independently of the timetable. When enabled, only published sessions are shown. Candidate names are never included. You can choose whether invigilator names and venues appear and whether search engines may index the page. The public address is <code>/{schoolSlug}/public/assessments</code>.</p>
+<p>Public access is off by default and controlled independently of the timetable. When enabled, only published sessions are shown. Candidate names are never included. You can choose whether invigilator names and venues appear and whether search engines may index the page. The public address is <code>/{schoolSlug}/public/assessments</code>. Manage this from <a href="#/module-public-schedule-access">Public schedule access</a>.</p>
 
 <h2 id="fields">Fields and validation</h2>
 <div class="table-wrap">
@@ -305,6 +305,78 @@
 <h2 id="related">Related</h2>
 <ul>
   <li><a href="#/module-sessions">Sessions &amp; terms</a> &middot; <a href="#/module-attendance">Attendance</a> &middot; <a href="#/module-announcements">Announcements</a></li>
+</ul>
+`
+  });
+
+  DOCS.add({
+    slug: 'module-public-schedule-access',
+    title: 'Public schedule access',
+    group: 'modules',
+    order: 11,
+    summary: 'Control whether published timetables, assessment schedules, or forms can be viewed from public links, per branch.',
+    evidence: 'Verified in schedule-public-settings-page.tsx and schedule-public-settings-controller routes',
+    body: `
+<p class="lead">Public schedule access decides what people who are not signed in can see. Timetable, assessment schedule, and form visibility are separate controls, and each is off by default.</p>
+
+<h2 id="navigation">Navigation</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Group</th><th>Label</th><th>Address</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Academics</strong></td><td>Public schedule access</td><td><code>/{schoolSlug}/academics/schedule-public-settings</code></td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="access">Access requirements</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Control</th><th>Permission</th></tr></thead>
+  <tbody>
+    <tr><td>Public regular timetable</td><td><code>TIMETABLE_MANAGE_PUBLIC_ACCESS</code></td></tr>
+    <tr><td>Public assessment schedule</td><td><code>ASSESSMENT_MANAGE_PUBLIC_ACCESS</code></td></tr>
+    <tr><td>Public forms</td><td><code>FORM_MANAGE_PUBLIC_ACCESS</code></td></tr>
+  </tbody>
+</table>
+</div>
+<p>Each card can be saved independently. If you do not hold a permission, that card is read-only.</p>
+
+<h2 id="prerequisites">Prerequisites</h2>
+<ul>
+  <li>Select the correct branch in the workspace. Settings apply per branch.</li>
+  <li>For timetables or assessments, publish a version first. Drafts are never shown publicly.</li>
+  <li>For forms, publish/open the form you want to share and use the form's public link.</li>
+</ul>
+
+<h2 id="understanding">Understanding the page</h2>
+<ul>
+  <li><strong>Public regular timetable</strong> shows only the latest published timetable version. You can choose whether teacher names, room names, and search-engine indexing are allowed.</li>
+  <li><strong>Public assessment schedule</strong> shows only published assessment sessions. Candidate names are never included. You can choose whether invigilator names, venues, and search-engine indexing are shown.</li>
+  <li><strong>Public forms</strong> allows published standalone forms that are open to be viewed and submitted from a shared link without signing in. Forms that do not allow multiple submissions still require sign-in before submitting.</li>
+  <li><strong>Open public page / Copy link</strong> gives the public URL for the current branch. Public form links are copied from the Forms list.</li>
+</ul>
+
+<h2 id="operations">Operations</h2>
+<ol class="steps">
+  <li><strong>Open Public schedule access.</strong><p>Confirm the active branch is the one you intend to change.</p></li>
+  <li><strong>Turn on only what should be public.</strong><p>Timetable, assessments, and forms are controlled separately.</p></li>
+  <li><strong>Review the visibility options.</strong><p>For timetables and assessments, decide whether names/rooms/venues and search-engine indexing should be exposed.</p></li>
+  <li><strong>Save the card.</strong><p>Each section has its own Save button.</p></li>
+  <li><strong>Share the correct link.</strong><p>Use Open public page or Copy link for timetable/assessment schedules. For forms, copy the form's public link from <a href="#/module-forms">Forms</a>.</p></li>
+</ol>
+
+<h2 id="states">States and cautions</h2>
+<ul>
+  <li><strong>Off</strong> is the default. Nothing is public until enabled.</li>
+  <li><strong>Publication and public visibility are separate decisions.</strong> Publishing does not make a timetable, assessment, or form public; turning public access off takes effect immediately.</li>
+  <li>Public timetable/assessment pages show published content only; drafts and candidate names are not exposed.</li>
+  <li>Public form availability also depends on the form being published/open and the form's own submission rules.</li>
+</ul>
+
+<h2 id="related">Related</h2>
+<ul>
+  <li><a href="#/module-timetables">Timetables</a> &middot; <a href="#/module-assessments">Assessments &amp; examinations</a> &middot; <a href="#/module-forms">Forms</a> &middot; <a href="#/module-my-schedule">My schedule</a></li>
 </ul>
 `
   });

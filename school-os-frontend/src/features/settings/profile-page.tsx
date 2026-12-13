@@ -1,5 +1,5 @@
-import { useEffect, useMemo } from 'react'
-import { Check, RefreshCw } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { Check, RefreshCw, ShieldPlus } from 'lucide-react'
 import { useAuth } from '@/stores/auth'
 import { useBranches } from '@/app/workspace'
 import { usePermissions } from '@/lib/permissions/use-permissions'
@@ -10,6 +10,8 @@ import type { AuthorizationAssignment } from '@/lib/api/generated/model'
 import { Button } from '@/components/ui/button'
 import { Badge, Card } from '@/components/ui/primitives'
 import { PageHeader } from '@/components/ui/states'
+import { ConfirmDialog } from '@/components/ui/dialog'
+import { useToasts } from '@/stores/toast'
 
 const label = (code: string) => PERMISSION_LABELS[code as keyof typeof PERMISSION_LABELS] ?? code
 
@@ -84,15 +86,21 @@ export function ProfilePage() {
   const user = useAuth((s) => s.user)
   const assignments = useAuth((s) => s.assignments)
   const refreshAssignments = useAuth((s) => s.refreshAssignments)
+  const selfAssignParent = useAuth((s) => s.selfAssignParent)
   const { active, roles, activeRole, switchRole } = useBranches()
   const { access } = usePermissions()
   const isParentPortal = useIsParentPortal()
+  const toast = useToasts((s) => s.push)
+  const [showAddParent, setShowAddParent] = useState(false)
 
   useEffect(() => {
     void refreshAssignments()
   }, [refreshAssignments])
 
   const branchId = active?.id ?? null
+  const isSchoolOwner = assignments.some((a) => a.role?.name === 'SCHOOL_OWNER')
+  const hasParent = assignments.some((a) => (a.role?.name ?? '').toUpperCase() === 'PARENT')
+  const canAddParent = isSchoolOwner && !hasParent
   const applicable = useMemo(
     () => assignments.filter((assignment) => assignmentAppliesToBranch(assignment, branchId)),
     [assignments, branchId]
@@ -101,8 +109,6 @@ export function ProfilePage() {
     () => assignments.filter((assignment) => !applicable.includes(assignment)),
     [assignments, applicable]
   )
-  // `access` already reflects the selected role focus; this second view is the
-  // unfiltered union, so the page can show both sides of the comparison.
   const allBranchAccess = useMemo(() => computeAccess(assignments, branchId), [assignments, branchId])
 
   return (
@@ -128,6 +134,67 @@ export function ProfilePage() {
               <p className="text-sm text-ink-2">{user?.email}</p>
               <p className="mt-1 text-xs text-ink-3">Working in {active?.name ?? 'your school'} · {assignments.length} role assignment{assignments.length === 1 ? '' : 's'}</p>
             </div>
+          </div>
+        </Card>
+
+        <Card className="p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="text-base font-semibold text-ink">Roles & Access</h2>
+              <p className="mt-1 max-w-2xl text-sm text-ink-2">
+                Review the roles assigned to your account in this school. Changing your active role focus affects what you see here; the server still enforces all roles assigned to you.
+              </p>
+            </div>
+          </div>
+          <div className="mt-4 space-y-4">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-ink-3">Assigned roles</p>
+              {assignments.length === 0 ? (
+                <p className="mt-2 text-sm text-ink-3">No role assignments on your account.</p>
+              ) : (
+                <ul className="mt-2 flex flex-wrap gap-2">
+                  {assignments.map((a) => (
+                    <li key={a.assignmentId ?? `${a.role?.name}-${a.scope?.type}`}>
+                      <Badge tone="neutral">
+                        {a.role?.name ?? 'Unknown role'}{a.scope?.type === 'ORGANIZATION' ? ' (All campuses)' : a.scope?.branch?.name ? ` (${a.scope.branch.name})` : ''}
+                      </Badge>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-ink-3">Active role</p>
+              <p className="mt-2 text-sm text-ink-2">
+                {activeRole ? (
+                  <>
+                    <span className="font-medium text-ink">{activeRole.roleName}</span>
+                    <span className="text-ink-3"> — {activeRole.scopeLabel}</span>
+                  </>
+                ) : (
+                  <>
+                    <span className="font-medium text-ink">All roles</span>
+                    <span className="text-ink-3"> — Combined view of permissions from every role assigned to you in this context.</span>
+                  </>
+                )}
+              </p>
+            </div>
+            {canAddParent && (
+              <div className="rounded-lg border border-line bg-surface-2/40 p-4">
+                <p className="text-sm font-medium text-ink">Add a role to your account</p>
+                <p className="mt-1 text-sm text-ink-2">
+                  You can add the <span className="font-medium">Parent</span> role to switch into Parent Portal. Adding it does not automatically grant access to any student — you must be linked to children, and relationship checks still apply.
+                </p>
+                <div className="mt-3">
+                  <Button size="sm" onClick={() => setShowAddParent(true)}>
+                    <ShieldPlus className="h-4 w-4" aria-hidden />Add Parent role
+                  </Button>
+                </div>
+              </div>
+            )}
+            {!canAddParent && isSchoolOwner && hasParent && (
+              <p className="text-sm text-ink-3">You already have the Parent role assigned.</p>
+            )}
           </div>
         </Card>
 
@@ -209,6 +276,21 @@ export function ProfilePage() {
           </div>
         </Card>
       </div>
+      <ConfirmDialog
+        open={showAddParent}
+        onOpenChange={setShowAddParent}
+        title="Add Parent role to your account"
+        description="This lets you switch to Parent Portal using your existing account. It does not automatically grant access to any student — you must be linked to children, and relationship checks still apply."
+        confirmLabel="Add Parent role"
+        onConfirm={async () => {
+          try {
+            await selfAssignParent()
+            toast('Parent role added. You can now switch to Parent Portal if available.', 'ok')
+          } catch (e) {
+            toast(e instanceof Error ? e.message : 'Could not add Parent role.', 'danger')
+          }
+        }}
+      />
     </>
   )
 }

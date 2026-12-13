@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html><body style="font-family:Arial,sans-serif;color:#222;">
+  <h2>Interview reminder</h2>
+  <p>Hello <span th:text="${candidateName}">Candidate</span>,</p>
+  <p>This is a reminder about your interview for <strong th:text="${vacancyTitle}">the vacancy</strong> at <strong th:text="${schoolName}">the school</strong>.</p>
+  <ul>
+    <li><strong>Mode:</strong> <span th:text="${mode}">MODE</span></li>
+    <li><strong>Date/Time:</strong> <span th:text="${dateTimeLabel}">TIME</span> (<span th:text="${timezone}">TZ</span>)</li>
+    <li th:if="${location}"><strong>Location:</strong> <span th:text="${location}">Location</span></li>
+    <li th:if="${meetingUrl}"><strong>Meeting link:</strong> <a th:href="${meetingUrl}" th:text="${meetingUrl}">link</a></li>
+  </ul>
+</body></html>

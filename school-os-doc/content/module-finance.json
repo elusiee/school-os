@@ -57,9 +57,10 @@
       "type": "steps",
       "items": [
         "**Confirm the session and term.**Fees belong to a session; bills belong to a session and term. Use the current year unless you are deliberately working ahead.",
+        "**Set payment details.**In [Payment settings](#/module-payment-settings), confirm the school base currency, bank transfer details, and online payment provider before families start paying.",
         "**Build the fee catalogue.**Add each charge once, with the correct class scope and compulsory flag. See [Fees](#/module-fees).",
         "**Generate bills.**Bills are generated for a session and term from compulsory fees. See [Bills](#/module-bills).",
-        "**Collect and record payments.**Record manual payments, verify them, and issue receipts. Families may also pay online. See [Payments & receipts](#/module-payments).",
+        "**Collect and record payments.**Families may pay online or submit a bank-transfer receipt from Bills. Staff record manual payments, review uploaded proofs, verify/reject them, and issue receipts. See [Payments & receipts](#/module-payments).",
         "**Review the numbers.**Use [Financial reports](#/module-financial-reports) to see collection and outstanding balances."
       ]
     },
@@ -120,7 +121,8 @@
       "items": [
         "Students enrolled in the session and term you are billing.",
         "A fee catalogue for the session.",
-        "Class sections if fees are class-specific."
+        "Class sections if fees are class-specific.",
+        "Payment settings configured if families will pay online or by bank transfer (currency, transfer details, provider keys)."
       ]
     },
     {
@@ -140,7 +142,7 @@
       "ordered": false,
       "items": [
         "[Workflow: billing and collecting fees](#/workflow-fees)",
-        "[Fees](#/module-fees) · [Bills](#/module-bills) · [Payments & receipts](#/module-payments) · [Financial reports](#/module-financial-reports)"
+        "[Fees](#/module-fees) · [Bills](#/module-bills) · [Payments & receipts](#/module-payments) · [Financial reports](#/module-financial-reports) · [Payment settings](#/module-payment-settings)"
       ]
     }
   ]

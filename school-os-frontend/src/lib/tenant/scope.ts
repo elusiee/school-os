@@ -4,6 +4,7 @@
  */
 let slug: string | null = null
 let branchId: string | null = null
+let recruitmentScope: 'CURRENT_BRANCH' | 'ALL_CAMPUSES' = 'CURRENT_BRANCH'
 
 export const scope = {
   getSlug: () => slug,
@@ -17,5 +18,9 @@ export const scope = {
   },
   setBranchId(next: string | null) {
     branchId = next
+  },
+  getRecruitmentScope: () => recruitmentScope,
+  setRecruitmentScope(next: 'CURRENT_BRANCH' | 'ALL_CAMPUSES') {
+    recruitmentScope = next
   },
 }

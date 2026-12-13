@@ -29,6 +29,8 @@ private class PickupForms {
 fun ChildSafetyRoute(onBack: () -> Unit, vm: ChildSafetyViewModel = koinViewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
     val forms = remember { PickupForms() }
+    var cancelConfirmId by remember { mutableStateOf<String?>(null) }
+    var cancelConfirmName by remember { mutableStateOf("") }
     SchoolOSScreen(
         title = "Child safety & pickup",
         onBack = onBack,
@@ -127,7 +129,7 @@ fun ChildSafetyRoute(onBack: () -> Unit, vm: ChildSafetyViewModel = koinViewMode
                     listOfNotNull(authorization.authorizationType, authorization.status,
                         authorization.expiresAt?.let { "Expires $it" }).joinToString(" · "),
                     trailing = if (authorization.status == "ACTIVE") ({
-                        SchoolOSTextButton(onClick = { vm.cancel(authorization.authorizationId.orEmpty(), forms.cancelReason) }) {
+                        SchoolOSTextButton(onClick = { cancelConfirmId = authorization.authorizationId; cancelConfirmName = authorization.collectorName?.takeIf { it.isNotBlank() } ?: "this collector" }) {
                             Text("Cancel")
                         }
                     }) else null
@@ -145,5 +147,21 @@ fun ChildSafetyRoute(onBack: () -> Unit, vm: ChildSafetyViewModel = koinViewMode
                 )
             }
         }
+    }
+
+    if (cancelConfirmId != null) {
+        AlertDialog(
+            onDismissRequest = { if (!state.busy) { cancelConfirmId = null } },
+            title = { Text("Cancel pickup authorization?") },
+            text = { Text("Cancel pickup authorization for ${cancelConfirmName}? This cannot be undone.") },
+            confirmButton = {
+                SchoolOSTextButton(onClick = {
+                    val id = cancelConfirmId ?: return@SchoolOSTextButton
+                    cancelConfirmId = null
+                    vm.cancel(id, forms.cancelReason)
+                }, enabled = !state.busy) { Text("Cancel authorization") }
+            },
+            dismissButton = { SchoolOSTextButton(onClick = { cancelConfirmId = null }, enabled = !state.busy) { Text("Keep") } }
+        )
     }
 }

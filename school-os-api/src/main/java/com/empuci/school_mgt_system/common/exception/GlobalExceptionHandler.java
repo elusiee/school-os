@@ -1,6 +1,8 @@
 package com.empuci.school_mgt_system.common.exception;
 
 import io.jsonwebtoken.JwtException;
+import io.sentry.Sentry;
+import io.sentry.protocol.SentryId;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.persistence.NoResultException;
 import jakarta.validation.ConstraintViolationException;
@@ -275,6 +277,16 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, Object>> handleCatchAllFallback(Exception ex) {
         log.error("Unhandled request failure", ex);
+        try {
+            SentryId sentryId = Sentry.captureException(ex);
+            if (sentryId != null && !sentryId.equals(SentryId.EMPTY_ID)) {
+                log.info("Sentry: captured unhandled exception, eventId={}", sentryId);
+            } else {
+                log.info("Sentry: captureException invoked (eventId empty/not sent or Sentry disabled)");
+            }
+        } catch (Throwable t) {
+            log.warn("Sentry: capture failed", t);
+        }
         return build(HttpStatus.INTERNAL_SERVER_ERROR, GENERIC_SERVER_MESSAGE, null);
     }
 

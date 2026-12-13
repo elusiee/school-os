@@ -59,7 +59,17 @@ internal fun ReportCardsRoute(onBack: () -> Unit) {
     var reportObj by remember { mutableStateOf<JsonObject?>(null) }
     var editing by remember { mutableStateOf<String?>(null) }
     val actions = remember(client) { ReportResultActions(client) }
+    val templateActions = remember(client) { ReportCardTemplateActions(client) }
     var revision by remember { mutableStateOf(0) }
+    var templates by remember { mutableStateOf<List<ReportCardTemplateSummaryDto>>(emptyList()) }
+    var assignments by remember { mutableStateOf<List<ReportCardAssignmentDto>>(emptyList()) }
+    var templateBusy by remember { mutableStateOf(false) }
+    var templateError by remember { mutableStateOf<String?>(null) }
+    var templateMessage by remember { mutableStateOf<String?>(null) }
+    var showTemplateSetup by remember { mutableStateOf(false) }
+    var selectedTemplateId by remember { mutableStateOf<String?>(null) }
+    var assignmentTemplateId by remember { mutableStateOf<String?>(null) }
+    var assignmentScope by remember { mutableStateOf("ORGANIZATION") }
     val signedIn = (identity as? SessionState.SignedIn)?.session
     val permissions = signedIn?.let { PermissionEvaluator.visiblePermissionCodes(it, branch) }.orEmpty()
     val required = setOf("RESULT_VIEW", "ACADEMIC_SESSION_VIEW", "TERM_VIEW", "CLASS_SECTION_VIEW", "STUDENT_VIEW")
@@ -88,6 +98,21 @@ internal fun ReportCardsRoute(onBack: () -> Unit) {
     val selectedTerm = terms.firstOrNull { it.id == termId }
     val selectedSection = sections.firstOrNull { it.id == sectionId }
     val canFinalize = canFinalizeSelection(selectedSession?.isCurrent, selectedTerm?.status)
+    val canViewTemplates = "REPORT_CARD_TEMPLATE_VIEW" in permissions || "RESULT_VIEW" in permissions
+    val canActivateTemplate = "REPORT_CARD_TEMPLATE_ACTIVATE" in permissions
+    val canAssignTemplate = "REPORT_CARD_TEMPLATE_ASSIGN" in permissions
+    fun loadTemplateSetup() {
+        if (!canViewTemplates || branch == null) return
+        templateBusy = true; templateError = null
+        job = scope.launch {
+            try {
+                templates = templateActions.templates()
+                assignments = templateActions.assignments()
+            } catch (e: CancellationException) { throw e } catch (e: Exception) {
+                templateError = e.message ?: "Cannot load report card templates."
+            } finally { templateBusy = false }
+        }
+    }
     val selectionLabel = "${selectedSection?.className.orEmpty()} ${selectedSection?.name.orEmpty()} · ${selectedTerm?.name.orEmpty()}"
 
     if (reviewConfirm) AlertDialog(onDismissRequest = { reviewConfirm = false },
@@ -263,6 +288,122 @@ internal fun ReportCardsRoute(onBack: () -> Unit) {
         if (missing.isNotEmpty()) Text("Required permissions: ${missing.joinToString(", ")}")
         if (branch == null) Text("Select an active campus first.")
         SchoolOSCenteredAction { SchoolOSOutlinedButton(onClick = { revision++ }, enabled = !busy) { Text("Reload lists") } }
+        if (canViewTemplates) {
+            SchoolOSCard {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Template setup", style = MaterialTheme.typography.titleMedium)
+                        Text("Lite: choose active template and assign it. Full design stays on web.", style = MaterialTheme.typography.bodySmall)
+                    }
+                    SchoolOSTextButton(onClick = {
+                        showTemplateSetup = !showTemplateSetup
+                        if (showTemplateSetup && templates.isEmpty() && assignments.isEmpty()) loadTemplateSetup()
+                    }, enabled = !templateBusy) { Text(if (showTemplateSetup) "Hide" else "Open") }
+                }
+                if (showTemplateSetup) {
+                    if (templateBusy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    templateError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                    templateMessage?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Templates", style = MaterialTheme.typography.titleSmall)
+                        SchoolOSTextButton(onClick = { loadTemplateSetup() }, enabled = !templateBusy) { Text("Refresh") }
+                    }
+                    if (templates.isEmpty() && !templateBusy) Text("No report card templates found.", style = MaterialTheme.typography.bodySmall)
+                    templates.forEach { t ->
+                        val id = t.id.orEmpty()
+                        val selected = selectedTemplateId == id
+                        androidx.compose.material3.Surface(
+                            onClick = { if (id.isNotBlank()) selectedTemplateId = if (selected) null else id },
+                            enabled = id.isNotBlank(),
+                            color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
+                            contentColor = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
+                            shape = MaterialTheme.shapes.medium
+                        ) {
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(t.name ?: "Template", style = MaterialTheme.typography.bodyMedium)
+                                    Text(listOfNotNull(t.baseKey, if (t.active) "Active" else "Inactive", t.activeVersionNumber?.let { "v$it" }).joinToString(" • "),
+                                        style = MaterialTheme.typography.bodySmall)
+                                }
+                                if (t.active) Text("Current", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                            }
+                        }
+                    }
+                    val selectedTemplate = templates.firstOrNull { it.id == selectedTemplateId }
+                    if (canActivateTemplate && selectedTemplate != null) {
+                        val selectedId = selectedTemplate.id.orEmpty()
+                        SchoolOSActionRow {
+                            if (!selectedTemplate.active) {
+                                SchoolOSButton(onClick = {
+                                    templateBusy = true; templateError = null; templateMessage = null
+                                    scope.launch {
+                                        try { templateActions.activate(selectedId); templateMessage = "Template activated."; loadTemplateSetup() }
+                                        catch (e: CancellationException) { throw e } catch (e: Exception) { templateError = e.message ?: "Could not activate template."; templateBusy = false }
+                                    }
+                                }, enabled = !templateBusy && selectedId.isNotBlank(), modifier = Modifier.weight(1f)) { Text("Use selected template") }
+                            } else {
+                                SchoolOSOutlinedButton(onClick = {
+                                    templateBusy = true; templateError = null; templateMessage = null
+                                    scope.launch {
+                                        try { templateActions.deactivate(selectedId); templateMessage = "Template deactivated."; loadTemplateSetup() }
+                                        catch (e: CancellationException) { throw e } catch (e: Exception) { templateError = e.message ?: "Could not deactivate template."; templateBusy = false }
+                                    }
+                                }, enabled = !templateBusy && selectedId.isNotBlank(), modifier = Modifier.weight(1f)) { Text("Deactivate selected") }
+                            }
+                        }
+                    }
+                    androidx.compose.material3.HorizontalDivider()
+                    Text("Assignments", style = MaterialTheme.typography.titleSmall)
+                    if (assignments.isEmpty() && !templateBusy) Text("No template assignments.", style = MaterialTheme.typography.bodySmall)
+                    assignments.forEach { a ->
+                        val aid = a.id.orEmpty()
+                        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Column(Modifier.weight(1f)) {
+                                Text(a.templateName ?: "Assigned template", style = MaterialTheme.typography.bodyMedium)
+                                Text(listOfNotNull(a.scopeType, a.classSectionId?.let { "Section $it" }, a.classId?.let { "Class $it" }, a.branchId?.let { "Campus $it" }).joinToString(" • "),
+                                    style = MaterialTheme.typography.bodySmall)
+                            }
+                            if (canAssignTemplate && aid.isNotBlank()) {
+                                SchoolOSTextButton(onClick = {
+                                    templateBusy = true; templateError = null; templateMessage = null
+                                    scope.launch {
+                                        try { templateActions.deleteAssignment(aid); templateMessage = "Assignment removed."; loadTemplateSetup() }
+                                        catch (e: CancellationException) { throw e } catch (e: Exception) { templateError = e.message ?: "Could not remove assignment."; templateBusy = false }
+                                    }
+                                }, enabled = !templateBusy) { Text("Remove") }
+                            }
+                        }
+                    }
+                    if (canAssignTemplate) {
+                        androidx.compose.material3.HorizontalDivider()
+                        Text("Assign template", style = MaterialTheme.typography.titleSmall)
+                        ReportPicker("Template", templates.mapNotNull { it.id?.let { id -> id to (it.name ?: "Template") } }, assignmentTemplateId, !templateBusy) { assignmentTemplateId = it }
+                        ReportPicker("Scope", listOf("ORGANIZATION" to "Organization", "BRANCH" to "Active campus", "CLASS" to "Selected class section"), assignmentScope, !templateBusy) { assignmentScope = it }
+                        if (assignmentScope == "CLASS") Text("Uses the class section selected above.", style = MaterialTheme.typography.bodySmall)
+                        SchoolOSButton(onClick = {
+                            val tid = assignmentTemplateId
+                            if (tid.isNullOrBlank()) { templateError = "Select a template to assign."; return@SchoolOSButton }
+                            val sec = sectionId
+                            if (assignmentScope == "BRANCH" && branch.isNullOrBlank()) { templateError = "Select an active campus first."; return@SchoolOSButton }
+                            if (assignmentScope == "CLASS" && sec.isNullOrBlank()) { templateError = "Select a class section first."; return@SchoolOSButton }
+                            val payload = buildJsonObject {
+                                put("scopeType", assignmentScope)
+                                put("templateId", tid)
+                                put("priority", 0)
+                                put("active", true)
+                                if (assignmentScope == "BRANCH") put("branchId", branch)
+                                if (assignmentScope == "CLASS") put("classSectionId", sec)
+                            }
+                            templateBusy = true; templateError = null; templateMessage = null
+                            scope.launch {
+                                try { templateActions.saveAssignment(payload); templateMessage = "Assignment saved."; loadTemplateSetup() }
+                                catch (e: CancellationException) { throw e } catch (e: Exception) { templateError = e.message ?: "Could not save assignment."; templateBusy = false }
+                            }
+                        }, enabled = !templateBusy, modifier = Modifier.fillMaxWidth()) { Text("Assign template") }
+                    }
+                }
+            }
+        }
         if (busy) {
             LinearProgressIndicator(Modifier.fillMaxWidth())
             Text(when (operation) {

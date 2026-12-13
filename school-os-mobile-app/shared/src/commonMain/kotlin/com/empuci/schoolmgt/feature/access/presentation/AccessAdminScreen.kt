@@ -43,6 +43,11 @@ import com.empuci.schoolmgt.core.security.PermissionEvaluator
 import com.empuci.schoolmgt.core.security.SessionManager
 import com.empuci.schoolmgt.core.security.SessionState
 import com.empuci.schoolmgt.feature.access.data.model.*
+import com.empuci.schoolmgt.feature.forms.data.activeFields
+import com.empuci.schoolmgt.feature.forms.presentation.DynamicFieldsSection
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -58,7 +63,7 @@ private fun String.friendlyType() = replace('_', ' ').lowercase().replaceFirstCh
 /** Names are displayed to users; UUIDs stay inside DTOs, never in text fields. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
-fun AccessAdminRoute(onBack: () -> Unit) {
+fun AccessAdminRoute(onBack: () -> Unit, initialTab: Int = 0) {
     val sessionManager = koinInject<SessionManager>()
     val vm = koinViewModel<AccessAdminViewModel>()
     val sessionState by sessionManager.state.collectAsStateWithLifecycle()
@@ -110,7 +115,7 @@ fun AccessAdminRoute(onBack: () -> Unit) {
         branches.firstOrNull { it.first == branchId }?.second ?: "Selected campus"
     val scope = if (branchId == null) SchoolRequestScope.ORGANIZATION else SchoolRequestScope.ACTIVE_BRANCH
 
-    var tab by remember { mutableIntStateOf(0) }
+    var tab by rememberSaveable(initialTab) { mutableIntStateOf(initialTab.coerceIn(0, 3)) }
     var selectedUser by remember { mutableStateOf<UserResponseDto?>(null) }
     var detailTab by remember { mutableIntStateOf(0) } // 0 profile, 1 access
 
@@ -127,7 +132,7 @@ fun AccessAdminRoute(onBack: () -> Unit) {
     LaunchedEffect(session.user.id, branchId) {
         selectedUser = null
         detailTab = 0
-        tab = 0
+        tab = initialTab.coerceIn(0, 3)
         vm.loadInitial(canReadRoles, canReadPermissions, canReadUsers, scope)
     }
     LaunchedEffect(selectedUser?.id, detailTab, branchId) {
@@ -140,7 +145,7 @@ fun AccessAdminRoute(onBack: () -> Unit) {
         snackbarHost = { SnackbarHost(feedback) },
         containerColor = Canvas,
         topBar = {
-            SchoolOSScreenHeader(if (selectedUser == null) "Users & access" else if (detailTab == 0) "User profile" else "Manage access",
+            SchoolOSScreenHeader(if (selectedUser != null) (if (detailTab == 0) "User profile" else "Manage access") else if (tab == 3) "Roles & permissions" else "Users",
                 onBack = { back() }, subtitle = if (selectedUser == null) "People, roles and permissions" else null)
         },
         bottomBar = {
@@ -359,7 +364,7 @@ private fun CreateAccount(
     }
     Column(Modifier.fillMaxSize().padding(SchoolOSSpace.screen), verticalArrangement = Arrangement.spacedBy(SchoolOSSpace.md)) {
         Text("School users", style = MaterialTheme.typography.titleMedium)
-        SchoolOSCenteredAction { SchoolOSButton("Add a school user", { first = ""; last = ""; other = ""; email = ""; phone = ""; password = ""; formOpen = true }, enabled = !state.busy) }
+        SchoolOSCenteredAction { SchoolOSButton("Add a school user", { vm.clearCustomUserValues(); first = ""; last = ""; other = ""; email = ""; phone = ""; password = ""; formOpen = true }, enabled = !state.busy) }
         state.createdUser?.let { created ->
             ElevatedCard(colors = CardDefaults.elevatedCardColors(containerColor = LocalSchoolOSStatus.current.success)) {
                 Column(Modifier.padding(SchoolOSSpace.lg), verticalArrangement = Arrangement.spacedBy(SchoolOSSpace.sm)) {
@@ -380,6 +385,22 @@ private fun CreateAccount(
                 SchoolOSTextField(other, { other = it }, "Other names (optional)", modifier = Modifier.fillMaxWidth())
                 SchoolOSTextField(email, { email = it }, "Email address", modifier = Modifier.fillMaxWidth())
                 SchoolOSTextField(phone, { phone = it }, "Phone (optional)", modifier = Modifier.fillMaxWidth())
+                state.customUserForm?.let { form ->
+                    HorizontalDivider()
+                    Text("Additional information", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    DynamicFieldsSection(
+                        fields = activeFields(form.fields), answers = state.customUserValues, errors = emptyMap(),
+                        enabled = !state.busy,
+                        onText = { key, value -> vm.setCustomUserValue(key, JsonPrimitive(value)) },
+                        onBoolean = { key, value -> vm.setCustomUserValue(key, JsonPrimitive(value)) },
+                        onMulti = { key, option ->
+                            val current = (state.customUserValues[key] as? JsonArray)?.map { (it as? JsonPrimitive)?.content.orEmpty() }.orEmpty()
+                            val next = if (option in current) current - option else current + option
+                            vm.setCustomUserValue(key, JsonArray(next.map { JsonPrimitive(it) }))
+                        },
+                        onClear = vm::clearCustomUserValue,
+                    )
+                }
                 HorizontalDivider()
                 Text("Account security", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 SchoolOSTextField(password, { password = it }, "Initial password (8+ characters)", visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), modifier = Modifier.fillMaxWidth())
@@ -461,11 +482,36 @@ private fun UserProfileDetails(
                     SchoolOSTextField(other, { other = it }, "Other names", modifier = Modifier.fillMaxWidth())
                     SchoolOSTextField(email, { email = it }, "Email", modifier = Modifier.fillMaxWidth())
                     SchoolOSTextField(phone, { phone = it }, "Phone", modifier = Modifier.fillMaxWidth())
+                    state.customUserForm?.let { form ->
+                        HorizontalDivider()
+                        Text("Additional information", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        DynamicFieldsSection(
+                            fields = activeFields(form.fields), answers = state.customUserValues, errors = emptyMap(),
+                            enabled = !state.busy,
+                            onText = { key, value -> vm.setCustomUserValue(key, JsonPrimitive(value)) },
+                            onBoolean = { key, value -> vm.setCustomUserValue(key, JsonPrimitive(value)) },
+                            onMulti = { key, option ->
+                                val current = (state.customUserValues[key] as? JsonArray)?.map { (it as? JsonPrimitive)?.content.orEmpty() }.orEmpty()
+                                val next = if (option in current) current - option else current + option
+                                vm.setCustomUserValue(key, JsonArray(next.map { JsonPrimitive(it) }))
+                            },
+                            onClear = vm::clearCustomUserValue,
+                        )
+                    }
 
                     }
                 } else {
                     user.otherNames?.takeIf { it.isNotBlank() }?.let { Text("Other names: $it") }
                     Text("Phone: ${user.phone?.takeIf { it.isNotBlank() } ?: "Not provided"}", color = Muted)
+                    state.customUserForm?.let { form ->
+                        val values = user.customFields.orEmpty()
+                        val shown = activeFields(form.fields).mapNotNull { field -> values[field.key]?.let { field.displayLabel to customAnswerText(it) } }
+                        if (shown.isNotEmpty()) {
+                            HorizontalDivider()
+                            Text("Additional information", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            shown.forEach { (label, value) -> Text("$label: $value", color = Muted, style = MaterialTheme.typography.bodySmall) }
+                        }
+                    }
                     if (canChangeProfile) {
                         Text(
                             if (scope == SchoolRequestScope.ORGANIZATION)
@@ -476,7 +522,10 @@ private fun UserProfileDetails(
                         SchoolOSIconAction(onClick = {
                             first = user.firstName; last = user.lastName
                             other = user.otherNames.orEmpty(); phone = user.phone.orEmpty()
-                            email = user.email; editing = true
+                            email = user.email
+                            vm.clearCustomUserValues()
+                            user.customFields?.forEach { (key, value) -> vm.setCustomUserValue(key, value) }
+                            editing = true
                         }, enabled = !state.busy, description = "Edit profile", icon = Icons.Filled.Edit)
                     } else if (scope == SchoolRequestScope.ORGANIZATION) {
                         Text("Organization-scoped USER_UPDATE access is required to edit here. " +
@@ -925,4 +974,10 @@ private fun PermissionMissing(code: String) {
         Text("Not available in this context", style = MaterialTheme.typography.titleMedium)
         Text("Required permission: $code", color = Muted, style = MaterialTheme.typography.bodySmall)
     }
+}
+
+private fun customAnswerText(value: JsonElement): String = when (value) {
+    is JsonPrimitive -> value.content
+    is JsonArray -> value.joinToString(", ") { customAnswerText(it) }
+    else -> value.toString()
 }

@@ -66,6 +66,13 @@ class AuthServiceRegistrationTest {
     private final com.empuci.school_mgt_system.modules.subscriptionbilling.service.TrialProvisioningService trialProvisioningService =
             mock(com.empuci.school_mgt_system.modules.subscriptionbilling.service.TrialProvisioningService.class);
 
+    private final com.empuci.school_mgt_system.modules.admin.repository.PlanRepository planRepository =
+            mock(com.empuci.school_mgt_system.modules.admin.repository.PlanRepository.class);
+    private final com.empuci.school_mgt_system.security.SecurityContextHelper securityContextHelper =
+            mock(com.empuci.school_mgt_system.security.SecurityContextHelper.class);
+    private final com.empuci.school_mgt_system.modules.identity.service.RoleProvisioningService roleProvisioningService =
+            mock(com.empuci.school_mgt_system.modules.identity.service.RoleProvisioningService.class);
+
     private final AuthService service = new AuthService(
             userRepository,
             refreshTokenRepository,
@@ -77,17 +84,20 @@ class AuthServiceRegistrationTest {
             assignmentRepository,
             permissionRepository,
             roleRepository,
+            roleProvisioningService,
             scopeRepository,
             twoFactorAuthService,
             portalUrlBuilder,
             emailVerificationTokenRepository,
             platformThemeService,
-            trialProvisioningService);
+            securityContextHelper,
+            trialProvisioningService,
+            planRepository);
 
     private final OrganizationRegistrationRequest request = new OrganizationRegistrationRequest(
             "Sunrise", "Sunrise School", "1 Main Street", "555-0100",
             "office@sunrise.test", "owner@sunrise.test", "password123",
-            "Ada", "Owner", null, null, "recaptcha-token");
+            "Ada", "Owner", null, null, "recaptcha-token", null);
 
     @BeforeEach
     void startSynchronization() {
@@ -122,6 +132,10 @@ class AuthServiceRegistrationTest {
             }
             return role;
         });
+        Role ownerRoleStub = Role.builder().id(UUID.randomUUID()).name("SCHOOL_OWNER").build();
+        Role parentRoleStub = Role.builder().id(UUID.randomUUID()).name("PARENT").build();
+        when(roleProvisioningService.createSchoolOwnerRole(any(Organization.class))).thenReturn(ownerRoleStub);
+        when(roleProvisioningService.ensureParentRole(any(Organization.class))).thenReturn(parentRoleStub);
         when(permissionRepository.findAll()).thenReturn(List.of());
         when(assignmentRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(jwtService.hashToken(anyString()))

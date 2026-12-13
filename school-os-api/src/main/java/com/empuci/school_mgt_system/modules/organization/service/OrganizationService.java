@@ -79,9 +79,14 @@ public class OrganizationService {
 
         // ---- 3. Cache invalidation after commit ----------------------------------
         UUID orgId = org.getId();
+        String orgSlug = org.getSlug() != null ? org.getSlug().trim().toLowerCase(java.util.Locale.ROOT) : null;
         afterCommit(() -> {
             Cache orgCache = cacheManager.getCache("organizations");
             if (orgCache != null) orgCache.evict(orgId);
+            if (orgSlug != null) {
+                Cache preloaderCache = cacheManager.getCache("schoolPreloaderBySlug");
+                if (preloaderCache != null) preloaderCache.evict(orgSlug);
+            }
         });
 
         log.info("System Ledger: Organization [{}] updated by tenant admin", orgId);
@@ -118,7 +123,24 @@ public class OrganizationService {
                 incoming.documents()   != null ? incoming.documents()   : existing.documents(),
                 incoming.typography()  != null ? incoming.typography()  : existing.typography(),
                 mergeLocalization(existing.localization(), incoming.localization()),
-                mergeAdmissionConfig(existing.admissionConfig(), incoming.admissionConfig())
+                mergeAdmissionConfig(existing.admissionConfig(), incoming.admissionConfig()),
+                mergePreloader(existing.preloader(), incoming.preloader())
+        );
+    }
+
+    private BrandingConfig.PreloaderConfig mergePreloader(BrandingConfig.PreloaderConfig a,
+                                                          BrandingConfig.PreloaderConfig b) {
+        if (a == null) return b;
+        if (b == null) return a;
+        return new BrandingConfig.PreloaderConfig(
+                b.mode()                    != null ? b.mode()                    : a.mode(),
+                b.name()                    != null ? b.name()                    : a.name(),
+                b.tagline()                 != null ? b.tagline()                 : a.tagline(),
+                b.variant()                 != null ? b.variant()                 : a.variant(),
+                b.accentColor()             != null ? b.accentColor()             : a.accentColor(),
+                b.showSchoolLogo()          != null ? b.showSchoolLogo()          : a.showSchoolLogo(),
+                b.showProgressBar()         != null ? b.showProgressBar()         : a.showProgressBar(),
+                b.transitionOnRouteChange() != null ? b.transitionOnRouteChange() : a.transitionOnRouteChange()
         );
     }
 

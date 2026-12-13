@@ -79,6 +79,9 @@ public class RoleService {
             if ("SCHOOL_OWNER".equals(role.getName())) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "School Owner role is protected");
             }
+            if ("PARENT".equals(role.getName())) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Parent role is protected");
+            }
             if (request.name() == null
                     || !role.getName().equals(request.name().trim())
                     || !java.util.Objects.equals(role.getDescription(), request.description())) {

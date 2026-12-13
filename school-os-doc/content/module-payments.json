@@ -3,13 +3,13 @@
   "title": "Payments & receipts",
   "group": "modules",
   "order": 19,
-  "summary": "Record, verify, reverse and refund payments, print receipts, and follow online checkout.",
-  "evidence": "Verified in payments-page.tsx, receipt actions and checkout flow",
+  "summary": "Record, verify, reject, reverse and refund payments, review uploaded transfer proofs, and print receipts.",
+  "evidence": "Verified in payments-page.tsx, bills-page.tsx, receipt actions and checkout/manual-payment flow",
   "tags": [],
   "blocks": [
     {
       "type": "lead",
-      "text": "Payments settle bills. Manual payments are recorded by staff; online payments arrive through the checkout flow. Every payment can produce a receipt, and mistakes are corrected by reversal or refund rather than deletion."
+      "text": "Payments settle bills. Manual payments are recorded by staff; bank-transfer proofs can be submitted by parents from Bills; online payments arrive through checkout. Every payment can produce a receipt, and mistakes are corrected by reversal or refund rather than deletion."
     },
     {
       "type": "heading",
@@ -54,7 +54,7 @@
           "`PAYMENT\\_RECORD`"
         ],
         [
-          "Change payment details",
+          "Change / verify / reject a pending manual payment",
           "`PAYMENT\\_UPDATE`"
         ],
         [
@@ -83,7 +83,7 @@
       "items": [
         "A student with a bill for the relevant session and term.",
         "A payment method the school recognises, such as cash, transfer or online checkout.",
-        "For online payment, checkout must be configured for the school. Configuration is outside this handbook."
+        "For online payment or parent bank-transfer instructions, configure [Payment settings](#/module-payment-settings)."
       ]
     },
     {
@@ -96,17 +96,18 @@
       "type": "list",
       "ordered": false,
       "items": [
-        "**Search and filters** find transactions by student, reference, method, status or date.",
+        "**Search and filters** find transactions by payment reference, student, and status. The list can be sorted by newest/oldest, highest/lowest amount, or status.",
         "**Record payment** captures a manual payment against a student's bill.",
-        "**Row menu** offers receipt, verification, reversal or refund actions your permissions allow.",
-        "**Online payments** start from the family-facing bill view and return to the same records once settled."
+        "**Row menu** offers actions your permissions allow: view receipt, view uploaded proof, verify/reject pending payments, reverse, or refund.",
+        "**Manual transfer proofs** submitted from Bills appear as payments awaiting review. Verify them only after confirming the transfer.",
+        "**Online payments** start from the bill view and return to the same records once settled."
       ]
     },
     {
       "type": "figure",
       "src": "assets/screenshots/finance-payments.png",
-      "alt": "Payments list showing paid, verified and waiting payments and the row action menu",
-      "caption": "**Payments.** Payments list with paid, verified and waiting payments and the row action menu."
+      "alt": "Payments list showing status filters, sorting and the payment row action menu",
+      "caption": "**Payments.** Payments list with filters, sorting and row actions for receipts and review."
     },
     {
       "type": "heading",
@@ -128,12 +129,22 @@
     {
       "type": "heading",
       "level": 2,
-      "text": "Verify an online payment",
+      "text": "Verify or reject a pending payment",
       "id": "verify"
     },
     {
       "type": "paragraph",
-      "text": "An online payment may arrive in a pending state. Verification confirms it with the payment provider. Verify before issuing a receipt. If verification fails, do not record a manual payment to paper over it; investigate the reference and the provider status."
+      "text": "Pending payments include online checkout payments and manual bank-transfer proofs submitted from Bills."
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "**View uploaded proof** opens the receipt/proof file the parent uploaded (when present).",
+        "**Verify payment** confirms a pending payment. For manual transfers, add a short note describing how you confirmed it (for example, bank statement match).",
+        "**Reject payment** records the payment as rejected with a reason. Rejected manual payments do not count toward the bill.",
+        "Do not record a duplicate manual payment to compensate for a failed or unverified online payment; investigate the reference and provider/bank status first."
+      ]
     },
     {
       "type": "heading",
@@ -215,9 +226,9 @@
           "Date received."
         ],
         [
-          "Reason",
-          "For reversal or refund",
-          "Recorded in audit history."
+          "Reason / note",
+          "For verification, rejection, reversal or refund",
+          "Recorded with the action."
         ]
       ]
     },
@@ -232,8 +243,9 @@
       "ordered": false,
       "items": [
         "Do not reverse a payment to \"fix\" a wrong amount and then re-record without a note; the audit trail should explain both entries.",
+        "Verify uploaded transfer proofs against the actual bank record before approving them.",
         "A refunded payment may still appear in collection totals for the period it was received. Read financial reports with that in mind.",
-        "Receipts contain personal data. Print only what the payer needs."
+        "Receipts and uploaded proofs contain personal/financial data. Open or print only what is needed."
       ]
     },
     {
@@ -246,7 +258,7 @@
       "type": "list",
       "ordered": false,
       "items": [
-        "[Bills](#/module-bills) · [Financial reports](#/module-financial-reports) · [Workflow: billing and collecting fees](#/workflow-fees)"
+        "[Bills](#/module-bills) · [Payment settings](#/module-payment-settings) · [Financial reports](#/module-financial-reports) · [Workflow: billing and collecting fees](#/workflow-fees)"
       ]
     }
   ]

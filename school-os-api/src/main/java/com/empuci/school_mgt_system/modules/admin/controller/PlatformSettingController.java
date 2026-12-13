@@ -1,12 +1,15 @@
 package com.empuci.school_mgt_system.modules.admin.controller;
 
 import com.empuci.school_mgt_system.config.RecaptchaConfigService;
+import com.empuci.school_mgt_system.modules.admin.dto.request.PlatformPreloaderRequest;
 import com.empuci.school_mgt_system.modules.admin.dto.request.PlatformSettingUpsertRequest;
 import com.empuci.school_mgt_system.modules.admin.dto.request.PlatformThemeRequest;
+import com.empuci.school_mgt_system.modules.admin.dto.response.PlatformPreloaderResponse;
 import com.empuci.school_mgt_system.modules.admin.dto.response.PlatformSettingResponse;
 import com.empuci.school_mgt_system.modules.admin.dto.response.PlatformThemeResponse;
 import com.empuci.school_mgt_system.modules.admin.entity.PlatformAdmin;
 import com.empuci.school_mgt_system.modules.admin.security.AdminAuthenticatedUser;
+import com.empuci.school_mgt_system.modules.admin.service.PlatformPreloaderService;
 import com.empuci.school_mgt_system.modules.admin.service.PlatformSettingManagerService;
 import com.empuci.school_mgt_system.modules.admin.service.PlatformThemeService;
 import com.empuci.school_mgt_system.modules.admin.service.RecaptchaAdminService;
@@ -29,6 +32,7 @@ public class PlatformSettingController {
     private final RecaptchaAdminService service;
     private final RecaptchaConfigService configService;
     private final PlatformThemeService platformThemeService;
+    private final PlatformPreloaderService platformPreloaderService;
 
     @GetMapping
     @PreAuthorize("hasAuthority('SYSTEM_VIEW')")
@@ -48,6 +52,19 @@ public class PlatformSettingController {
     public ResponseEntity<PlatformThemeResponse> updateTheme(
             @RequestBody @Valid PlatformThemeRequest request) {
         return ResponseEntity.ok(platformThemeService.updateTheme(request));
+    }
+
+    @GetMapping("/preloader")
+    @PreAuthorize("hasAuthority('SYSTEM_VIEW')")
+    public ResponseEntity<PlatformPreloaderResponse> getPreloader() {
+        return ResponseEntity.ok(platformPreloaderService.getPreloader());
+    }
+
+    @PutMapping("/preloader")
+    @PreAuthorize("hasAuthority('SYSTEM_MANAGE')")
+    public ResponseEntity<PlatformPreloaderResponse> updatePreloader(
+            @RequestBody @Valid PlatformPreloaderRequest request) {
+        return ResponseEntity.ok(platformPreloaderService.updatePreloader(request));
     }
 
     @GetMapping("/{key}")

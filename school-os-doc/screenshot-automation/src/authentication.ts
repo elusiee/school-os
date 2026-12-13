@@ -43,7 +43,10 @@ export async function login(page: Page, credentials: Credentials = {
   }
 
   await page.waitForURL(
-    (url) => url.pathname.replace(/\/$/, '') === `/${config.testSchoolSlug}`,
+    (url) => {
+      const p = url.pathname.replace(/\/$/, '');
+      return p.startsWith(`/${config.testSchoolSlug}`) && !p.endsWith('/login');
+    },
     { timeout: 45000 },
   );
   await page.waitForLoadState('domcontentloaded');

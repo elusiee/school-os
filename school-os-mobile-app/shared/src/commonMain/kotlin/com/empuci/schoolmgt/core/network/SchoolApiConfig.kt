@@ -7,7 +7,7 @@ package com.empuci.schoolmgt.core.network
  */
 object SchoolApiConfig {
 
-    private const val DEFAULT_BASE_URL = "https://empuci.duckdns.org"
+    private const val DEFAULT_BASE_URL = "https://school-os-api.duckdns.org"
 
     /** Sent on every request because the API rejects requests with a missing Origin header. */
     const val MOBILE_ORIGIN = "http://localhost:5173"

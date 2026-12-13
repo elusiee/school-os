@@ -1,8 +1,8 @@
 Content extraction review
 =========================
 Generated from 11 authored content-*.js files.
-Articles: 66
-Blocks by type: callout=37, cardGrid=11, checklist=1, code=1, faq=20, figure=53, heading=599, hero=1, lead=66, list=202, paragraph=199, permissionTable=1, steps=85, table=139, twoCol=2
+Articles: 75
+Blocks by type: callout=38, cardGrid=11, checklist=1, code=1, faq=20, figure=61, heading=632, hero=1, lead=75, list=215, paragraph=213, permissionTable=1, steps=88, table=150, twoCol=2
 
 Items below were mapped, simplified or need review. Every authored article and
 its text content is represented; entries here explain markup that is not

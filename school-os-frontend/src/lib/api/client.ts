@@ -6,7 +6,7 @@ import { ApiError, normalizeError } from './errors'
 import { serializeParams } from './params'
 
 /** Endpoints that never carry a token or branch (the user is not signed in yet). */
-const PUBLIC_PATHS = ['/auth/login', '/auth/2fa/login', '/auth/register', '/auth/resend-verification', '/auth/refresh-token', '/auth/forgot-password', '/auth/reset-password', '/auth/branding/', '/public/']
+const PUBLIC_PATHS = ['/auth/login', '/auth/2fa/login', '/auth/register', '/auth/resend-verification', '/auth/refresh-token', '/auth/forgot-password', '/auth/reset-password', '/auth/branding/', '/auth/school-discovery/', '/public/']
 const MUTATING = new Set(['post', 'put', 'patch'])
 
 /**
@@ -16,9 +16,15 @@ const MUTATING = new Set(['post', 'put', 'patch'])
 const SECOND_FACTOR_PATHS = ['/auth/2fa/confirm', '/auth/2fa/disable', '/auth/2fa/recovery-codes']
 
 /** Creating a school happens before the school exists, so this call has no school in its path. */
-const TENANTLESS_PATHS = ['/auth/register']
-/** The public config (reCAPTCHA key) is asked for on the registration page too, where no school exists yet. */
-const isTenantless = (url?: string) => !!url && (TENANTLESS_PATHS.some((p) => url.startsWith(p)) || url.startsWith('/public/'))
+const TENANTLESS_PATHS = ['/auth/register', '/auth/school-discovery']
+/**
+ * Global public endpoints that are mounted without a school slug (e.g. /api/v1/public/config).
+ * Tenant-scoped public pages (timetable/assessments, etc.) still start with /public/ so they
+ * count as PUBLIC_PATHS (no auth header), but they MUST keep the school slug in the base URL.
+ */
+const TENANTLESS_PUBLIC_PREFIXES = ['/public/config', '/public/legal', '/public/billing']
+const isTenantless = (url?: string) =>
+  !!url && (TENANTLESS_PATHS.some((p) => url.startsWith(p)) || TENANTLESS_PUBLIC_PREFIXES.some((p) => url.startsWith(p)))
 
 const isPublic = (url?: string) => !!url && PUBLIC_PATHS.some((p) => url.startsWith(p))
 const isSecondFactorCheck = (url?: string) => !!url && SECOND_FACTOR_PATHS.some((p) => url.startsWith(p))
@@ -79,7 +85,13 @@ export function createApiClient(): AxiosInstance {
         if (token) cfg.headers.set('Authorization', `Bearer ${token}`)
       }
       const branch = scope.getBranchId()
-      if (branch) cfg.headers.set('X-Active-Branch', branch)
+      // All Campuses is an explicit recruitment choice: never send a branch header with it.
+      const recruitmentScope = scope.getRecruitmentScope()
+      const isRecruitmentRequest = String(cfg.url ?? '').includes('/careers/recruitment/')
+      if (branch && !(isRecruitmentRequest && recruitmentScope === 'ALL_CAMPUSES')) {
+        cfg.headers.set('X-Active-Branch', branch)
+      }
+      if (isRecruitmentRequest) cfg.headers.set('X-Recruitment-Scope', recruitmentScope)
     }
     if (MUTATING.has((cfg.method ?? 'get').toLowerCase()) && !cfg.headers.has('X-Idempotency-Key')) {
       cfg.headers.set('X-Idempotency-Key', crypto.randomUUID())

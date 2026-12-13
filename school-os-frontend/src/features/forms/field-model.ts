@@ -300,6 +300,59 @@ export function formActions(form: Pick<FormResponse, 'purpose' | 'status' | 'fie
 export const STATUS_LABEL: Record<string, string> = { DRAFT: 'Draft', PUBLISHED: 'Published', CLOSED: 'Closed', ARCHIVED: 'Archived' }
 export const STATUS_TONE: Record<string, 'ok' | 'warn' | 'neutral'> = { DRAFT: 'neutral', PUBLISHED: 'ok', CLOSED: 'warn', ARCHIVED: 'neutral' }
 
+export type FormAccessMode = 'PUBLIC' | 'PRIVATE'
+export type FormAudienceMode = 'ALL' | 'SELECTED'
+
+export const ACCESS_LABEL: Record<FormAccessMode, string> = { PUBLIC: 'Public', PRIVATE: 'Private' }
+export const ACCESS_TONE: Record<FormAccessMode, 'ok' | 'neutral'> = { PUBLIC: 'ok', PRIVATE: 'neutral' }
+
+/** Turns a stored role name (e.g. SCHOOL_ADMINISTRATOR) into readable UI text without changing custom casing needlessly. */
+export function formatFormRoleName(name?: string | null): string {
+  if (!name) return ''
+  if (name === name.toUpperCase() && name.includes('_')) {
+    return name
+      .split('_')
+      .filter(Boolean)
+      .map((part) => part.charAt(0) + part.slice(1).toLowerCase())
+      .join(' ')
+  }
+  if (name === name.toUpperCase()) {
+    return name.charAt(0) + name.slice(1).toLowerCase()
+  }
+  return name
+}
+
+export function audienceLabel(
+  form: Pick<FormResponse, 'accessMode' | 'audienceMode' | 'targetRoles'> | undefined,
+): string {
+  if (!form) return 'Everyone'
+  if (form.audienceMode !== 'SELECTED') return 'Everyone'
+  if (form.accessMode === 'PUBLIC') return 'Selected Roles'
+  const names = (form.targetRoles ?? []).map((r) => formatFormRoleName(r.name)).filter(Boolean)
+  return names.length > 0 ? names.join(', ') : 'Selected Roles'
+}
+
+export function accessAudienceSummary(
+  form: Pick<FormResponse, 'accessMode' | 'audienceMode' | 'targetRoles'> | undefined,
+): string {
+  const access = form?.accessMode === 'PUBLIC' ? 'Public' : 'Private'
+  return `${access} · ${audienceLabel(form)}`
+}
+
+export function formSharePath(
+  slug: string,
+  formId: string,
+  accessMode?: FormAccessMode,
+  branchId?: string | null,
+): string {
+  if (accessMode === 'PUBLIC') {
+    const qs = new URLSearchParams()
+    if (branchId) qs.set('branchId', branchId)
+    return `/${slug}/public/forms/${formId}${qs.toString() ? `?${qs}` : ''}`
+  }
+  return `/${slug}/forms/${formId}/fill`
+}
+
 // ---------------------------------------------------------------- dates
 
 const p2 = (n: number) => String(n).padStart(2, '0')

@@ -25,6 +25,8 @@ export interface Scenario {
   /** The demo tenant has no suitable state; keep the docs slot pending. */
   pending?: boolean;
   prepare?: (page: Page) => Promise<void>;
+  /** Capture full page (default true). */
+  fullPage?: boolean;
 }
 
 const tab = (page: Page, label: string) => clickTab(page, label);
@@ -252,8 +254,8 @@ export const SCENARIOS: Scenario[] = [
     file: 'finance-bills.png',
     route: '/finance/bills',
     title: 'Bills',
-    alt: 'Bills for one student showing billed, paid and balance totals with two unpaid fee lines',
-    caption: 'Bills for one demo student showing billed, paid and balance totals with two unpaid fee lines.',
+    alt: 'Bills page showing session and class filters, a selected student, bill totals and unpaid fee lines',
+    caption: 'Bills for a selected student with session/class filters, totals and fee lines.',
     ready: 'Bills',
     prepare: async (page) => {
       await chooseCombobox(page, 'Search by name or number…', 'Tobi', 'Tobi Nwosu');
@@ -265,8 +267,8 @@ export const SCENARIOS: Scenario[] = [
     file: 'finance-payments.png',
     route: '/finance/payments',
     title: 'Payments',
-    alt: 'Payments list showing payment statuses and the Print receipt and Reverse row actions',
-    caption: 'Payments list with paid, verified and waiting payments and the row action menu.',
+    alt: 'Payments list showing status filters, sorting and the payment row action menu',
+    caption: 'Payments list with filters, sorting and row actions for receipts and review.',
     ready: 'Payments',
     prepare: async (page) => { await openFirstRowMenu(page); },
   },
@@ -407,6 +409,16 @@ export const SCENARIOS: Scenario[] = [
     prepare: async (page) => { await tab(page, 'Danger zone'); },
   },
   {
+    id: 'settings-payment-settings',
+    module: 'd',
+    file: 'settings-payment-settings.png',
+    route: '/admin/payment-settings',
+    title: 'Payment settings',
+    alt: 'Payment settings page showing manual bank transfer details, Paystack provider fields and base currency',
+    caption: 'Payment settings with manual bank transfer details, online provider configuration and the school base currency.',
+    ready: 'Payment settings',
+  },
+  {
     id: 'settings-custom-fields',
     module: 'd',
     file: 'settings-custom-fields.png',
@@ -519,6 +531,7 @@ export const SCENARIOS: Scenario[] = [
     caption: 'Organization Names & documents settings showing student ID card design and report-card signatory controls.',
     ready: 'Organization',
     prepare: async (page) => { await clickTab(page, 'Names & documents'); },
+    fullPage: false,
   },
   {
     id: 'subscription-plan',
@@ -530,9 +543,68 @@ export const SCENARIOS: Scenario[] = [
     caption: 'Subscription & limits showing the current plan, resource usage and payment history.',
     ready: 'Subscription',
   },
-];
-
-/** Only scenarios backed by a genuine, suitable state in the demo tenant. */
+  {
+    id: 'recruitment-vacancies',
+    module: 'd',
+    file: 'recruitment-vacancies.png',
+    route: '/careers/recruitment/vacancies',
+    title: 'Recruitment vacancies',
+    alt: 'Recruitment vacancies page showing job openings and actions',
+    caption: 'Recruitment vacancies list with controls to manage job openings.',
+    ready: 'Vacancies',
+  },
+  {
+    id: 'recruitment-applications',
+    module: 'd',
+    file: 'recruitment-applications.png',
+    route: '/careers/recruitment/applications',
+    title: 'Recruitment applications',
+    alt: 'Recruitment applications page showing candidate applications',
+    caption: 'Recruitment applications review screen.',
+    ready: 'Applications',
+  },
+  {
+    id: 'recruitment-interviews',
+    module: 'd',
+    file: 'recruitment-interviews.png',
+    route: '/careers/recruitment/interviews',
+    title: 'Recruitment interviews',
+    alt: 'Recruitment interviews page showing scheduled interviews',
+    caption: 'Recruitment interviews view for scheduling and tracking.',
+    ready: 'Interviews',
+  },
+  {
+    id: 'recruitment-evaluation-templates',
+    module: 'd',
+    file: 'recruitment-evaluation-templates.png',
+    route: '/careers/recruitment/evaluation-templates',
+    title: 'Recruitment evaluation templates',
+    alt: 'Recruitment evaluation templates page',
+    caption: 'Evaluation templates used for interview scoring.',
+    ready: 'Evaluation templates',
+  },
+  {
+    id: 'recruitment-onboarding',
+    module: 'd',
+    file: 'recruitment-onboarding.png',
+    route: '/careers/recruitment/onboarding',
+    title: 'Recruitment onboarding',
+    alt: 'Recruitment onboarding page showing onboarding handoffs',
+    caption: 'Recruitment onboarding tracking for accepted offers.',
+    ready: 'Onboarding',
+  },
+  {
+    id: 'recruitment-onboarding-templates',
+    module: 'd',
+    file: 'recruitment-onboarding-templates.png',
+    route: '/careers/recruitment/onboarding-templates',
+    title: 'Recruitment onboarding templates',
+    alt: 'Recruitment onboarding templates page',
+    caption: 'Onboarding templates and versions.',
+    ready: 'Onboarding templates',
+  },
+];
+
 export const CAPTURE_SCENARIOS = SCENARIOS.filter((s) => !s.pending);
 
 export const SCENARIO_BY_ID = new Map(SCENARIOS.map((s) => [s.id, s]));

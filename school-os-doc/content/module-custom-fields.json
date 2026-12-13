@@ -2,7 +2,7 @@
   "slug": "module-custom-fields",
   "title": "Custom fields",
   "group": "modules",
-  "order": 32,
+  "order": 33,
   "summary": "Add the extra information your school collects when creating users, staff and students.",
   "evidence": "Verified in custom-fields-settings-page.tsx and field-manager",
   "tags": [],

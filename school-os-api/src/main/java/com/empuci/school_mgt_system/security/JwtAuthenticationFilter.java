@@ -49,6 +49,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 || path.contains("/auth/resend-verification")
                 || path.contains("/auth/refresh-token")
                 || path.contains("/finance/webhooks/")
+                || path.contains("/public/timetable")
+                || path.contains("/public/assessments")
+                || path.contains("/public/forms")
                 || path.contains("/v3/api-docs")
                 || path.contains("/swagger-ui")
                 || path.equals("/swagger-ui.html")
@@ -70,6 +73,17 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         try {
 
             Claims claims = jwtService.parseClaims(token);
+
+            // Defensive isolation: discovery/selection/candidate tokens are never school sessions,
+            // even if a deployment accidentally shares a signing secret.
+            String tokenType = claims.get("typ", String.class);
+            if ("school-discovery".equals(tokenType)
+                    || "school-selection".equals(tokenType)
+                    || "career-candidate".equals(tokenType)) {
+                SecurityContextHolder.clearContext();
+                filterChain.doFilter(request, response);
+                return;
+            }
 
             UUID userId =
                     UUID.fromString(claims.getSubject());

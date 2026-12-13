@@ -5,9 +5,10 @@ import kotlinx.serialization.json.*
 
 data class FinanceChoice(val id: String, val name: String, val branchId: String? = null)
 data class FeeItem(val id: String, val name: String, val amount: FinanceMoney?, val mandatory: Boolean,
-    val classId: String?, val className: String?, val termName: String?, val active: Boolean)
+    val classId: String?, val className: String?, val termName: String?, val active: Boolean,
+    val category: String? = null)
 data class StudentInvoice(val id: String, val name: String, val total: FinanceMoney?, val paid: FinanceMoney?,
-    val balance: FinanceMoney?, val status: String)
+    val balance: FinanceMoney?, val status: String, val category: String? = null)
 data class FinanceTransaction(val id: String, val reference: String, val amount: FinanceMoney?, val status: String,
     val method: String, val studentId: String?, val studentName: String, val createdAt: String?) {
     val settled get() = status == "SUCCESSFUL" || status == "MANUALLY_VERIFIED"
@@ -18,7 +19,8 @@ data class FinanceReceipt(val reference: String, val amount: FinanceMoney?, val 
     val issuedAt: String?, val url: String?, val items: List<Pair<String, FinanceMoney?>>, val organization: JsonObject? = null, val studentName: String? = null)
 data class FinanceReport(val count: Long?, val successful: FinanceMoney?, val adjusted: FinanceMoney?, val generatedAt: String?)
 data class FinanceCheckout(val id: String, val url: String, val amount: FinanceMoney?, val reference: String)
-data class FeeDraft(val id: String? = null, val name: String = "", val amount: String = "", val mandatory: Boolean = true, val classId: String? = null)
+data class FeeDraft(val id: String? = null, val name: String = "", val amount: String = "", val mandatory: Boolean = true,
+    val classId: String? = null, val category: String = "SCHOOL_FEES")
 data class PaymentDraft(val studentId: String, val amount: String, val method: String, val reference: String = "", val note: String = "")
 data class BillAllocation(val billId: String, val amount: FinanceMoney)
 
@@ -83,7 +85,8 @@ internal fun financeObject(raw: String) = Json.parseToJsonElement(raw) as? JsonO
 internal fun financeArray(raw: String) = Json.parseToJsonElement(raw) as? JsonArray ?: error("Unexpected finance list response")
 internal fun fee(row: JsonObject) = FeeItem(row.id(), row.text("name") ?: "Unnamed fee", row.money("amount"),
     (row["isMandatory"] as? JsonPrimitive)?.booleanOrNull ?: true, row.obj("classes")?.text("id"),
-    row.obj("classes")?.text("name"), row.obj("term")?.text("name"), (row["isActive"] as? JsonPrimitive)?.booleanOrNull != false)
+    row.obj("classes")?.text("name"), row.obj("term")?.text("name"), (row["isActive"] as? JsonPrimitive)?.booleanOrNull != false,
+    row.text("feeCategory"))
 internal fun transaction(row: JsonObject): FinanceTransaction {
     val student = row.obj("studentProfile")
     return FinanceTransaction(row.id(), row.text("paymentReference").orEmpty(), row.money("amount"), row.text("status") ?: "UNKNOWN",

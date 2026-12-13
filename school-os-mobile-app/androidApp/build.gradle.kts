@@ -14,10 +14,14 @@ dependencies {
     implementation(project(":shared"))
 
     implementation(libs.androidx.activity.compose)
+    implementation(libs.sentry.android)
 
     implementation(libs.compose.uiToolingPreview)
     implementation(libs.ktor.client.encoding)
     debugImplementation(libs.compose.uiTooling)
+
+    testImplementation(kotlin("test"))
+    testImplementation(libs.junit)
 }
 
 android {
@@ -33,6 +37,14 @@ android {
         val apiBaseUrl = (project.findProperty("schoolApiBaseUrl") as String?)
             ?: "https://empuci.duckdns.org"
         buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
+        val sentryEnabled = (project.findProperty("sentryEnabled") as String?) ?: "false"
+        buildConfigField("boolean", "SENTRY_ENABLED", sentryEnabled)
+        val sentryDsn = (project.findProperty("sentryDsn") as String?) ?: ""
+        buildConfigField("String", "SENTRY_DSN", "\"${sentryDsn.replace("\"", "\\\"")}\"")
+        val sentryEnv = (project.findProperty("sentryEnvironment") as String?) ?: "development"
+        buildConfigField("String", "SENTRY_ENVIRONMENT", "\"${sentryEnv.replace("\"", "\\\"")}\"")
+        val sentryRelease = (project.findProperty("sentryRelease") as String?) ?: "$versionName ($versionCode)"
+        buildConfigField("String", "SENTRY_RELEASE", "\"${sentryRelease.replace("\"", "\\\"")}\"")
     }
     packaging {
         resources {

@@ -37,6 +37,13 @@ import { BillingCheckoutPage } from '@/features/billing/billing-checkout-page'
 import { BillingCallbackPage } from '@/features/billing/billing-callback-page'
 import { OverridesPage } from '@/features/overrides/overrides-page'
 import { InstalmentsPage } from '@/features/instalments/instalments-page'
+import { CmsPagesPage } from '@/features/cms/cms-pages-page'
+import { CmsMediaPage } from '@/features/cms/cms-media-page'
+import { CmsNavPage } from '@/features/cms/cms-nav-page'
+import { CmsSettingsPage } from '@/features/cms/cms-settings-page'
+import { CmsAuditLogPage } from '@/features/cms/cms-audit-log-page'
+import { CmsArticlesPage } from '@/features/cms/cms-articles-page'
+import { CmsArticleTaxonomyPage } from '@/features/cms/cms-article-taxonomy-page'
 
 const PAGE_COMPONENTS: Record<string, React.ComponentType> = {
   '/': DashboardPage,
@@ -62,6 +69,13 @@ const PAGE_COMPONENTS: Record<string, React.ComponentType> = {
   '/settings': SettingsPage,
   '/legal': LegalPage,
   '/docs': DocsPage,
+  '/website/pages': CmsPagesPage,
+  '/website/articles': CmsArticlesPage,
+  '/website/article-taxonomy': CmsArticleTaxonomyPage,
+  '/website/media': CmsMediaPage,
+  '/website/nav': CmsNavPage,
+  '/website/settings': CmsSettingsPage,
+  '/website/audit-log': CmsAuditLogPage,
 }
 
 const root = createRootRoute({
@@ -123,7 +137,7 @@ const dashboardRoute = createRoute({
   },
 })
 
-const itemRoutes = ALL_ADMIN_ITEMS.filter((i) => i.path !== '/').map((item) => {
+const itemRoutes = ALL_ADMIN_ITEMS.filter((i) => i.path !== '/' && !i.path.startsWith('/website/')).map((item) => {
   const Component = PAGE_COMPONENTS[item.path] ?? (() => <PlaceholderPage item={item} />)
   return createRoute({
     getParentRoute: () => appRoute,
@@ -142,11 +156,98 @@ const billingCallbackRoute = createRoute({
   component: BillingCallbackPage,
 })
 
+// Intermediate /website parent route so multi-segment CMS routes match correctly
+const websiteRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: 'website',
+  component: () => <Outlet />,
+})
+
+const websitePagesRoute = createRoute({
+  getParentRoute: () => websiteRoute,
+  path: 'pages',
+  component: () => (
+    <AdminRouteGuard item={ALL_ADMIN_ITEMS.find((i) => i.path === '/website/pages')!}>
+      <CmsPagesPage />
+    </AdminRouteGuard>
+  ),
+})
+
+const websiteMediaRoute = createRoute({
+  getParentRoute: () => websiteRoute,
+  path: 'media',
+  component: () => (
+    <AdminRouteGuard item={ALL_ADMIN_ITEMS.find((i) => i.path === '/website/media')!}>
+      <CmsMediaPage />
+    </AdminRouteGuard>
+  ),
+})
+
+const websiteNavRoute = createRoute({
+  getParentRoute: () => websiteRoute,
+  path: 'nav',
+  component: () => (
+    <AdminRouteGuard item={ALL_ADMIN_ITEMS.find((i) => i.path === '/website/nav')!}>
+      <CmsNavPage />
+    </AdminRouteGuard>
+  ),
+})
+
+const websiteSettingsRoute = createRoute({
+  getParentRoute: () => websiteRoute,
+  path: 'settings',
+  component: () => (
+    <AdminRouteGuard item={ALL_ADMIN_ITEMS.find((i) => i.path === '/website/settings')!}>
+      <CmsSettingsPage />
+    </AdminRouteGuard>
+  ),
+})
+
+const websiteAuditLogRoute = createRoute({
+  getParentRoute: () => websiteRoute,
+  path: 'audit-log',
+  component: () => (
+    <AdminRouteGuard item={ALL_ADMIN_ITEMS.find((i) => i.path === '/website/audit-log')!}>
+      <CmsAuditLogPage />
+    </AdminRouteGuard>
+  ),
+})
+
+const websiteArticlesRoute = createRoute({
+  getParentRoute: () => websiteRoute,
+  path: 'articles',
+  component: () => (
+    <AdminRouteGuard item={ALL_ADMIN_ITEMS.find((i) => i.path === '/website/articles')!}>
+      <CmsArticlesPage />
+    </AdminRouteGuard>
+  ),
+})
+
+const websiteArticleTaxonomyRoute = createRoute({
+  getParentRoute: () => websiteRoute,
+  path: 'article-taxonomy',
+  component: () => (
+    <AdminRouteGuard item={ALL_ADMIN_ITEMS.find((i) => i.path === '/website/article-taxonomy')!}>
+      <CmsArticleTaxonomyPage />
+    </AdminRouteGuard>
+  ),
+})
+
+const websiteRouteTree = websiteRoute.addChildren([
+  websitePagesRoute,
+  websiteArticlesRoute,
+  websiteArticleTaxonomyRoute,
+  websiteMediaRoute,
+  websiteNavRoute,
+  websiteSettingsRoute,
+  websiteAuditLogRoute,
+])
+
 const routeTree = root.addChildren([
   loginRoute,
   forgotRoute,
   resetRoute,
-  appRoute.addChildren([dashboardRoute, billingCallbackRoute, ...itemRoutes]),
+  appRoute.addChildren([dashboardRoute, billingCallbackRoute, websiteRouteTree, ...itemRoutes]),
 ])
 
 export const router = createRouter({

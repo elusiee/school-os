@@ -1,0 +1,52 @@
+{
+  "slug": "module-recruitment-evaluation-templates",
+  "title": "Recruitment: Evaluation templates",
+  "group": "modules",
+  "order": 49,
+  "summary": "Create and manage evaluation templates and versions used in interviews.",
+  "evidence": "Verified in recruitment-evaluation-templates-page.tsx and navigation rules",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "Evaluation templates define structured criteria for interview evaluations; versions allow controlled updates over time."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Navigation",
+      "id": "navigation"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Group",
+        "Label",
+        "Address"
+      ],
+      "rows": [
+        [
+          "**Recruitment**",
+          "Evaluation templates",
+          "`/{schoolSlug}/careers/recruitment/evaluation-templates`"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Access",
+      "id": "access"
+    },
+    {
+      "type": "paragraph",
+      "text": "Requires `CAREER\\_EVALUATION\\_TEMPLATE\\_MANAGE`."
+    },
+    {
+      "type": "figure",
+      "src": "assets/screenshots/recruitment-evaluation-templates.png",
+      "alt": "Recruitment evaluation templates page",
+      "caption": "**Recruitment: Evaluation templates.** Templates used for structured interview evaluations."
+    }
+  ]
+}

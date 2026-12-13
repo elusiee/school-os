@@ -53,6 +53,13 @@ public class AdminJwtAuthenticationFilter extends OncePerRequestFilter {
 
         try {
             Claims claims = adminJwtService.parseClaims(token);
+            // Defensive isolation: discovery tokens must never become admin sessions.
+            String tokenType = claims.get("typ", String.class);
+            if ("school-discovery".equals(tokenType) || "school-selection".equals(tokenType)) {
+                SecurityContextHolder.clearContext();
+                filterChain.doFilter(request, response);
+                return;
+            }
             UUID adminId = UUID.fromString(claims.getSubject());
             String email = claims.get("email", String.class);
 

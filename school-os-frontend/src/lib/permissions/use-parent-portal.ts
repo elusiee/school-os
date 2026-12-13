@@ -1,20 +1,27 @@
 import { useAuth } from '@/stores/auth'
-import { usePermissions } from './use-permissions'
+import { useWorkspace } from '@/stores/workspace'
 
 /**
- * True only for a relationship-scoped parent portal identity.
- *
- * Access is driven by the dedicated PARENT_PORTAL_VIEW permission. The role-name check is a
- * compatibility fallback for sessions issued before the migration, not the primary gate.
+ * Parent Portal mode is determined by the currently active (focused) role assignment.
+ * - If a PARENT role assignment is active → Parent Portal.
+ * - If a custom role assignment that includes PARENT_PORTAL_VIEW is active → preserve existing behaviour.
+ * - If no assignment is actively focused (null) → not Parent Portal (default admin/school view for multi-role users).
+ * Backend authorization still enforces real assignments and permissions.
  */
 export function useIsParentPortal() {
-  const { hasSchoolWide } = usePermissions()
-  const assignments = useAuth((s) => s.assignments)
+  const assignments = useAuth((s) => s.assignments) ?? []
+  const activeAssignmentId = useWorkspace((s) => s.activeAssignmentId)
 
-  const hasPortalPermission = hasSchoolWide('PARENT_PORTAL_VIEW')
-  const legacyParentRole = assignments.some(
-    (a) => a.scope?.type === 'ORGANIZATION' && a.role?.name?.trim().toUpperCase() === 'PARENT',
-  )
+  if (!activeAssignmentId) return false
 
-  return hasPortalPermission || (!hasPortalPermission && legacyParentRole)
+  const active = assignments.find((a) => a.assignmentId === activeAssignmentId)
+  if (!active) return false
+
+  const roleName = (active.role?.name ?? '').trim().toUpperCase()
+  if (roleName === 'PARENT') return true
+
+  const perms = active.permissions ?? []
+  if (perms.includes('PARENT_PORTAL_VIEW')) return true
+
+  return false
 }

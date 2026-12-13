@@ -1,3 +1,5 @@
+import { DEFAULT_SCHOOL_PRELOADER, parseSchoolPreloader, type SchoolPreloaderConfig } from './preloader'
+
 /**
  * The school's configuration lives in one JSON object (organization.brandingConfig).
  * Everything here is tolerant: missing keys fall back to defaults, bad values are ignored,
@@ -14,6 +16,7 @@ export interface BrandConfig {
   typography: { fontFamily: string }
   localization: { locale: string; currency: string; timezone: string; dateFormat: DateFormat; timeFormat: TimeFormat; currencySymbol: string }
   admissionConfig: { format: string; prefix: string; enabled: boolean; separator: string; paddingLength: number; sequenceReset: 'YEARLY' | 'NEVER'; currentSequenceCounter: number; counterScope: 'GLOBAL' | 'BRANCH' }
+  preloader: SchoolPreloaderConfig
 }
 
 export type DateFormat = 'DD/MM/YYYY' | 'MM/DD/YYYY' | 'YYYY-MM-DD'
@@ -43,6 +46,7 @@ export const DEFAULT_BRAND: BrandConfig = {
   typography: { fontFamily: 'Bricolage Grotesque' },
   localization: { locale: 'en-NG', currency: 'NGN', timezone: 'Africa/Lagos', dateFormat: 'DD/MM/YYYY', timeFormat: '24-hour', currencySymbol: '₦' },
   admissionConfig: { format: '{PREFIX}{SEPARATOR}{YEAR}{SEPARATOR}{SEQ}', prefix: '', enabled: true, separator: '/', paddingLength: 4, sequenceReset: 'YEARLY', currentSequenceCounter: 1, counterScope: 'GLOBAL' },
+  preloader: { ...DEFAULT_SCHOOL_PRELOADER },
 }
 
 type Json = Record<string, unknown>
@@ -99,6 +103,7 @@ export function parseBrand(raw: unknown): BrandConfig {
       currentSequenceCounter: Math.max(0, Math.round(num(adm.currentSequenceCounter, 1))),
       counterScope: pick(adm.counterScope, ['GLOBAL', 'BRANCH'], 'GLOBAL'),
     },
+    preloader: parseSchoolPreloader(o.preloader),
   }
 }
 
@@ -114,6 +119,7 @@ export function resetBrandAppearance(current: BrandConfig): BrandConfig {
     typography: structuredClone(DEFAULT_BRAND.typography),
     layout: structuredClone(DEFAULT_BRAND.layout),
     portal: structuredClone(DEFAULT_BRAND.portal),
+    preloader: structuredClone(DEFAULT_BRAND.preloader),
   }
 }
 
@@ -141,6 +147,14 @@ export function buildBrandPayload(original: unknown, edited: BrandConfig, fallba
     const baseSchoolName = isObj(base) && isObj((base as Json).school) && typeof ((base as Json).school as Json).name === 'string' ? (((base as Json).school as Json).name as string).trim() : ''
     school.name = rawName || fallback || baseSchoolName || 'School'
     merged.school = school
+  }
+
+  // Backend PreloaderConfig enforces @Size(min = 1, max = 80) when name is non-null.
+  if (isObj(merged.preloader)) {
+    const pre = { ...(merged.preloader as Json) }
+    if (typeof pre.name === 'string' && !pre.name.trim()) delete pre.name
+    if (typeof pre.accentColor === 'string' && !pre.accentColor.trim()) pre.accentColor = ''
+    merged.preloader = pre
   }
 
   return merged

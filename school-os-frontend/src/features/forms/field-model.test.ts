@@ -2,7 +2,8 @@ import { AxiosError, type InternalAxiosRequestConfig } from 'axios'
 import { describe, expect, it } from 'vitest'
 import type { FieldResponse } from '@/lib/api/generated/model'
 import {
-  activeFields, buildCreatePayload, buildUpdatePayload, draftErrors, draftFromField, emptyDraft, formActions, formatAnswer, initialValues,
+  accessAudienceSummary, activeFields, audienceLabel, buildCreatePayload, buildUpdatePayload, draftErrors, draftFromField,
+  emptyDraft, formActions, formatAnswer, formatFormRoleName, formSharePath, initialValues,
   isoToLocalInput, localErrors, localInputToIso, mapServerErrors, moveItem, suggestKey, toFieldCreate, toFieldUpdate, visibleFields,
 } from './field-model'
 
@@ -138,5 +139,24 @@ describe('form state', () => {
     expect(localInputToIso(isoToLocalInput(iso))).toBe(iso)
     expect(localInputToIso('')).toBeUndefined()
     expect(isoToLocalInput(undefined)).toBe('')
+  })
+
+  it('formats access mode, audience summary and share paths', () => {
+    expect(formatFormRoleName('SCHOOL_ADMINISTRATOR')).toBe('School Administrator')
+    expect(formatFormRoleName('Robotics Mentor')).toBe('Robotics Mentor')
+    expect(accessAudienceSummary({ accessMode: 'PUBLIC', audienceMode: 'ALL', targetRoles: [] })).toBe('Public · Everyone')
+    expect(accessAudienceSummary({ accessMode: 'PRIVATE', audienceMode: 'ALL', targetRoles: [] })).toBe('Private · Everyone')
+    expect(accessAudienceSummary({
+      accessMode: 'PRIVATE',
+      audienceMode: 'SELECTED',
+      targetRoles: [{ id: 'r1', name: 'TEACHER' }, { id: 'r2', name: 'PRINCIPAL' }],
+    })).toBe('Private · Teacher, Principal')
+    expect(audienceLabel({
+      accessMode: 'PUBLIC',
+      audienceMode: 'SELECTED',
+      targetRoles: [{ id: 'r1', name: 'TEACHER' }],
+    })).toBe('Selected Roles')
+    expect(formSharePath('greenfield', 'f1', 'PUBLIC', 'b1')).toBe('/greenfield/public/forms/f1?branchId=b1')
+    expect(formSharePath('greenfield', 'f1', 'PRIVATE', 'b1')).toBe('/greenfield/forms/f1/fill')
   })
 })

@@ -14,6 +14,7 @@ interface ParentPortalRepository {
     suspend fun publicSettings(): PublicScheduleSettingsDto
     suspend fun updateTimetableSettings(enabled: Boolean, showTeachers: Boolean, showRooms: Boolean, indexing: Boolean): PublicScheduleSettingsDto
     suspend fun updateAssessmentSettings(enabled: Boolean, showInvigilators: Boolean, showVenues: Boolean, indexing: Boolean): PublicScheduleSettingsDto
+    suspend fun updateFormSettings(enabled: Boolean): PublicScheduleSettingsDto
 }
 
 class ParentPortalRepositoryImpl(private val api: ParentPortalApi) : ParentPortalRepository {
@@ -30,4 +31,5 @@ class ParentPortalRepositoryImpl(private val api: ParentPortalApi) : ParentPorta
         api.updateTimetableSettings(enabled, showTeachers, showRooms, indexing)
     override suspend fun updateAssessmentSettings(enabled: Boolean, showInvigilators: Boolean, showVenues: Boolean, indexing: Boolean) =
         api.updateAssessmentSettings(enabled, showInvigilators, showVenues, indexing)
+    override suspend fun updateFormSettings(enabled: Boolean) = api.updateFormSettings(enabled)
 }

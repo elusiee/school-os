@@ -4,10 +4,14 @@
  * School Management System API
  * OpenAPI spec version: 1.0.0
  */
+import type { PlatformPreloaderResponse } from './platformPreloaderResponse';
 import type { PlatformThemeResponse } from './platformThemeResponse';
+import type { SchoolPreloaderConfigResponse } from './schoolPreloaderConfigResponse';
 
 export interface PublicConfigResponse {
   recaptchaEnabled?: boolean;
   recaptchaSiteKey?: string;
   theme?: PlatformThemeResponse;
+  preloader?: PlatformPreloaderResponse;
+  schoolPreloader?: SchoolPreloaderConfigResponse;
 }

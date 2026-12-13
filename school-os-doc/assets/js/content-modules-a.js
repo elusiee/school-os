@@ -382,6 +382,49 @@
   });
 
   DOCS.add({
+    slug: 'module-child-schedule',
+    title: 'Child schedule',
+    group: 'modules',
+    order: 5,
+    summary: "A parent view of one linked child's published timetable and assessment dates for the chosen session and term.",
+    evidence: 'Verified in child-schedule-page.tsx and navigation rules',
+    body: `
+<p class="lead">Child schedule shows published timetable and assessment dates for one linked child at a time. It is read-only and uses the same published data staff see, filtered to that child.</p>
+
+<h2 id="navigation">Navigation</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Group</th><th>Label</th><th>Address</th></tr></thead>
+  <tbody>
+    <tr><td><strong>People</strong> (parent portal)</td><td>Child schedule</td><td><code>/{schoolSlug}/child-schedule</code></td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="access">Access requirements</h2>
+<p>Requires <code>PARENT_PORTAL_VIEW</code> and plan entitlement <code>parent_portal</code>. The Timetable tab needs <code>TIMETABLE_VIEW</code> (or equivalent viewing access in that context); the Assessments tab needs <code>ASSESSMENT_SCHEDULE_VIEW</code>. <code>ACADEMIC_SESSION_VIEW</code> provides session and term pickers (defaulting to the current session and active term).</p>
+
+<figure>
+  <img class="diagram" src="assets/screenshots/child-schedule.png" alt="Child schedule page with the current session and active term prefilled for one linked child">
+  <figcaption><strong>Child schedule.</strong> Child schedule with the current session and active term prefilled for one linked child (parent view).</figcaption>
+</figure>
+
+<h2 id="using">Using the page</h2>
+<ol class="steps">
+  <li><strong>Choose a linked child.</strong><p>Select a child from the list (children come from your guardian links across the school).</p></li>
+  <li><strong>Select session and term.</strong><p>Change them if needed; switching session refreshes the term list.</p></li>
+  <li><strong>Switch tabs.</strong><p>Use <strong>Timetable</strong> or <strong>Assessments</strong> depending on what you need and your permissions.</p></li>
+  <li><strong>Read-only view.</strong><p>Draft or unpublished schedules are not shown.</p></li>
+</ol>
+
+<h2 id="related">Related</h2>
+<ul>
+  <li><a href="#/module-children">My children</a> &middot; <a href="#/module-timetables">Timetables</a> &middot; <a href="#/module-assessments">Assessments</a></li>
+</ul>
+`
+  });
+
+  DOCS.add({
     slug: 'module-staff',
     title: 'Staff',
     group: 'modules',

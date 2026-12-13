@@ -251,6 +251,18 @@ data class StudentIdCardIssueDto(
     val classSectionName: String? = null,
     val profilePhotoUrl: String? = null,
     val schoolName: String? = null,
+    val schoolAddress: String? = null,
+    val schoolPhone: String? = null,
+    val schoolEmail: String? = null,
+    val schoolLogoAssetId: String? = null,
+    val classTeacherName: String? = null,
+    val teacherSignatureMode: String? = null,
+    val teacherSignatureAssetId: String? = null,
+    val headTeacherName: String? = null,
+    val headTeacherTitle: String? = null,
+    val headTeacherSignatureMode: String? = null,
+    val headTeacherSignatureAssetId: String? = null,
+    val schoolStampAssetId: String? = null,
     val config: StudentIdCardConfigDto? = null
 ) {
     val qrPayload: String get() = token?.let { "SCHOOL-OS-ID:$it" } ?: ""

@@ -21,3 +21,5 @@ node_modules/
 backups/
 *.bak
 note.txt
+MOBILE_GAP_ANALYSIS.md
+IOS_COMPATIBILITY_AUDIT.md

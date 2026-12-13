@@ -1,5 +1,6 @@
 package com.empuci.school_mgt_system.modules.organization.service;
 
+import com.empuci.school_mgt_system.modules.identity.dto.response.SchoolPreloaderConfigResponse;
 import com.empuci.school_mgt_system.modules.organization.dto.response.BranchResponse;
 import com.empuci.school_mgt_system.modules.organization.dto.response.OrganizationResponse;
 import com.empuci.school_mgt_system.modules.organization.entity.Branch;
@@ -13,6 +14,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -77,5 +80,87 @@ public class OrganizationQueryService {
                         new RuntimeException(
                                 "Campus resource not found inside your organization domain"));
         return BranchResponse.from(branch);
+    }
+
+    /**
+     * Public, strictly slug-scoped lookup returning ONLY non-sensitive preloader branding
+     * for the requested school. Never crosses tenant boundaries and returns null for unknown slugs.
+     */
+    @Cacheable(
+            value = "schoolPreloaderBySlug",
+            key = "#normalizedSlug",
+            unless = "#result == null"
+    )
+    @Transactional(readOnly = true)
+    public SchoolPreloaderConfigResponse getPublicPreloaderBySlug(String normalizedSlug) {
+        if (normalizedSlug == null || normalizedSlug.isBlank()) {
+            return null;
+        }
+        Organization org = organizationRepository.findBySlug(normalizedSlug.trim().toLowerCase(Locale.ROOT))
+                .orElse(null);
+        if (org == null) {
+            return null;
+        }
+        Map<String, Object> branding = org.getBrandingConfig();
+        Map<String, Object> preloaderMap = asMap(branding != null ? branding.get("preloader") : null);
+        Map<String, Object> assetsMap = asMap(branding != null ? branding.get("assets") : null);
+        Map<String, Object> schoolMap = asMap(branding != null ? branding.get("school") : null);
+        Map<String, Object> themeMap = asMap(branding != null ? branding.get("theme") : null);
+
+        String mode = asUpper(preloaderMap != null ? preloaderMap.get("mode") : null);
+        if (mode == null || (!mode.equals("CUSTOM") && !mode.equals("DISABLED") && !mode.equals("INHERIT"))) {
+            mode = "INHERIT";
+        }
+        String name = asTrimmedString(preloaderMap != null ? preloaderMap.get("name") : null);
+        String tagline = asTrimmedString(preloaderMap != null ? preloaderMap.get("tagline") : null);
+        String variant = asUpper(preloaderMap != null ? preloaderMap.get("variant") : null);
+        String accentColor = asTrimmedString(preloaderMap != null ? preloaderMap.get("accentColor") : null);
+        if ((accentColor == null || accentColor.isBlank()) && "CUSTOM".equals(mode) && themeMap != null) {
+            accentColor = asTrimmedString(themeMap.get("primaryColor"));
+        }
+        Boolean showSchoolLogo = preloaderMap != null ? asBoolean(preloaderMap.get("showSchoolLogo")) : null;
+        Boolean showProgressBar = preloaderMap != null ? asBoolean(preloaderMap.get("showProgressBar")) : null;
+        Boolean transitionOnRouteChange = preloaderMap != null ? asBoolean(preloaderMap.get("transitionOnRouteChange")) : null;
+
+        String schoolLogo = ("CUSTOM".equals(mode) && Boolean.TRUE.equals(showSchoolLogo) && assetsMap != null)
+                ? asTrimmedString(assetsMap.get("logo"))
+                : null;
+        String schoolName = asTrimmedString(schoolMap != null ? schoolMap.get("name") : null);
+        if (schoolName == null || schoolName.isBlank()) {
+            schoolName = org.getName();
+        }
+
+        return new SchoolPreloaderConfigResponse(
+                mode,
+                name,
+                tagline,
+                variant,
+                accentColor,
+                showSchoolLogo,
+                showProgressBar,
+                transitionOnRouteChange,
+                schoolLogo,
+                "CUSTOM".equals(mode) ? schoolName : null
+        );
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> asMap(Object value) {
+        return value instanceof Map<?, ?> map ? (Map<String, Object>) map : null;
+    }
+
+    private static String asTrimmedString(Object value) {
+        if (!(value instanceof String s)) return null;
+        String trimmed = s.trim();
+        return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    private static String asUpper(Object value) {
+        String s = asTrimmedString(value);
+        return s != null ? s.toUpperCase(Locale.ROOT) : null;
+    }
+
+    private static Boolean asBoolean(Object value) {
+        return value instanceof Boolean b ? b : null;
     }
 }

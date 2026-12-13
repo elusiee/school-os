@@ -1,5 +1,7 @@
-import { createRootRoute, createRoute, createRouter, Navigate, Outlet } from '@tanstack/react-router'
+import { createRootRoute, createRoute, createRouter, Navigate, Outlet, notFound } from '@tanstack/react-router'
 import type { ComponentType } from 'react'
+import axios from 'axios'
+import { config } from '@/lib/config'
 import { ALL_ITEMS } from './navigation'
 import { WorkspaceProvider } from './workspace'
 import { AppShell } from '@/components/layout/app-shell'
@@ -7,8 +9,27 @@ import { NotFoundPage } from '@/components/layout/forbidden'
 import { AuthGate } from '@/features/auth/auth-gate'
 import { BrandProvider } from '@/features/settings/brand-context'
 import { PlatformThemeProvider } from '@/features/settings/platform-theme-provider'
+import { PreloaderProvider } from '@/features/settings/preloader-context'
 import { LoginPage } from '@/features/auth/login-page'
+import { DiscoveryLoginPage } from '@/features/auth/discovery-login-page'
 import { SchoolPicker } from '@/features/auth/school-picker'
+import { buildPublicSiteRoute } from '@/public-site/app/routes'
+import { CareersLoginPage } from '@/features/careers/auth/careers-login-page'
+import { CareersRegisterPage } from '@/features/careers/auth/careers-register-page'
+import { CareersVerifyEmailPage } from '@/features/careers/auth/careers-verify-email-page'
+import { CareersForgotPasswordPage } from '@/features/careers/auth/careers-forgot-password-page'
+import { CareersResetPasswordPage } from '@/features/careers/auth/careers-reset-password-page'
+import { CareersVacanciesPage } from '@/features/careers/careers-vacancies-page'
+import { CareersVacancyDetailPage } from '@/features/careers/careers-vacancy-detail-page'
+import { CareersMyApplicationsPage } from '@/features/careers/careers-my-applications-page'
+import { CareersProfilePage } from '@/features/careers/careers-profile-page'
+import { RecruitmentVacanciesPage } from '@/features/careers/recruitment/recruitment-vacancies-page'
+import { RecruitmentApplicationsPage } from '@/features/careers/recruitment/recruitment-applications-page'
+import { RecruitmentInterviewsPage } from '@/features/careers/recruitment/recruitment-interviews-page'
+import { RecruitmentEvaluationTemplatesPage } from '@/features/careers/recruitment/recruitment-evaluation-templates-page'
+import { RecruitmentOnboardingPage } from '@/features/careers/recruitment/recruitment-onboarding-page'
+import { RecruitmentOnboardingDetailPage } from '@/features/careers/recruitment/recruitment-onboarding-detail-page'
+import { RecruitmentOnboardingTemplatesPage } from '@/features/careers/recruitment/recruitment-onboarding-templates-page'
 import { RegisterPage } from '@/features/auth/register-page'
 import { ImpersonatePage } from '@/features/auth/impersonate-page'
 import { ForgotPasswordPage, ResetPasswordPage } from '@/features/auth/recovery-pages'
@@ -17,6 +38,7 @@ import { OrganizationDashboardPage } from '@/features/dashboard/organization-das
 import { PlannedPage, RouteGuard } from '@/features/planned-page'
 import { AttendancePage } from '@/features/attendance/attendance-page'
 import { GatePage } from '@/features/gate/gate-page'
+import { StudentSafetyPage } from '@/features/gate/student-safety-page'
 import { GradingPage } from '@/features/grading/grading-page'
 import { FeesPage } from '@/features/finance/fees-page'
 import { BillsPage } from '@/features/finance/bills-page'
@@ -60,6 +82,7 @@ import { ChildAssignmentsPage } from '@/features/assignments/child-assignments-p
 import { MyChildrenPage } from '@/features/parents/my-children-page'
 import { ChildSafetyPage } from '@/features/parents/child-safety-page'
 import { PublicAssessmentsPage, PublicTimetablePage } from '@/features/academics/scheduling/public-schedule-pages'
+import { PublicFormFillPage } from '@/features/forms/public-form-fill-page'
 import { LegalPage } from '@/features/legal/legal-page'
 import { SupportPage } from '@/features/support/support-page'
 import { SubscriptionPage } from '@/features/subscription/subscription-page'
@@ -82,19 +105,54 @@ import { scope } from '@/lib/tenant/scope'
 import { useAuth } from '@/stores/auth'
 import { Toaster } from '@/components/ui/toaster'
 
-const root = createRootRoute({ component: () => (<><PlatformThemeProvider><Outlet /></PlatformThemeProvider><Toaster /></>), notFoundComponent: NotFoundPage })
+const root = createRootRoute({ component: () => (<><PlatformThemeProvider><PreloaderProvider><Outlet /></PreloaderProvider></PlatformThemeProvider><Toaster /></>), notFoundComponent: NotFoundPage })
 
-const indexRoute = createRoute({
+// Email-first school discovery (tenantless). School-specific /:schoolSlug/login remains supported.
+const discoveryLoginRoute = createRoute({ getParentRoute: () => root, path: 'login', component: DiscoveryLoginPage })
+const schoolFinderRoute = createRoute({ getParentRoute: () => root, path: 'school-finder', component: SchoolPicker })
+
+// Careers candidate auth (tenantless, separate from school auth). `/careers` landing is owned by public-site routes.
+const careersLoginRoute = createRoute({ getParentRoute: () => root, path: 'careers/login', component: CareersLoginPage })
+const careersRegisterRoute = createRoute({ getParentRoute: () => root, path: 'careers/register', component: CareersRegisterPage })
+const careersVerifyEmailRoute = createRoute({
   getParentRoute: () => root,
-  path: '/',
-  component: SchoolPicker,
+  path: 'careers/verify-email',
+  validateSearch: (s: Record<string, unknown>) => ({ token: typeof s.token === 'string' ? s.token : undefined }),
+  component: function CareersVerifyEmail() { const { token } = careersVerifyEmailRoute.useSearch(); return <CareersVerifyEmailPage token={token} /> },
 })
+const careersForgotPasswordRoute = createRoute({ getParentRoute: () => root, path: 'careers/forgot-password', component: CareersForgotPasswordPage })
+const careersResetPasswordRoute = createRoute({
+  getParentRoute: () => root,
+  path: 'careers/reset-password',
+  validateSearch: (s: Record<string, unknown>) => ({ token: typeof s.token === 'string' ? s.token : undefined }),
+  component: function CareersResetPassword() { const { token } = careersResetPasswordRoute.useSearch(); return <CareersResetPasswordPage token={token} /> },
+})
+const careersVacanciesRoute = createRoute({ getParentRoute: () => root, path: 'careers/vacancies', component: CareersVacanciesPage })
+const careersVacancyDetailRoute = createRoute({ getParentRoute: () => root, path: 'careers/vacancies/$vacancyId', component: function CV() { return <CareersVacancyDetailPage vacancyId={careersVacancyDetailRoute.useParams().vacancyId} /> } })
+const careersMyApplicationsRoute = createRoute({ getParentRoute: () => root, path: 'careers/me/applications', component: CareersMyApplicationsPage })
+const careersProfileRoute = createRoute({ getParentRoute: () => root, path: 'careers/me/profile', component: CareersProfilePage })
 
 /** The school in the address is applied synchronously, before any child can send a request. */
 const schoolRoute = createRoute({
   getParentRoute: () => root,
   path: '$schoolSlug',
-  beforeLoad: ({ params }) => {
+  beforeLoad: async ({ params }) => {
+    // Validate school existence via dedicated public resolve endpoint
+    try {
+      await axios.get(`${config.apiBaseUrl}/api/v1/public/schools/resolve`, { params: { schoolSlug: params.schoolSlug }, timeout: 10_000 })
+    } catch (e) {
+      if (axios.isAxiosError(e) && e.response?.status === 404) {
+        throw notFound()
+      }
+      if (axios.isAxiosError(e) && e.response?.status === 400) {
+        throw notFound()
+      }
+      if (axios.isAxiosError(e) && (e.response?.status === 401 || e.response?.status === 403)) {
+        throw new Error('Unable to verify school. Please try again.')
+      }
+      // Network/timeout/5xx: do not treat as missing school
+      throw new Error('Unable to verify school right now. Please check your connection and try again.')
+    }
     scope.setSlug(params.schoolSlug)
     useAuth.getState().switchTenant(params.schoolSlug)
   },
@@ -131,16 +189,21 @@ const policiesRoute = createRoute({ getParentRoute: () => schoolRoute, path: 'po
 const policyRoute = createRoute({ getParentRoute: () => schoolRoute, path: 'policies/$docKey', component: function P() { return <PolicyPage slug={schoolRoute.useParams().schoolSlug} docKey={policyRoute.useParams().docKey} /> } })
 const privacyRoute = createRoute({ getParentRoute: () => schoolRoute, path: 'privacy-request', component: function P() { return <PrivacyRequestPage slug={schoolRoute.useParams().schoolSlug} /> } })
 // Published schedules are readable without signing in; the backend enforces the branch's public flags.
-const publicTimetableRoute = createRoute({ getParentRoute: () => schoolRoute, path: 'public/timetable', component: function P() { return <PublicTimetablePage slug={schoolRoute.useParams().schoolSlug} /> } })
-const publicAssessmentsRoute = createRoute({ getParentRoute: () => schoolRoute, path: 'public/assessments', component: function P() { return <PublicAssessmentsPage slug={schoolRoute.useParams().schoolSlug} /> } })
+const publicTimetableRoute = createRoute({ getParentRoute: () => schoolRoute, path: 'public/timetable', validateSearch: (s: Record<string, unknown>) => ({ branchId: typeof s.branchId === 'string' ? s.branchId : undefined, sessionId: typeof s.sessionId === 'string' ? s.sessionId : undefined, termId: typeof s.termId === 'string' ? s.termId : undefined }), component: function P() { const search = publicTimetableRoute.useSearch(); return <PublicTimetablePage slug={schoolRoute.useParams().schoolSlug} branchId={search.branchId} sessionId={search.sessionId} termId={search.termId} /> } })
+const publicAssessmentsRoute = createRoute({ getParentRoute: () => schoolRoute, path: 'public/assessments', validateSearch: (s: Record<string, unknown>) => ({ branchId: typeof s.branchId === 'string' ? s.branchId : undefined, sessionId: typeof s.sessionId === 'string' ? s.sessionId : undefined, termId: typeof s.termId === 'string' ? s.termId : undefined, assessmentId: typeof s.assessmentId === 'string' ? s.assessmentId : undefined }), component: function P() { const search = publicAssessmentsRoute.useSearch(); return <PublicAssessmentsPage slug={schoolRoute.useParams().schoolSlug} branchId={search.branchId} sessionId={search.sessionId} termId={search.termId} assessmentId={search.assessmentId} /> } })
+const publicFormRoute = createRoute({ getParentRoute: () => schoolRoute, path: 'public/forms/$formId', validateSearch: (s: Record<string, unknown>) => ({ branchId: typeof s.branchId === 'string' ? s.branchId : undefined }), component: function P() { return <PublicFormFillPage /> } })
 // The same pages without a school, for the registration screen.
 const rootPoliciesRoute = createRoute({ getParentRoute: () => root, path: 'policies', component: () => <PoliciesPage /> })
 const rootPolicyRoute = createRoute({ getParentRoute: () => root, path: 'policies/$docKey', component: function P() { return <PolicyPage docKey={rootPolicyRoute.useParams().docKey} /> } })
 const rootPrivacyRoute = createRoute({ getParentRoute: () => root, path: 'privacy-request', component: () => <PrivacyRequestPage /> })
+const notFoundRoute = createRoute({ getParentRoute: () => root, path: '404', component: NotFoundPage })
+const notFoundLoginRedirect = createRoute({ getParentRoute: () => root, path: '404/login', component: () => <Navigate to="/404" replace /> })
+const notFoundAnyRedirect = createRoute({ getParentRoute: () => root, path: '404/$', component: () => <Navigate to="/404" replace /> })
 
 const appRoute = createRoute({
   getParentRoute: () => schoolRoute,
   id: 'app',
+  notFoundComponent: NotFoundPage,
   component: () => (
     <AuthGate>
       <WorkspaceProvider>
@@ -165,10 +228,11 @@ const BUILT: Record<string, ComponentType> = {
   '/academics/schedule-public-settings': SchedulePublicSettingsPage,
   '/my-schedule': MySchedulePage, '/children': MyChildrenPage, '/child-safety': ChildSafetyPage, '/child-schedule': ChildSchedulePage,
   '/assignments': AssignmentsPage, '/child-assignments': ChildAssignmentsPage,
-  '/report-cards': ReportCardsPage, '/report-card-designer': ReportCardDesignerPage, '/attendance': AttendancePage, '/gate': GatePage, '/grading': GradingPage,
+  '/report-cards': ReportCardsPage, '/report-card-designer': ReportCardDesignerPage, '/attendance': AttendancePage, '/gate': GatePage, '/student-safety': StudentSafetyPage, '/grading': GradingPage,
   '/finance/fees': FeesPage, '/finance/bills': BillsPage, '/finance/payments': PaymentsPage, '/finance/reports': FinancialReportsPage,
   '/communication/news': NewsPage, '/communication/broadcasts': BroadcastsPage, '/communication/messages': MessagesPage, '/forms': FormsPage, '/admin/custom-fields': CustomFieldsSettingsPage, '/notifications': NotificationsPage,
 
+  '/careers/recruitment/vacancies': RecruitmentVacanciesPage, '/careers/recruitment/applications': RecruitmentApplicationsPage, '/careers/recruitment/interviews': RecruitmentInterviewsPage, '/careers/recruitment/evaluation-templates': RecruitmentEvaluationTemplatesPage, '/careers/recruitment/onboarding': RecruitmentOnboardingPage, '/careers/recruitment/onboarding-templates': RecruitmentOnboardingTemplatesPage,
   '/admin/users': UsersPage, '/admin/roles': RolesPage, '/admin/branches': BranchesPage, '/admin/organization': OrganizationPage, '/admin/payment-settings': PaymentSettingsPage, '/legal': LegalPage, '/support': SupportPage, '/library': LibraryPage, '/reports': ReportsPage, '/audit': AuditPage, '/files': FilesPage,
   '/account/profile': ProfilePage,
   '/account/security': SecurityPage,
@@ -219,6 +283,13 @@ const userDetailRoute = createRoute({
   component: () => <RouteGuard item={usersItem}><UserDetailPage /></RouteGuard>,
 })
 
+const onboardingItem = ALL_ITEMS.find((i) => i.path === '/careers/recruitment/onboarding')!
+const onboardingDetailRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: 'careers/recruitment/onboarding/$id',
+  component: () => <RouteGuard item={onboardingItem}><RecruitmentOnboardingDetailPage /></RouteGuard>,
+})
+
 const supportItem = ALL_ITEMS.find((i) => i.path === '/support')!
 const ticketDetailRoute = createRoute({
   getParentRoute: () => appRoute,
@@ -234,10 +305,23 @@ const formBuilderRoute = createRoute({ getParentRoute: () => appRoute, path: 'fo
 const formFillRoute = createRoute({ getParentRoute: () => appRoute, path: 'forms/$formId/fill', component: () => <RouteGuard item={formFillItem}><FormFillPage /></RouteGuard> })
 const formResponsesRoute = createRoute({ getParentRoute: () => appRoute, path: 'forms/$formId/submissions', component: () => <RouteGuard item={formResponsesItem}><SubmissionsPage /></RouteGuard> })
 
+const publicSiteRoute = buildPublicSiteRoute(root)
+
 const routeTree = root.addChildren([
-  indexRoute,
-  registerRoute, impersonateRoute, rootPoliciesRoute, rootPolicyRoute, rootPrivacyRoute,
-  schoolRoute.addChildren([loginRoute, forgotRoute, resetRoute, policiesRoute, policyRoute, privacyRoute, publicTimetableRoute, publicAssessmentsRoute, appRoute.addChildren([dashboardRoute, subscriptionCallbackRoute, studentDetailRoute, userDetailRoute, ticketDetailRoute, timetableDetailRoute, assessmentDetailRoute, assignmentDetailRoute, formBuilderRoute, formFillRoute, formResponsesRoute, ...itemRoutes])]),
+  publicSiteRoute,
+  discoveryLoginRoute,
+  schoolFinderRoute,
+  careersLoginRoute,
+  careersRegisterRoute,
+  careersVerifyEmailRoute,
+  careersForgotPasswordRoute,
+  careersResetPasswordRoute,
+  careersVacanciesRoute,
+  careersVacancyDetailRoute,
+  careersMyApplicationsRoute,
+  careersProfileRoute,
+  registerRoute, impersonateRoute, rootPoliciesRoute, rootPolicyRoute, rootPrivacyRoute, notFoundRoute, notFoundLoginRedirect, notFoundAnyRedirect,
+  schoolRoute.addChildren([loginRoute, forgotRoute, resetRoute, policiesRoute, policyRoute, privacyRoute, publicTimetableRoute, publicAssessmentsRoute, publicFormRoute, appRoute.addChildren([dashboardRoute, subscriptionCallbackRoute, studentDetailRoute, userDetailRoute, ticketDetailRoute, timetableDetailRoute, assessmentDetailRoute, assignmentDetailRoute, onboardingDetailRoute, formBuilderRoute, formFillRoute, formResponsesRoute, ...itemRoutes])]),
 ])
 
 export const router = createRouter({ routeTree, defaultPreload: 'intent', scrollRestoration: true })

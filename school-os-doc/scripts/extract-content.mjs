@@ -58,8 +58,8 @@ run('content-renderer.js');
 
 const DOCS = sandbox.window.DOCS;
 const articles = DOCS.articles.slice();
-if (articles.length !== 66) {
-  throw new Error('Expected 66 authored articles, found ' + articles.length);
+if (articles.length !== 75) {
+  throw new Error('Expected 75 authored articles, found ' + articles.length);
 }
 
 /* ---------------------------------------------------------------- warnings */

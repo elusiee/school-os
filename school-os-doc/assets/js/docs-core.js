@@ -14,7 +14,7 @@
   DOCS.groups = [
     { id: 'start', title: 'Start here', order: 1, blurb: 'Orientation, setup and the shape of the system.' },
     { id: 'access', title: 'Roles & access', order: 2, blurb: 'Who can do what, and where it applies.' },
-    { id: 'modules', title: 'Module guides', order: 3, blurb: 'Every screen in the product, one guide at a time.' },
+    { id: 'modules', title: 'Module guides', order: 3, blurb: 'Every screen in the product, one guide at a time, including Recruitment.' },
     { id: 'workflows', title: 'End-to-end workflows', order: 4, blurb: 'Complete jobs that cross several modules.' },
     { id: 'help', title: 'Help & reference', order: 5, blurb: 'Troubleshooting, FAQ, statuses and routes.' }
   ];

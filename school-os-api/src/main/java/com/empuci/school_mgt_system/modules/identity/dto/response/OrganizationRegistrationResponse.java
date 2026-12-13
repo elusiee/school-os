@@ -8,6 +8,7 @@ public record OrganizationRegistrationResponse(
         String schoolSlug,
         UUID ownerUserId,
         String ownerEmail,
-        UUID ownerRoleId
+        UUID ownerRoleId,
+        UUID selectedPlanId
 ) {
 }

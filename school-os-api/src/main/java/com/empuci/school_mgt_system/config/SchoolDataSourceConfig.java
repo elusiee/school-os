@@ -45,6 +45,13 @@ import com.zaxxer.hikari.HikariDataSource;
         "com.empuci.school_mgt_system.modules.legal.entity",
         "com.empuci.school_mgt_system.modules.gate.entity",
         "com.empuci.school_mgt_system.modules.reportcarddesigner.entity",
+        "com.empuci.school_mgt_system.modules.careers.candidate.entity",
+        "com.empuci.school_mgt_system.modules.careers.vacancy.entity",
+        "com.empuci.school_mgt_system.modules.careers.application.entity",
+        "com.empuci.school_mgt_system.modules.careers.offer.entity",
+        "com.empuci.school_mgt_system.modules.careers.interview.entity",
+        "com.empuci.school_mgt_system.modules.careers.evaluation.entity",
+        "com.empuci.school_mgt_system.modules.careers.onboarding.entity",
         "com.empuci.school_mgt_system.common.notification",
         "com.empuci.school_mgt_system.common.notification.model"
 })
@@ -71,6 +78,13 @@ import com.zaxxer.hikari.HikariDataSource;
                 "com.empuci.school_mgt_system.modules.legal.repository",
                 "com.empuci.school_mgt_system.modules.gate.repository",
                 "com.empuci.school_mgt_system.modules.reportcarddesigner.repository",
+                "com.empuci.school_mgt_system.modules.careers.candidate.repository",
+                "com.empuci.school_mgt_system.modules.careers.vacancy.repository",
+                "com.empuci.school_mgt_system.modules.careers.application.repository",
+                "com.empuci.school_mgt_system.modules.careers.offer.repository",
+                "com.empuci.school_mgt_system.modules.careers.interview.repository",
+                "com.empuci.school_mgt_system.modules.careers.evaluation.repository",
+                "com.empuci.school_mgt_system.modules.careers.onboarding.repository",
                 "com.empuci.school_mgt_system.common.repository",
                 "com.empuci.school_mgt_system.common.notification"
         },
@@ -101,6 +115,13 @@ public class SchoolDataSourceConfig {
             "com.empuci.school_mgt_system.modules.legal.entity",
             "com.empuci.school_mgt_system.modules.gate.entity",
             "com.empuci.school_mgt_system.modules.reportcarddesigner.entity",
+            "com.empuci.school_mgt_system.modules.careers.candidate.entity",
+            "com.empuci.school_mgt_system.modules.careers.vacancy.entity",
+            "com.empuci.school_mgt_system.modules.careers.application.entity",
+            "com.empuci.school_mgt_system.modules.careers.offer.entity",
+            "com.empuci.school_mgt_system.modules.careers.interview.entity",
+            "com.empuci.school_mgt_system.modules.careers.evaluation.entity",
+            "com.empuci.school_mgt_system.modules.careers.onboarding.entity",
             "com.empuci.school_mgt_system.common.notification",
             "com.empuci.school_mgt_system.common.notification.model"
     };

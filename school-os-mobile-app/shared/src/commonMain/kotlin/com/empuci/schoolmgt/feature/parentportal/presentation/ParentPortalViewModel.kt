@@ -42,6 +42,7 @@ data class ParentPortalState(
     val canAssignments get() = isParent
     val canManageTimetableAccess get() = can("TIMETABLE_MANAGE_PUBLIC_ACCESS")
     val canManageAssessmentAccess get() = can("ASSESSMENT_MANAGE_PUBLIC_ACCESS")
+    val canManageFormAccess get() = can("FORM_MANAGE_PUBLIC_ACCESS")
     val childName get() = children.firstOrNull { it.studentProfileId == childId }?.displayName ?: "My schedule"
 }
 
@@ -88,7 +89,7 @@ class ParentPortalViewModel(
         }
     }
 
-    fun refresh() = run {
+    fun refresh(initialChildId: String? = null, initialTab: String = "Timetable") = run {
         val s = mutable.value
         // The child list is relationship-scoped and refused for staff accounts.
         val rows = if (s.isParent) childrenApi.myChildren(SchoolRequestScope.ORGANIZATION) else emptyList()
@@ -102,11 +103,18 @@ class ParentPortalViewModel(
                 return@run
             }
         }
-        if (s.canTimetable || s.canAssessments) loadOwn()
-        if (s.canManageTimetableAccess || s.canManageAssessmentAccess) {
+        val preferredChild = initialChildId?.takeIf { id -> rows.any { it.studentProfileId == id } }
+        val nextChildId = preferredChild ?: s.childId
+        val nextTab = initialTab.takeIf { it in setOf("Timetable", "Assessments", "Assignments") } ?: s.tab
+        mutable.value = mutable.value.copy(childId = nextChildId, tab = nextTab)
+        if (nextChildId == null) {
+            if (s.canTimetable || s.canAssessments) loadOwn()
+        } else {
+            loadChild(nextChildId)
+        }
+        if (s.canManageTimetableAccess || s.canManageAssessmentAccess || s.canManageFormAccess) {
             mutable.value = mutable.value.copy(settings = repository.publicSettings())
         }
-        if (s.childId != null) loadChild(s.childId)
     }
 
     private suspend fun loadOwn() {
@@ -181,6 +189,13 @@ class ParentPortalViewModel(
         mutable.value = mutable.value.copy(
             settings = repository.updateAssessmentSettings(enabled, showInvigilators, showVenues, indexing),
             notice = "Public assessment access saved"
+        )
+    }
+
+    fun saveFormAccess(enabled: Boolean) = run {
+        mutable.value = mutable.value.copy(
+            settings = repository.updateFormSettings(enabled),
+            notice = "Public form access saved"
         )
     }
 }

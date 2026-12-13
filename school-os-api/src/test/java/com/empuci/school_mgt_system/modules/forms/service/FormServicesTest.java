@@ -1,22 +1,36 @@
 package com.empuci.school_mgt_system.modules.forms.service;
 
 import com.empuci.school_mgt_system.common.exception.ConflictException;
+import com.empuci.school_mgt_system.modules.audit.service.AuditService;
 import com.empuci.school_mgt_system.modules.forms.dto.request.FieldCreateRequest;
 import com.empuci.school_mgt_system.modules.forms.dto.request.FieldReorderRequest;
 import com.empuci.school_mgt_system.modules.forms.dto.request.FormCreateRequest;
+import com.empuci.school_mgt_system.modules.forms.dto.request.FormUpdateRequest;
 import com.empuci.school_mgt_system.modules.forms.dto.request.SubmissionRequest;
 import com.empuci.school_mgt_system.modules.forms.dto.response.FormResponse;
 import com.empuci.school_mgt_system.modules.forms.dto.response.SubmissionResponse;
 import com.empuci.school_mgt_system.modules.forms.entity.CustomForm;
 import com.empuci.school_mgt_system.modules.forms.entity.CustomFormField;
 import com.empuci.school_mgt_system.modules.forms.entity.CustomFormSubmission;
+import com.empuci.school_mgt_system.modules.forms.entity.FormTargetRole;
 import com.empuci.school_mgt_system.modules.forms.enums.FieldType;
+import com.empuci.school_mgt_system.modules.forms.enums.FormAccessMode;
+import com.empuci.school_mgt_system.modules.forms.enums.FormAudienceMode;
 import com.empuci.school_mgt_system.modules.forms.enums.FormPurpose;
 import com.empuci.school_mgt_system.modules.forms.enums.FormStatus;
 import com.empuci.school_mgt_system.modules.forms.repository.CustomFormFieldRepository;
 import com.empuci.school_mgt_system.modules.forms.repository.CustomFormRepository;
 import com.empuci.school_mgt_system.modules.forms.repository.CustomFormSubmissionRepository;
+import com.empuci.school_mgt_system.modules.forms.repository.FormTargetRoleRepository;
 import com.empuci.school_mgt_system.modules.forms.validation.CustomFieldValidationException;
+import com.empuci.school_mgt_system.modules.identity.entity.Role;
+import com.empuci.school_mgt_system.modules.identity.entity.ScopeType;
+import com.empuci.school_mgt_system.modules.identity.entity.User;
+import com.empuci.school_mgt_system.modules.identity.entity.UserRoleAssignment;
+import com.empuci.school_mgt_system.modules.identity.repository.RoleRepository;
+import com.empuci.school_mgt_system.modules.identity.repository.UserRepository;
+import com.empuci.school_mgt_system.modules.identity.repository.UserRoleAssignmentRepository;
+import com.empuci.school_mgt_system.modules.organization.entity.Organization;
 import com.empuci.school_mgt_system.security.AuthorizationEvaluator;
 import com.empuci.school_mgt_system.security.BranchContext;
 import com.empuci.school_mgt_system.security.SecurityContextHelper;
@@ -30,6 +44,7 @@ import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Proxy;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -62,21 +77,33 @@ class FormServicesTest {
     private final Map<UUID, CustomForm> forms = new LinkedHashMap<>();
     private final Map<UUID, CustomFormField> fields = new LinkedHashMap<>();
     private final Map<UUID, CustomFormSubmission> submissions = new LinkedHashMap<>();
+    private final Map<UUID, FormTargetRole> targetRoles = new LinkedHashMap<>();
+    private final Map<UUID, Role> roles = new LinkedHashMap<>();
+    private final List<UserRoleAssignment> assignments = new ArrayList<>();
 
     private final CustomFormRepository formRepository = fake(CustomFormRepository.class, this::formCall);
     private final CustomFormFieldRepository fieldRepository = fake(CustomFormFieldRepository.class, this::fieldCall);
     private final CustomFormSubmissionRepository submissionRepository =
             fake(CustomFormSubmissionRepository.class, this::submissionCall);
+    private final FormTargetRoleRepository targetRoleRepository =
+            fake(FormTargetRoleRepository.class, this::targetRoleCall);
+    private final RoleRepository roleRepository = fake(RoleRepository.class, this::roleCall);
+    private final UserRoleAssignmentRepository assignmentRepository =
+            fake(UserRoleAssignmentRepository.class, this::assignmentCall);
 
     private final SecurityContextHelper securityHelper = mock(SecurityContextHelper.class);
     private final AuthorizationEvaluator evaluator = mock(AuthorizationEvaluator.class);
+    private final AuditService auditService = mock(AuditService.class);
+    private final UserRepository userRepository = mock(UserRepository.class);
 
-    private final CustomFormService formService =
-            new CustomFormService(formRepository, fieldRepository, securityHelper);
+    private final FormAudienceService audienceService = new FormAudienceService(
+            roleRepository, targetRoleRepository, assignmentRepository);
+    private final CustomFormService formService = new CustomFormService(
+            formRepository, fieldRepository, securityHelper, audienceService, auditService, userRepository);
     private final CustomFieldService fieldService =
             new CustomFieldService(formRepository, fieldRepository, evaluator);
     private final FormSubmissionService submissionService = new FormSubmissionService(
-            formRepository, fieldRepository, submissionRepository, securityHelper, evaluator, null);
+            formRepository, fieldRepository, submissionRepository, securityHelper, evaluator, null, audienceService);
 
     @AfterEach
     void clearContexts() {
@@ -87,8 +114,52 @@ class FormServicesTest {
     // ------------------------------------------------------------------ helpers
 
     private void as(UUID org) {
+        as(org, userA);
+    }
+
+    private void as(UUID org, UUID userId) {
         TenantContext.setOrganizationId(org);
-        when(securityHelper.getAuthenticatedUserId()).thenReturn(userA);
+        when(securityHelper.getAuthenticatedUserId()).thenReturn(userId);
+        ensureDefaultAssignment(org, userId);
+    }
+
+    private void ensureDefaultAssignment(UUID org, UUID userId) {
+        boolean hasAny = assignments.stream()
+                .anyMatch(a -> a.getUser().getId().equals(userId) && a.getOrganization().getId().equals(org));
+        if (!hasAny) {
+            Role defaultRole = roles.values().stream()
+                    .filter(r -> r.getOrganization().getId().equals(org) && "DEFAULT_MEMBER".equals(r.getName()))
+                    .findFirst()
+                    .orElseGet(() -> createRole(org, "DEFAULT_MEMBER", true, true));
+            grantRole(org, userId, defaultRole);
+        }
+    }
+
+    private Role createRole(UUID orgId, String name, boolean systemRole, boolean active) {
+        Organization o = Organization.builder().id(orgId).name("Org " + orgId).slug("org-" + orgId).build();
+        Role role = Role.builder()
+                .id(UUID.randomUUID())
+                .organization(o)
+                .name(name)
+                .systemRole(systemRole)
+                .active(active)
+                .build();
+        roles.put(role.getId(), role);
+        return role;
+    }
+
+    private UserRoleAssignment grantRole(UUID orgId, UUID userId, Role role) {
+        Organization o = Organization.builder().id(orgId).name("Org " + orgId).slug("org-" + orgId).build();
+        User u = User.builder().id(userId).organization(o).email(userId + "@test.local").build();
+        UserRoleAssignment assignment = UserRoleAssignment.builder()
+                .id(UUID.randomUUID())
+                .user(u)
+                .organization(o)
+                .role(role)
+                .scopeType(ScopeType.ORGANIZATION)
+                .build();
+        assignments.add(assignment);
+        return assignment;
     }
 
     private static FieldCreateRequest text(String key, boolean required) {
@@ -458,6 +529,110 @@ class FormServicesTest {
         assertEquals("", FormSubmissionService.neutralize(null));
     }
 
+    // ------------------------------------------------------------------ access mode & audience targeting
+
+    @Test
+    void selectedAudienceRequiresAtLeastOneActiveRoleFromSameOrganization() {
+        as(orgA);
+        Role foreignRole = createRole(orgB, "FOREIGN_ROLE", false, true);
+        Role inactiveRole = createRole(orgA, "RETIRED_ROLE", false, false);
+
+        assertThrows(CustomFieldValidationException.class, () -> formService.createForm(
+                new FormCreateRequest("Targeted", null, null, null, true, List.of(text("q", false)),
+                        FormAccessMode.PRIVATE, FormAudienceMode.SELECTED, List.of())));
+        assertThrows(CustomFieldValidationException.class, () -> formService.createForm(
+                new FormCreateRequest("Foreign", null, null, null, true, List.of(text("q", false)),
+                        FormAccessMode.PRIVATE, FormAudienceMode.SELECTED, List.of(foreignRole.getId()))));
+        assertThrows(CustomFieldValidationException.class, () -> formService.createForm(
+                new FormCreateRequest("Inactive", null, null, null, true, List.of(text("q", false)),
+                        FormAccessMode.PRIVATE, FormAudienceMode.SELECTED, List.of(inactiveRole.getId()))));
+    }
+
+    @Test
+    void privateSelectedAudienceEnforcesRolesImmediatelyAndRespectsCustomRoles() {
+        Role teacherRole = createRole(orgA, "TEACHER", true, true);
+        Role customRole = createRole(orgA, "PTA_CHAIR", false, true);
+        Role parentRole = createRole(orgA, "PARENT", true, true);
+
+        UUID creatorId = UUID.randomUUID();
+        UUID teacherUser = UUID.randomUUID();
+        UUID customRoleUser = UUID.randomUUID();
+        UUID parentUser = UUID.randomUUID();
+
+        as(orgA, creatorId);
+        FormResponse form = formService.createForm(new FormCreateRequest(
+                "Staff & PTA Poll", null, null, null, true, List.of(text("note", true)),
+                FormAccessMode.PRIVATE, FormAudienceMode.SELECTED, List.of(teacherRole.getId(), customRole.getId())));
+        formService.publish(form.id());
+
+        assertEquals(FormAccessMode.PRIVATE, form.accessMode());
+        assertEquals(FormAudienceMode.SELECTED, form.audienceMode());
+        assertEquals(2, form.targetRoles().size());
+
+        UserRoleAssignment teacherAssignment = grantRole(orgA, teacherUser, teacherRole);
+        grantRole(orgA, customRoleUser, customRole);
+        grantRole(orgA, parentUser, parentRole);
+
+        // Teacher qualifies
+        as(orgA, teacherUser);
+        assertEquals(1, formService.listAvailableForSubmission().size());
+        assertEquals(form.id(), formService.getFormForFilling(form.id()).id());
+        assertNotNull(submissionService.submit(form.id(), new SubmissionRequest(Map.of("note", "teacher ok"))).id());
+
+        // Custom role qualifies
+        as(orgA, customRoleUser);
+        assertEquals(1, formService.listAvailableForSubmission().size());
+        assertNotNull(submissionService.submit(form.id(), new SubmissionRequest(Map.of("note", "custom ok"))).id());
+
+        // Non-targeted role (parent) is denied without leaking existence
+        as(orgA, parentUser);
+        assertTrue(formService.listAvailableForSubmission().isEmpty());
+        assertEquals(HttpStatus.NOT_FOUND,
+                notFound(() -> formService.getFormForFilling(form.id())).getStatusCode());
+        assertEquals(HttpStatus.NOT_FOUND,
+                notFound(() -> submissionService.submit(form.id(), new SubmissionRequest(Map.of("note", "bypass")))).getStatusCode());
+
+        // Removing teacher's role revokes access immediately without republishing
+        assignments.remove(teacherAssignment);
+        as(orgA, teacherUser);
+        assertTrue(formService.listAvailableForSubmission().isEmpty());
+        assertEquals(HttpStatus.NOT_FOUND,
+                notFound(() -> formService.getFormForFilling(form.id())).getStatusCode());
+        assertEquals(HttpStatus.NOT_FOUND,
+                notFound(() -> submissionService.submit(form.id(), new SubmissionRequest(Map.of("note", "after revoke")))).getStatusCode());
+    }
+
+    @Test
+    void publicFormWithSelectedRolesAllowsAnyAuthenticatedRespondentAndSwitchingToAllClearsRoles() {
+        Role teacherRole = createRole(orgA, "TEACHER", true, true);
+        Role parentRole = createRole(orgA, "PARENT", true, true);
+        UUID parentUser = UUID.randomUUID();
+        grantRole(orgA, parentUser, parentRole);
+
+        as(orgA);
+        FormResponse form = formService.createForm(new FormCreateRequest(
+                "Open Event", null, null, null, true, List.of(text("rsvp", true)),
+                FormAccessMode.PUBLIC, FormAudienceMode.SELECTED, List.of(teacherRole.getId())));
+        formService.publish(form.id());
+
+        // Public bypasses role targeting even for authenticated non-target users
+        as(orgA, parentUser);
+        assertEquals(1, formService.listAvailableForSubmission().size());
+        assertEquals(form.id(), formService.getFormForFilling(form.id()).id());
+        assertNotNull(submissionService.submit(form.id(), new SubmissionRequest(Map.of("rsvp", "yes"))).id());
+
+        // Updating to PRIVATE + ALL clears targetRoles and triggers access audit
+        as(orgA);
+        FormResponse updated = formService.updateForm(form.id(), new FormUpdateRequest(
+                "Open Event", null, null, null, true,
+                FormAccessMode.PRIVATE, FormAudienceMode.ALL, List.of()));
+        assertEquals(FormAccessMode.PRIVATE, updated.accessMode());
+        assertEquals(FormAudienceMode.ALL, updated.audienceMode());
+        assertTrue(updated.targetRoles().isEmpty());
+        org.mockito.Mockito.verify(auditService).recordSystemEvent(
+                any(), eq("UPDATE_ACCESS"), eq("CUSTOM_FORM"), eq(form.id()), any());
+    }
+
     // ------------------------------------------------------------------ in-memory repositories
 
     private static <T> T fake(Class<T> type, InvocationHandler handler) {
@@ -567,6 +742,85 @@ class FormServicesTest {
             case "existsByOrganizationIdAndFormIdAndSubmittedBy":
                 return submissions.values().stream().anyMatch(s -> s.getOrganizationId().equals(a[0])
                         && s.getFormId().equals(a[1]) && a[2].equals(s.getSubmittedBy()));
+            default:
+                throw new UnsupportedOperationException(method.getName());
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private Object targetRoleCall(Object proxy, java.lang.reflect.Method method, Object[] a) {
+        switch (method.getName()) {
+            case "saveAll": {
+                List<FormTargetRole> out = new ArrayList<>();
+                for (FormTargetRole row : (Iterable<FormTargetRole>) a[0]) {
+                    if (row.getId() == null) {
+                        row.setId(UUID.randomUUID());
+                    }
+                    targetRoles.put(row.getId(), row);
+                    out.add(row);
+                }
+                return out;
+            }
+            case "findByOrganizationIdAndFormId":
+                return targetRoles.values().stream()
+                        .filter(t -> t.getOrganizationId().equals(a[0]) && t.getFormId().equals(a[1]))
+                        .collect(Collectors.toList());
+            case "findByOrganizationIdAndFormIdIn": {
+                Collection<UUID> ids = (Collection<UUID>) a[1];
+                return targetRoles.values().stream()
+                        .filter(t -> t.getOrganizationId().equals(a[0]) && ids.contains(t.getFormId()))
+                        .collect(Collectors.toList());
+            }
+            case "deleteAllByOrganizationIdAndFormId":
+                targetRoles.values().removeIf(t -> t.getOrganizationId().equals(a[0]) && t.getFormId().equals(a[1]));
+                return null;
+            default:
+                throw new UnsupportedOperationException(method.getName());
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private Object roleCall(Object proxy, java.lang.reflect.Method method, Object[] a) {
+        switch (method.getName()) {
+            case "findByOrganizationIdAndActiveTrueOrderBySystemRoleDescNameAsc":
+                return roles.values().stream()
+                        .filter(r -> r.getOrganization().getId().equals(a[0]) && r.isActive())
+                        .collect(Collectors.toList());
+            case "findByOrganizationIdAndIdIn": {
+                Collection<UUID> ids = (Collection<UUID>) a[1];
+                return roles.values().stream()
+                        .filter(r -> r.getOrganization().getId().equals(a[0]) && ids.contains(r.getId()))
+                        .collect(Collectors.toList());
+            }
+            default:
+                throw new UnsupportedOperationException(method.getName());
+        }
+    }
+
+    private Object assignmentCall(Object proxy, java.lang.reflect.Method method, Object[] a) {
+        switch (method.getName()) {
+            case "findEffectiveAssignments": {
+                UUID userId = (UUID) a[0];
+                UUID orgId = (UUID) a[1];
+                UUID branchId = (UUID) a[2];
+                return assignments.stream()
+                        .filter(x -> x.getUser().getId().equals(userId)
+                                && x.getOrganization().getId().equals(orgId)
+                                && x.getRole().isActive()
+                                && (x.getScopeType() == ScopeType.ORGANIZATION
+                                || (x.getScopeType() == ScopeType.BRANCH
+                                && x.getBranch() != null && x.getBranch().getId().equals(branchId))))
+                        .collect(Collectors.toList());
+            }
+            case "findAllAuthorizationAssignments": {
+                UUID userId = (UUID) a[0];
+                UUID orgId = (UUID) a[1];
+                return assignments.stream()
+                        .filter(x -> x.getUser().getId().equals(userId)
+                                && x.getOrganization().getId().equals(orgId)
+                                && x.getRole().isActive())
+                        .collect(Collectors.toList());
+            }
             default:
                 throw new UnsupportedOperationException(method.getName());
         }

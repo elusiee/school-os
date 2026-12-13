@@ -38,6 +38,10 @@ public class TenantInterceptor implements HandlerInterceptor {
                 path.contains("/api/v1/test/test-logs") ||
                 path.contains("/api/v1/auth/refresh-token") ||
                 path.contains("/api/v1/finance/webhooks/") ||
+                path.contains("/public/timetable") ||
+                path.contains("/public/assessments") ||
+                path.contains("/public/forms") ||
+                path.contains("/api/v1/public/schools/resolve") ||
                 path.contains("/v3/api-docs") ||
                 path.contains("/swagger-ui") ||
                 path.equals("/swagger-ui.html") ||

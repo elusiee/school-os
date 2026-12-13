@@ -2,7 +2,7 @@
   "slug": "module-support",
   "title": "Support",
   "group": "modules",
-  "order": 35,
+  "order": 36,
   "summary": "Open a support ticket, follow its status, reply, and reopen a resolved issue.",
   "evidence": "Verified in support-page.tsx, ticket-detail-page.tsx and support-model.ts",
   "tags": [],

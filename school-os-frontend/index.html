@@ -22,6 +22,31 @@
       html { background: #F4FAF9; }
       html.dark { background: #0d1117; }
       body { margin: 0; background: transparent; }
+      @keyframes boot-spin { to { transform: rotate(360deg); } }
+      @keyframes boot-bar { 0% { transform: translateX(-100%); } 55% { transform: translateX(65%); } 100% { transform: translateX(220%); } }
+      #boot-preloader {
+        position: fixed; inset: 0; z-index: 120; display: flex; flex-direction: column;
+        align-items: center; justify-content: center; gap: 1rem;
+        background: #F4FAF9; color: #0B1F1C;
+        font-family: "Bricolage Grotesque Variable", "Inter Variable", system-ui, sans-serif;
+      }
+      html.dark #boot-preloader { background: #0d1117; color: #e8ecf2; }
+      #boot-preloader .bp-ring-wrap { position: relative; width: 5.5rem; height: 5.5rem; display: flex; align-items: center; justify-content: center; }
+      #boot-preloader .bp-ring {
+        position: absolute; inset: 0; border-radius: 9999px; border: 2px solid transparent;
+        border-top-color: var(--bp-accent, #039C88); border-right-color: var(--bp-accent, #039C88);
+        animation: boot-spin 1.15s cubic-bezier(.55,.15,.45,.85) infinite;
+      }
+      #boot-preloader .bp-badge {
+        width: 3.25rem; height: 3.25rem; border-radius: 1rem; display: flex; align-items: center; justify-content: center;
+        background: #ffffff; border: 1px solid #e3e6ec; font-weight: 700; font-size: 0.95rem;
+        color: var(--bp-accent, #039C88); overflow: hidden;
+      }
+      html.dark #boot-preloader .bp-badge { background: #151b23; border-color: #28313d; }
+      #boot-preloader .bp-name { margin: 0; font-size: 1.25rem; font-weight: 600; letter-spacing: -0.02em; }
+      #boot-preloader .bp-tag { margin: 0; font-size: 0.875rem; opacity: 0.65; }
+      #boot-preloader .bp-track { width: 12rem; height: 0.35rem; border-radius: 9999px; background: rgba(3, 156, 136, 0.14); overflow: hidden; }
+      #boot-preloader .bp-bar { width: 42%; height: 100%; border-radius: 9999px; background: linear-gradient(90deg, transparent, var(--bp-accent, #039C88), transparent); animation: boot-bar 1.35s ease-in-out infinite; }
     </style>
     <meta name="theme-color" content="#039C88" />
     <meta name="description" content="School OS by Empuci is one platform for every school: students, classes, attendance, results, fees and more, with access controlled by role and branch." />
@@ -46,6 +71,64 @@
     <title>School OS — One Platform, Every School</title>
   </head>
   <body>
+    <div id="boot-preloader" role="status" aria-live="polite" aria-label="Loading">
+      <div class="bp-ring-wrap">
+        <span class="bp-ring" aria-hidden="true"></span>
+        <div class="bp-badge" id="boot-preloader-badge">SO</div>
+      </div>
+      <p class="bp-name" id="boot-preloader-name">School OS</p>
+      <p class="bp-tag" id="boot-preloader-tag">Preparing your workspace...</p>
+      <div class="bp-track" id="boot-preloader-track"><div class="bp-bar"></div></div>
+    </div>
+    <script>
+      ;(function () {
+        var el = document.getElementById('boot-preloader');
+        if (!el) return;
+        try {
+          var platformRoutes = {
+            '': 1, 'login': 1, 'school-finder': 1, 'careers': 1, 'register': 1, 'impersonate': 1,
+            'policies': 1, 'privacy-request': 1, '404': 1, 'contact': 1, 'about': 1, 'solutions': 1,
+            'pricing': 1, 'faq': 1, 'product': 1, 'demo': 1, 'downloads': 1, 'documentation': 1,
+            'help-centre': 1, 'insights': 1, 'whats-new': 1, 'system-status': 1, 'security': 1,
+            'our-story': 1, 'partners': 1, 'privacy-policy': 1, 'terms-of-service': 1,
+            'cookie-policy': 1, 'acceptable-use-policy': 1, 'pages': 1
+          };
+          var seg = (window.location.pathname || '').replace(/^\/+/, '').split('/')[0].trim().toLowerCase();
+          var slug = seg && !platformRoutes[seg] ? seg : null;
+          var raw = localStorage.getItem(slug ? 'aula:preloader:school:' + slug : 'aula:preloader:platform');
+          if (raw) {
+            var snap = JSON.parse(raw);
+            if (snap && snap.enabled === false) {
+              el.remove();
+              return;
+            }
+            if (snap && typeof snap.name === 'string' && snap.name.trim()) {
+              var cleanName = snap.name.trim();
+              document.getElementById('boot-preloader-name').textContent = cleanName;
+              var words = cleanName.split(/\s+/).filter(Boolean);
+              document.getElementById('boot-preloader-badge').textContent = words.length > 1
+                ? (words[0][0] + words[1][0]).toUpperCase()
+                : cleanName.slice(0, 2).toUpperCase();
+            }
+            if (snap && typeof snap.tagline === 'string') {
+              var tagEl = document.getElementById('boot-preloader-tag');
+              tagEl.textContent = snap.tagline;
+              if (!snap.tagline.trim()) tagEl.style.display = 'none';
+            }
+            if (snap && typeof snap.accentColor === 'string' && /^#[0-9a-f]{3,8}$/i.test(snap.accentColor)) {
+              el.style.setProperty('--bp-accent', snap.accentColor);
+            }
+            if (snap && snap.showProgressBar === false) {
+              document.getElementById('boot-preloader-track').style.display = 'none';
+            }
+          }
+        } catch (e) {}
+        setTimeout(function () {
+          var stale = document.getElementById('boot-preloader');
+          if (stale) stale.remove();
+        }, 4500);
+      })();
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

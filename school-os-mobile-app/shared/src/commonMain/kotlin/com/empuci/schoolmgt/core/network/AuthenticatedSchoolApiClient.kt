@@ -34,7 +34,11 @@ class BranchContextChangedException : IllegalStateException(
     "The active branch changed. Please reload this screen."
 )
 
-class SchoolApiHttpException(val statusCode: Int, serverMessage: String? = null) : Exception(
+class SchoolApiHttpException(
+    val statusCode: Int,
+    serverMessage: String? = null,
+    val code: String? = null,
+) : Exception(
     serverMessage?.takeIf { it.isNotBlank() } ?: when (statusCode) {
         400 -> "Please check the fields and try again."
         401 -> "Please sign in again."
@@ -63,6 +67,11 @@ private fun newIdempotencyKey(): String {
 private fun errorMessage(body: String): String? = try {
     val objectBody = Json.parseToJsonElement(body) as? JsonObject
     (objectBody?.get("message") as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
+} catch (_: Exception) { null }
+
+private fun errorCode(body: String): String? = try {
+    val objectBody = Json.parseToJsonElement(body) as? JsonObject
+    (objectBody?.get("code") as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
 } catch (_: Exception) { null }
 
 /**
@@ -133,8 +142,10 @@ class AuthenticatedSchoolApiClient(
             val status = response.status.value
             // 500 responses use a safe generic retry message; other API errors surface
             // the backend's readable `message` field, including 400/403/404/409/413/422.
-            val message = if (status == 500) null else errorMessage(response.bodyAsText())
-            throw SchoolApiHttpException(status, message)
+            val body = response.bodyAsText()
+            val message = if (status == 500) null else errorMessage(body)
+            val code = if (status == 500) null else errorCode(body)
+            throw SchoolApiHttpException(status, message, code)
         }
         return response
     }

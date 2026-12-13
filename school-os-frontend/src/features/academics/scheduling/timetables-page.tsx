@@ -3,11 +3,13 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { Plus } from 'lucide-react'
+import { Plus, Share2 } from 'lucide-react'
 import { useSessionTerm } from '../options'
 import { RowMenu, useRefresh, useRun } from '@/features/shared/actions'
+import { useToasts } from '@/stores/toast'
 import { usePermissions } from '@/lib/permissions/use-permissions'
 import { useAuth } from '@/stores/auth'
+import { useWorkspace } from '@/stores/workspace'
 import {
   getListTimetablesQueryKey, useCreateTimetable, useDeleteTimetable, useListTimetables,
 } from '@/lib/api/generated/endpoints/timetable-controller/timetable-controller'
@@ -70,6 +72,14 @@ export function TimetablesPage() {
   const run = useRun()
   const refresh = useRefresh()
   const navigate = useNavigate()
+  const toast = useToasts((s) => s.push)
+  const branchId = useWorkspace((s) => s.activeBranchId)
+  const copyPublicLink = async () => {
+    const qs = branchId ? `?branchId=${encodeURIComponent(branchId)}` : ''
+    const url = `${window.location.origin}/${slug}/public/timetable${qs}`
+    try { await navigator.clipboard.writeText(url); toast('Public timetable link copied.', 'ok'); return } catch {}
+    window.prompt('Copy public link', url)
+  }
   const st = useSessionTerm()
   const [academicSessionId, setAcademicSessionId] = useState('')
   const [termId, setTermId] = useState('')
@@ -82,6 +92,16 @@ export function TimetablesPage() {
 
   const params = { ...(academicSessionId ? { academicSessionId } : {}), ...(termId ? { termId } : {}) }
   const list = useListTimetables(params)
+
+  const copyTimetableLink = async (t: TimetableSummaryResponse) => {
+    const qs = new URLSearchParams()
+    if (branchId) qs.set('branchId', branchId)
+    if (t.academicSessionId) qs.set('sessionId', t.academicSessionId)
+    if (t.termId) qs.set('termId', t.termId)
+    const url = `${window.location.origin}/${slug}/public/timetable${qs.toString() ? `?${qs}` : ''}`
+    try { await navigator.clipboard.writeText(url); toast('Public timetable link copied.', 'ok'); return } catch {}
+    window.prompt('Copy public link', url)
+  }
 
   const columns: Column<TimetableSummaryResponse>[] = [
     {
@@ -101,6 +121,7 @@ export function TimetablesPage() {
       cell: (t) => (
         <RowMenu label={t.name ?? 'timetable'} actions={[
           { label: 'Open timetable', onSelect: () => void navigate({ to: `/${slug}/academics/timetables/${t.id}` as never }) },
+          { label: 'Copy public link', onSelect: () => void copyTimetableLink(t) },
           { label: 'Delete timetable', danger: true, separatorBefore: true, hidden: !has('TIMETABLE_DELETE'), onSelect: () => setToDelete(t) },
         ]} />
       ),
@@ -110,7 +131,7 @@ export function TimetablesPage() {
   return (
     <>
       <PageHeader title="Timetables" description="Weekly lessons for each class section, reviewed as a draft before publication."
-        actions={has('TIMETABLE_CREATE') ? <Button onClick={() => setCreateOpen(true)}><Plus className="h-4 w-4" aria-hidden />New timetable</Button> : undefined} />
+        actions={<div className="flex items-center gap-2"><Button variant="secondary" onClick={() => void copyPublicLink()}><Share2 className="h-4 w-4" aria-hidden />Copy public link</Button>{has('TIMETABLE_CREATE') ? <Button onClick={() => setCreateOpen(true)}><Plus className="h-4 w-4" aria-hidden />New timetable</Button> : null}</div>} />
 
       <div className="mb-5 flex flex-wrap items-end gap-3">
         <div className="w-52">

@@ -27,6 +27,9 @@ override suspend fun enroll(request: StudentCreateRequest): StudentDto = api.enr
 override suspend fun update(studentId: String, request: StudentUpdateRequest): StudentDto =
     api.update(studentId, request)
 override suspend fun getStudent(studentId: String): StudentDto = api.getStudent(studentId)
+    override suspend fun getPhoto(studentId: String): ByteArray? = api.getPhoto(studentId)
+    override suspend fun uploadPhoto(studentId: String, fileName: String, bytes: ByteArray) = api.uploadPhoto(studentId, fileName, bytes)
+    override suspend fun removePhoto(studentId: String) = api.removePhoto(studentId)
 override suspend fun sections(): List<StudentSectionChoice> = api.sections()
 override suspend fun sessions(): List<StudentSessionChoice> = api.sessions()
 override suspend fun terms(sessionId: String): List<StudentTermChoice> = api.terms(sessionId)

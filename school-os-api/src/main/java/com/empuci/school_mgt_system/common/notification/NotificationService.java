@@ -40,7 +40,17 @@ public class NotificationService {
     private static final Set<EmailContext> ESSENTIAL_CONTEXTS = EnumSet.of(
             EmailContext.PASSWORD_RESET,
             EmailContext.ACCOUNT_CREATION,
-            EmailContext.SCHOOL_REGISTRATION_CONFIRMED
+            EmailContext.SCHOOL_REGISTRATION_CONFIRMED,
+            EmailContext.CAREER_CANDIDATE_EMAIL_VERIFICATION,
+            EmailContext.CAREER_CANDIDATE_PASSWORD_RESET,
+            EmailContext.CAREER_APPLICATION_SUBMITTED,
+            EmailContext.CAREER_APPLICATION_STATUS_UPDATED,
+            EmailContext.CAREER_INTERVIEW_INVITATION,
+            EmailContext.CAREER_INTERVIEW_RESCHEDULED,
+            EmailContext.CAREER_INTERVIEW_CANCELLED,
+            EmailContext.CAREER_INTERVIEW_REMINDER,
+            EmailContext.CAREER_INTERVIEW_ASSIGNED
+            // CAREER_OFFER_* are school-initiated external notifications and respect external_notifications entitlement.
     );
 
     private final JavaMailSender mailSender;

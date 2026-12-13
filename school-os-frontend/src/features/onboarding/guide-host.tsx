@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useRouterState } from '@tanstack/react-router'
 import { CheckCircle2, Circle, Compass, X } from 'lucide-react'
 import { useAuth } from '@/stores/auth'
@@ -19,7 +19,7 @@ function useDisplayed(items: GuideItem[], current: GuideItem | null) {
   return items.find((i) => i.step.id === focusId && i.state !== 'unavailable') ?? current
 }
 
-function Panel({ progress, slug }: { progress: ReturnType<typeof useGuideProgress>; slug: string }) {
+function Panel({ progress, slug, style }: { progress: ReturnType<typeof useGuideProgress>; slug: string; style?: React.CSSProperties }) {
   const { setPanel, hide, focus } = useGuide()
   const pathname = useRouterState({ select: (s) => s.location.pathname })
   const shown = useDisplayed(progress.items, progress.current)
@@ -27,7 +27,7 @@ function Panel({ progress, slug }: { progress: ReturnType<typeof useGuideProgres
   const available = progress.items.filter((i) => i.state !== 'unavailable')
   const hidden = progress.items.length - available.length
   return (
-    <aside id="guide-panel" data-guide role="complementary" aria-label="Setup guide" className="fixed bottom-20 right-4 z-40 flex max-h-[min(78vh,660px)] w-[min(26rem,calc(100vw-2rem))] flex-col rounded-card border border-line bg-surface shadow-xl">
+    <aside id="guide-panel" data-guide role="complementary" aria-label="Setup guide" style={style} className={cn('fixed z-40 flex max-h-[min(78vh,660px)] w-[min(26rem,calc(100vw-2rem))] flex-col rounded-card border border-line bg-surface shadow-xl', !style && 'bottom-20 right-4')}>
       <header className="flex items-start gap-3 border-b border-line p-4">
         <div className="min-w-0 flex-1">
           <h2 className="text-base font-semibold text-ink">Set up your school</h2>
@@ -149,6 +149,8 @@ function GuideInner({ slug }: { slug: string }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname })
   const onDashboard = pathname === `/${slug}` || pathname === `/${slug}/`
   const first = progress.items.find((i) => i.step.id === 'branch' && i.state !== 'unavailable') ?? progress.current ?? progress.items[0]
+  const [dragPos, setDragPos] = useState<{ left: number; top: number } | null>(null)
+  const dragRef = useRef<{ startX: number; startY: number; origLeft: number; origTop: number; moved: boolean } | null>(null)
 
   // A school with no session yet is a brand new school: greet its administrator once, on the dashboard.
   useEffect(() => {
@@ -160,11 +162,54 @@ function GuideInner({ slug }: { slug: string }) {
     if (welcomeOpen && !onDashboard) closeWelcome()
   }, [welcomeOpen, onDashboard, closeWelcome])
 
+  const onPointerDown = (e: React.PointerEvent) => {
+    const btn = e.currentTarget as HTMLElement
+    const rect = btn.getBoundingClientRect()
+    dragRef.current = { startX: e.clientX, startY: e.clientY, origLeft: rect.left, origTop: rect.top, moved: false }
+    ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+  }
+  const onPointerMove = (e: React.PointerEvent) => {
+    if (!dragRef.current) return
+    const dx = e.clientX - dragRef.current.startX
+    const dy = e.clientY - dragRef.current.startY
+    if (Math.abs(dx) > 3 || Math.abs(dy) > 3) dragRef.current.moved = true
+    const maxLeft = window.innerWidth - 60
+    const maxTop = window.innerHeight - 60
+    const left = Math.max(0, Math.min(maxLeft, dragRef.current.origLeft + dx))
+    const top = Math.max(0, Math.min(maxTop, dragRef.current.origTop + dy))
+    setDragPos({ left, top })
+  }
+  const onPointerUp = (e: React.PointerEvent) => {
+    if (dragRef.current) {
+      // prevent click if dragged
+      if (dragRef.current.moved) {
+        e.preventDefault()
+      }
+      dragRef.current = null
+    }
+  }
+
+  const panelStyle = dragPos
+    ? (() => {
+        const vw = typeof window !== 'undefined' ? window.innerWidth : 1200
+        const vh = typeof window !== 'undefined' ? window.innerHeight : 800
+        const left = Math.max(8, Math.min(dragPos.left, vw - 440))
+        const preferAbove = dragPos.top > vh / 2
+        const top = preferAbove ? Math.max(8, dragPos.top - 560) : Math.min(vh - 200, dragPos.top + 56)
+        return { left, top }
+      })()
+    : undefined
+
   return (
     <>
-      {panelOpen && <Panel progress={progress} slug={slug} />}
-      <button data-guide onClick={() => setPanel(!panelOpen)} aria-expanded={panelOpen} aria-controls={panelOpen ? 'guide-panel' : undefined}
-        className="fixed bottom-4 right-4 z-40 flex items-center gap-2 rounded-full bg-brand px-4 py-2.5 text-sm font-medium text-brand-ink shadow-lg hover:opacity-90">
+      {panelOpen && <Panel progress={progress} slug={slug} style={panelStyle} />}
+      <button data-guide onClick={() => { if (dragRef.current?.moved) return; setPanel(!panelOpen) }} aria-expanded={panelOpen} aria-controls={panelOpen ? 'guide-panel' : undefined}
+        onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
+        style={dragPos ? { left: dragPos.left, top: dragPos.top } : undefined}
+        className={cn(
+          'fixed z-40 flex cursor-move items-center gap-2 rounded-full bg-brand px-4 py-2.5 text-sm font-medium text-brand-ink shadow-lg hover:opacity-90',
+          dragPos ? '' : 'bottom-4 right-4',
+        )}>
         <Compass className="h-4 w-4" aria-hidden />
         {progress.complete ? 'Setup complete' : 'Setup guide'}
         {!progress.complete && progress.total > 0 && <span className="rounded-full bg-white/20 px-2 text-xs tabular-nums">{progress.done}/{progress.total}</span>}

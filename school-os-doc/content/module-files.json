@@ -2,7 +2,7 @@
   "slug": "module-files",
   "title": "Files",
   "group": "modules",
-  "order": 33,
+  "order": 34,
   "summary": "The school media library: upload, find, download and delete documents and images, with storage usage visible.",
   "evidence": "Verified in files-page.tsx, upload-dialog.tsx and files-model.ts",
   "tags": [],

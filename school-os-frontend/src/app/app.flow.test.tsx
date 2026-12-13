@@ -222,10 +222,10 @@ describe('subscription-aware navigation', () => {
 })
 
 describe('session', () => {
-  it('sends signed-out visitors to sign in and remembers where they were going', async () => {
+  it('sends signed-out visitors to the login landing page', async () => {
     await boot(`/${SLUG}/students`)
-    expect(await screen.findByRole('button', { name: 'Sign in' })).toBeInTheDocument()
-    expect(window.location.search).toContain('redirect')
+    expect(await screen.findByRole('heading', { name: 'Sign in to School OS' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Find your school/i })).toHaveAttribute('href', '/school-finder')
   })
 })
 
@@ -486,49 +486,54 @@ describe('front door (no school is assumed)', () => {
   })
   afterEach(() => vi.restoreAllMocks())
 
-  it('asks which school and does not name one', async () => {
+  it('shows the login landing page with a find-your-school link (no discovery code)', async () => {
     scope.setSlug(null)
-    await boot('/')
-    expect(await screen.findByRole('heading', { name: 'Find your school' })).toBeInTheDocument()
-    expect(window.location.pathname).toBe('/')
-    expect(document.body.textContent).not.toMatch(/greenfield/i)
+    await boot('/login')
+    expect(await screen.findByRole('heading', { name: 'Sign in to School OS' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Find your school/i })).toHaveAttribute('href', '/school-finder')
+    expect(screen.queryByLabelText(/verification code/i)).toBeNull()
+    expect(seen.some((r) => r.url.includes('/school-discovery/'))).toBe(false)
   })
-  it('takes a typed school name to that school\'s sign-in', async () => {
+
+  it('school finder takes a typed school name to that school\'s sign-in', async () => {
     const get = lookup(200)
     const user = userEvent.setup()
     scope.setSlug(null)
-    await boot('/')
+    await boot('/school-finder')
     await user.type(await screen.findByLabelText(/^School address/), 'Greenwich Academy')
     await user.click(screen.getByRole('button', { name: 'Continue' }))
     expect(await screen.findByRole('heading', { name: 'Welcome back' })).toBeInTheDocument()
     expect(window.location.pathname).toBe('/greenwich-academy/login')
     expect(String(get.mock.calls[0]?.[0])).toMatch(/\/greenwich-academy\/api\/v1\/public\/config$/)
   })
-  it('says so when there is no such school, and stays', async () => {
+
+  it('school finder says so when there is no such school, and stays', async () => {
     lookup(404)
     const user = userEvent.setup()
     scope.setSlug(null)
-    await boot('/')
+    await boot('/school-finder')
     await user.type(await screen.findByLabelText(/^School address/), 'nowhere-school')
     await user.click(screen.getByRole('button', { name: 'Continue' }))
     expect(await screen.findByText(/couldn't find a school at "nowhere-school"/)).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Welcome back' })).toBeNull()
   })
-  it('asks for an address before looking anything up', async () => {
+
+  it('school finder asks for an address before looking anything up', async () => {
     const get = lookup(200)
     const user = userEvent.setup()
     scope.setSlug(null)
-    await boot('/')
+    await boot('/school-finder')
     await user.click(await screen.findByRole('button', { name: 'Continue' }))
     expect(await screen.findByText("Enter your school's address.")).toBeInTheDocument()
     expect(get).not.toHaveBeenCalled()
   })
-  it('offers schools used on this device, and lets one be forgotten', async () => {
+
+  it('school finder offers schools used on this device, and lets one be forgotten', async () => {
     const get = lookup(200)
     localStorage.setItem('aula:schools', JSON.stringify(['greenwich-academy', 'st-marys-college']))
     const user = userEvent.setup()
     scope.setSlug(null)
-    await boot('/')
+    await boot('/school-finder')
     const list = await screen.findByRole('region', { name: 'Schools you have used' })
     expect(within(list).getByText('Greenwich Academy')).toBeInTheDocument()
     await user.click(within(list).getByRole('button', { name: 'Forget greenwich-academy' }))
@@ -539,10 +544,23 @@ describe('front door (no school is assumed)', () => {
     expect(window.location.pathname).toBe('/st-marys-college/login')
     expect(get).not.toHaveBeenCalled()
   })
-  it('lets someone on a sign-in page change school', async () => {
+
+  it('lets someone on a sign-in page change school to school finder', async () => {
     await boot(`/${SLUG}/login`)
-    expect(await screen.findByRole('link', { name: 'Change school' })).toHaveAttribute('href', '/')
+    expect(await screen.findByRole('link', { name: 'Change school' })).toHaveAttribute('href', '/school-finder')
   })
+
+  it('normal school login submits directly and calls no discovery endpoint', async () => {
+    const user = userEvent.setup()
+    await boot(`/${SLUG}/login`)
+    await user.type(await screen.findByLabelText(/email/i), 'ada@school.edu')
+    await user.type(screen.getByLabelText(/^password/i), 'correct-horse')
+    await user.click(screen.getByRole('button', { name: 'Sign in' }))
+    await screen.findByText(/Ada/)
+    expect(seen.some((r) => r.url === '/auth/login')).toBe(true)
+    expect(seen.some((r) => r.url.includes('/school-discovery/'))).toBe(false)
+  })
+
   it('remembers a school once someone has signed in to it', async () => {
     const user = userEvent.setup()
     await boot(`/${SLUG}/login`)

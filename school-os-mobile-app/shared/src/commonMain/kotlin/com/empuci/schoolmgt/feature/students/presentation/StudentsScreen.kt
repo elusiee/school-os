@@ -167,7 +167,24 @@ fun StudentsRoute(onBack: () -> Unit) {
                     movementOpen = true
                     viewModel.openStudentMovement(it)
                 }
-            }) else null
+            }) else null,
+            photoBytes = state.detailPhotoBytes,
+            photoBusy = state.photoBusy,
+            photoNotice = state.photoNotice,
+            onUploadPhoto = if (state.canEditStudent) { name, bytes -> selected.id?.let { viewModel.uploadStudentPhoto(it, name, bytes) } } else null,
+            onRemovePhoto = if (state.canEditStudent) { { selected.id?.let { viewModel.removeStudentPhoto(it) } } } else null,
+            cardStatus = state.cardStatus,
+            issuedCard = state.issuedCard,
+            cardPhotoBytes = state.cardPhotoBytes,
+            cardAssetBytes = state.cardAssetBytes,
+            cardBusy = state.cardBusy,
+            cardNotice = state.cardNotice,
+            cardError = state.cardError,
+            onLoadCard = { selected.id?.let { viewModel.loadCard(it) } },
+            onIssueCard = { selected.id?.let { viewModel.issueCard(it) } },
+            onViewCard = { selected.id?.let { viewModel.viewCard(it) } },
+            onRevokeCard = { selected.id?.let { viewModel.revokeCard(it) } },
+            onClearCardFeedback = viewModel::clearCardFeedback,
         )
         else -> StudentsScreen(
             state = state,

@@ -66,6 +66,7 @@ class SchedulePublicSettingsServiceTest {
         assertThat(response.publicAssessmentsShowInvigilatorNames()).isFalse();
         assertThat(response.publicAssessmentsShowVenues()).isFalse();
         assertThat(response.publicAssessmentsSearchEngineIndexing()).isFalse();
+        assertThat(response.publicFormsEnabled()).isFalse();
     }
 
     @Test
@@ -75,7 +76,7 @@ class SchedulePublicSettingsServiceTest {
                 organization.getId(), branch.getId())).thenReturn(Optional.of(settings));
 
         PublicSettingsResponse response = service.updateTimetable(
-                new UpdatePublicSettingsRequest(true, null, null, null, null, null, null, null));
+                new UpdatePublicSettingsRequest(true, null, null, null, null, null, null, null, null));
 
         assertThat(response.publicTimetableEnabled()).isTrue();
         assertThat(response.publicAssessmentsEnabled()).isFalse();
@@ -88,7 +89,7 @@ class SchedulePublicSettingsServiceTest {
                 organization.getId(), branch.getId())).thenReturn(Optional.of(settings));
 
         PublicSettingsResponse response = service.updateAssessments(
-                new UpdatePublicSettingsRequest(null, null, null, null, true, null, null, null));
+                new UpdatePublicSettingsRequest(null, null, null, null, true, null, null, null, null));
 
         assertThat(response.publicAssessmentsEnabled()).isTrue();
         assertThat(response.publicTimetableEnabled()).isFalse();
@@ -103,7 +104,7 @@ class SchedulePublicSettingsServiceTest {
                 organization.getId(), branch.getId())).thenReturn(Optional.of(settings));
 
         PublicSettingsResponse response = service.updateTimetable(
-                new UpdatePublicSettingsRequest(true, true, true, true, null, null, null, null));
+                new UpdatePublicSettingsRequest(true, true, true, true, null, null, null, null, null));
 
         assertThat(response.publicTimetableEnabled()).isTrue();
         assertThat(response.publicShowTeacherNames()).isTrue();
@@ -122,7 +123,7 @@ class SchedulePublicSettingsServiceTest {
                 organization.getId(), branch.getId())).thenReturn(Optional.of(settings));
 
         PublicSettingsResponse response = service.updateAssessments(
-                new UpdatePublicSettingsRequest(null, null, null, null, true, true, true, true));
+                new UpdatePublicSettingsRequest(null, null, null, null, true, true, true, true, null));
 
         assertThat(response.publicAssessmentsEnabled()).isTrue();
         assertThat(response.publicAssessmentsShowInvigilatorNames()).isTrue();
@@ -139,12 +140,29 @@ class SchedulePublicSettingsServiceTest {
                 organization.getId(), branch.getId())).thenReturn(Optional.of(settings));
 
         PublicSettingsResponse response = service.updateTimetable(
-                new UpdatePublicSettingsRequest(true, null, null, null, null, null, null, null));
+                new UpdatePublicSettingsRequest(true, null, null, null, null, null, null, null, null));
 
         verify(audit).record(eq(actor), eq("UPDATE"), eq("TIMETABLE_PUBLIC_SETTINGS"),
                 eq(settings.getId()), any(String.class));
         assertThat(response.updatedAt()).isNull();
     }
+
+    @Test
+    void enablingFormsDoesNotEnableTimetableOrAssessments() {
+        SchedulePublicSettings settings = defaultSettings();
+        when(settingsRepository.findByOrganizationIdAndBranchId(
+                organization.getId(), branch.getId())).thenReturn(Optional.of(settings));
+
+        PublicSettingsResponse response = service.updateForms(
+                new UpdatePublicSettingsRequest(null, null, null, null, null, null, null, null, true));
+
+        assertThat(response.publicFormsEnabled()).isTrue();
+        assertThat(response.publicTimetableEnabled()).isFalse();
+        assertThat(response.publicAssessmentsEnabled()).isFalse();
+        verify(audit).record(eq(actor), eq("UPDATE"), eq("FORM_PUBLIC_SETTINGS"),
+                eq(settings.getId()), any(String.class));
+    }
+
 
     private SchedulePublicSettings defaultSettings() {
         SchedulePublicSettings settings = SchedulePublicSettings.builder()

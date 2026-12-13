@@ -1,5 +1,7 @@
 package com.empuci.school_mgt_system.modules.forms.dto.response;
 
+import com.empuci.school_mgt_system.modules.forms.enums.FormAccessMode;
+import com.empuci.school_mgt_system.modules.forms.enums.FormAudienceMode;
 import com.empuci.school_mgt_system.modules.forms.enums.FormPurpose;
 import com.empuci.school_mgt_system.modules.forms.enums.FormStatus;
 
@@ -15,6 +17,9 @@ public record FormResponse(
         String title,
         String description,
         FormStatus status,
+        FormAccessMode accessMode,
+        FormAudienceMode audienceMode,
+        List<FormRoleSummaryResponse> targetRoles,
         int schemaVersion,
         boolean allowMultipleSubmissions,
         Instant opensAt,

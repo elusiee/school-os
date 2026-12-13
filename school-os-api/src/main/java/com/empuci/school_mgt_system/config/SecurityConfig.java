@@ -28,14 +28,13 @@ public class SecurityConfig {
     private final SecurityProperties securityProperties;
     private final RestAuthenticationEntryPoint restAuthenticationEntryPoint;
     private final RestAccessDeniedHandler restAccessDeniedHandler;
-
     private final CorsConfigurationSource corsConfigurationSource;
 
     public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter,
                           SecurityProperties securityProperties,
                           RestAuthenticationEntryPoint restAuthenticationEntryPoint,
-                          RestAccessDeniedHandler restAccessDeniedHandler, CorsConfigurationSource corsConfigurationSource
-    ) {
+                          RestAccessDeniedHandler restAccessDeniedHandler,
+                          CorsConfigurationSource corsConfigurationSource) {
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
         this.securityProperties = securityProperties;
         this.restAuthenticationEntryPoint = restAuthenticationEntryPoint;
@@ -67,13 +66,21 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET,
                                 "/{schoolSlug}/api/v1/public/timetable",
                                 "/{schoolSlug}/api/v1/public/assessments").permitAll()
+                        // Public forms: view and (where allowed) submit without authentication.
+                        .requestMatchers(HttpMethod.GET, "/{schoolSlug}/api/v1/public/forms/**").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/{schoolSlug}/api/v1/public/forms/*/submissions").permitAll()
                         // 1. COMPLETELY PUBLIC ENDPOINTS (No Auth Required)
                         .requestMatchers(
                                 "/api/v1/auth/register",
+                                "/api/v1/auth/school-discovery/start",
+                                "/api/v1/auth/school-discovery/verify",
+                                "/api/v1/auth/school-discovery/schools",
+                                "/api/v1/auth/school-discovery/select",
                                 "/api/v1/public/config",
+                                "/api/v1/public/schools/resolve",
                                 "/api/v1/public/legal/**",
+                                "/api/v1/public/website/**",
                                 "/{schoolSlug}/api/v1/auth/register",
-                                "/{schoolSlug}/api/v1/public/legal/**",
                                 "/{schoolSlug}/api/v1/auth/login",
                                 "/{schoolSlug}/api/v1/auth/2fa/login",
                                 "/{schoolSlug}/api/v1/auth/refresh-token",
@@ -195,6 +202,25 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/{schoolSlug}/api/v1/finance/payments/*/refund").hasAuthority("PAYMENT_REFUND")
                         .requestMatchers(HttpMethod.GET, "/{schoolSlug}/api/v1/finance/reports").hasAuthority("FINANCIAL_REPORT_VIEW")
                         .requestMatchers("/{schoolSlug}/api/v1/calendar-events/**").hasAuthority("CALENDAR_VIEW")
+
+                        // Careers recruitment (school-side, tenant/branch protected)
+                        .requestMatchers(HttpMethod.GET, "/{schoolSlug}/api/v1/careers/recruitment/vacancies/**").hasAuthority("CAREER_VACANCY_VIEW")
+                        .requestMatchers(HttpMethod.POST, "/{schoolSlug}/api/v1/careers/recruitment/vacancies").hasAuthority("CAREER_VACANCY_MANAGE")
+                        .requestMatchers(HttpMethod.PUT, "/{schoolSlug}/api/v1/careers/recruitment/vacancies/**").hasAuthority("CAREER_VACANCY_MANAGE")
+                        .requestMatchers(HttpMethod.POST, "/{schoolSlug}/api/v1/careers/recruitment/vacancies/*/publish").hasAuthority("CAREER_VACANCY_MANAGE")
+                        .requestMatchers(HttpMethod.POST, "/{schoolSlug}/api/v1/careers/recruitment/vacancies/*/close").hasAuthority("CAREER_VACANCY_MANAGE")
+                        .requestMatchers(HttpMethod.POST, "/{schoolSlug}/api/v1/careers/recruitment/vacancies/*/archive").hasAuthority("CAREER_VACANCY_MANAGE")
+                        .requestMatchers(HttpMethod.GET, "/{schoolSlug}/api/v1/careers/recruitment/applications/*/interviews").hasAnyAuthority("CAREER_INTERVIEW_VIEW","CAREER_INTERVIEW_ASSIGNED_VIEW","CAREER_INTERVIEW_MANAGE")
+                        .requestMatchers(HttpMethod.POST, "/{schoolSlug}/api/v1/careers/recruitment/applications/*/interviews").hasAuthority("CAREER_INTERVIEW_MANAGE")
+                        .requestMatchers(HttpMethod.GET, "/{schoolSlug}/api/v1/careers/recruitment/interviews/**").hasAnyAuthority("CAREER_INTERVIEW_VIEW","CAREER_INTERVIEW_ASSIGNED_VIEW","CAREER_INTERVIEW_MANAGE")
+                        .requestMatchers(HttpMethod.POST, "/{schoolSlug}/api/v1/careers/recruitment/interviews/*/send-invitation").hasAuthority("CAREER_INTERVIEW_MANAGE")
+                        .requestMatchers(HttpMethod.POST, "/{schoolSlug}/api/v1/careers/recruitment/interviews/*/reschedule").hasAuthority("CAREER_INTERVIEW_MANAGE")
+                        .requestMatchers(HttpMethod.POST, "/{schoolSlug}/api/v1/careers/recruitment/interviews/*/cancel").hasAuthority("CAREER_INTERVIEW_MANAGE")
+                        .requestMatchers(HttpMethod.POST, "/{schoolSlug}/api/v1/careers/recruitment/interviews/*/complete").hasAuthority("CAREER_INTERVIEW_MANAGE")
+                        .requestMatchers(HttpMethod.GET, "/{schoolSlug}/api/v1/careers/recruitment/applications/**").hasAuthority("CAREER_APPLICATION_VIEW")
+                        .requestMatchers(HttpMethod.POST, "/{schoolSlug}/api/v1/careers/recruitment/applications/*/status").hasAuthority("CAREER_APPLICATION_MANAGE")
+                        .requestMatchers(HttpMethod.POST, "/{schoolSlug}/api/v1/careers/recruitment/applications/*/notes").hasAuthority("CAREER_APPLICATION_MANAGE")
+                        .requestMatchers(HttpMethod.POST, "/{schoolSlug}/api/v1/careers/recruitment/applications/*/reviews").hasAuthority("CAREER_APPLICATION_MANAGE")
 
                         // Catch-all safety net for any other requests (e.g. initialization checkouts, receipts, etc.)
                         .anyRequest().authenticated()

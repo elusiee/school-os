@@ -119,6 +119,17 @@ const PENDING = [
     },
   },
   {
+    name: 'GET /users/branch/parents accepts optional branchId',
+    apply(schemas, paths) {
+      const getOp = op(paths, '/users/branch/parents', 'get')
+      if (!getOp) return false
+      if (Array.isArray(getOp.parameters) && getOp.parameters.some(p => p.name === 'branchId')) return false
+      getOp.parameters = getOp.parameters || []
+      getOp.parameters.unshift({ name: 'branchId', in: 'query', required: false, schema: { type: 'string', format: 'uuid' } })
+      return true
+    },
+  },
+  {
     name: 'Excel score uploads are multipart/form-data (the export labels them application/json, but the controller takes @RequestParam MultipartFile)',
     apply(_schemas, paths) {
       let changed = false
@@ -788,6 +799,128 @@ const PENDING = [
           },
         }
         pubCfg.properties.theme = ref('PlatformThemeResponse')
+        changed = true
+      }
+      return changed
+    },
+  },
+  {
+    name: 'Per-form accessMode, audienceMode, targetRoles, FormRoleSummaryResponse and GET /forms/audience-roles',
+    apply(schemas, paths) {
+      let changed = false
+      const accessEnum = { type: 'string', enum: ['PUBLIC', 'PRIVATE'] }
+      const audienceEnum = { type: 'string', enum: ['ALL', 'SELECTED'] }
+      if (!schemas.FormRoleSummaryResponse) {
+        schemas.FormRoleSummaryResponse = {
+          type: 'object',
+          properties: {
+            id: { type: 'string', format: 'uuid' },
+            name: { type: 'string' },
+            description: { type: 'string' },
+            systemRole: { type: 'boolean' },
+          },
+        }
+        changed = true
+      }
+      for (const name of ['FormCreateRequest', 'FormUpdateRequest']) {
+        const s = schemas[name]
+        if (s?.properties && !s.properties.accessMode) {
+          s.properties.accessMode = accessEnum
+          s.properties.audienceMode = audienceEnum
+          s.properties.targetRoleIds = arrayOf({ type: 'string', format: 'uuid' })
+          changed = true
+        }
+      }
+      for (const name of ['FormResponse', 'FormSummaryResponse']) {
+        const s = schemas[name]
+        if (s?.properties && !s.properties.accessMode) {
+          s.properties.accessMode = accessEnum
+          s.properties.audienceMode = audienceEnum
+          s.properties.targetRoles = arrayOf(ref('FormRoleSummaryResponse'))
+          changed = true
+        }
+      }
+      if (!paths['/forms/audience-roles']?.get) {
+        paths['/forms/audience-roles'] = {
+          get: {
+            tags: ['form-controller'],
+            operationId: 'listAudienceRoles',
+            responses: {
+              '200': {
+                description: 'OK',
+                content: { '*/*': { schema: arrayOf(ref('FormRoleSummaryResponse')) } },
+              },
+            },
+          },
+        }
+        changed = true
+      }
+      return changed
+    },
+  },
+  {
+    name: 'Platform and per-school pre-loader configuration in PublicConfigResponse and BrandingConfig',
+    apply(schemas) {
+      let changed = false
+      if (!schemas.PlatformPreloaderResponse) {
+        schemas.PlatformPreloaderResponse = {
+          type: 'object',
+          required: ['enabled', 'name', 'tagline', 'variant', 'showProgressBar', 'transitionOnRouteChange'],
+          properties: {
+            enabled: { type: 'boolean' },
+            name: { type: 'string' },
+            tagline: { type: 'string' },
+            variant: { type: 'string' },
+            showProgressBar: { type: 'boolean' },
+            transitionOnRouteChange: { type: 'boolean' },
+            accentColor: { type: 'string' },
+          },
+        }
+        changed = true
+      }
+      if (!schemas.SchoolPreloaderConfigResponse) {
+        schemas.SchoolPreloaderConfigResponse = {
+          type: 'object',
+          properties: {
+            mode: { type: 'string' },
+            name: { type: 'string' },
+            tagline: { type: 'string' },
+            variant: { type: 'string' },
+            accentColor: { type: 'string' },
+            showSchoolLogo: { type: 'boolean' },
+            showProgressBar: { type: 'boolean' },
+            transitionOnRouteChange: { type: 'boolean' },
+            schoolLogo: { type: 'string' },
+            schoolName: { type: 'string' },
+          },
+        }
+        changed = true
+      }
+      if (!schemas.PreloaderConfig) {
+        schemas.PreloaderConfig = {
+          type: 'object',
+          properties: {
+            mode: { type: 'string' },
+            name: { type: 'string' },
+            tagline: { type: 'string' },
+            variant: { type: 'string' },
+            accentColor: { type: 'string' },
+            showSchoolLogo: { type: 'boolean' },
+            showProgressBar: { type: 'boolean' },
+            transitionOnRouteChange: { type: 'boolean' },
+          },
+        }
+        changed = true
+      }
+      const pubCfg = schemas.PublicConfigResponse
+      if (pubCfg?.properties && !pubCfg.properties.preloader) {
+        pubCfg.properties.preloader = ref('PlatformPreloaderResponse')
+        pubCfg.properties.schoolPreloader = ref('SchoolPreloaderConfigResponse')
+        changed = true
+      }
+      const branding = schemas.BrandingConfig
+      if (branding?.properties && !branding.properties.preloader) {
+        branding.properties.preloader = ref('PreloaderConfig')
         changed = true
       }
       return changed

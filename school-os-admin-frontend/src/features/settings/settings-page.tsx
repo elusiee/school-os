@@ -19,9 +19,11 @@ import {
   Key,
   Coins,
   Palette,
+  Sparkles,
 } from 'lucide-react'
 import { TwoFactorSection } from './two-factor-section'
 import { PlatformThemeSection } from './platform-theme-section'
+import { PreloaderSection } from './preloader-section'
 import { SubscriptionGatewaySection } from './subscription-gateway-section'
 import { useCurrency, SUPPORTED_CURRENCIES } from '@/stores/currency'
 import {
@@ -57,11 +59,12 @@ export function SettingsPage() {
     searchParams.tab === 'preferences' ||
     searchParams.tab === 'recaptcha' ||
     searchParams.tab === 'diagnostics' ||
-    searchParams.tab === 'theme'
+    searchParams.tab === 'theme' ||
+    searchParams.tab === 'preloader'
       ? searchParams.tab
       : 'settings'
 
-  const [activeTab, setActiveTab] = useState<'settings' | 'security' | 'preferences' | 'recaptcha' | 'diagnostics' | 'theme'>(initialTab)
+  const [activeTab, setActiveTab] = useState<'settings' | 'security' | 'preferences' | 'recaptcha' | 'diagnostics' | 'theme' | 'preloader'>(initialTab)
   const [search, setSearch] = useState('')
   const [settingModalOpen, setSettingModalOpen] = useState(false)
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
@@ -308,6 +311,7 @@ export function SettingsPage() {
           { id: 'security', label: 'Security & 2FA', icon: Lock },
           { id: 'preferences', label: 'Currency & Display', icon: Coins },
           { id: 'theme', label: 'Platform Theme', icon: Palette },
+          { id: 'preloader', label: 'Pre-loader', icon: Sparkles },
           { id: 'recaptcha', label: 'Bot & reCAPTCHA v3', icon: Shield },
           { id: 'diagnostics', label: 'System Diagnostics & Telemetry', icon: Server },
         ].map((tab) => {
@@ -432,6 +436,9 @@ export function SettingsPage() {
 
       {/* Tab: Platform Theme */}
       {activeTab === 'theme' && <PlatformThemeSection />}
+
+      {/* Tab: Pre-loader */}
+      {activeTab === 'preloader' && <PreloaderSection />}
 
       {/* Tab 4: reCAPTCHA */}
       {activeTab === 'recaptcha' && (

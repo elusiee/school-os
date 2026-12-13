@@ -5,6 +5,8 @@ import { RowMenu } from '@/features/shared/actions'
 import { useLocale } from '@/features/settings/brand-context'
 import { usePermissions } from '@/lib/permissions/use-permissions'
 import { useAuth } from '@/stores/auth'
+import { useWorkspace } from '@/stores/workspace'
+import { useToasts } from '@/stores/toast'
 import { useAvailable, useListForm } from '@/lib/api/generated/endpoints/form-controller/form-controller'
 import type { FormSummaryResponse } from '@/lib/api/generated/model'
 import { DataTable, type Column } from '@/components/ui/data-table'
@@ -13,7 +15,8 @@ import { Card, Skeleton } from '@/components/ui/primitives'
 import { Tabs } from '@/components/ui/controls'
 import { EmptyState, ErrorState, PageHeader } from '@/components/ui/states'
 import { FormDialog } from './form-dialog'
-import { FormStatusBadge } from './status-badge'
+import { FormAccessBadge, FormStatusBadge } from './status-badge'
+import { audienceLabel, formSharePath } from './field-model'
 
 export function FormsPage() {
   const { has } = usePermissions()
@@ -40,19 +43,44 @@ function ManageList({ onOpen }: { onOpen: (id?: string) => void }) {
   const { has } = usePermissions()
   const { dateTime } = useLocale()
   const slug = useAuth((s) => s.tenantSlug)!
+  const branchId = useWorkspace((s) => s.activeBranchId)
+  const toast = useToasts((s) => s.push)
   const navigate = useNavigate()
   const list = useListForm()
   const rows = list.data ?? []
   const go = (path: string) => navigate({ to: `/${slug}/${path}` as never })
+  const copyShareLink = async (f: FormSummaryResponse) => {
+    if (!f.id) return
+    const isPublic = f.accessMode === 'PUBLIC'
+    const url = `${window.location.origin}${formSharePath(slug, f.id, f.accessMode, branchId)}`
+    try {
+      await navigator.clipboard.writeText(url)
+      toast(isPublic ? 'Public form link copied.' : 'Private form link copied. Respondents must sign in.', 'ok')
+      return
+    } catch {}
+    window.prompt(isPublic ? 'Copy public link' : 'Copy private link (sign-in required)', url)
+  }
 
   const columns: Column<FormSummaryResponse>[] = [
     { header: 'Form', primary: true, cell: (f) => <div><p className="font-medium text-ink">{f.title}</p>{f.description && <p className="line-clamp-1 text-xs text-ink-3">{f.description}</p>}</div> },
     { header: 'Status', cell: (f) => <FormStatusBadge status={f.status} /> },
+    { header: 'Access & audience', cell: (f) => (
+      <div className="space-y-0.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <FormAccessBadge accessMode={f.accessMode} />
+          <span className="text-xs text-ink-2">{audienceLabel(f)}</span>
+        </div>
+        {f.accessMode === 'PUBLIC' && f.audienceMode === 'SELECTED' && (
+          <p className="text-[11px] text-ink-3">Public link overrides role restrictions</p>
+        )}
+      </div>
+    ) },
     { header: 'Opens', cell: (f) => (f.opensAt ? dateTime(f.opensAt) : '-') },
     { header: 'Closes', cell: (f) => (f.closesAt ? dateTime(f.closesAt) : '-') },
     { header: '', className: 'w-10 text-right', cell: (f) => (
       <RowMenu label={f.title ?? 'form'} actions={[
         { label: 'Open', onSelect: () => onOpen(f.id) },
+        { label: f.accessMode === 'PUBLIC' ? 'Copy public link' : 'Copy private link', onSelect: () => void copyShareLink(f) },
         { label: 'View responses', hidden: !has('FORM_SUBMISSION_VIEW'), onSelect: () => go(`forms/${f.id}/submissions`) },
         { label: 'Fill in', hidden: !has('FORM_SUBMIT') || f.status !== 'PUBLISHED', onSelect: () => go(`forms/${f.id}/fill`) },
       ]} />

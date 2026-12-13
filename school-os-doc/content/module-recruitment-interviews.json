@@ -1,0 +1,52 @@
+{
+  "slug": "module-recruitment-interviews",
+  "title": "Recruitment: Interviews",
+  "group": "modules",
+  "order": 48,
+  "summary": "View and coordinate interviews scheduled as part of recruitment.",
+  "evidence": "Verified in recruitment-interviews-page.tsx and navigation rules",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "The Interviews page provides a calendar or list view of interviews so staff can track scheduling and outcomes."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Navigation",
+      "id": "navigation"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Group",
+        "Label",
+        "Address"
+      ],
+      "rows": [
+        [
+          "**Recruitment**",
+          "Interviews",
+          "`/{schoolSlug}/careers/recruitment/interviews`"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Access",
+      "id": "access"
+    },
+    {
+      "type": "paragraph",
+      "text": "View access may be granted via `CAREER\\_INTERVIEW\\_VIEW`, `CAREER\\_INTERVIEW\\_ASSIGNED\\_VIEW`, or `CAREER\\_INTERVIEW\\_MANAGE` depending on role. Scheduling, inviting, rescheduling, cancelling, and completing interviews require `CAREER\\_INTERVIEW\\_MANAGE`."
+    },
+    {
+      "type": "figure",
+      "src": "assets/screenshots/recruitment-interviews.png",
+      "alt": "Recruitment interviews page showing scheduled interviews",
+      "caption": "**Recruitment: Interviews.** Interview scheduling and tracking view."
+    }
+  ]
+}

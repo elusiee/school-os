@@ -181,7 +181,7 @@
       "type": "list",
       "ordered": false,
       "items": [
-        "[Files](#/module-files) · [Student ID cards](#/module-student-id-cards) · [Report cards](#/module-report-cards) · [Users, roles & branches](#/module-access) · [Leadership role guide](#/role-leadership)"
+        "[Files](#/module-files) · [Student ID cards](#/module-student-id-cards) · [Report cards](#/module-report-cards) · [Payment settings](#/module-payment-settings) · [Users, roles & branches](#/module-access) · [Leadership role guide](#/role-leadership)"
       ]
     }
   ]

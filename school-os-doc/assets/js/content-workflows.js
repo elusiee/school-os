@@ -428,6 +428,7 @@
 <ul>
   <li>Students are enrolled for the session and term.</li>
   <li>Class scopes for class-specific fees are correct.</li>
+  <li>Payment settings are ready: base currency, bank transfer details (if used), and online provider keys (if used). See <a href="#/module-payment-settings">Payment settings</a>.</li>
   <li>Payment methods and any online checkout configuration are agreed.</li>
 </ul>
 
@@ -437,8 +438,8 @@
   <li><strong>Build the fee catalogue.</strong><p>In <a href="#/module-fees">Fees</a>, add each charge with amount, class scope and compulsory flag. Compulsory fees are what mass billing applies.</p></li>
   <li><strong>Generate bills.</strong><p>In <a href="#/module-bills">Bills</a>, choose the term and Generate. Re-running does not double-charge a fee a student already has, but it does add newly eligible compulsory fees.</p></li>
   <li><strong>Check a sample.</strong><p>Open three students across different classes and confirm the bill lines match the catalogue.</p></li>
-  <li><strong>Collect payments.</strong><p>Families may pay online; staff use Record payment in <a href="#/module-payments">Payments &amp; receipts</a>. Use the date received and the real reference.</p></li>
-  <li><strong>Verify online payments.</strong><p>Verify before issuing a receipt. Do not record a manual payment to compensate for a failed verification.</p></li>
+  <li><strong>Collect payments.</strong><p>Families may pay online or submit a bank-transfer receipt from <a href="#/module-bills">Bills</a>. Staff can also use Record payment in <a href="#/module-payments">Payments &amp; receipts</a>. Use the date received and the real reference.</p></li>
+  <li><strong>Review pending payments.</strong><p>Verify online payments and uploaded transfer proofs before issuing a receipt. Reject invalid manual proofs with a reason. Do not record a duplicate manual payment to compensate for a failed or unverified online payment.</p></li>
   <li><strong>Issue receipts.</strong><p>Print or save the receipt for the payer. A receipt belongs to a recorded payment, not to an intention to pay.</p></li>
   <li><strong>Handle mistakes openly.</strong><p>Duplicate entry: reverse with a reason. Money genuinely returned: refund with a reason. Never delete the trail.</p></li>
   <li><strong>Review collections.</strong><p>Use <a href="#/module-financial-reports">Financial reports</a> for the active branch. Reconcile against the bank before reporting to the owner.</p></li>

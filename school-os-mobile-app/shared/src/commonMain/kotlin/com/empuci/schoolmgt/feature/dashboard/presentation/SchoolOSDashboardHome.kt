@@ -53,6 +53,9 @@ internal fun SchoolOSDashboardHome(
     onOpenAssessments: () -> Unit,
     onOpenReportCards: () -> Unit,
     onOpenBroadcast: () -> Unit = {},
+    onOpenNews: () -> Unit = {},
+    onOpenMessages: () -> Unit = {},
+    onOpenNotifications: () -> Unit = {},
     onOpenCampuses: () -> Unit = {},
     onOpenGradeScales: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
@@ -64,15 +67,20 @@ internal fun SchoolOSDashboardHome(
     onOpenPaymentSettings: () -> Unit = {},
     onOpenSubscription: () -> Unit = {},
     onOpenParentPortal: () -> Unit = {},
+    onOpenChildSchedule: () -> Unit = {},
+    onOpenChildAssignments: () -> Unit = {},
     onOpenPublicScheduleSettings: () -> Unit = {},
     onOpenAssignments: () -> Unit = {},
     onOpenTimetableAuthoring: () -> Unit = {},
     onOpenForms: () -> Unit = {},
+    onOpenCustomFields: () -> Unit = {},
     onOpenAssessmentScheduling: () -> Unit = {},
     onOpenFiles: () -> Unit = {},
     onOpenOrganizationOverview: () -> Unit = {},
     onOpenGate: () -> Unit = {},
+onOpenStudentSafety: () -> Unit = {},
     onOpenChildSafety: () -> Unit = {},
+    onOpenMyChildren: () -> Unit = {},
     onOpenSchool: () -> Unit = {}
 ) {
     val destinations: Map<String, () -> Unit> = mapOf(
@@ -87,15 +95,21 @@ internal fun SchoolOSDashboardHome(
         "FINANCE_MODULE" to onOpenFinance,
         "PAYMENT_SETTINGS_MODULE" to onOpenPaymentSettings,
         "SUBSCRIPTION_MODULE" to onOpenSubscription,
+        "PARENT_PORTAL_VIEW" to onOpenMyChildren,
         "PARENT_PORTAL_SCHEDULE_MODULE" to onOpenParentPortal,
+        "MY_CHILDREN_MODULE" to onOpenMyChildren,
+        "CHILD_SCHEDULE_MODULE" to onOpenChildSchedule,
+        "CHILD_ASSIGNMENTS_MODULE" to onOpenChildAssignments,
         "PUBLIC_SCHEDULE_SETTINGS_MODULE" to onOpenPublicScheduleSettings,
         "ASSIGNMENTS_MODULE" to onOpenAssignments,
         "TIMETABLE_AUTHORING_MODULE" to onOpenTimetableAuthoring,
         "FORMS_MODULE" to onOpenForms,
+        "CUSTOM_FIELDS_MODULE" to onOpenCustomFields,
         "ASSESSMENT_SCHEDULING_MODULE" to onOpenAssessmentScheduling,
         "FILES_MODULE" to onOpenFiles,
         "ORGANIZATION_OVERVIEW_MODULE" to onOpenOrganizationOverview,
         "GATE_MODULE" to onOpenGate,
+"STUDENT_SAFETY_MODULE" to onOpenStudentSafety,
         "CHILD_SAFETY_MODULE" to onOpenChildSafety,
         "SCHOOL_VIEW" to onOpenSchool,
         "STUDENT_VIEW" to onOpenStudents,
@@ -202,16 +216,51 @@ internal fun SchoolOSDashboardHome(
                     }
                 }
             }
-            // 5. Modules
+            // 5. Modules (grouped to reduce scrolling)
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(SchoolOSSpace.md)) {
+                val categories = listOf(
+                    "People" to listOf("STUDENT_VIEW","STAFF_VIEW","PARENT_VIEW","PARENT_PORTAL_VIEW"),
+                    "Academics" to listOf("ACADEMIC_SESSION_VIEW","CLASS_SECTION_VIEW","GRADE_SCALES_MODULE","ATTENDANCE_VIEW","ASSESSMENT_VIEW","RESULT_VIEW","ASSIGNMENTS_MODULE","TIMETABLE_AUTHORING_MODULE","ASSESSMENT_SCHEDULING_MODULE"),
+                    "Communication" to listOf("NEWS_MODULE","ANNOUNCEMENT_VIEW","MESSAGES_MODULE","NOTIFICATIONS_MODULE"),
+                    "Operations" to listOf("CALENDAR_MODULE","FORMS_MODULE","CUSTOM_FIELDS_MODULE","FILES_MODULE","LIBRARY_MODULE","GATE_MODULE","STUDENT_SAFETY_MODULE","CHILD_SAFETY_MODULE"),
+                    "Finance & admin" to listOf("FINANCE_MODULE","PAYMENT_SETTINGS_MODULE","SUBSCRIPTION_MODULE","REPORTS_AUDIT_MODULE","ORGANIZATION_OVERVIEW_MODULE"),
+                    "School setup" to listOf("SCHOOL_VIEW","CAMPUSES_MODULE","SETTINGS_MODULE","PUBLIC_SCHEDULE_SETTINGS_MODULE","PARENT_PORTAL_SCHEDULE_MODULE")
+                )
+                val categorized = linkedMapOf<String, List<SchoolOSHomeModule>>()
+                val used = mutableSetOf<String>()
+                categories.forEach { (name, ids) ->
+                    val itemsIn = modules.filter { it.permission in ids }
+                    if (itemsIn.isNotEmpty()) { categorized[name] = itemsIn; used += itemsIn.map { it.permission } }
+                }
+                val rest = modules.filter { it.permission !in used }
+                if (rest.isNotEmpty()) categorized["More"] = rest
+                var expanded by remember { mutableStateOf(categorized.keys.firstOrNull()?.let { setOf(it) } ?: emptySet()) }
+
+                Column(verticalArrangement = Arrangement.spacedBy(SchoolOSSpace.sm)) {
                     SchoolOSSectionHeader("Your modules", count = modules.size)
+                    Text("Grouped by area. Tap a category to show or hide modules.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (modules.isEmpty()) SchoolOSEmptyState("No modules in this context",
                         "Switch campus or ask an administrator to review your access.")
-                    modules.forEachIndexed { index, module ->
-                        val action = destinations[module.permission]
-                        SchoolOSModuleCard(module.title, module.description, module.icon, accent = index, onClick = action,
-                            trailing = if (action == null) ({ SchoolOSStatusPill("Coming soon") }) else null)
+                    categorized.entries.forEachIndexed { catIndex, (name, itemsIn) ->
+                        val isOpen = name in expanded
+                        SchoolOSCard(onClick = { expanded = if (isOpen) expanded - name else expanded + name }) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(name, style = MaterialTheme.typography.titleSmall)
+                                    Text("${itemsIn.size} module${if (itemsIn.size == 1) "" else "s"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Text(if (isOpen) "Hide" else "Show", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                            }
+                        }
+                        if (isOpen) {
+                            Column(verticalArrangement = Arrangement.spacedBy(SchoolOSSpace.sm), modifier = Modifier.padding(start = SchoolOSSpace.xs)) {
+                                itemsIn.forEachIndexed { index, module ->
+                                    val action = destinations[module.permission]
+                                    SchoolOSModuleCard(module.title, module.description, module.icon, accent = catIndex * 3 + index, onClick = action,
+                                        trailing = if (action == null) ({ SchoolOSStatusPill("Coming soon") }) else null)
+                                }
+                            }
+                        }
                     }
                 }
             }

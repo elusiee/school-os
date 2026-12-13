@@ -118,6 +118,14 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     @Query("SELECT u FROM User u WHERE u.email = :email")
     Optional<User> findByEmailIgnoreCase(@Param("email") String email);
 
+    /**
+     * Discovery-only lookup across all school organizations. Deliberately uses a
+     * case-insensitive comparison against the discovery-normalised email; normal
+     * login continues to use the exact, verbatim email lookup above.
+     */
+    @Query("SELECT u FROM User u WHERE lower(u.email) = :normalizedEmail")
+    List<User> findAllByEmailIgnoreCase(@Param("normalizedEmail") String normalizedEmail);
+
     @Query("SELECT u FROM User u JOIN UserRoleAssignment a ON u.id = a.user.id " +
             "WHERE a.branch.id = :branchId AND a.role.name = :roleName")
     Page<User> findByBranchIdAndRole(@Param("branchId") UUID branchId, @Param("roleName") String roleName, Pageable pageable);
@@ -129,6 +137,56 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     @Query("SELECT u FROM User u JOIN UserRoleAssignment a ON u.id = a.user.id " +
             "WHERE a.branch.id = :branchId AND a.role.name = :roleName")
     Page<User> findParentsOnly(@Param("branchId") UUID branchId, @Param("roleName") String roleName, Pageable pageable);
+
+    @Query(
+        value = """
+            SELECT u
+            FROM User u
+            WHERE u.organization.id = :orgId
+              AND (
+                  EXISTS (
+                      SELECT 1
+                      FROM UserRoleAssignment a
+                      WHERE a.user.id = u.id
+                        AND a.organization.id = :orgId
+                        AND a.role.organization.id = :orgId
+                        AND upper(a.role.name) = 'PARENT'
+                        AND a.role.active = true
+                  )
+                  OR EXISTS (
+                      SELECT 1
+                      FROM ParentStudentMapping m
+                      WHERE m.parent.id = u.id
+                        AND m.parent.organization.id = :orgId
+                        AND m.studentProfile.organization.id = :orgId
+                  )
+              )
+            """,
+        countQuery = """
+            SELECT COUNT(u)
+            FROM User u
+            WHERE u.organization.id = :orgId
+              AND (
+                  EXISTS (
+                      SELECT 1
+                      FROM UserRoleAssignment a
+                      WHERE a.user.id = u.id
+                        AND a.organization.id = :orgId
+                        AND a.role.organization.id = :orgId
+                        AND upper(a.role.name) = 'PARENT'
+                        AND a.role.active = true
+                  )
+                  OR EXISTS (
+                      SELECT 1
+                      FROM ParentStudentMapping m
+                      WHERE m.parent.id = u.id
+                        AND m.parent.organization.id = :orgId
+                        AND m.studentProfile.organization.id = :orgId
+                  )
+              )
+            """
+    )
+    Page<User> findParentsByOrganization(@Param("orgId") UUID orgId, Pageable pageable);
 
     @Query("SELECT u FROM User u JOIN UserRoleAssignment a ON u.id = a.user.id " +
             "WHERE a.user.id = :userId AND a.branch.id = :activeBranchId")

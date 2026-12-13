@@ -51,10 +51,16 @@ kotlin {
             }
         }
         androidMain.dependencies {
-        implementation("androidx.activity:activity-compose:1.10.1")
+            implementation("androidx.activity:activity-compose:1.10.1")
             implementation(libs.compose.uiToolingPreview)
             implementation(libs.compose.uiTooling)
             implementation("io.ktor:ktor-client-okhttp:3.6.0")
+            implementation("androidx.camera:camera-camera2:1.4.2")
+            implementation("androidx.camera:camera-lifecycle:1.4.2")
+            implementation("androidx.camera:camera-view:1.4.2")
+            implementation("com.google.mlkit:barcode-scanning:17.3.0")
+            implementation("com.google.zxing:core:3.5.3")
+            implementation("androidx.print:print:1.1.0")
         }
         commonMain.dependencies {
             implementation("com.russhwolf:multiplatform-settings-no-arg:1.3.0")

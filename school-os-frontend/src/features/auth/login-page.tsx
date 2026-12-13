@@ -14,7 +14,15 @@ import { Splash } from '@/components/layout/splash'
 import { LegalLinks } from '@/features/legal/public-pages'
 
 /** Only follow redirects that stay inside this school. Anything else is ignored. */
-export const safeRedirect = (slug: string, redirect?: string) => (redirect && redirect.startsWith(`/${slug}/`) && !redirect.startsWith('//') ? redirect : `/${slug}`)
+export const safeRedirect = (slug: string, redirect?: string) => {
+  if (!redirect) return `/${slug}`
+  if (!redirect.startsWith(`/${slug}/`)) return `/${slug}`
+  if (redirect.startsWith('//')) return `/${slug}`
+  // Reject protocol-relative or odd double-slash after slug, e.g. /slug//evil
+  const rest = redirect.slice(`/${slug}/`.length)
+  if (rest.startsWith('/')) return `/${slug}`
+  return redirect
+}
 
 const countdown = (ms: number) => {
   const total = Math.max(0, Math.ceil(ms / 1000))
@@ -22,7 +30,7 @@ const countdown = (ms: number) => {
 }
 
 /** Second login step: a TOTP code or a recovery code for the challenge issued by the password step. */
-function TwoFactorForm({ error, onError, onCancel }: {
+export function TwoFactorForm({ error, onError, onCancel }: {
   error: string | null
   onError: (message: string | null) => void
   onCancel: () => void
@@ -85,7 +93,9 @@ export function AuthLayout({ title, subtitle, children, slug }: { title: string;
         <div className="absolute -right-24 -top-24 h-96 w-96 rounded-full bg-teal-400/20 blur-3xl" aria-hidden />
         <div className="absolute -bottom-32 -left-20 h-96 w-96 rounded-full bg-emerald-300/10 blur-3xl" aria-hidden />
         <div className="relative flex flex-col items-start gap-2">
-          <img src="/brand/school-os-logo-on-dark.svg" alt="School OS" width={400} height={280} className="h-16 w-auto" />
+          <Link to="/" className="inline-flex items-center gap-2" aria-label="Go to School OS homepage">
+            <img src="/brand/school-os-logo-on-dark.svg" alt="School OS" width={400} height={280} className="h-16 w-auto" />
+          </Link>
           <span className="text-xs font-medium uppercase tracking-[0.18em] text-teal-100/80">One Platform, Every School</span>
         </div>
         <div className="relative max-w-md">
@@ -98,8 +108,10 @@ export function AuthLayout({ title, subtitle, children, slug }: { title: string;
       <main className="flex items-center justify-center p-6 sm:p-10">
         <div className="w-full max-w-sm">
           <div className="mb-6 lg:hidden">
-            <img src="/brand/school-os-logo-primary.svg" alt="School OS" width={400} height={280} className="h-12 w-auto dark:hidden" />
-            <img src="/brand/school-os-logo-on-dark.svg" alt="School OS" width={400} height={280} className="hidden h-12 w-auto dark:block" />
+            <Link to="/" className="inline-block" aria-label="Go to School OS homepage">
+              <img src="/brand/school-os-logo-primary.svg" alt="School OS" width={400} height={280} className="h-12 w-auto dark:hidden" />
+              <img src="/brand/school-os-logo-on-dark.svg" alt="School OS" width={400} height={280} className="hidden h-12 w-auto dark:block" />
+            </Link>
           </div>
           <h1 className="text-2xl font-semibold tracking-tight text-ink">{title}</h1>
           <p className="mt-1.5 text-sm text-ink-2">{subtitle}</p>
@@ -213,7 +225,7 @@ export function LoginPage({ slug }: { slug: string }) {
       </form>
       <p className="mt-6 text-center text-sm text-ink-2">
         Not your school?{' '}
-        <Link to={'/' as never} className="font-medium text-brand hover:underline">Change school</Link>
+        <Link to={'/school-finder' as never} className="font-medium text-brand hover:underline">Change school</Link>
       </p>
       <p className="mt-2 text-center text-sm text-ink-2">
         Setting up a new school?{' '}

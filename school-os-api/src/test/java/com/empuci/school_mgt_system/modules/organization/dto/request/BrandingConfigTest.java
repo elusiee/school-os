@@ -32,4 +32,31 @@ class BrandingConfigTest {
         assertThat(config.layout().sidebar().position()).isEqualTo("left");
         assertThat(config.school().name()).isEqualTo("Sunrise School");
     }
+
+    @Test
+    void preloaderOverrideSerializesAndValidatesModeAndVariant() throws Exception {
+        String json = """
+                {
+                  "preloader": {
+                    "mode": "CUSTOM",
+                    "name": "Sunrise Academy",
+                    "tagline": "Opening portal...",
+                    "variant": "PULSE",
+                    "accentColor": "#1e3a8a",
+                    "showSchoolLogo": true,
+                    "showProgressBar": true,
+                    "transitionOnRouteChange": false
+                  }
+                }
+                """;
+
+        BrandingConfig config = objectMapper.readValue(json, BrandingConfig.class);
+
+        assertThat(config.preloader()).isNotNull();
+        assertThat(config.preloader().mode()).isEqualTo("CUSTOM");
+        assertThat(config.preloader().name()).isEqualTo("Sunrise Academy");
+        assertThat(config.preloader().variant()).isEqualTo("PULSE");
+        assertThat(config.preloader().showSchoolLogo()).isTrue();
+        assertThat(config.preloader().transitionOnRouteChange()).isFalse();
+    }
 }

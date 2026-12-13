@@ -73,6 +73,10 @@ public class SchedulePublicSettings implements TenantScoped {
     @Builder.Default
     private Boolean publicAssessmentsSearchEngineIndexing = false;
 
+    @Column(name = "public_forms_enabled", nullable = false)
+    @Builder.Default
+    private Boolean publicFormsEnabled = false;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "updated_by")
     @JsonIgnore

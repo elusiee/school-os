@@ -5,7 +5,9 @@ import com.empuci.school_mgt_system.modules.audit.entity.AuditLog;
 import com.empuci.school_mgt_system.modules.audit.repository.AuditLogRepository;
 import com.empuci.school_mgt_system.modules.identity.entity.User;
 import com.empuci.school_mgt_system.modules.organization.entity.Branch;
+import com.empuci.school_mgt_system.modules.organization.entity.Organization;
 import com.empuci.school_mgt_system.modules.organization.repository.BranchRepository;
+import com.empuci.school_mgt_system.modules.organization.repository.OrganizationRepository;
 import com.empuci.school_mgt_system.security.BranchContext;
 import com.empuci.school_mgt_system.security.TenantContext;
 import lombok.RequiredArgsConstructor;
@@ -29,6 +31,7 @@ import java.util.UUID;
 public class AuditService {
     private final AuditLogRepository logs;
     private final BranchRepository branches;
+    private final OrganizationRepository organizations;
 
     @Transactional
     public void record(User actor, String action, String entityType, UUID entityId, String details) {
@@ -47,6 +50,40 @@ public class AuditService {
                 .organization(actor.getOrganization())
                 .branch(branch)
                 .actor(actor)
+                .action(normalize(action))
+                .entityType(normalize(entityType))
+                .entityId(entityId)
+                .details(withRequestMetadata(details))
+                .build());
+    }
+
+    /**
+     * Records a tenant audit entry without a school User actor (candidate/system events).
+     * Requires tenant context (TenantContext.getOrganizationId()); refuses to write if missing.
+     * If branchId is supplied, it must belong to the tenant; otherwise the record is not written.
+     * Does not accept arbitrary organization IDs from callers.
+     */
+    @Transactional
+    public void recordSystemEvent(UUID branchId, String action, String entityType, UUID entityId, String details) {
+        UUID tenantId = TenantContext.getOrganizationId();
+        if (tenantId == null) {
+            return;
+        }
+        Organization org = organizations.findById(tenantId).orElse(null);
+        if (org == null) {
+            return;
+        }
+        Branch branch = null;
+        if (branchId != null) {
+            branch = branches.findByIdAndOrganizationId(branchId, tenantId).orElse(null);
+            if (branch == null) {
+                return;
+            }
+        }
+        logs.save(AuditLog.builder()
+                .organization(org)
+                .branch(branch)
+                .actor(null)
                 .action(normalize(action))
                 .entityType(normalize(entityType))
                 .entityId(entityId)

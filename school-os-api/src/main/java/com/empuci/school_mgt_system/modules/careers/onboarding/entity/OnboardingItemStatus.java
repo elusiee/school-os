@@ -1,0 +1,8 @@
+package com.empuci.school_mgt_system.modules.careers.onboarding.entity;
+
+public enum OnboardingItemStatus {
+    PENDING,
+    IN_PROGRESS,
+    COMPLETED,
+    WAIVED
+}

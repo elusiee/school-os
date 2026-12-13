@@ -112,5 +112,6 @@ data class PublicScheduleSettingsDto(
     val publicAssessmentsShowInvigilatorNames: Boolean? = null,
     val publicAssessmentsShowVenues: Boolean? = null,
     val publicAssessmentsSearchEngineIndexing: Boolean? = null,
+    val publicFormsEnabled: Boolean? = null,
     val updatedAt: String? = null
 )

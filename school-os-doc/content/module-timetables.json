@@ -186,7 +186,7 @@
     },
     {
       "type": "paragraph",
-      "text": "The public timetable is off by default. When enabled, only the latest published version is shown. You can independently choose whether teacher names and room names appear and whether search engines may index the page. The public address is `/{schoolSlug}/public/timetable` and needs no sign-in."
+      "text": "The public timetable is off by default. When enabled, only the latest published version is shown. You can independently choose whether teacher names and room names appear and whether search engines may index the page. The public address is `/{schoolSlug}/public/timetable` and needs no sign-in. Manage this from [Public schedule access](#/module-public-schedule-access), where assessment and form public access are controlled separately."
     },
     {
       "type": "heading",

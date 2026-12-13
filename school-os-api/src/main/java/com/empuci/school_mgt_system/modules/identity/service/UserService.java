@@ -42,6 +42,7 @@ import com.empuci.school_mgt_system.modules.organization.entity.Branch;
 import com.empuci.school_mgt_system.modules.organization.entity.Organization;
 import com.empuci.school_mgt_system.modules.organization.repository.BranchRepository;
 import com.empuci.school_mgt_system.modules.organization.repository.OrganizationRepository;
+import com.empuci.school_mgt_system.modules.student.repository.ParentStudentMappingRepository;
 import com.empuci.school_mgt_system.modules.subscriptionbilling.service.PlanEntitlementService;
 import com.empuci.school_mgt_system.security.AuthenticatedUser;
 import com.empuci.school_mgt_system.security.SecurityContextHelper;
@@ -53,6 +54,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -83,6 +85,7 @@ public class UserService {
     private final RoleRepository roleRepository;
     private final BranchRepository branchRepository;
     private final OrganizationRepository organizationRepository;
+    private final ParentStudentMappingRepository parentStudentMappingRepository;
 
     private final SecurityContextHelper securityContextHelper;
     private final AuthService authService;
@@ -1123,26 +1126,29 @@ public class UserService {
     // PARENTS
     // ============================================================
 
+    @Transactional(readOnly = true)
     public Page<UserResponse> getParents(
-            UUID activeBranchId,
-            String userRole,
-            PageRequest pageable
+            UUID branchIdOrNull,
+            Pageable pageable
     ) {
+        UUID organizationId = getCurrentOrganizationId();
+        Pageable effectivePageable = pageable.getSort().isSorted()
+                ? pageable
+                : PageRequest.of(
+                        pageable.getPageNumber(),
+                        pageable.getPageSize(),
+                        Sort.by(Sort.Order.desc("createdAt"), Sort.Order.asc("id"))
+                );
 
-        UUID organizationId =
-                getCurrentOrganizationId();
-
-        verifyBranchBelongsToOrganization(
-                activeBranchId,
-                organizationId
-        );
+        if (branchIdOrNull != null) {
+            verifyBranchBelongsToOrganization(branchIdOrNull, organizationId);
+            return parentStudentMappingRepository
+                    .findDistinctParentsByOrganizationAndBranch(organizationId, branchIdOrNull, effectivePageable)
+                    .map(this::toUserResponse);
+        }
 
         return userRepository
-                .findParentsOnly(
-                        activeBranchId,
-                        userRole,
-                        pageable
-                )
+                .findParentsByOrganization(organizationId, effectivePageable)
                 .map(this::toUserResponse);
     }
 

@@ -4,6 +4,9 @@
  * School Management System API
  * OpenAPI spec version: 1.0.0
  */
+import type { FormRoleSummaryResponse } from './formRoleSummaryResponse';
+import type { FormSummaryResponseAccessMode } from './formSummaryResponseAccessMode';
+import type { FormSummaryResponseAudienceMode } from './formSummaryResponseAudienceMode';
 import type { FormSummaryResponsePurpose } from './formSummaryResponsePurpose';
 import type { FormSummaryResponseStatus } from './formSummaryResponseStatus';
 
@@ -17,4 +20,7 @@ export interface FormSummaryResponse {
   schemaVersion?: number;
   opensAt?: string;
   closesAt?: string;
+  accessMode?: FormSummaryResponseAccessMode;
+  audienceMode?: FormSummaryResponseAudienceMode;
+  targetRoles?: FormRoleSummaryResponse[];
 }

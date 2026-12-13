@@ -1,24 +1,28 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, ArrowLeft, Pencil } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, Copy, Globe2, Lock, Pencil } from 'lucide-react'
 import { useRun } from '@/features/shared/actions'
 import { useLocale } from '@/features/settings/brand-context'
 import { usePermissions } from '@/lib/permissions/use-permissions'
 import { useAuth } from '@/stores/auth'
+import { useWorkspace } from '@/stores/workspace'
+import { useToasts } from '@/stores/toast'
 import {
   getAvailableQueryKey, getGetFormQueryKey, getListFormQueryKey, useArchiveForm, useClose, useGetForm, usePublishForm,
 } from '@/lib/api/generated/endpoints/form-controller/form-controller'
 import type { FormResponse } from '@/lib/api/generated/model'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/dialog'
-import { Card, Skeleton } from '@/components/ui/primitives'
+import { Badge, Card, Skeleton } from '@/components/ui/primitives'
 import { ErrorState } from '@/components/ui/states'
 import { DynamicFieldForm } from './dynamic-fields'
 import { FieldManager } from './field-manager'
 import { FormDialog } from './form-dialog'
-import { FormStatusBadge } from './status-badge'
-import { activeFields, formActions, type Values } from './field-model'
+import { FormAccessBadge, FormStatusBadge } from './status-badge'
+import {
+  accessAudienceSummary, activeFields, formActions, formatFormRoleName, formSharePath, type Values,
+} from './field-model'
 
 /** The live preview. Typing here changes nothing on the server. */
 export function FormPreview({ form }: { form: FormResponse }) {
@@ -40,6 +44,8 @@ export function FormPreview({ form }: { form: FormResponse }) {
 export function FormBuilderPage() {
   const { formId } = useParams({ strict: false }) as { formId: string }
   const slug = useAuth((s) => s.tenantSlug)!
+  const branchId = useWorkspace((s) => s.activeBranchId)
+  const toast = useToasts((s) => s.push)
   const navigate = useNavigate()
   const qc = useQueryClient()
   const { has } = usePermissions()
@@ -64,18 +70,40 @@ export function FormBuilderPage() {
   if (!form) return <>{back}<Skeleton className="h-10 w-72" /><Skeleton className="mt-4 h-64 w-full" /></>
 
   const canUpdate = has('FORM_UPDATE')
+  const isPublic = form.accessMode === 'PUBLIC'
+  const sharePath = formSharePath(slug, formId, form.accessMode, branchId)
+  const shareUrl = `${window.location.origin}${sharePath}`
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(shareUrl)
+      toast(isPublic ? 'Public form link copied.' : 'Private form link copied. Respondents must sign in.', 'ok')
+      return
+    } catch {}
+    window.prompt(isPublic ? 'Copy public link' : 'Copy private link (sign-in required)', shareUrl)
+  }
+
   return (
     <>
       {back}
       <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2"><h1 className="text-2xl font-semibold tracking-tight text-ink">{form.title}</h1><FormStatusBadge status={form.status} /></div>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-semibold tracking-tight text-ink">{form.title}</h1>
+            <FormStatusBadge status={form.status} />
+            <FormAccessBadge accessMode={form.accessMode} />
+          </div>
           {form.description && <p className="mt-1 max-w-2xl whitespace-pre-line text-sm text-ink-2">{form.description}</p>}
           <p className="mt-1 text-xs text-ink-3">
-            {form.opensAt ? `Opens ${dateTime(form.opensAt)}` : 'Opens when published'} · {form.closesAt ? `Closes ${dateTime(form.closesAt)}` : 'No closing time'} · {form.allowMultipleSubmissions === false ? 'One response per person' : 'More than one response allowed'}
+            {accessAudienceSummary(form)} · {form.opensAt ? `Opens ${dateTime(form.opensAt)}` : 'Opens when published'} · {form.closesAt ? `Closes ${dateTime(form.closesAt)}` : 'No closing time'} · {form.allowMultipleSubmissions === false ? 'One response per person' : 'More than one response allowed'}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {!a.builtIn && (
+            <Button variant="secondary" onClick={() => void copyLink()}>
+              <Copy className="h-4 w-4" aria-hidden />
+              {isPublic ? 'Copy public link' : 'Copy private link'}
+            </Button>
+          )}
           {canUpdate && a.canEditDetails && <Button variant="secondary" onClick={() => setEditing(true)}><Pencil className="h-4 w-4" aria-hidden />Edit details</Button>}
           {has('FORM_SUBMISSION_VIEW') && <Button variant="secondary" onClick={() => navigate({ to: `/${slug}/forms/${formId}/submissions` as never })}>Responses</Button>}
           {has('FORM_SUBMIT') && form.status === 'PUBLISHED' && <Button variant="secondary" onClick={() => navigate({ to: `/${slug}/forms/${formId}/fill` as never })}>Fill in</Button>}
@@ -92,6 +120,50 @@ export function FormBuilderPage() {
       {a.archived && <p className="mb-4 rounded-lg bg-surface-2 p-3 text-sm text-ink-2">This form is archived. It is read-only, and its responses are kept.</p>}
       {form.status === 'PUBLISHED' && canUpdate && (
         <p role="note" className="mb-4 flex gap-2 rounded-lg bg-warn-soft p-3 text-sm text-warn"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /><span>This form is live. Changing its fields changes what new people see. Earlier responses are not rewritten, and nothing records which version each person answered.</span></p>
+      )}
+
+      {!a.builtIn && (
+        <Card className="mb-6 p-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0 space-y-1.5">
+              <div className="flex flex-wrap items-center gap-2">
+                {isPublic
+                  ? <Globe2 className="h-4 w-4 text-ok" aria-hidden />
+                  : <Lock className="h-4 w-4 text-ink-3" aria-hidden />}
+                <h2 className="text-sm font-semibold text-ink">Access, audience & sharing</h2>
+                <span className="text-xs text-ink-2">{accessAudienceSummary(form)}</span>
+              </div>
+              <p className="text-xs text-ink-3">
+                {isPublic
+                  ? 'Anyone with the public link can open and submit this form without signing in (subject to status and schedule window).'
+                  : 'Authentication required — respondents must sign in to School OS and meet the form audience rules.'}
+              </p>
+              {isPublic && form.audienceMode === 'SELECTED' && (
+                <p className="text-xs text-warn">
+                  Public link overrides role restrictions while Access Mode is Public.
+                </p>
+              )}
+              {form.audienceMode === 'SELECTED' && (form.targetRoles?.length ?? 0) > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                  <span className="text-xs text-ink-3">Selected roles:</span>
+                  {form.targetRoles!.map((r) => (
+                    <Badge key={r.id ?? r.name} tone="neutral">{formatFormRoleName(r.name)}</Badge>
+                  ))}
+                </div>
+              )}
+              <p className="truncate pt-1 font-mono text-xs text-ink-3">{sharePath}</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="secondary" size="sm" onClick={() => void copyLink()}>
+                <Copy className="h-3.5 w-3.5" aria-hidden />
+                {isPublic ? 'Copy public link' : 'Copy private link'}
+              </Button>
+              {canUpdate && a.canEditDetails && (
+                <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>Change</Button>
+              )}
+            </div>
+          </div>
+        </Card>
       )}
 
       <div className="grid gap-6 lg:grid-cols-2">

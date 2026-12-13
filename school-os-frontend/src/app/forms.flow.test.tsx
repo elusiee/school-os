@@ -1,4 +1,4 @@
-import { AxiosError, type InternalAxiosRequestConfig } from 'axios'
+import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClientProvider } from '@tanstack/react-query'
@@ -29,7 +29,8 @@ const userDefinition = {
 }
 const u1 = { id: 'u1', firstName: 'Tunde', lastName: 'Bello', email: 'tunde@school.edu', isActive: true }
 const fillForm = {
-  id: 'f1', slug: 'sports-day', title: 'Sports day', description: 'Tell us about you.', purpose: 'STANDALONE', status: 'PUBLISHED', allowMultipleSubmissions: false,
+  id: 'f1', slug: 'sports-day', title: 'Sports day', description: 'Tell us about you.', purpose: 'STANDALONE', status: 'PUBLISHED',
+  accessMode: 'PRIVATE', audienceMode: 'ALL', targetRoles: [], allowMultipleSubmissions: false,
   fields: [
     fld({ id: 'a1', fieldKey: 'nickname', label: 'Nickname', required: true, sortOrder: 1 }),
     fld({ id: 'a2', fieldKey: 'age', label: 'Age', type: 'NUMBER', sortOrder: 2 }),
@@ -37,10 +38,27 @@ const fillForm = {
     fld({ id: 'a4', fieldKey: 'topics', label: 'Topics', type: 'MULTI_SELECT', options: ['Maths', 'Art'], sortOrder: 4 }),
   ],
 }
-const draftForm = { id: 'f2', slug: 'trip', title: 'Trip', purpose: 'STANDALONE', status: 'DRAFT', allowMultipleSubmissions: true, fields: [] }
+const draftForm = {
+  id: 'f2', slug: 'trip', title: 'Trip', purpose: 'STANDALONE', status: 'DRAFT',
+  accessMode: 'PRIVATE', audienceMode: 'SELECTED',
+  targetRoles: [{ id: 'role-teacher', name: 'TEACHER', systemRole: true }, { id: 'role-custom', name: 'PTA_CHAIR', systemRole: false }],
+  allowMultipleSubmissions: true, fields: [],
+}
 const withShirt = { ...draftForm, fields: [fld({ id: 'b1', fieldKey: 'shirt_size', label: 'Shirt size', type: 'SELECT', options: ['S', 'M'], sortOrder: 1 })] }
+const audienceRoles = [
+  { id: 'role-teacher', name: 'TEACHER', description: 'Classroom teachers', systemRole: true },
+  { id: 'role-principal', name: 'PRINCIPAL', description: 'School principal', systemRole: true },
+  { id: 'role-custom', name: 'PTA_CHAIR', description: 'Custom PTA chair role', systemRole: false },
+]
 
 function backend() {
+  axios.defaults.adapter = async (cfg: InternalAxiosRequestConfig) => {
+    const url = cfg.url ?? ''
+    if (url.includes('/api/v1/public/schools/resolve')) {
+      return { data: { id: 'o1', name: 'Greenfield Academy', slug: SLUG }, status: 200, statusText: 'OK', headers: {}, config: cfg }
+    }
+    throw new AxiosError(`unmocked axios ${cfg.method} ${url}`, undefined, cfg, null, { data: {}, status: 404, statusText: '', headers: {}, config: cfg })
+  }
   api.defaults.adapter = async (cfg: InternalAxiosRequestConfig) => {
     const url = cfg.url ?? ''
     const method = (cfg.method ?? 'get').toLowerCase()
@@ -58,7 +76,11 @@ function backend() {
       case 'get /users/u1': return ok({ ...u1, customFields: { blood_group: 'O+', notes: 'Allergic to dust' } })
       case 'post /users': return ok({ ...u1, id: 'u9' })
       case 'put /users/u1': return ok(u1)
-      case 'get /forms': return ok([])
+      case 'get /forms': return ok([
+        { id: 'f1', slug: 'sports-day', title: 'Sports day', status: 'PUBLISHED', accessMode: 'PUBLIC', audienceMode: 'SELECTED', targetRoles: [{ id: 'role-teacher', name: 'TEACHER' }] },
+        { id: 'f2', slug: 'trip', title: 'Trip', status: 'DRAFT', accessMode: 'PRIVATE', audienceMode: 'SELECTED', targetRoles: [{ id: 'role-teacher', name: 'TEACHER' }, { id: 'role-custom', name: 'PTA_CHAIR' }] },
+      ])
+      case 'get /forms/audience-roles': return ok(audienceRoles)
       case 'post /forms': return ok(draftForm)
       case 'get /forms/available': return ok([{ id: 'f1', slug: 'sports-day', title: 'Sports day', description: 'Tell us about you.', status: 'PUBLISHED' }])
       case 'get /forms/f1/fill': return ok(fillForm)
@@ -155,13 +177,29 @@ describe('forms area', () => {
 
   it('creates a draft and opens it', async () => {
     const user = await go(['FORM_VIEW', 'FORM_CREATE'], '/forms')
+    expect((await screen.findAllByText('Public link overrides role restrictions')).length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Teacher, Pta Chair').length).toBeGreaterThan(0)
     await user.click(await screen.findByRole('button', { name: /New form/ }))
     const dialog = await screen.findByRole('dialog')
     await user.type(within(dialog).getByLabelText(/^Title/), 'Trip')
+    await user.click(within(dialog).getByRole('radio', { name: /Selected Roles/i }))
+    await user.click(within(dialog).getByRole('button', { name: 'Create form' }))
+    expect(await within(dialog).findByText('Select at least one role.')).toBeInTheDocument()
+    expect(calls('post', '/forms')).toHaveLength(0)
+
+    await user.type(within(dialog).getByPlaceholderText('Search roles...'), 'PTA')
+    await user.click(within(dialog).getByRole('checkbox'))
     await user.click(within(dialog).getByRole('button', { name: 'Create form' }))
     await waitFor(() => expect(calls('post', '/forms')).toHaveLength(1))
-    expect(calls('post', '/forms')[0].body).toMatchObject({ title: 'Trip', allowMultipleSubmissions: true })
+    expect(calls('post', '/forms')[0].body).toMatchObject({
+      title: 'Trip',
+      allowMultipleSubmissions: true,
+      accessMode: 'PRIVATE',
+      audienceMode: 'SELECTED',
+      targetRoleIds: ['role-custom'],
+    })
     expect(await screen.findByRole('heading', { name: 'Trip' })).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: /Copy private link/i }).length).toBeGreaterThan(0)
   })
 
   it('adds a field with a suggested key and cannot publish an empty form', async () => {

@@ -5,8 +5,10 @@ import com.empuci.school_mgt_system.common.portal.PortalUrlBuilder;
 import com.empuci.school_mgt_system.common.service.AuthorizationService;
 import com.empuci.school_mgt_system.common.twofactor.TwoFactorWebUtils;
 import com.empuci.school_mgt_system.common.twofactor.dto.TwoFactorLoginRequest;
+import com.empuci.school_mgt_system.modules.admin.service.PlatformPreloaderService;
 import com.empuci.school_mgt_system.modules.admin.service.PlatformSettingManagerService;
 import com.empuci.school_mgt_system.modules.admin.service.PlatformThemeService;
+import com.empuci.school_mgt_system.modules.organization.service.OrganizationQueryService;
 import com.empuci.school_mgt_system.modules.identity.dto.request.ForgotPasswordRequest;
 import com.empuci.school_mgt_system.modules.identity.dto.request.LoginRequest;
 import com.empuci.school_mgt_system.modules.identity.dto.request.OrganizationRegistrationRequest;
@@ -40,6 +42,8 @@ public class AuthController {
     private final RecaptchaService recaptchaService;
     private final PlatformSettingManagerService settingService;
     private final PlatformThemeService platformThemeService;
+    private final PlatformPreloaderService platformPreloaderService;
+    private final OrganizationQueryService organizationQueryService;
     private final PortalUrlBuilder portalUrlBuilder;
 
     @PostMapping("/api/${api.version:v1}/auth/register")
@@ -70,14 +74,29 @@ public class AuthController {
     @GetMapping("/api/${api.version:v1}/public/config")
     public PublicConfigResponse getConfig(
             @org.springframework.web.bind.annotation.RequestParam(value = "schoolSlug", required = false) String schoolSlug) {
-        // external call → @Cacheable fires
         var cfg = settingService.loadRecaptchaConfig();
         boolean recaptchaEnabled = recaptchaService.isEnabledForSchool(schoolSlug);
+        String normalizedSlug = (schoolSlug == null || schoolSlug.isBlank())
+                ? null
+                : schoolSlug.trim().toLowerCase(java.util.Locale.ROOT);
+        SchoolPreloaderConfigResponse schoolPreloader = normalizedSlug != null
+                ? organizationQueryService.getPublicPreloaderBySlug(normalizedSlug)
+                : null;
         return new PublicConfigResponse(
                 recaptchaEnabled,
                 recaptchaEnabled ? cfg.siteKey() : null,
-                platformThemeService.getTheme()
+                platformThemeService.getTheme(),
+                platformPreloaderService.getPreloader(),
+                schoolPreloader
         );
+    }
+
+    /** Public school slug existence check for routing; returns minimal payload on success. */
+    @GetMapping("/api/${api.version:v1}/public/schools/resolve")
+    public ResponseEntity<Map<String, Object>> resolveSchool(
+            @org.springframework.web.bind.annotation.RequestParam(value = "schoolSlug", required = false) String schoolSlug) {
+        authService.resolveSchoolSlug(schoolSlug);
+        return ResponseEntity.ok(Map.of("exists", true));
     }
 
     /**
@@ -201,6 +220,13 @@ public class AuthController {
                         organizationId
                 )
         );
+    }
+
+    @PostMapping("/{schoolSlug}/api/${api.version:v1}/auth/self-assign-parent")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<Void> selfAssignParent(@PathVariable("schoolSlug") String schoolSlug) {
+        authService.selfAssignParentRole(schoolSlug);
+        return ResponseEntity.noContent().build();
     }
 
     // Endpoint to check if the user is authenticated

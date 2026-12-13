@@ -2,9 +2,11 @@ package com.empuci.schoolmgt.feature.access.domain
 
 import com.empuci.schoolmgt.core.network.SchoolRequestScope
 import com.empuci.schoolmgt.feature.access.data.model.*
+import com.empuci.schoolmgt.feature.forms.data.FormDetailDto
 
 interface AccessRepository {
     suspend fun user(userId: String, scope: SchoolRequestScope): UserResponseDto
+    suspend fun userRegistrationForm(): FormDetailDto
     suspend fun effectiveAssignments(userId: String, scope: SchoolRequestScope): List<UserRoleAssignmentDto>
     suspend fun users(page: Int, search: String, scope: SchoolRequestScope): UsersPageDto
     suspend fun createUser(request: UserCreateRequest, scope: SchoolRequestScope): UserResponseDto

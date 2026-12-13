@@ -7,6 +7,7 @@ import com.empuci.school_mgt_system.modules.forms.dto.request.FieldUpdateRequest
 import com.empuci.school_mgt_system.modules.forms.dto.request.FormCreateRequest;
 import com.empuci.school_mgt_system.modules.forms.dto.request.FormUpdateRequest;
 import com.empuci.school_mgt_system.modules.forms.dto.response.FormResponse;
+import com.empuci.school_mgt_system.modules.forms.dto.response.FormRoleSummaryResponse;
 import com.empuci.school_mgt_system.modules.forms.dto.response.FormSummaryResponse;
 import com.empuci.school_mgt_system.modules.forms.service.CustomFormService;
 import jakarta.validation.Valid;
@@ -43,6 +44,12 @@ public class FormController {
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'FORM_SUBMIT')")
     public List<FormSummaryResponse> available() {
         return formService.listAvailableForSubmission();
+    }
+
+    @GetMapping("/audience-roles")
+    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'FORM_VIEW') or @authorizationEvaluator.hasOrganizationPermission(authentication, 'FORM_CREATE') or @authorizationEvaluator.hasOrganizationPermission(authentication, 'FORM_UPDATE')")
+    public List<FormRoleSummaryResponse> audienceRoles() {
+        return formService.listAudienceRoles();
     }
 
     @PostMapping

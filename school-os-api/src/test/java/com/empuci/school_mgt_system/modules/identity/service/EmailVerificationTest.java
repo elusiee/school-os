@@ -38,6 +38,13 @@ class EmailVerificationTest {
     private final OrganizationRepository organizationRepository = mock(OrganizationRepository.class);
     private final EmailVerificationTokenRepository tokenRepository = mock(EmailVerificationTokenRepository.class);
 
+    private final com.empuci.school_mgt_system.modules.admin.repository.PlanRepository planRepository =
+            mock(com.empuci.school_mgt_system.modules.admin.repository.PlanRepository.class);
+    private final com.empuci.school_mgt_system.security.SecurityContextHelper securityContextHelper =
+            mock(com.empuci.school_mgt_system.security.SecurityContextHelper.class);
+    private final com.empuci.school_mgt_system.modules.identity.service.RoleProvisioningService roleProvisioningService =
+            mock(com.empuci.school_mgt_system.modules.identity.service.RoleProvisioningService.class);
+
     private final AuthService service = new AuthService(
             userRepository,
             mock(RefreshTokenRepository.class),
@@ -49,12 +56,15 @@ class EmailVerificationTest {
             mock(UserRoleAssignmentRepository.class),
             mock(PermissionRepository.class),
             mock(RoleRepository.class),
+            roleProvisioningService,
             mock(AssignmentResourceScopeRepository.class),
             mock(TwoFactorAuthService.class),
             mock(PortalUrlBuilder.class),
             tokenRepository,
             mock(PlatformThemeService.class),
-            mock(com.empuci.school_mgt_system.modules.subscriptionbilling.service.TrialProvisioningService.class));
+            securityContextHelper,
+            mock(com.empuci.school_mgt_system.modules.subscriptionbilling.service.TrialProvisioningService.class),
+            planRepository);
 
     private final Organization organization = Organization.builder()
             .id(UUID.randomUUID())

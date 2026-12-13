@@ -30,7 +30,7 @@ val PERMISSION_MODULE_TITLES: Map<String, String> = mapOf(
     "AUDIT" to "Audit log",
     "SCHEDULING" to "Timetables & schedules",
     "FORMS" to "Forms & custom fields",
-    "GATE" to "Gate & student safety",
+    "GATE" to "Gate",
 )
 
 val PERMISSION_CATALOG: List<PermissionInfo> = listOf(
@@ -158,6 +158,7 @@ val PERMISSION_CATALOG: List<PermissionInfo> = listOf(
     PermissionInfo("ASSESSMENT_PUBLISH", "Publish Assessments", "Publish assessment versions.", "ASSESSMENTS"),
     PermissionInfo("TIMETABLE_MANAGE_PUBLIC_ACCESS", "Manage Public Timetable Access", "Publish timetables and control public visibility.", "SCHEDULING"),
     PermissionInfo("ASSESSMENT_MANAGE_PUBLIC_ACCESS", "Manage Public Assessment Access", "Publish assessment schedules and control public visibility.", "SCHEDULING"),
+    PermissionInfo("FORM_MANAGE_PUBLIC_ACCESS", "Manage Public Form Access", "Allow published forms to be opened from a shared public link.", "FORMS"),
     PermissionInfo("PARENT_UPDATE", "Update Parents", "Update parent/guardian records", "PARENTS"),
     PermissionInfo("PARENT_VIEW", "View Parents", "View parent/guardian records", "PARENTS"),
     PermissionInfo("PERMISSION_VIEW", "View Permissions", "View available permissions", "RBAC"),

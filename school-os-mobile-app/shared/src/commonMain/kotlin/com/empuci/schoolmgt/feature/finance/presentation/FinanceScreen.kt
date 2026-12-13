@@ -105,11 +105,11 @@ internal fun FinanceScreen(s: FinanceState, vm: FinanceViewModel, onBack: () -> 
                             else if(s.sessionId!=null && s.fees.isEmpty() && !s.loading) item { FinanceHint("No active fees in this session. Add a fee to get started.") }
                             items(s.fees,key={it.id}) { fee ->
                                 var menu by remember { mutableStateOf(false) }
-                                SchoolOSListRow(fee.name, "${money(fee.amount)} · ${fee.className ?: "All classes"}\n${fee.termName ?: "Term unavailable"} · ${if(fee.mandatory) "Mandatory" else "Optional"}",trailing={
+                                SchoolOSListRow(fee.name, "${feeCategoryLabel(fee.category)} · ${money(fee.amount)} · ${fee.className ?: "All classes"}\n${fee.termName ?: "Term unavailable"} · ${if(fee.mandatory) "Mandatory" else "Optional"}",trailing={
                                     if(s.can(FinancePermissions.edit)||s.can(FinancePermissions.manage)) Box {
                                         SchoolOSIconAction(onClick={menu=true},enabled=enabled,description="Actions for ${fee.name}",icon=Icons.Default.MoreVert)
                                         DropdownMenu(menu,{menu=false}) {
-                                            if(s.can(FinancePermissions.edit)) DropdownMenuItem(text={Text("Edit fee")},onClick={menu=false;feeEditor=FeeDraft(fee.id,fee.name,fee.amount?.number.orEmpty(),fee.mandatory,fee.classId)})
+                                            if(s.can(FinancePermissions.edit)) DropdownMenuItem(text={Text("Edit fee")},onClick={menu=false;feeEditor=FeeDraft(fee.id,fee.name,fee.amount?.number.orEmpty(),fee.mandatory,fee.classId,fee.category ?: "SCHOOL_FEES")})
                                             if(s.can(FinancePermissions.manage)) DropdownMenuItem(text={Text("Archive fee")},onClick={menu=false;feeArchive=fee})
                                         }
                                     }
@@ -122,7 +122,7 @@ internal fun FinanceScreen(s: FinanceState, vm: FinanceViewModel, onBack: () -> 
                             if(s.studentId==null) item {FinanceHint("Choose a student to view invoices and pay online.")}
                             else if(s.bills.isEmpty() && !s.loading) item {FinanceHint("No bills returned for this student. If generation was requested, refresh after it finishes.")}
                             items(s.bills,key={it.id}) { bill ->
-                                SchoolOSListRow(bill.name,"Total ${money(bill.total)} · Paid ${money(bill.paid)}\nBalance ${money(bill.balance)}${if(s.can(FinancePermissions.payments) && bill.balance!=null && bill.balance>FinanceMoney.zero) " · Tap to pay" else ""}",onClick=if(enabled && s.can(FinancePermissions.payments) && bill.balance!=null && bill.balance>FinanceMoney.zero) {{invoice=bill}} else null,trailing={FinanceStatus(bill.status)})
+                                SchoolOSListRow(bill.name,"${feeCategoryLabel(bill.category)} · Total ${money(bill.total)} · Paid ${money(bill.paid)}\nBalance ${money(bill.balance)}${if(s.can(FinancePermissions.payments) && bill.balance!=null && bill.balance>FinanceMoney.zero) " · Tap to pay" else ""}",onClick=if(enabled && s.can(FinancePermissions.payments) && bill.balance!=null && bill.balance>FinanceMoney.zero) {{invoice=bill}} else null,trailing={FinanceStatus(bill.status)})
                             }
                             if (s.paymentInstructions?.manualPaymentEnabled == true && s.can(FinancePermissions.payments)) item {
                                 val info = s.paymentInstructions
@@ -205,11 +205,13 @@ internal fun FinanceScreen(s: FinanceState, vm: FinanceViewModel, onBack: () -> 
                             item {FinanceSectionTitle("Campus financial summary","Reported by the backend; no local balance estimates")}
                             val report=s.report
                             if(report!=null) item {
-                                SchoolOSKeyValueRow("Transactions",report.count?.toString() ?: "—")
-                                SchoolOSKeyValueRow("Successful payments",money(report.successful))
-                                SchoolOSKeyValueRow("Recorded adjustments",money(report.adjusted))
+                                SchoolOSKeyValueRow("Payments counted",report.count?.toString() ?: "-")
+                                val net = (report.successful ?: FinanceMoney.zero) - (report.adjusted ?: FinanceMoney.zero)
+                                SchoolOSKeyValueRow("Money received",money(report.successful))
+                                SchoolOSKeyValueRow("Reversed or refunded",money(report.adjusted))
+                                SchoolOSKeyValueRow("Net collected",money(net))
                                 SchoolOSKeyValueRow("Generated",readableFinanceDate(report.generatedAt))
-                                FinanceHint("Adjustments are ledger records. They do not initiate a gateway refund or change the original transaction status.")
+                                FinanceHint("Money received is successful and verified payments. Net collected is received minus refunds and reversals. Adjustments are ledger records. They do not initiate a gateway refund or change the original transaction status.")
                             }
                         }
                     }
@@ -310,7 +312,9 @@ private fun money(amount: FinanceMoney?) = amount?.let{"$displaySymbol${it.displ
     SchoolOSFormContainer(if(initial.id==null)"Add fee" else "Edit fee",onClose,{onSave(draft)},
         valid=!s.uncertain && draft.name.isNotBlank() && FinanceMoney.input(draft.amount)!=null && (draft.classId==null || s.classes.any{it.id==draft.classId} || draft.classId==initial.classId),changed=draft!=initial,busy=s.busy,error=s.error){
         SchoolOSTextField(draft.name,{draft=draft.copy(name=it)},"Fee name")
-        SchoolOSTextField(draft.amount,{draft=draft.copy(amount=it)},"Amount (NGN)",keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal))
+        SchoolOSDropdownField("Fee category",feeCategoryLabel(draft.category),listOf("SCHOOL_FEES" to "School fees","OTHER_FEES" to "Other fees"),{draft=draft.copy(category=it)})
+        FinanceHint("School fees and other fees are reported separately, including in report-card fee clearance policies.")
+        SchoolOSTextField(draft.amount,{draft=draft.copy(amount=it)},"Amount (${s.currency.code})",keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal))
         if(s.can("CLASS_VIEW")) SchoolOSDropdownField("Applies to",options.find{it.id==draft.classId.orEmpty()}?.name ?: "Assigned class",options.filter{initial.classId==null || it.id.isNotEmpty()}.map{it.id to it.name},{draft=draft.copy(classId=it.ifEmpty{null})})
         else FinanceHint(if(initial.classId==null)"Applies to all classes. Class view permission is needed to choose a class." else "Existing class assignment will be retained.")
         Row(verticalAlignment=Alignment.CenterVertically){Text("Mandatory",Modifier.weight(1f),style=MaterialTheme.typography.bodyMedium);Switch(draft.mandatory,{draft=draft.copy(mandatory=it)})}
@@ -321,7 +325,7 @@ private fun money(amount: FinanceMoney?) = amount?.let{"$displaySymbol${it.displ
     var amount by rememberSaveable{mutableStateOf("")};var method by rememberSaveable{mutableStateOf("CASH")};var reference by rememberSaveable{mutableStateOf("")};var note by rememberSaveable{mutableStateOf("")}
     SchoolOSFormContainer("Record payment",onClose,{onSave(PaymentDraft(s.studentId!!,amount,method,reference,note))},valid=!s.uncertain && FinanceMoney.input(amount)!=null,changed=amount.isNotBlank()||reference.isNotBlank()||note.isNotBlank()||method!="CASH",busy=s.busy,error=s.error,saveLabel="Record payment"){
         FinanceHint(s.studentName)
-        SchoolOSTextField(amount,{amount=it},"Amount (NGN)",keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal))
+        SchoolOSTextField(amount,{amount=it},"Amount (${s.currency.code})",keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal))
         SchoolOSDropdownField("Method",method.replace('_',' '),listOf("CASH","BANK_TRANSFER","CARD","USSD","ONLINE").map{it to it.replace('_',' ')},{method=it})
         SchoolOSTextField(reference,{reference=it},"Reference (optional)")
         SchoolOSTextField(note,{note=it},"Audit note (optional)",singleLine=false,maxLines=3)
@@ -426,4 +430,10 @@ private fun FinanceDocumentWindow(title: String, onClose: () -> Unit, body: @Com
             }
         }
     }
+}
+
+private fun feeCategoryLabel(value: String?): String = when (value) {
+    "OTHER_FEES" -> "Other fees"
+    "SCHOOL_FEES" -> "School fees"
+    else -> "School fees"
 }

@@ -40,6 +40,7 @@ public class SchedulePublicSettingsService {
                         branchId,
                         false, false, false, false,
                         false, false, false, false,
+                        false,
                         null));
     }
 
@@ -82,6 +83,15 @@ public class SchedulePublicSettingsService {
         return save(settings, "ASSESSMENT_PUBLIC_SETTINGS", "Public assessment settings updated.");
     }
 
+    @Transactional
+    public PublicSettingsResponse updateForms(UpdatePublicSettingsRequest request) {
+        SchedulePublicSettings settings = currentOrDefault();
+        if (request.publicFormsEnabled() != null) {
+            settings.setPublicFormsEnabled(request.publicFormsEnabled());
+        }
+        return save(settings, "FORM_PUBLIC_SETTINGS", "Public form settings updated.");
+    }
+
     private SchedulePublicSettings currentOrDefault() {
         UUID organizationId = access.organizationId();
         UUID branchId = access.branchId();
@@ -111,6 +121,7 @@ public class SchedulePublicSettingsService {
                 Boolean.TRUE.equals(settings.getPublicAssessmentsShowInvigilatorNames()),
                 Boolean.TRUE.equals(settings.getPublicAssessmentsShowVenues()),
                 Boolean.TRUE.equals(settings.getPublicAssessmentsSearchEngineIndexing()),
+                Boolean.TRUE.equals(settings.getPublicFormsEnabled()),
                 settings.getUpdatedAt());
     }
 }

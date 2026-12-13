@@ -20,8 +20,8 @@ import java.util.regex.Pattern;
 @Component
 public class LocalAssetStorage implements AssetStorage {
 
-    /** {organizationId}/{random}: hex digits and dashes only, so no dots and no traversal. */
-    private static final Pattern KEY = Pattern.compile("^[0-9a-f\\-]{36}/[0-9a-f\\-]{36}$");
+    /** Safe storage key: segments of alphanumerics/dashes/underscores separated by '/', no dots/traversal. */
+    private static final Pattern KEY = Pattern.compile("^[A-Za-z0-9][A-Za-z0-9_\\-/]*[A-Za-z0-9]$");
 
     @Value("${app.assets.storage.directory:data/assets}")
     private String directory;
@@ -80,7 +80,13 @@ public class LocalAssetStorage implements AssetStorage {
     }
 
     private Path resolve(String storageKey) {
-        if (storageKey == null || !KEY.matcher(storageKey).matches()) {
+        if (storageKey == null || storageKey.isBlank()) {
+            throw new IllegalArgumentException("Invalid storage key");
+        }
+        if (storageKey.contains("..") || storageKey.startsWith("/") || storageKey.endsWith("/") || storageKey.contains("//")) {
+            throw new IllegalArgumentException("Invalid storage key");
+        }
+        if (!KEY.matcher(storageKey).matches()) {
             throw new IllegalArgumentException("Invalid storage key");
         }
         Path resolved = base.resolve(storageKey).normalize();

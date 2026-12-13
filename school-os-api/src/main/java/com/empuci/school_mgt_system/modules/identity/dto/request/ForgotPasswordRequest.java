@@ -7,6 +7,6 @@ import jakarta.validation.constraints.Size;
 public record ForgotPasswordRequest(
         @NotBlank @Email @Size(max = 254)
         String email,
-        @NotBlank @Size(max = 4096)
+        @Size(max = 4096)
         String recaptchaToken
 ) {}

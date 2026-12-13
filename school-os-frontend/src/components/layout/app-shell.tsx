@@ -2,7 +2,7 @@ import { useState, useEffect, type ReactNode } from 'react'
 import { Link, Outlet, useNavigate, useRouterState } from '@tanstack/react-router'
 import * as Dialog from '@radix-ui/react-dialog'
 import { useQuery } from '@tanstack/react-query'
-import { Bell, Building2, Check, ChevronDown, ChevronRight, KeyRound, LogOut, Menu as MenuIcon, Monitor, Moon, PanelLeftClose, PanelLeftOpen, ShieldCheck, Sun, UserRound, X, AlertTriangle, Download } from 'lucide-react'
+import { Bell, Building2, Check, ChevronDown, ChevronRight, KeyRound, LogOut, Menu as MenuIcon, Monitor, Moon, PanelLeftClose, PanelLeftOpen, ShieldCheck, Sun, UserRound, Users, X, AlertTriangle, Download } from 'lucide-react'
 import { NAV, ALL_ITEMS, itemEntitlements, navItemApplies, type NavItem } from '@/app/navigation'
 import { useBranches } from '@/app/workspace'
 import { usePermissions } from '@/lib/permissions/use-permissions'
@@ -177,8 +177,7 @@ function BranchSwitcher({ isParentPortal }: { isParentPortal: boolean }) {
 
 function RoleSwitcher({ isParentPortal }: { isParentPortal: boolean }) {
   const { roles, activeRole, switchRole } = useBranches()
-  // Parent access is relationship-scoped, not role-scoped. One role needs no switcher.
-  if (isParentPortal || roles.length < 2) return null
+  if (roles.length < 2) return null
   const label = activeRole?.roleName ?? 'All roles'
   return (
     <Menu>
@@ -244,7 +243,7 @@ function UserMenu() {
         <MenuItem onSelect={() => navigate({ to: to(slug, '/account/security') })}>
           <ShieldCheck className="h-4 w-4" aria-hidden />Security
         </MenuItem>
-        <MenuItem onSelect={async () => { await logout(); navigate({ to: `/${slug}/login` as never }) }}>
+        <MenuItem onSelect={async () => { await logout(); navigate({ to: '/login' as never, replace: true }) }}>
           <LogOut className="h-4 w-4" aria-hidden />Sign out
         </MenuItem>
       </MenuContent>
@@ -318,9 +317,7 @@ function ImpersonationBanner() {
   if (!imp) return null
 
   const handleExit = () => {
-    tokens.clearImpersonation(slug)
-    tokens.clearAccess()
-    useAuth.getState().expire()
+    useAuth.getState().endImpersonation()
     try {
       window.close()
     } catch {
@@ -408,6 +405,9 @@ export function AppShell({ children }: { children?: ReactNode }) {
               <Dialog.Title className="sr-only">Navigation</Dialog.Title>
               <Brand orgName={orgName} />
               <Dialog.Close className="rounded-lg p-2 text-[color:var(--sidebar-ink-2)] hover:bg-[color:var(--sidebar-hover)]" aria-label="Close menu"><X className="h-5 w-5" /></Dialog.Close>
+            </div>
+            <div className="px-3">
+              <RoleSwitcher isParentPortal={isParentPortal} />
             </div>
             <div className="px-3"><NavList onNavigate={() => setOpen(false)} /></div>
           </Dialog.Content>

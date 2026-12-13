@@ -8,6 +8,7 @@ public record UpdatePublicSettingsRequest(
         Boolean publicAssessmentsEnabled,
         Boolean publicAssessmentsShowInvigilatorNames,
         Boolean publicAssessmentsShowVenues,
-        Boolean publicAssessmentsSearchEngineIndexing
+        Boolean publicAssessmentsSearchEngineIndexing,
+        Boolean publicFormsEnabled
 ) {
 }

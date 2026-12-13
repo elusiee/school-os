@@ -4,6 +4,8 @@
  * School Management System API
  * OpenAPI spec version: 1.0.0
  */
+import type { FormUpdateRequestAccessMode } from './formUpdateRequestAccessMode';
+import type { FormUpdateRequestAudienceMode } from './formUpdateRequestAudienceMode';
 
 export interface FormUpdateRequest {
   /**
@@ -19,4 +21,7 @@ export interface FormUpdateRequest {
   opensAt?: string;
   closesAt?: string;
   allowMultipleSubmissions: boolean;
+  accessMode?: FormUpdateRequestAccessMode;
+  audienceMode?: FormUpdateRequestAudienceMode;
+  targetRoleIds?: string[];
 }

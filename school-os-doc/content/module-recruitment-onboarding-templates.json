@@ -1,0 +1,52 @@
+{
+  "slug": "module-recruitment-onboarding-templates",
+  "title": "Recruitment: Onboarding templates",
+  "group": "modules",
+  "order": 51,
+  "summary": "Manage onboarding templates and versions used to standardize onboarding steps.",
+  "evidence": "Verified in recruitment-onboarding-templates-page.tsx and navigation rules",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "Onboarding templates define reusable checklists or steps for new hires; versions allow controlled updates."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Navigation",
+      "id": "navigation"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Group",
+        "Label",
+        "Address"
+      ],
+      "rows": [
+        [
+          "**Recruitment**",
+          "Onboarding templates",
+          "`/{schoolSlug}/careers/recruitment/onboarding-templates`"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Access",
+      "id": "access"
+    },
+    {
+      "type": "paragraph",
+      "text": "Management typically requires `CAREER\\_ONBOARDING\\_TEMPLATE\\_MANAGE`; viewing may also be allowed with onboarding view/manage/approve permissions depending on screen rules."
+    },
+    {
+      "type": "figure",
+      "src": "assets/screenshots/recruitment-onboarding-templates.png",
+      "alt": "Recruitment onboarding templates page",
+      "caption": "**Recruitment: Onboarding templates.** Reusable onboarding templates and versions."
+    }
+  ]
+}

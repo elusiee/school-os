@@ -1,13 +1,12 @@
 /**
  * ALL token handling lives in this file.
  *
- * Strategy (the backend returns tokens in the response body, so HttpOnly cookies are not possible
- * without a backend change):
- *  - access token: memory only. Gone on reload, so an XSS cannot read it from storage later.
- *  - refresh token: sessionStorage, per school. Survives reload in the same tab, dies with the tab.
- *    localStorage would survive browser restarts but is readable by any script for far longer.
- *  - profile (name, email): sessionStorage next to the refresh token, because the refresh response
- *    does not include it. Cleared on sign-out. Never logged.
+ * Strategy (backend returns tokens in the response body):
+ *  - access token: memory only. Gone on reload/tab isolation is handled by storage rules below.
+ *  - Normal school session (refresh token + profile): localStorage, per school key `aula:${slug}:session`.
+ *    Enables cross-tab continuation for the same tenant. Cleared on sign-out/expiry/revocation.
+ *  - Platform admin impersonation (school app): sessionStorage only (`aula:${slug}:impersonation`).
+ *    Never moved to localStorage. Tab-scoped by design.
  */
 export interface StoredProfile {
   id: string
@@ -34,9 +33,17 @@ let accessTokenSlug: string | null = null
 const key = (slug: string) => `aula:${slug}:session`
 const impersonationKey = (slug: string) => `aula:${slug}:impersonation`
 
-function storage(): Storage | null {
+function sessionStorageStore(): Storage | null {
   try {
     return typeof window === 'undefined' ? null : window.sessionStorage
+  } catch {
+    return null
+  }
+}
+
+function localStorageStore(): Storage | null {
+  try {
+    return typeof window === 'undefined' ? null : window.localStorage
   } catch {
     return null
   }
@@ -74,13 +81,14 @@ export const tokens = {
     accessToken = null
     accessTokenSlug = null
   },
+  // Impersonation: sessionStorage only (tab-scoped, never localStorage).
   getImpersonation(slug: string): ImpersonationSession | null {
     try {
-      const raw = storage()?.getItem(impersonationKey(slug))
+      const raw = sessionStorageStore()?.getItem(impersonationKey(slug))
       if (!raw) return null
       const parsed = JSON.parse(raw) as ImpersonationSession
       if (parsed?.exp && parsed.exp * 1000 <= Date.now()) {
-        storage()?.removeItem(impersonationKey(slug))
+        sessionStorageStore()?.removeItem(impersonationKey(slug))
         return null
       }
       return parsed?.token ? parsed : null
@@ -90,21 +98,23 @@ export const tokens = {
   },
   setImpersonation(slug: string, session: ImpersonationSession) {
     try {
-      storage()?.setItem(impersonationKey(slug), JSON.stringify(session))
+      sessionStorageStore()?.setItem(impersonationKey(slug), JSON.stringify(session))
     } catch {
       /* ignore */
     }
   },
   clearImpersonation(slug: string) {
     try {
-      storage()?.removeItem(impersonationKey(slug))
+      sessionStorageStore()?.removeItem(impersonationKey(slug))
     } catch {
       /* ignore */
     }
   },
+  // Normal school session: localStorage (cross-tab). No automatic migration from sessionStorage
+  // to avoid resurrecting a stale/revoked session after another tab logged out.
   readSession(slug: string): StoredSession | null {
     try {
-      const raw = storage()?.getItem(key(slug))
+      const raw = localStorageStore()?.getItem(key(slug))
       if (!raw) return null
       const parsed = JSON.parse(raw) as StoredSession
       return parsed?.refreshToken && parsed?.profile?.id ? parsed : null
@@ -114,14 +124,14 @@ export const tokens = {
   },
   saveSession(slug: string, session: StoredSession) {
     try {
-      storage()?.setItem(key(slug), JSON.stringify(session))
+      localStorageStore()?.setItem(key(slug), JSON.stringify(session))
     } catch {
       /* storage unavailable: the session simply will not survive a reload */
     }
   },
   clearSession(slug: string) {
     try {
-      storage()?.removeItem(key(slug))
+      localStorageStore()?.removeItem(key(slug))
     } catch {
       /* ignore */
     }

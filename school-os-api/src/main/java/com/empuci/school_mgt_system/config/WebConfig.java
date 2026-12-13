@@ -1,9 +1,11 @@
 package com.empuci.school_mgt_system.config;
 
 import com.empuci.school_mgt_system.modules.identity.controller.AuthController;
+import com.empuci.school_mgt_system.modules.identity.controller.SchoolDiscoveryController;
 import com.empuci.school_mgt_system.security.BranchInterceptor;
 import com.empuci.school_mgt_system.security.IdempotencyInterceptor;
 import com.empuci.school_mgt_system.security.RateLimitingInterceptor;
+import com.empuci.school_mgt_system.security.RecruitmentScopeInterceptor;
 import com.empuci.school_mgt_system.security.TenantInterceptor;
 import jakarta.annotation.PostConstruct;
 import lombok.Getter;
@@ -68,8 +70,11 @@ public class WebConfig implements WebMvcConfigurer {
                 "/{schoolSlug}/api/" + apiVersion,
                 HandlerTypePredicate.forAnnotation(org.springframework.web.bind.annotation.RestController.class)
                         .and(controllerType -> !AuthController.class.isAssignableFrom(controllerType))
+                        .and(controllerType -> !SchoolDiscoveryController.class.isAssignableFrom(controllerType))
                         .and(controllerType -> !isAdminController(controllerType))
                         .and(controllerType -> !isPublicLegalController(controllerType))
+                        .and(controllerType -> !isPublicWebsiteController(controllerType))
+                        .and(controllerType -> !isCareersController(controllerType))
                         .and(controllerType -> !isSubscriptionWebhookController(controllerType))
                         .and(controllerType -> !isSpringDocController(controllerType))
         );
@@ -106,13 +111,17 @@ public class WebConfig implements WebMvcConfigurer {
                 .excludePathPatterns(
                         "/api/" + apiVersion + "/auth/register",
                         "/api/"+ apiVersion +"/public/config",
+                        "/api/"+ apiVersion +"/public/schools/resolve",
                         "/**/api/" + apiVersion + "/auth/**",
+                        "/api/" + apiVersion + "/careers/**",
                         "/**/api/" + apiVersion + "/finance/webhooks/paystack",
                         "/**/api/" + apiVersion + "/v3/api-docs/**",
                         "/**/api/" + apiVersion + "/swagger-ui/**",
                         "/api/" + apiVersion + "/public/legal/**",
+                        "/api/" + apiVersion + "/public/website/**",
                         "/**/api/" + apiVersion + "/public/timetable",
                         "/**/api/" + apiVersion + "/public/assessments",
+                        "/**/api/" + apiVersion + "/public/forms/**",
                         "/api/" + apiVersion + "/public/billing/webhooks/**",
                         "/**/api/" + apiVersion + "/public/billing/webhooks/**",
                         adminPath,
@@ -125,7 +134,9 @@ public class WebConfig implements WebMvcConfigurer {
                 .excludePathPatterns(
                         "/api/" + apiVersion + "/auth/register",
                         "/api/"+ apiVersion +"/public/config",
+                        "/api/"+ apiVersion +"/public/schools/resolve",
                         "/**/api/" + apiVersion + "/auth/**",
+                        "/api/" + apiVersion + "/careers/**",
                         "/**/api/" + apiVersion + "/v3/api-docs/**",
                         "/**/api/" + apiVersion + "/swagger-ui/**",
                         "/**/api/" + apiVersion + "/grading/results/**",
@@ -137,14 +148,21 @@ public class WebConfig implements WebMvcConfigurer {
                         "/**/api/" + apiVersion + "/parents/me/assignments",
                         "/**/api/" + apiVersion + "/parents/me/assignments/**",
                         "/api/" + apiVersion + "/public/legal/**",
+                        "/api/" + apiVersion + "/public/website/**",
                         "/**/api/" + apiVersion + "/public/timetable",
                         "/**/api/" + apiVersion + "/public/assessments",
+                        "/**/api/" + apiVersion + "/public/forms/**",
                         "/**/api/" + apiVersion + "/children/**",
                         "/api/" + apiVersion + "/public/billing/webhooks/**",
                         "/**/api/" + apiVersion + "/public/billing/webhooks/**",
                         adminPath,
                         adminDeep
                 );
+
+        // Tier 5: recruitment scope must be explicit. Registered after the branch
+        // interceptor so it can reject ALL_CAMPUSES combined with an active branch.
+        registry.addInterceptor(new RecruitmentScopeInterceptor())
+                .addPathPatterns("/**/api/" + apiVersion + "/careers/recruitment/**");
     }
 
     @Override
@@ -169,6 +187,12 @@ public class WebConfig implements WebMvcConfigurer {
                 .startsWith("com.empuci.school_mgt_system.modules.legal.publicapi");
     }
 
+    /** Public website CMS is platform-wide (no school slug/tenant context). */
+    private static boolean isPublicWebsiteController(Class<?> type) {
+        return type.getPackageName()
+                .startsWith("com.empuci.school_mgt_system.modules.websitecms.publicapi");
+    }
+
     /** Subscription webhooks are server-to-server and must keep their absolute public path. */
     private static boolean isSubscriptionWebhookController(Class<?> type) {
         return "SubscriptionWebhookController".equals(type.getSimpleName());
@@ -178,4 +202,11 @@ public class WebConfig implements WebMvcConfigurer {
     private static boolean isSpringDocController(Class<?> type) {
         return type.getPackageName().startsWith("org.springdoc");
     }
+
+    /** Global careers endpoints without school slug/tenant context (candidate auth + public vacancy discovery). */
+    private static boolean isCareersController(Class<?> type) {
+        return type.getPackageName().startsWith("com.empuci.school_mgt_system.modules.careers.candidate")
+                || type.getPackageName().startsWith("com.empuci.school_mgt_system.modules.careers.vacancy.publicapi");
+    }
+
 }

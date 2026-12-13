@@ -12,6 +12,7 @@ public enum EmailContext {
     STUDENT_GATE_MOVEMENT("student-gate-movement", "Student Gate Activity"),
     PAYMENT_FAILED("payment-failed", "Payment Processing Issue"),
     PASSWORD_RESET("password-reset", "Password Reset Request"),
+    SCHOOL_DISCOVERY_CODE("school-discovery-code", "Your School OS sign-in code"),
     SCHOOL_REGISTRATION_CONFIRMED("school-registration-confirmation", "Confirm your email address"),
     STUDENT_PROMOTION("student-promotion", "Student Promotion Notification"),
     STUDENT_ADMISSION("student-admission", "New Student Admission Confirmation"),
@@ -29,7 +30,20 @@ public enum EmailContext {
     TENANT_EXPORT_REQUESTED("tenant-export-requested", "Your school data export is being prepared"),
     TENANT_EXPORT_READY("tenant-export-ready", "Your school data export is ready to download"),
     SCHOOL_DELETION_SCHEDULED("school-deletion-scheduled", "Your school has been scheduled for deletion"),
-    SCHOOL_DATA_DELETED("school-data-deleted", "Your school data has been permanently deleted");
+    SCHOOL_DATA_DELETED("school-data-deleted", "Your school data has been permanently deleted"),
+    CAREER_CANDIDATE_EMAIL_VERIFICATION("career-candidate-email-verification", "Verify your Careers account"),
+    CAREER_CANDIDATE_PASSWORD_RESET("career-candidate-password-reset", "Reset your Careers password"),
+    CAREER_APPLICATION_SUBMITTED("career-application-submitted", "Your job application was submitted"),
+    CAREER_APPLICATION_STATUS_UPDATED("career-application-status-updated", "Your job application status was updated"),
+    CAREER_INTERVIEW_INVITATION("career-interview-invitation", "Interview invitation"),
+    CAREER_INTERVIEW_RESCHEDULED("career-interview-rescheduled", "Your interview has been rescheduled"),
+    CAREER_INTERVIEW_CANCELLED("career-interview-cancelled", "Your interview has been cancelled"),
+    CAREER_INTERVIEW_REMINDER("career-interview-reminder", "Interview reminder"),
+    CAREER_INTERVIEW_ASSIGNED("career-interview-assigned", "Interview assignment"),
+    CAREER_OFFER_SENT("career-offer-sent", "Employment offer from your school"),
+    CAREER_OFFER_REVOKED("career-offer-revoked", "Employment offer update"),
+    CAREER_OFFER_ACCEPTED("career-offer-accepted", "Employment offer accepted"),
+    CAREER_OFFER_DECLINED("career-offer-declined", "Employment offer declined");
 
     private final String templateName;
     private final String defaultSubject;
@@ -38,5 +52,4 @@ public enum EmailContext {
         this.templateName = templateName;
         this.defaultSubject = defaultSubject;
     }
-
 }

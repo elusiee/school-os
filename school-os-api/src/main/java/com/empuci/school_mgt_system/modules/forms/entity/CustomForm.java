@@ -1,5 +1,7 @@
 package com.empuci.school_mgt_system.modules.forms.entity;
 
+import com.empuci.school_mgt_system.modules.forms.enums.FormAccessMode;
+import com.empuci.school_mgt_system.modules.forms.enums.FormAudienceMode;
 import com.empuci.school_mgt_system.modules.forms.enums.FormPurpose;
 import com.empuci.school_mgt_system.modules.forms.enums.FormStatus;
 import com.empuci.school_mgt_system.security.TenantEntityListener;
@@ -46,6 +48,14 @@ public class CustomForm implements TenantScoped {
     @Column(name = "status", nullable = false, length = 20)
     private FormStatus status = FormStatus.DRAFT;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "access_mode", nullable = false, length = 20)
+    private FormAccessMode accessMode = FormAccessMode.PRIVATE;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "audience_mode", nullable = false, length = 20)
+    private FormAudienceMode audienceMode = FormAudienceMode.ALL;
+
     /** Bumped whenever a field is added, changed or (de)activated. Submissions record the version they used. */
     @Column(name = "schema_version", nullable = false)
     private int schemaVersion = 1;
@@ -89,6 +99,10 @@ public class CustomForm implements TenantScoped {
     public void setDescription(String description) { this.description = description; }
     public FormStatus getStatus() { return status; }
     public void setStatus(FormStatus status) { this.status = status; }
+    public FormAccessMode getAccessMode() { return accessMode; }
+    public void setAccessMode(FormAccessMode accessMode) { this.accessMode = accessMode; }
+    public FormAudienceMode getAudienceMode() { return audienceMode; }
+    public void setAudienceMode(FormAudienceMode audienceMode) { this.audienceMode = audienceMode; }
     public int getSchemaVersion() { return schemaVersion; }
     public void setSchemaVersion(int schemaVersion) { this.schemaVersion = schemaVersion; }
     public boolean isAllowMultipleSubmissions() { return allowMultipleSubmissions; }

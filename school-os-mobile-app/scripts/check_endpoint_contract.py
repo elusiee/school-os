@@ -16,6 +16,16 @@ METHODS = {"get", "post", "put", "patch", "delete"}
 
 # Backend endpoints added after the web app's OpenAPI export; remove once the spec is refreshed.
 PENDING_CONTRACT = {
+    # Schedule public settings forms endpoint exists in the backend but the exported OpenAPI is stale.
+    ("put", "/schedule-public-settings/forms"),
+    # Report-card template/assignment endpoints exist in backend (reportcarddesigner module) but exported OpenAPI is stale.
+    ("get", "/report-card/templates"),
+    ("get", "/report-card/templates/{}"),
+    ("post", "/report-card/templates/{}/activate"),
+    ("post", "/report-card/templates/{}/deactivate"),
+    ("get", "/report-card/assignments"),
+    ("post", "/report-card/assignments"),
+    ("delete", "/report-card/assignments/{}"),
     ("get", "/subscription/current"),
     ("get", "/subscription/plans"),
     ("get", "/subscription/resources"),

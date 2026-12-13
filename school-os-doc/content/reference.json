@@ -226,6 +226,11 @@
         ],
         [
           "Administration",
+          "Payment settings",
+          "`/admin/payment-settings`"
+        ],
+        [
+          "Administration",
           "Subscription & limits",
           "`/subscription`"
         ],
@@ -309,6 +314,11 @@
           "Public assessments",
           "`/{schoolSlug}/public/assessments`",
           "Only when enabled and published; no candidate names."
+        ],
+        [
+          "Public form",
+          "`/{schoolSlug}/public/forms/{formId}`",
+          "Only when public forms are enabled and the form is published/open. Optional `?branchId=...`. Forms that do not allow multiple submissions require sign-in before submitting."
         ]
       ]
     },

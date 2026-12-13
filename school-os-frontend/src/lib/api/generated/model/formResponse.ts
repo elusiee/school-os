@@ -5,8 +5,11 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { FieldResponse } from './fieldResponse';
+import type { FormResponseAccessMode } from './formResponseAccessMode';
+import type { FormResponseAudienceMode } from './formResponseAudienceMode';
 import type { FormResponsePurpose } from './formResponsePurpose';
 import type { FormResponseStatus } from './formResponseStatus';
+import type { FormRoleSummaryResponse } from './formRoleSummaryResponse';
 
 export interface FormResponse {
   id?: string;
@@ -22,4 +25,7 @@ export interface FormResponse {
   createdAt?: string;
   updatedAt?: string;
   fields?: FieldResponse[];
+  accessMode?: FormResponseAccessMode;
+  audienceMode?: FormResponseAudienceMode;
+  targetRoles?: FormRoleSummaryResponse[];
 }

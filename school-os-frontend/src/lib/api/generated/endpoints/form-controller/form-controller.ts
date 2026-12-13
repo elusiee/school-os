@@ -29,6 +29,7 @@ import type {
   FieldUpdateRequest,
   FormCreateRequest,
   FormResponse,
+  FormRoleSummaryResponse,
   FormSummaryResponse,
   FormUpdateRequest
 } from '../../model';
@@ -996,6 +997,92 @@ export function useAvailable<TData = Awaited<ReturnType<typeof available>>, TErr
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getAvailableQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const listAudienceRoles = (
+
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+
+
+      return apiRequest<FormRoleSummaryResponse[]>(
+      {url: `/forms/audience-roles`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getListAudienceRolesQueryKey = () => {
+    return [
+    `/forms/audience-roles`
+    ] as const;
+    }
+
+
+export const getListAudienceRolesQueryOptions = <TData = Awaited<ReturnType<typeof listAudienceRoles>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAudienceRoles>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAudienceRolesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAudienceRoles>>> = ({ signal }) => listAudienceRoles(requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAudienceRoles>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListAudienceRolesQueryResult = NonNullable<Awaited<ReturnType<typeof listAudienceRoles>>>
+export type ListAudienceRolesQueryError = ErrorType<unknown>
+
+
+export function useListAudienceRoles<TData = Awaited<ReturnType<typeof listAudienceRoles>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAudienceRoles>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAudienceRoles>>,
+          TError,
+          Awaited<ReturnType<typeof listAudienceRoles>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListAudienceRoles<TData = Awaited<ReturnType<typeof listAudienceRoles>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAudienceRoles>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAudienceRoles>>,
+          TError,
+          Awaited<ReturnType<typeof listAudienceRoles>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListAudienceRoles<TData = Awaited<ReturnType<typeof listAudienceRoles>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAudienceRoles>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useListAudienceRoles<TData = Awaited<ReturnType<typeof listAudienceRoles>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAudienceRoles>>, TError, TData>>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListAudienceRolesQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

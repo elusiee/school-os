@@ -35,6 +35,9 @@ public class DevFlywayConfig {
     public Flyway schoolFlyway(@Qualifier("schoolDataSource") DataSource dataSource) {
         return Flyway.configure()
                 .dataSource(dataSource)
+                // Local dev DBs may carry applied migrations from other branches not present locally (e.g. V72..V95);
+                // keep strict validation in FlywayConfig (@Profile("migrate")) while allowing local dev boots to proceed.
+                .ignoreMigrationPatterns("*:missing")
                 .locations("classpath:db/migration")
                 .load();
     }

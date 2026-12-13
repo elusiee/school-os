@@ -107,4 +107,51 @@ class OrganizationQueryServiceTest {
         verify(branchRepository).findByIdAndOrganizationId(
                 foreignBranch.getId(), organizationId);
     }
+
+    @Test
+    void publicPreloaderIsStrictlyScopedBySlugAndMasksLogoUnlessCustom() {
+        Organization sunrise = Organization.builder()
+                .id(UUID.randomUUID())
+                .name("Sunrise Academy")
+                .slug("sunrise")
+                .brandingConfig(java.util.Map.of(
+                        "theme", java.util.Map.of("primaryColor", "#1e3a8a"),
+                        "assets", java.util.Map.of("logo", "/assets/sunrise.png"),
+                        "preloader", java.util.Map.of(
+                                "mode", "CUSTOM",
+                                "name", "Sunrise Portal",
+                                "variant", "PULSE",
+                                "showSchoolLogo", true
+                        )
+                ))
+                .build();
+        Organization riverside = Organization.builder()
+                .id(UUID.randomUUID())
+                .name("Riverside School")
+                .slug("riverside")
+                .brandingConfig(java.util.Map.of(
+                        "assets", java.util.Map.of("logo", "/assets/riverside.png"),
+                        "preloader", java.util.Map.of("mode", "INHERIT", "showSchoolLogo", true)
+                ))
+                .build();
+
+        when(organizationRepository.findBySlug("sunrise")).thenReturn(Optional.of(sunrise));
+        when(organizationRepository.findBySlug("riverside")).thenReturn(Optional.of(riverside));
+        when(organizationRepository.findBySlug("unknown")).thenReturn(Optional.empty());
+
+        var sunriseCfg = service.getPublicPreloaderBySlug("sunrise");
+        assertThat(sunriseCfg).isNotNull();
+        assertThat(sunriseCfg.mode()).isEqualTo("CUSTOM");
+        assertThat(sunriseCfg.name()).isEqualTo("Sunrise Portal");
+        assertThat(sunriseCfg.accentColor()).isEqualTo("#1e3a8a");
+        assertThat(sunriseCfg.schoolLogo()).isEqualTo("/assets/sunrise.png");
+
+        var riversideCfg = service.getPublicPreloaderBySlug("riverside");
+        assertThat(riversideCfg).isNotNull();
+        assertThat(riversideCfg.mode()).isEqualTo("INHERIT");
+        assertThat(riversideCfg.schoolLogo()).isNull();
+        assertThat(riversideCfg.schoolName()).isNull();
+
+        assertThat(service.getPublicPreloaderBySlug("unknown")).isNull();
+    }
 }

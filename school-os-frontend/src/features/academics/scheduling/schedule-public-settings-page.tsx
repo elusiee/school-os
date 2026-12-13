@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Link } from '@tanstack/react-router'
-import { ExternalLink, Globe2 } from 'lucide-react'
+import { Copy, ExternalLink, Globe2, Share2 } from 'lucide-react'
 import { usePermissions } from '@/lib/permissions/use-permissions'
 import { useAuth } from '@/stores/auth'
+import { useWorkspace } from '@/stores/workspace'
 import { useRefresh, useRun } from '@/features/shared/actions'
+import { useToasts } from '@/stores/toast'
 import {
   getGetSchedulePublicSettingsQueryKey, useGetSchedulePublicSettings,
   useUpdateAssessmentPublicSettings, useUpdateTimetablePublicSettings,
@@ -35,9 +37,23 @@ function ToggleRow({ label, description, checked, onChange, disabled }: ToggleRo
 
 export function SchedulePublicSettingsPage() {
   const slug = useAuth((s) => s.tenantSlug)!
+  const branchId = useWorkspace((s) => s.activeBranchId)
   const { has } = usePermissions()
   const run = useRun()
   const refresh = useRefresh()
+  const toast = useToasts((s) => s.push)
+  const copyLink = async (path: string, label: string) => {
+    const qs = branchId ? `?branchId=${encodeURIComponent(branchId)}` : ''
+    const url = `${window.location.origin}/${slug}${path}${qs}`
+    try {
+      await navigator.clipboard.writeText(url)
+      toast(`${label} link copied.`, 'ok')
+      return
+    } catch {
+      // fallback
+    }
+    window.prompt(`Copy ${label.toLowerCase()} link`, url)
+  }
   const settings = useGetSchedulePublicSettings()
   const updateTimetable = useUpdateTimetablePublicSettings()
   const updateAssessments = useUpdateAssessmentPublicSettings()
@@ -76,7 +92,7 @@ export function SchedulePublicSettingsPage() {
 
   return (
     <>
-      <PageHeader title="Public schedule access" description="Choose whether people who are not signed in can read a published timetable or assessment schedule. Both are off by default and are controlled independently." />
+      <PageHeader title="Public schedule access" description="Choose whether people who are not signed in can view a published timetable, assessment schedule, or form. Each is off by default and controlled independently per branch." />
 
       {settings.isPending ? <Skeleton className="h-64 w-full" /> : (
         <div className="grid gap-6 lg:grid-cols-2">
@@ -90,7 +106,10 @@ export function SchedulePublicSettingsPage() {
             <ToggleRow label="Show room names" description="Otherwise lessons show the subject and teacher only." checked={!!timetable.publicShowRoomNames} disabled={!canTimetable || !timetable.publicTimetableEnabled} onChange={(v) => setTimetable((s) => ({ ...s, publicShowRoomNames: v }))} />
             <ToggleRow label="Allow search engine indexing" description="When off, the page asks search engines not to index it." checked={!!timetable.publicTimetableSearchEngineIndexing} disabled={!canTimetable || !timetable.publicTimetableEnabled} onChange={(v) => setTimetable((s) => ({ ...s, publicTimetableSearchEngineIndexing: v }))} />
             <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-              <Link to={`/${slug}/public/timetable` as never} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-sm font-medium text-brand hover:underline">Open public page<ExternalLink className="h-3.5 w-3.5" aria-hidden /></Link>
+              <div className="flex flex-wrap items-center gap-3">
+                <Link to={`/${slug}/public/timetable${branchId ? `?branchId=${encodeURIComponent(branchId)}` : ''}` as never} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-sm font-medium text-brand hover:underline">Open public page<ExternalLink className="h-3.5 w-3.5" aria-hidden /></Link>
+                <button type="button" onClick={() => void copyLink('/public/timetable', 'Timetable')} className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-2 hover:text-brand"><Share2 className="h-3.5 w-3.5" aria-hidden />Copy link</button>
+              </div>
               {canTimetable && <Button size="sm" loading={updateTimetable.isPending} onClick={() => void save('timetable')}>Save timetable settings</Button>}
             </div>
           </Card>
@@ -105,10 +124,15 @@ export function SchedulePublicSettingsPage() {
             <ToggleRow label="Show venues" description="When off, the room is omitted from the public schedule." checked={!!assessments.publicAssessmentsShowVenues} disabled={!canAssessments || !assessments.publicAssessmentsEnabled} onChange={(v) => setAssessments((s) => ({ ...s, publicAssessmentsShowVenues: v }))} />
             <ToggleRow label="Allow search engine indexing" description="When off, the page asks search engines not to index it." checked={!!assessments.publicAssessmentsSearchEngineIndexing} disabled={!canAssessments || !assessments.publicAssessmentsEnabled} onChange={(v) => setAssessments((s) => ({ ...s, publicAssessmentsSearchEngineIndexing: v }))} />
             <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-              <Link to={`/${slug}/public/assessments` as never} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-sm font-medium text-brand hover:underline">Open public page<ExternalLink className="h-3.5 w-3.5" aria-hidden /></Link>
+              <div className="flex flex-wrap items-center gap-3">
+                <Link to={`/${slug}/public/assessments${branchId ? `?branchId=${encodeURIComponent(branchId)}` : ''}` as never} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-sm font-medium text-brand hover:underline">Open public page<ExternalLink className="h-3.5 w-3.5" aria-hidden /></Link>
+                <button type="button" onClick={() => void copyLink('/public/assessments', 'Assessment schedule')} className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-2 hover:text-brand"><Share2 className="h-3.5 w-3.5" aria-hidden />Copy link</button>
+              </div>
               {canAssessments && <Button size="sm" loading={updateAssessments.isPending} onClick={() => void save('assessments')}>Save assessment settings</Button>}
             </div>
           </Card>
+
+          
         </div>
       )}
 

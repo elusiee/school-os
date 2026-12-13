@@ -1,5 +1,5 @@
 import {
-  BookOpen, Building2, CalendarDays, CalendarClock, ClipboardCheck, ClipboardList, DoorOpen, FileBarChart, FileText, Globe2, GraduationCap, History, KeyRound,
+  BookOpen, Building2, Briefcase, CalendarDays, CalendarClock, ClipboardCheck, ClipboardList, DoorOpen, FileBarChart, FileText, Globe2, GraduationCap, History, KeyRound,
   LayoutDashboard, Library, Megaphone, Newspaper, MessageSquare, Bell, Receipt, Settings, ShieldCheck, Table2, Users, UserCog, Wallet,
   Landmark, School, Layers, LifeBuoy, FolderOpen, Baby, ListPlus, CreditCard, UserRound, type LucideIcon,
 } from 'lucide-react'
@@ -68,7 +68,7 @@ export const NAV: NavGroup[] = [
       { label: 'Rooms & venues', path: '/academics/venues', icon: DoorOpen, entitlement: ENTITLEMENTS.TIMETABLES, rule: any('TIMETABLE_MANAGE_ROOMS', 'ASSESSMENT_MANAGE_VENUES') },
       { label: 'Assessments', path: '/academics/assessments', icon: ClipboardCheck, entitlement: ENTITLEMENTS.ASSESSMENTS, rule: any('ASSESSMENT_VIEW', 'ASSESSMENT_VIEW_ALL', 'ASSESSMENT_CREATE', 'ASSESSMENT_UPDATE', 'ASSESSMENT_PUBLISH') },
       { label: 'Assessment calendar', path: '/academics/assessment-calendar', icon: CalendarClock, entitlement: ENTITLEMENTS.ASSESSMENTS, rule: any('ASSESSMENT_VIEW', 'ASSESSMENT_VIEW_ALL', 'ASSESSMENT_CREATE', 'ASSESSMENT_UPDATE', 'ASSESSMENT_PUBLISH') },
-      { label: 'Public schedule access', path: '/academics/schedule-public-settings', icon: Globe2, entitlement: [ENTITLEMENTS.TIMETABLES, ENTITLEMENTS.ASSESSMENTS], rule: any('TIMETABLE_MANAGE_PUBLIC_ACCESS', 'ASSESSMENT_MANAGE_PUBLIC_ACCESS') },
+      { label: 'Public schedule access', path: '/academics/schedule-public-settings', icon: Globe2, entitlement: [ENTITLEMENTS.TIMETABLES, ENTITLEMENTS.ASSESSMENTS, ENTITLEMENTS.FORMS], rule: any('TIMETABLE_MANAGE_PUBLIC_ACCESS', 'ASSESSMENT_MANAGE_PUBLIC_ACCESS', 'FORM_MANAGE_PUBLIC_ACCESS') },
       { label: 'Calendar', path: '/calendar', icon: CalendarDays, entitlement: ENTITLEMENTS.CALENDAR, rule: any('CALENDAR_VIEW') },
     ],
   },
@@ -77,7 +77,8 @@ export const NAV: NavGroup[] = [
     items: [
       { label: 'My schedule', path: '/my-schedule', icon: CalendarClock, entitlement: ENTITLEMENTS.TIMETABLES, rule: any('TIMETABLE_VIEW', 'ASSESSMENT_SCHEDULE_VIEW'), audience: 'staff' },
       { label: 'Attendance', path: '/attendance', icon: ClipboardCheck, entitlement: ENTITLEMENTS.ATTENDANCE, rule: any('ATTENDANCE_VIEW'), purpose: 'Record daily and subject attendance, review reports.' },
-      { label: 'Gate & student safety', path: '/gate', icon: DoorOpen, entitlement: ENTITLEMENTS.GATE, rule: any('GATE_DASHBOARD_VIEW', 'GATE_CAMPUS_VIEW', 'GATE_HISTORY_VIEW', 'GATE_REPORT_VIEW'), purpose: 'Scan gate movements, watch who is on campus and release verified pickups.' },
+      { label: 'Gate', path: '/gate', icon: DoorOpen, entitlement: ENTITLEMENTS.GATE, rule: any('GATE_DASHBOARD_VIEW', 'GATE_ARRIVAL_RECORD', 'GATE_DEPARTURE_RECORD', 'PICKUP_VERIFY'), audience: 'staff', purpose: 'Record arrivals and departures, scan student ID cards and release verified pickups.' },
+      { label: 'Student safety', path: '/student-safety', icon: ShieldCheck, entitlement: ENTITLEMENTS.GATE, rule: any('GATE_CAMPUS_VIEW', 'GATE_HISTORY_VIEW', 'GATE_REPORT_VIEW'), audience: 'staff', purpose: 'Read-only presence, late arrivals and movement history for the students in your care.' },
       { label: 'Scores & grading', path: '/grading', icon: Layers, entitlement: ENTITLEMENTS.GRADING, rule: any('ASSESSMENT_VIEW', 'SCORE_VIEW', 'GRADE_SCALE_VIEW'), purpose: 'Assessment weights, score entry and uploads.' },
       { label: 'Assignments', path: '/assignments', icon: ClipboardList, entitlement: ENTITLEMENTS.ASSIGNMENTS_TRACKING, rule: any('ASSIGNMENT_VIEW', 'ASSIGNMENT_CREATE', 'ASSIGNMENT_TRACK', 'ASSIGNMENT_VIEW_REPORTS'), audience: 'staff', purpose: 'Create assignments, track student completion and record marks and feedback.' },
       { label: 'Report cards', path: '/report-cards', icon: FileText, entitlement: ENTITLEMENTS.REPORT_CARD_GENERATION, rule: any('RESULT_VIEW', 'RESULT_GENERATE') },
@@ -101,6 +102,17 @@ export const NAV: NavGroup[] = [
       { label: 'Messages', path: '/communication/messages', icon: MessageSquare, entitlement: ENTITLEMENTS.INTERNAL_MESSAGES, rule: any('MESSAGE_VIEW'), purpose: 'Send and read internal messages.' },
       { label: 'Forms', path: '/forms', icon: ClipboardList, entitlement: ENTITLEMENTS.FORMS, rule: any('FORM_VIEW', 'FORM_SUBMIT'), purpose: 'Build forms and surveys, and fill in the ones your school sends you.' },
       { label: 'Notifications', path: '/notifications', icon: Bell, entitlement: ENTITLEMENTS.IN_APP_NOTIFICATIONS, rule: any('NOTIFICATION_VIEW', 'NOTIFICATION_SEND', 'NOTIFICATION_MANAGE'), purpose: 'Your alerts, and alerts you send to a group.' },
+    ],
+  },
+  {
+    label: 'Recruitment',
+    items: [
+      { label: 'Vacancies', path: '/careers/recruitment/vacancies', icon: Briefcase, rule: any('CAREER_VACANCY_VIEW'), purpose: 'Create, publish and manage job vacancies.' },
+      { label: 'Applications', path: '/careers/recruitment/applications', icon: ClipboardList, rule: any('CAREER_APPLICATION_VIEW'), purpose: 'Review candidate applications and manage hiring workflow.' },
+      { label: 'Interviews', path: '/careers/recruitment/interviews', icon: CalendarClock, rule: any('CAREER_INTERVIEW_VIEW', 'CAREER_INTERVIEW_ASSIGNED_VIEW', 'CAREER_INTERVIEW_MANAGE'), purpose: 'View interview calendar and details across recruitment.' },
+      { label: 'Evaluation templates', path: '/careers/recruitment/evaluation-templates', icon: ClipboardCheck, rule: any('CAREER_EVALUATION_TEMPLATE_MANAGE'), purpose: 'Create evaluation templates and versions for interviews.' },
+      { label: 'Onboarding', path: '/careers/recruitment/onboarding', icon: ClipboardList, rule: any('CAREER_ONBOARDING_VIEW', 'CAREER_ONBOARDING_MANAGE', 'CAREER_ONBOARDING_APPROVE'), purpose: 'Track onboarding handoffs created from accepted offers.' },
+      { label: 'Onboarding templates', path: '/careers/recruitment/onboarding-templates', icon: ClipboardCheck, rule: any('CAREER_ONBOARDING_TEMPLATE_MANAGE', 'CAREER_ONBOARDING_VIEW', 'CAREER_ONBOARDING_MANAGE', 'CAREER_ONBOARDING_APPROVE'), purpose: 'Manage onboarding templates and versions.' },
     ],
   },
   {

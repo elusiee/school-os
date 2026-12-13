@@ -17,8 +17,11 @@ export function applyTheme(choice: ThemeChoice) {
   document.documentElement.classList.toggle('dark', dark)
 }
 
+const initialChoice = read()
+if (typeof document !== 'undefined') applyTheme(initialChoice)
+
 export const useTheme = create<{ choice: ThemeChoice; set: (c: ThemeChoice) => void }>((set) => ({
-  choice: read(),
+  choice: initialChoice,
   set(choice) {
     try { window.localStorage.setItem(KEY, choice) } catch { /* ignore */ }
     applyTheme(choice)

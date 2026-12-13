@@ -4,6 +4,7 @@ import com.empuci.schoolmgt.core.network.AuthenticatedSchoolApiClient
 import com.empuci.schoolmgt.core.network.SchoolApiHttpException
 import com.empuci.schoolmgt.core.network.SchoolRequestScope
 import com.empuci.schoolmgt.feature.access.data.model.*
+import com.empuci.schoolmgt.feature.forms.data.FormDetailDto
 import io.ktor.client.call.body
 import io.ktor.client.statement.bodyAsText
 import kotlinx.serialization.json.Json
@@ -21,6 +22,10 @@ class AccessApi(private val client: AuthenticatedSchoolApiClient) {
         require(Regex("[0-9a-fA-F-]{36}").matches(id)) { "A valid UUID is required." }
         return id
     }
+
+    /** Built-in user-registration form used by the web "Additional information" section. */
+    suspend fun userRegistrationForm(): FormDetailDto =
+        catalogJson.decodeFromString(client.get("/custom-fields/user-registration", SchoolRequestScope.ACTIVE_BRANCH).bodyAsText())
 
     /** Organization directory without branch header, or active-branch-only directory. */
     suspend fun users(page: Int, search: String, scope: SchoolRequestScope): UsersPageDto {

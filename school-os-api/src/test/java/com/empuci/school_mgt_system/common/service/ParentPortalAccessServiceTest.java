@@ -15,10 +15,14 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -70,6 +74,61 @@ class ParentPortalAccessServiceTest {
         assertEquals(HttpStatus.FORBIDDEN, error.getStatusCode());
         verify(parentStudentMappingRepository)
                 .findByParentStudentAndOrganization(USER_ID, CHILD_ID, ORGANIZATION_ID);
+    }
+
+    @Test
+    void parentPortalUser_with_linked_child_can_access_child() {
+        when(authorizationService.hasOrganizationPermission(
+                USER_ID, ORGANIZATION_ID, null, ParentPortalAccessService.PORTAL_PERMISSION))
+                .thenReturn(true);
+        when(parentStudentMappingRepository.findByParentStudentAndOrganization(
+                USER_ID, CHILD_ID, ORGANIZATION_ID))
+                .thenReturn(Optional.of(mock(ParentStudentMapping.class)));
+
+        assertDoesNotThrow(() -> service.requireChildAccess(USER_ID, ORGANIZATION_ID, CHILD_ID));
+    }
+
+    @Test
+    void non_parent_portal_user_is_not_subject_to_parent_link_enforcement_in_requireChildAccess() {
+        // e.g. SCHOOL_OWNER without PARENT_PORTAL_VIEW: isParentPortalUser false, so method does not block
+        when(authorizationService.hasOrganizationPermission(
+                USER_ID, ORGANIZATION_ID, null, ParentPortalAccessService.PORTAL_PERMISSION))
+                .thenReturn(false);
+
+        assertDoesNotThrow(() -> service.requireChildAccess(USER_ID, ORGANIZATION_ID, CHILD_ID));
+        verify(parentStudentMappingRepository, never())
+                .findByParentStudentAndOrganization(any(), any(), any());
+    }
+
+    @Test
+    void combined_school_owner_then_parent_self_assign_enforces_relationship_checks() {
+        UUID otherChildId = UUID.randomUUID();
+        // 1) Initially no PARENT_PORTAL_VIEW (e.g. SCHOOL_OWNER only)
+        when(authorizationService.hasOrganizationPermission(
+                USER_ID, ORGANIZATION_ID, null, ParentPortalAccessService.PORTAL_PERMISSION))
+                .thenReturn(false);
+        assertFalse(service.isParentPortalUser(USER_ID, ORGANIZATION_ID));
+        assertDoesNotThrow(() -> service.requireChildAccess(USER_ID, ORGANIZATION_ID, CHILD_ID));
+
+        // 2) After self-assigning PARENT, user gains PARENT_PORTAL_VIEW
+        when(authorizationService.hasOrganizationPermission(
+                USER_ID, ORGANIZATION_ID, null, ParentPortalAccessService.PORTAL_PERMISSION))
+                .thenReturn(true);
+        assertTrue(service.isParentPortalUser(USER_ID, ORGANIZATION_ID));
+
+        // 4) Can access linked child
+        when(parentStudentMappingRepository.findByParentStudentAndOrganization(
+                USER_ID, CHILD_ID, ORGANIZATION_ID))
+                .thenReturn(Optional.of(mock(ParentStudentMapping.class)));
+        assertDoesNotThrow(() -> service.requireChildAccess(USER_ID, ORGANIZATION_ID, CHILD_ID));
+
+        // 5) Denied for unrelated child (no mapping)
+        when(parentStudentMappingRepository.findByParentStudentAndOrganization(
+                USER_ID, otherChildId, ORGANIZATION_ID))
+                .thenReturn(Optional.empty());
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> service.requireChildAccess(USER_ID, ORGANIZATION_ID, otherChildId));
+        assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
     }
 
     @Test

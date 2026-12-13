@@ -302,4 +302,186 @@
 </ul>
 `
   });
+
+
+  DOCS.add({
+    slug: 'module-recruitment-vacancies',
+    title: 'Recruitment: Vacancies',
+    group: 'modules',
+    order: 46,
+    summary: 'Create, publish and manage job vacancies for your school.',
+    evidence: 'Verified in recruitment-vacancies-page.tsx and navigation rules',
+    body: `
+<p class="lead">The Vacancies page lets authorised staff create job openings, manage their status, and keep listings up to date for candidates.</p>
+
+<h2 id="navigation">Navigation</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Group</th><th>Label</th><th>Address</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Recruitment</strong></td><td>Vacancies</td><td><code>/{schoolSlug}/careers/recruitment/vacancies</code></td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="access">Access</h2>
+<p>Requires <code>CAREER_VACANCY_VIEW</code> to view. Vacancy management actions (create, edit, publish, close, archive as allowed) require <code>CAREER_VACANCY_MANAGE</code>.</p>
+
+<figure>
+  <img class="diagram" src="assets/screenshots/recruitment-vacancies.png" alt="Recruitment vacancies page showing job openings and actions">
+  <figcaption><strong>Recruitment: Vacancies.</strong> Job openings list with management actions (permissions permitting).</figcaption>
+</figure>
+`
+  });
+
+  DOCS.add({
+    slug: 'module-recruitment-applications',
+    title: 'Recruitment: Applications',
+    group: 'modules',
+    order: 47,
+    summary: 'Review candidate applications and move them through the hiring workflow.',
+    evidence: 'Verified in recruitment-applications-page.tsx and navigation rules',
+    body: `
+<p class="lead">Applications shows candidates who applied to vacancies, with tools to review details and update status according to permissions.</p>
+
+<h2 id="navigation">Navigation</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Group</th><th>Label</th><th>Address</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Recruitment</strong></td><td>Applications</td><td><code>/{schoolSlug}/careers/recruitment/applications</code></td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="access">Access</h2>
+<p>Requires <code>CAREER_APPLICATION_VIEW</code> to view. Status updates, notes, and review actions require <code>CAREER_APPLICATION_MANAGE</code>.</p>
+
+<figure>
+  <img class="diagram" src="assets/screenshots/recruitment-applications.png" alt="Recruitment applications page showing candidate applications">
+  <figcaption><strong>Recruitment: Applications.</strong> Candidate applications review screen.</figcaption>
+</figure>
+`
+  });
+
+  DOCS.add({
+    slug: 'module-recruitment-interviews',
+    title: 'Recruitment: Interviews',
+    group: 'modules',
+    order: 48,
+    summary: 'View and coordinate interviews scheduled as part of recruitment.',
+    evidence: 'Verified in recruitment-interviews-page.tsx and navigation rules',
+    body: `
+<p class="lead">The Interviews page provides a calendar or list view of interviews so staff can track scheduling and outcomes.</p>
+
+<h2 id="navigation">Navigation</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Group</th><th>Label</th><th>Address</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Recruitment</strong></td><td>Interviews</td><td><code>/{schoolSlug}/careers/recruitment/interviews</code></td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="access">Access</h2>
+<p>View access may be granted via <code>CAREER_INTERVIEW_VIEW</code>, <code>CAREER_INTERVIEW_ASSIGNED_VIEW</code>, or <code>CAREER_INTERVIEW_MANAGE</code> depending on role. Scheduling, inviting, rescheduling, cancelling, and completing interviews require <code>CAREER_INTERVIEW_MANAGE</code>.</p>
+
+<figure>
+  <img class="diagram" src="assets/screenshots/recruitment-interviews.png" alt="Recruitment interviews page showing scheduled interviews">
+  <figcaption><strong>Recruitment: Interviews.</strong> Interview scheduling and tracking view.</figcaption>
+</figure>
+`
+  });
+
+  DOCS.add({
+    slug: 'module-recruitment-evaluation-templates',
+    title: 'Recruitment: Evaluation templates',
+    group: 'modules',
+    order: 49,
+    summary: 'Create and manage evaluation templates and versions used in interviews.',
+    evidence: 'Verified in recruitment-evaluation-templates-page.tsx and navigation rules',
+    body: `
+<p class="lead">Evaluation templates define structured criteria for interview evaluations; versions allow controlled updates over time.</p>
+
+<h2 id="navigation">Navigation</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Group</th><th>Label</th><th>Address</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Recruitment</strong></td><td>Evaluation templates</td><td><code>/{schoolSlug}/careers/recruitment/evaluation-templates</code></td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="access">Access</h2>
+<p>Requires <code>CAREER_EVALUATION_TEMPLATE_MANAGE</code>.</p>
+
+<figure>
+  <img class="diagram" src="assets/screenshots/recruitment-evaluation-templates.png" alt="Recruitment evaluation templates page">
+  <figcaption><strong>Recruitment: Evaluation templates.</strong> Templates used for structured interview evaluations.</figcaption>
+</figure>
+`
+  });
+
+  DOCS.add({
+    slug: 'module-recruitment-onboarding',
+    title: 'Recruitment: Onboarding',
+    group: 'modules',
+    order: 50,
+    summary: 'Track onboarding handoffs created from accepted offers.',
+    evidence: 'Verified in recruitment-onboarding-page.tsx and navigation rules',
+    body: `
+<p class="lead">Onboarding tracks the handoff process for candidates who have accepted offers, helping HR and administrators coordinate next steps.</p>
+
+<h2 id="navigation">Navigation</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Group</th><th>Label</th><th>Address</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Recruitment</strong></td><td>Onboarding</td><td><code>/{schoolSlug}/careers/recruitment/onboarding</code></td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="access">Access</h2>
+<p>Requires any of <code>CAREER_ONBOARDING_VIEW</code>, <code>CAREER_ONBOARDING_MANAGE</code>, or <code>CAREER_ONBOARDING_APPROVE</code> depending on the action.</p>
+
+<figure>
+  <img class="diagram" src="assets/screenshots/recruitment-onboarding.png" alt="Recruitment onboarding page showing onboarding handoffs">
+  <figcaption><strong>Recruitment: Onboarding.</strong> Onboarding handoffs for accepted offers.</figcaption>
+</figure>
+`
+  });
+
+  DOCS.add({
+    slug: 'module-recruitment-onboarding-templates',
+    title: 'Recruitment: Onboarding templates',
+    group: 'modules',
+    order: 51,
+    summary: 'Manage onboarding templates and versions used to standardize onboarding steps.',
+    evidence: 'Verified in recruitment-onboarding-templates-page.tsx and navigation rules',
+    body: `
+<p class="lead">Onboarding templates define reusable checklists or steps for new hires; versions allow controlled updates.</p>
+
+<h2 id="navigation">Navigation</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Group</th><th>Label</th><th>Address</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Recruitment</strong></td><td>Onboarding templates</td><td><code>/{schoolSlug}/careers/recruitment/onboarding-templates</code></td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="access">Access</h2>
+<p>Management typically requires <code>CAREER_ONBOARDING_TEMPLATE_MANAGE</code>; viewing may also be allowed with onboarding view/manage/approve permissions depending on screen rules.</p>
+
+<figure>
+  <img class="diagram" src="assets/screenshots/recruitment-onboarding-templates.png" alt="Recruitment onboarding templates page">
+  <figcaption><strong>Recruitment: Onboarding templates.</strong> Reusable onboarding templates and versions.</figcaption>
+</figure>
+`
+  });
+
 })();

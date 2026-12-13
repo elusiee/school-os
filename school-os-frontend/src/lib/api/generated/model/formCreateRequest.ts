@@ -5,6 +5,8 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { FieldCreateRequest } from './fieldCreateRequest';
+import type { FormCreateRequestAccessMode } from './formCreateRequestAccessMode';
+import type { FormCreateRequestAudienceMode } from './formCreateRequestAudienceMode';
 
 export interface FormCreateRequest {
   /**
@@ -25,4 +27,7 @@ export interface FormCreateRequest {
      * @maxItems 100
      */
   fields?: FieldCreateRequest[];
+  accessMode?: FormCreateRequestAccessMode;
+  audienceMode?: FormCreateRequestAudienceMode;
+  targetRoleIds?: string[];
 }

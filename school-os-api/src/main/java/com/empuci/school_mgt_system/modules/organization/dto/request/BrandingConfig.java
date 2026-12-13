@@ -27,8 +27,23 @@ public record BrandingConfig(
         @Valid DocumentsConfig documents,
         @Valid TypographyConfig typography,
         @Valid LocalizationConfig localization,
-        @Valid AdmissionConfig admissionConfig
+        @Valid AdmissionConfig admissionConfig,
+        @Valid PreloaderConfig preloader
 ) {
+    /** Backwards-compatible 9-arg constructor preserving existing callers and tests. */
+    public BrandingConfig(
+            ThemeConfig theme,
+            AssetsConfig assets,
+            LayoutConfig layout,
+            PortalConfig portal,
+            SchoolConfig school,
+            DocumentsConfig documents,
+            TypographyConfig typography,
+            LocalizationConfig localization,
+            AdmissionConfig admissionConfig
+    ) {
+        this(theme, assets, layout, portal, school, documents, typography, localization, admissionConfig, null);
+    }
 
     // ----------------------------------------------------------------
     // theme
@@ -201,4 +216,32 @@ public record BrandingConfig(
 //            @Max(2100)
 //            Integer lastSequenceYear
 //    ) {}
+
+    // ----------------------------------------------------------------
+    // preloader
+    // ----------------------------------------------------------------
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record PreloaderConfig(
+            @Pattern(regexp = "^(INHERIT|CUSTOM|DISABLED)$",
+                    message = "preloader.mode must be INHERIT, CUSTOM or DISABLED")
+            String mode,
+
+            @Size(min = 1, max = 80)
+            String name,
+
+            @Size(max = 140)
+            String tagline,
+
+            @Pattern(regexp = "^(RING|PULSE|MINIMAL)$",
+                    message = "preloader.variant must be RING, PULSE or MINIMAL")
+            String variant,
+
+            @Pattern(regexp = "^(?:#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8}))?$",
+                    message = "preloader.accentColor must be a hex color")
+            String accentColor,
+
+            Boolean showSchoolLogo,
+            Boolean showProgressBar,
+            Boolean transitionOnRouteChange
+    ) {}
 }

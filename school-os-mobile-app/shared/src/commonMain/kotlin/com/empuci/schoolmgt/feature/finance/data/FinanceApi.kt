@@ -47,6 +47,7 @@ class FinanceApi(private val client: AuthenticatedSchoolApiClient) {
             if (draft.id == null) put("academicSessionId", id(sessionId))
             draft.classId?.let { put("classId", id(it)) }
             put("name", draft.name.trim()); put("amount", amount.jsonNumber()); put("isMandatory", draft.mandatory)
+            put("feeCategory", draft.category.trim().ifBlank { "SCHOOL_FEES" })
         })
     }
     suspend fun archive(feeId: String) { send("/fee-structures/${id(feeId)}", HttpMethod.Delete) }
@@ -55,7 +56,10 @@ class FinanceApi(private val client: AuthenticatedSchoolApiClient) {
     })).text("message") ?: "Generation requested"
     suspend fun bills(studentId: String): List<StudentInvoice> {
         val raw = client.request("/finance/bills", HttpMethod.Get, scope) { url.parameters.append("studentProfileId", id(studentId)) }.bodyAsText()
-        return financeArray(raw).map { it.jsonObject.let { r -> StudentInvoice(r.id(),r.obj("feeStructure")?.text("name") ?: "Fee", r.money("totalAmount"),r.money("amountPaid"),r.money("balanceDue"), r.text("status") ?: "UNKNOWN") } }
+        return financeArray(raw).map { it.jsonObject.let { r -> StudentInvoice(r.id(),
+            r.text("feeName") ?: r.obj("feeStructure")?.text("name") ?: "Fee",
+            r.money("totalAmount"), r.money("amountPaid"), r.money("balanceDue"), r.text("status") ?: "UNKNOWN",
+            r.text("feeCategory") ?: r.obj("feeStructure")?.text("feeCategory")) } }
     }
     suspend fun transactions(reference: String, studentId: String?, page: Int,
                              status: String? = null, sortBy: String = "createdAt",

@@ -311,5 +311,6 @@
  "GET /assignments/{id}/attachments/{assetId}/content": "downloadAssignmentAttachment",
  "GET /parents/me/assignments": "listParentAssignments",
  "GET /parents/me/assignments/{assignmentId}": "getParentAssignment",
- "GET /parents/me/assignments/{assignmentId}/attachments/{assetId}/content": "downloadParentAssignmentAttachment"
+ "GET /parents/me/assignments/{assignmentId}/attachments/{assetId}/content": "downloadParentAssignmentAttachment",
+ "GET /forms/audience-roles": "listAudienceRoles"
 }

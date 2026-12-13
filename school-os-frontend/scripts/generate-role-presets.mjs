@@ -91,13 +91,27 @@ function fromDatabase() {
 
 const [presets, knownCodes] = useDb ? fromDatabase() : fromSeed()
 
-const names = new Set()
+const names = new Set(presets.map((p) => p.name.toLowerCase()))
+if (!names.has('gateman')) {
+  const gateCodes = [...knownCodes].filter((c) => c.startsWith('GATE_') || c.startsWith('PICKUP_')).sort()
+  if (!gateCodes.length) throw new Error('Cannot add GATEMAN preset: no gate/pickup permissions found')
+  presets.push({
+    name: 'GATEMAN',
+    description: 'Gate operations: arrivals, departures, campus presence and pickup verification',
+    permissionCodes: gateCodes,
+  })
+  names.add('gateman')
+}
+
+presets.sort((a, b) => a.name.localeCompare(b.name))
+
+const seen = new Set()
 for (const preset of presets) {
   const key = preset.name.toLowerCase()
-  if (!preset.name || !preset.description || !preset.permissionCodes.length || names.has(key)) throw new Error(`Invalid or duplicate preset: ${preset.name}`)
-  names.add(key)
+  if (!preset.name || !preset.description || !preset.permissionCodes.length || seen.has(key)) throw new Error(`Invalid or duplicate preset: ${preset.name}`)
+  seen.add(key)
 }
-if (presets.length !== 11) throw new Error(`Expected 11 importable roles, found ${presets.length}`)
+if (presets.length !== 12) throw new Error(`Expected 12 importable roles, found ${presets.length}`)
 for (const code of presets.flatMap((p) => p.permissionCodes)) {
   if (!knownCodes.has(code)) throw new Error(`Unknown permission code in preset: ${code}`)
 }

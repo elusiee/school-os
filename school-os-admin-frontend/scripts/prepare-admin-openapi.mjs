@@ -109,6 +109,59 @@ const derived = {
   components: spec.components || {},
 }
 
+derived.components.schemas ??= {}
+derived.components.schemas.PlatformPreloaderRequest ??= {
+  type: 'object',
+  properties: {
+    enabled: { type: 'boolean' },
+    name: { type: 'string' },
+    tagline: { type: 'string' },
+    variant: { type: 'string' },
+    showProgressBar: { type: 'boolean' },
+    transitionOnRouteChange: { type: 'boolean' },
+    accentColor: { type: 'string' },
+  },
+}
+derived.components.schemas.PlatformPreloaderResponse ??= {
+  type: 'object',
+  required: ['enabled', 'name', 'tagline', 'variant', 'showProgressBar', 'transitionOnRouteChange'],
+  properties: {
+    enabled: { type: 'boolean' },
+    name: { type: 'string' },
+    tagline: { type: 'string' },
+    variant: { type: 'string' },
+    showProgressBar: { type: 'boolean' },
+    transitionOnRouteChange: { type: 'boolean' },
+    accentColor: { type: 'string' },
+  },
+}
+derived.paths['/settings/preloader'] ??= {
+  get: {
+    tags: ['platform-setting-controller'],
+    operationId: 'getPreloader',
+    responses: {
+      '200': {
+        description: 'OK',
+        content: { '*/*': { schema: { $ref: '#/components/schemas/PlatformPreloaderResponse' } } },
+      },
+    },
+  },
+  put: {
+    tags: ['platform-setting-controller'],
+    operationId: 'updatePreloader',
+    requestBody: {
+      required: true,
+      content: { 'application/json': { schema: { $ref: '#/components/schemas/PlatformPreloaderRequest' } } },
+    },
+    responses: {
+      '200': {
+        description: 'OK',
+        content: { '*/*': { schema: { $ref: '#/components/schemas/PlatformPreloaderResponse' } } },
+      },
+    },
+  },
+}
+
 mkdirSync(dirname(targetPath), { recursive: true })
 writeFileSync(targetPath, JSON.stringify(derived, null, 2), 'utf8')
 console.log(`Successfully generated: ${targetPath}`)

@@ -3,8 +3,8 @@
   "title": "Forms",
   "group": "modules",
   "order": 25,
-  "summary": "Build forms and surveys, publish them, collect submissions, and fill in forms the school sends you.",
-  "evidence": "Verified in forms-page.tsx, form-builder-page.tsx, form-fill-page.tsx, submissions-page.tsx and form permissions",
+  "summary": "Build forms and surveys, configure per-form public or private access and role-based audience targeting, publish them, and collect submissions.",
+  "evidence": "Verified in forms-page.tsx, form-builder-page.tsx, form-dialog.tsx, form-fill-page.tsx, public-form-fill-page.tsx, submissions-page.tsx, and form permissions",
   "tags": [],
   "blocks": [
     {
@@ -44,6 +44,11 @@
           "**Communication**",
           "Submissions",
           "`/{schoolSlug}/forms/{formId}/submissions`"
+        ],
+        [
+          "**Public**",
+          "Public form",
+          "`/{schoolSlug}/public/forms/{formId}` (optional `?branchId=...`)"
         ]
       ]
     },
@@ -101,7 +106,7 @@
       "ordered": false,
       "items": [
         "A form with at least one active field before it can be published.",
-        "An audience: the people who should fill it in need access to the form and, where relevant, to the fill link."
+        "An access mode (**Public** or **Private**) and audience (**Everyone** or **Selected Roles**) configured per form. Publishing a form does not make it public by itself."
       ]
     },
     {
@@ -114,9 +119,10 @@
       "type": "list",
       "ordered": false,
       "items": [
-        "**Forms list** shows drafts, published forms and archived forms.",
-        "**Builder** adds, edits, reorders and hides fields, with a live preview.",
-        "**Fill view** is the respondent's form. It validates required fields before submitting.",
+        "**Forms list** shows drafts, published forms, closed forms and archived forms alongside each form's access mode and audience summary. The row menu copies either the public link or the authenticated private link.",
+        "**Builder** adds, edits, reorders and hides fields, configures access mode and audience targeting, and shows a live preview.",
+        "**Fill view** is the signed-in respondent's form (`/{schoolSlug}/forms/{formId}/fill`). For Private forms, it enforces authentication and target-role eligibility.",
+        "**Public form** (`/{schoolSlug}/public/forms/{formId}`) is the unauthenticated link view. It works whenever the individual form's access mode is **Public** and it is published and within its open window.",
         "**Submissions** lists responses for review and export."
       ]
     },
@@ -139,8 +145,57 @@
         "**Add fields.**Choose the field type, label and whether it is required. Mark sensitive fields as sensitive where the builder offers it.",
         "**Order the questions.**Ask for identity or class first, then the information you need. Keep it as short as the purpose allows.",
         "**Preview.**Read it as a parent would. Check required markers and help text.",
-        "**Publish.**Publishing requires at least one active field. A published form becomes available to respondents.",
-        "**Share or announce it.**Use [Announcements](#/module-announcements) if people need to be told the form exists."
+        "**Publish.**Publishing requires at least one active field. A published form becomes available according to its access mode, audience, and open/close dates.",
+        "**Share or announce it.**Use **Copy public link** for Public forms or **Copy private link** for Private forms (which require sign-in), or use [Announcements](#/module-announcements) to notify people."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Access control & audience targeting",
+      "id": "access-control"
+    },
+    {
+      "type": "paragraph",
+      "text": "Every standalone form has two independent visibility settings alongside its publication status and submission rules: **Access mode** and **Audience**."
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Access mode",
+        "Audience",
+        "Who can open and submit"
+      ],
+      "rows": [
+        [
+          "**Public**",
+          "**Everyone**",
+          "Anyone with the public link can view and submit anonymously or while signed in."
+        ],
+        [
+          "**Public**",
+          "**Selected Roles**",
+          "Anyone with the public link can view and submit. Public links intentionally override role restrictions because anonymous visitors do not hold school roles."
+        ],
+        [
+          "**Private**",
+          "**Everyone**",
+          "Only authenticated school users with an active school role and `FORM\\_SUBMIT` permission."
+        ],
+        [
+          "**Private**",
+          "**Selected Roles**",
+          "Only authenticated users holding at least one of the selected built-in or custom school roles."
+        ]
+      ]
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "**Dynamic role selection:** When **Selected Roles** is chosen, search and select one or more active built-in or custom school roles. Role assignments are checked live on every request, so adding or removing a user's role takes effect immediately without republishing the form.",
+        "**Public links vs Private links:** Public links point to `/{schoolSlug}/public/forms/{formId}` (with optional `?branchId=...`) and allow anonymous responses unless single-response limits require sign-in. Private links point to `/{schoolSlug}/forms/{formId}/fill`, always require School OS authentication, and never generate bypass tokens.",
+        "**Lifecycle compatibility:** Draft, Closed, and Archived forms, as well as dates outside the opening/closing window, remain enforced regardless of Public or Private access mode."
       ]
     },
     {
@@ -156,6 +211,26 @@
         "**Choose the form.**Read the description and deadline before starting.",
         "**Complete the required fields.**The form will not submit while a required field is empty or invalid.",
         "**Submit.**A confirmation appears. If you need to change an answer later, contact the school unless the form allows resubmission."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Public form link",
+      "id": "public"
+    },
+    {
+      "type": "paragraph",
+      "text": "A public form uses a shared link (`/{schoolSlug}/public/forms/{formId}`) controlled per form by setting its **Access mode** to **Public**."
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "**When it works:** the form's access mode is **Public**, it is **Published**, and the current time is within its optional open/close window. No global schedule toggle is needed.",
+        "**Multiple submissions:** if **Allow more than one response per person** is turned off, visitors can view the form but must sign in before submitting.",
+        "**Private forms:** Private forms return not found on the public URL and must be opened from `/{schoolSlug}/forms/{formId}/fill` after signing in.",
+        "**Branch context:** copied public links can include `branchId` so anonymous submissions are recorded under the intended campus."
       ]
     },
     {
@@ -217,6 +292,7 @@
         "A form cannot be published with no active fields.",
         "Editing a published form changes what later respondents see; earlier submissions keep the answers they were given.",
         "Archiving is not deletion. Submissions remain part of the record.",
+        "Publication status, Public/Private access mode, audience targeting, and multiple-submission rules are independent settings. Turning a form from Public to Private takes effect immediately.",
         "Forms are not a payment channel; use [Payments & receipts](#/module-payments) for money."
       ]
     },
@@ -230,7 +306,7 @@
       "type": "list",
       "ordered": false,
       "items": [
-        "[Custom fields](#/module-custom-fields) · [Announcements](#/module-announcements) · [Family & learner guide](#/role-family)"
+        "[Custom fields](#/module-custom-fields) · [Announcements](#/module-announcements) · [Public schedule access](#/module-public-schedule-access) · [Family & learner guide](#/role-family)"
       ]
     }
   ]

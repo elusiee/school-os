@@ -110,6 +110,10 @@ class ParentPortalApi(private val client: AuthenticatedSchoolApiClient) {
         put("publicAssessmentsSearchEngineIndexing", indexing)
     })
 
+    suspend fun updateFormSettings(enabled: Boolean): PublicScheduleSettingsDto = updateSettings("/schedule-public-settings/forms", buildJsonObject {
+        put("publicFormsEnabled", enabled)
+    })
+
     private suspend fun updateSettings(path: String, body: JsonObject): PublicScheduleSettingsDto = decode(
         client.request(path, HttpMethod.Put, branch) {
             contentType(ContentType.Application.Json)

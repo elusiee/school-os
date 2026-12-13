@@ -52,6 +52,17 @@ data class StudentsUiState(
     val writeMessage: String? = null,
     val detailLoading: Boolean = false,
     val detailError: String? = null,
+    val detailPhotoBytes: ByteArray? = null,
+    val detailPhotoStudentId: String? = null,
+    val photoBusy: Boolean = false,
+    val photoNotice: String? = null,
+    val cardStatus: com.empuci.schoolmgt.feature.gate.data.StudentIdCardStatusDto? = null,
+    val issuedCard: com.empuci.schoolmgt.feature.gate.data.StudentIdCardIssueDto? = null,
+    val cardPhotoBytes: ByteArray? = null,
+    val cardAssetBytes: Map<String, ByteArray> = emptyMap(),
+    val cardBusy: Boolean = false,
+    val cardNotice: String? = null,
+    val cardError: String? = null,
     val createdStudent: StudentDto? = null,
     val choicesLoading: Boolean = false,
     val choicesError: String? = null,
@@ -74,7 +85,8 @@ data class StudentsUiState(
 class StudentsViewModel(
     private val repository: StudentRepository,
     private val settingsStore: com.empuci.schoolmgt.feature.settings.SchoolSettingsStore,
-    private val sessionManager: SessionManager
+    private val sessionManager: SessionManager,
+    private val gateApi: com.empuci.schoolmgt.feature.gate.data.GateApi
 ) : ViewModel() {
     private val _state = MutableStateFlow(StudentsUiState())
     val state = _state.asStateFlow()
@@ -256,14 +268,45 @@ class StudentsViewModel(
         if (!_state.value.canLoadDirectory) return
         detailJob?.cancel()
         detailJob = viewModelScope.launch {
-            _state.value = _state.value.copy(detailLoading = true, detailError = null)
+            val keepPhoto = if (_state.value.detailPhotoStudentId == studentId) _state.value.detailPhotoBytes else null
+            _state.value = _state.value.copy(detailLoading = true, detailError = null, photoNotice = null, detailPhotoBytes = keepPhoto, detailPhotoStudentId = studentId)
             try {
                 val student = repository.getStudent(studentId)
+                var photoError: String? = null
+                val photo = runCatching { repository.getPhoto(studentId) }
+                    .onFailure { if (it is CancellationException) throw it; photoError = it.message }
+                    .getOrNull()
                 _state.value = _state.value.copy(detailLoading = false,
+                    detailPhotoStudentId = studentId,
+                    detailPhotoBytes = photo ?: if (_state.value.detailPhotoStudentId == studentId) _state.value.detailPhotoBytes else null,
+                    detailError = photoError,
                     students = _state.value.students.map { if (it.id == studentId) student else it },
                     createdStudent = if (_state.value.createdStudent?.id == studentId) student else _state.value.createdStudent)
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) { _state.value = _state.value.copy(detailLoading = false, detailError = e.message ?: "Could not refresh the student profile.") }
+        }
+    }
+
+    fun uploadStudentPhoto(studentId: String, fileName: String, bytes: ByteArray) {
+        viewModelScope.launch {
+            _state.value = _state.value.copy(photoBusy = true, detailError = null, photoNotice = null)
+            try {
+                repository.uploadPhoto(studentId, fileName, bytes)
+                val photo = runCatching { repository.getPhoto(studentId) }.getOrNull() ?: bytes
+                _state.value = _state.value.copy(photoBusy = false, detailPhotoStudentId = studentId, detailPhotoBytes = photo, photoNotice = "Profile photo updated.")
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { _state.value = _state.value.copy(photoBusy = false, detailError = e.message ?: "Could not upload photo.") }
+        }
+    }
+
+    fun removeStudentPhoto(studentId: String) {
+        viewModelScope.launch {
+            _state.value = _state.value.copy(photoBusy = true, detailError = null, photoNotice = null)
+            try {
+                repository.removePhoto(studentId)
+                _state.value = _state.value.copy(photoBusy = false, detailPhotoBytes = null, photoNotice = "Profile photo removed.")
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { _state.value = _state.value.copy(photoBusy = false, detailError = e.message ?: "Could not remove photo.") }
         }
     }
 
@@ -515,4 +558,73 @@ class StudentsViewModel(
             }
         }
     }
+
+    // Student ID card (same workflow as the Gate module, available from the profile) ----
+    fun loadCard(studentId: String) {
+        if (!_state.value.canEditStudent) return
+        viewModelScope.launch {
+            _state.value = _state.value.copy(cardBusy = true, cardError = null, cardNotice = null, issuedCard = null, cardStatus = null, cardAssetBytes = emptyMap())
+            try {
+                val status = gateApi.cardStatus(studentId)
+                val photo = runCatching { repository.getPhoto(studentId) }.getOrNull()
+                _state.value = _state.value.copy(cardBusy = false, cardStatus = status, cardPhotoBytes = photo, issuedCard = null)
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { _state.value = _state.value.copy(cardBusy = false, cardError = e.message ?: "Could not load the ID card.") }
+        }
+    }
+
+    fun issueCard(studentId: String) {
+        viewModelScope.launch {
+            _state.value = _state.value.copy(cardBusy = true, cardError = null, cardNotice = null, issuedCard = null)
+            try {
+                gateApi.issueCard(studentId)
+                _state.value = _state.value.copy(cardBusy = false, issuedCard = null,
+                    cardStatus = gateApi.cardStatus(studentId), cardNotice = "Student ID card issued. Click View to see it.")
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { _state.value = _state.value.copy(cardBusy = false, cardError = e.message ?: "Could not issue the ID card.") }
+        }
+    }
+
+    fun viewCard(studentId: String) {
+        viewModelScope.launch {
+            _state.value = _state.value.copy(cardBusy = true, cardError = null)
+            try {
+                val card = gateApi.viewCard(studentId)
+                _state.value = _state.value.copy(cardBusy = false, issuedCard = card, cardNotice = "Card loaded - ready to download or print.")
+                loadCardAssets(studentId, card)
+                loadCardPhoto(studentId)
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { _state.value = _state.value.copy(cardBusy = false, cardError = e.message ?: "Could not load the ID card.") }
+        }
+    }
+
+    fun revokeCard(studentId: String) {
+        viewModelScope.launch {
+            _state.value = _state.value.copy(cardBusy = true, cardError = null)
+            try {
+                gateApi.revokeCard(studentId)
+                _state.value = _state.value.copy(cardBusy = false, issuedCard = null, cardStatus = gateApi.cardStatus(studentId), cardNotice = "Student ID card revoked.")
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { _state.value = _state.value.copy(cardBusy = false, cardError = e.message ?: "Could not revoke the ID card.") }
+        }
+    }
+
+    private fun loadCardAssets(studentId: String, card: com.empuci.schoolmgt.feature.gate.data.StudentIdCardIssueDto) {
+        viewModelScope.launch {
+            val ids = listOfNotNull(card.schoolLogoAssetId, card.teacherSignatureAssetId, card.headTeacherSignatureAssetId, card.schoolStampAssetId).distinct()
+            val map = mutableMapOf<String, ByteArray>()
+            ids.forEach { id -> gateApi.getCardAsset(studentId, id)?.let { map[id] = it } }
+            _state.value = _state.value.copy(cardAssetBytes = map)
+        }
+    }
+
+    private fun loadCardPhoto(studentId: String) {
+        viewModelScope.launch {
+            val photo = runCatching { repository.getPhoto(studentId) }.getOrNull()
+            _state.value = _state.value.copy(cardPhotoBytes = photo)
+        }
+    }
+
+    fun clearCardFeedback() { _state.value = _state.value.copy(cardNotice = null, cardError = null) }
+
 }

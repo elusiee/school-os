@@ -132,23 +132,31 @@ private val knownModules = listOf(
     ModuleEntry("Parents & children", "PARENT_VIEW", "Family links & children", Icons.Filled.People),
     ModuleEntry("Attendance", "ATTENDANCE_VIEW", "Daily attendance", Icons.Filled.People),
     ModuleEntry("Assessments", "ASSESSMENT_VIEW", "CA, exams & grading rules", Icons.Filled.DateRange),
-    ModuleEntry("Announcement broadcast", "ANNOUNCEMENT_VIEW", "Compose and send school broadcasts", Icons.Filled.Campaign),
+    ModuleEntry("News", "NEWS_MODULE", "School news posts", Icons.Filled.Newspaper),
+    ModuleEntry("Announcements", "ANNOUNCEMENT_VIEW", "Send and track broadcast announcements", Icons.Filled.Campaign),
+    ModuleEntry("Messages", "MESSAGES_MODULE", "Internal messages", Icons.Filled.Email),
+    ModuleEntry("Notifications", "NOTIFICATIONS_MODULE", "Your alerts and notifications", Icons.Filled.Notifications),
     ModuleEntry("Reports & audit", "REPORTS_AUDIT_MODULE", "Report jobs & activity history", Icons.Filled.Assessment),
     ModuleEntry("Library management", "LIBRARY_MODULE", "Books, loans & returns", Icons.Filled.MenuBook),
-    ModuleEntry("Communication & notifications", "COMMUNICATION_MODULE", "Announcements, messages & alerts", Icons.Filled.Campaign),
+
     ModuleEntry("Calendar & events", "CALENDAR_MODULE", "Events & school closures", Icons.Filled.Event),
     ModuleEntry("School fees & finance", "FINANCE_MODULE", "Fees, invoices & payments", Icons.Filled.AccountBalance),
     ModuleEntry("Payment settings", "PAYMENT_SETTINGS_MODULE", "Bank details, currency and Paystack keys", Icons.Filled.Payment),
     ModuleEntry("Subscription & limits", "SUBSCRIPTION_MODULE", "School plan, entitlements and billing", Icons.Filled.CreditCard),
     ModuleEntry("My schedule", "PARENT_PORTAL_SCHEDULE_MODULE", "Your timetable, assessments and linked children", Icons.Filled.CalendarMonth),
-    ModuleEntry("Public schedule access", "PUBLIC_SCHEDULE_SETTINGS_MODULE", "Publish timetables and assessments", Icons.Filled.Public),
+    ModuleEntry("My children", "MY_CHILDREN_MODULE", "Children linked to your account", Icons.Filled.EscalatorWarning),
+    ModuleEntry("Child schedule", "CHILD_SCHEDULE_MODULE", "Published timetable and assessments for a child", Icons.Filled.CalendarMonth),
+    ModuleEntry("Child assignments", "CHILD_ASSIGNMENTS_MODULE", "Assignments, marks and feedback for a linked child", Icons.Filled.Assignment),
+    ModuleEntry("Public schedule & form access", "PUBLIC_SCHEDULE_SETTINGS_MODULE", "Publish timetables, assessments and forms", Icons.Filled.Public),
     ModuleEntry("Assignments", "ASSIGNMENTS_MODULE", "Create, publish and track assignments", Icons.Filled.Assignment),
     ModuleEntry("Timetable authoring", "TIMETABLE_AUTHORING_MODULE", "Venues, periods and timetables", Icons.Filled.CalendarMonth),
     ModuleEntry("Forms", "FORMS_MODULE", "Forms, submissions and custom fields", Icons.Filled.Description),
+    ModuleEntry("Custom fields", "CUSTOM_FIELDS_MODULE", "Extra information collected for users and students", Icons.Filled.ListAlt),
     ModuleEntry("Assessment scheduling", "ASSESSMENT_SCHEDULING_MODULE", "Assessment versions, sessions and invigilators", Icons.Filled.EventNote),
     ModuleEntry("Files", "FILES_MODULE", "School files and uploads", Icons.Filled.Folder),
     ModuleEntry("Organization overview", "ORGANIZATION_OVERVIEW_MODULE", "Cross-campus summary", Icons.Filled.Business),
-    ModuleEntry("Gate & student safety", "GATE_MODULE", "Arrivals, departures, pickup and student ID cards", Icons.Filled.Security),
+    ModuleEntry("Gate", "GATE_MODULE", "Record arrivals, departures, scan cards and verified pickups", Icons.Filled.Security),
+    ModuleEntry("Student safety", "STUDENT_SAFETY_MODULE", "Read-only presence, late arrivals and movements", Icons.Filled.ChildCare),
     ModuleEntry("Child safety & pickup", "CHILD_SAFETY_MODULE", "Your child's presence, pickup codes and timeline", Icons.Filled.ChildCare),
     ModuleEntry("Report cards", "RESULT_VIEW", "Review and download PDFs", Icons.Filled.DateRange)
 )
@@ -158,15 +166,39 @@ internal fun visibleModules(permissions: List<String>): List<ModuleEntry> {
     return knownModules.filter { ModuleAccess.visible(it.permission, granted) }
 }
 
-internal fun moduleMenuDestinations(permissions: List<String>): List<SchoolOSModuleDestination> = buildList {
+internal fun moduleMenuDestinations(
+    permissions: List<String>,
+    isParentPortal: Boolean = false,
+): List<SchoolOSModuleDestination> = buildList {
+    val granted = permissions.toSet()
+    add(SchoolOSModuleDestination("HOME", "Dashboard", Icons.Filled.Home))
+    if (isParentPortal) {
+        fun addIfAllowed(moduleId: String, title: String, icon: ImageVector, fallbackPermission: String? = null) {
+            val allowed = ModuleAccess.visible(moduleId, granted) || (fallbackPermission != null && fallbackPermission in granted)
+            if (allowed) add(SchoolOSModuleDestination(moduleId, title, icon))
+        }
+        addIfAllowed("MY_CHILDREN_MODULE", "My children", Icons.Filled.EscalatorWarning, "PARENT_PORTAL_VIEW")
+        addIfAllowed("CHILD_SAFETY_MODULE", "Child safety & pickup", Icons.Filled.Shield, "PARENT_PORTAL_VIEW")
+        addIfAllowed("CHILD_SCHEDULE_MODULE", "Child schedule", Icons.Filled.CalendarMonth)
+        addIfAllowed("CHILD_ASSIGNMENTS_MODULE", "Assignments", Icons.Filled.Assignment, "PARENT_PORTAL_VIEW")
+        addIfAllowed("ACADEMIC_SESSION_VIEW", "Sessions & terms", Icons.Filled.DateRange, "ACADEMIC_SESSION_VIEW")
+        addIfAllowed("ATTENDANCE_VIEW", "Attendance", Icons.Filled.HowToReg, "ATTENDANCE_VIEW")
+        addIfAllowed("RESULT_VIEW", "Report cards", Icons.Filled.Description, "RESULT_VIEW")
+        addIfAllowed("FINANCE_MODULE", "Bills", Icons.Filled.ReceiptLong)
+        addIfAllowed("MESSAGES_MODULE", "Messages", Icons.Filled.Mail, "MESSAGES_MODULE")
+        addIfAllowed("NOTIFICATIONS_MODULE", "Notifications", Icons.Filled.Notifications, "NOTIFICATIONS_MODULE")
+        add(SchoolOSModuleDestination("PROFILE", "My profile", Icons.Filled.Person))
+        add(SchoolOSModuleDestination("SECURITY_SETTINGS", "Security", Icons.Filled.Lock))
+        return@buildList
+    }
 
-        add(SchoolOSModuleDestination("HOME", "Home", Icons.Filled.Home))
-        addAll(visibleModules(permissions).map { SchoolOSModuleDestination(it.permission, it.title, it.icon) })
-        if (ModuleAccess.visible("MANAGE_ACCESS", permissions.toSet()))
-            add(SchoolOSModuleDestination("MANAGE_ACCESS", "Users & access", Icons.Filled.Security))
-        add(SchoolOSModuleDestination("MY_ACCESS", "My access", Icons.Filled.Security))
-        add(SchoolOSModuleDestination("PROFILE", "Profile & theme", Icons.Filled.Person))
-    
+    addAll(visibleModules(permissions).map { SchoolOSModuleDestination(it.permission, it.title, it.icon) })
+    if (ModuleAccess.visible("MANAGE_ACCESS", granted))
+        add(SchoolOSModuleDestination("MANAGE_ACCESS", "Users", Icons.Filled.Security))
+    if (ModuleAccess.visible("ROLE_VIEW", granted))
+        add(SchoolOSModuleDestination("ROLE_VIEW", "Roles & permissions", Icons.Filled.Key))
+    add(SchoolOSModuleDestination("MY_ACCESS", "My access", Icons.Filled.Security))
+    add(SchoolOSModuleDestination("PROFILE", "Profile & theme", Icons.Filled.Person))
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -195,7 +227,8 @@ fun DashboardRoute(session: UserSession) {
     val guide by guideVm.state.collectAsStateWithLifecycle()
     var dashboardTab by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(0) }
     val menuPermissions = remember(session, activeBranchId) { PermissionEvaluator.visiblePermissionCodes(session, activeBranchId) }
-    val menuDestinations = moduleMenuDestinations(menuPermissions)
+    val isParentPortal = remember(session, activeBranchId) { PermissionEvaluator.isParentPortal(session, activeBranchId) }
+    val menuDestinations = remember(menuPermissions, isParentPortal) { moduleMenuDestinations(menuPermissions, isParentPortal) }
     val selectedModule = route.moduleId.ifEmpty {
         when (dashboardTab) {
             1 -> "MY_ACCESS"
@@ -223,9 +256,11 @@ fun DashboardRoute(session: UserSession) {
             "COMMUNICATION_MODULE" -> AppRoute.Communication("ANNOUNCEMENTS", communicationGeneration + 1).also {
                 communicationGeneration++
             }
+            "SECURITY_SETTINGS" -> AppRoute.Security
+            "PROFILE" -> { dashboardTab = 2; AppRoute.Home }
             else -> AppRoute.fromModuleId(id) ?: AppRoute.Home
         }
-        navigate(target)
+        if (id != "PROFILE") navigate(target)
         when (id) {
             "MY_ACCESS" -> dashboardTab = 1
             "PROFILE" -> dashboardTab = 2
@@ -279,16 +314,30 @@ fun DashboardRoute(session: UserSession) {
         AppRoute.Reports -> com.empuci.schoolmgt.feature.reports.ReportsRoute(onBack = ::navigateHome)
         AppRoute.Library -> com.empuci.schoolmgt.feature.library.LibraryRoute(onBack = ::navigateHome)
         AppRoute.Legal -> com.empuci.schoolmgt.feature.legal.LegalRoute(onBack = ::navigateHome)
-        AppRoute.ParentPortal -> com.empuci.schoolmgt.feature.parentportal.presentation.ParentPortalRoute(onBack = ::navigateHome)
+        is AppRoute.ParentPortal -> com.empuci.schoolmgt.feature.parentportal.presentation.ParentPortalRoute(onBack = ::navigateHome, initialChildId = route.childId, initialTab = route.tab)
+        is AppRoute.ChildSchedule -> com.empuci.schoolmgt.feature.parentportal.presentation.ChildScheduleRoute(onBack = ::navigateHome, initialChildId = route.childId)
+        is AppRoute.ChildAssignments -> com.empuci.schoolmgt.feature.parentportal.presentation.ChildAssignmentsRoute(onBack = ::navigateHome, initialChildId = route.childId)
         AppRoute.PublicScheduleSettings -> com.empuci.schoolmgt.feature.parentportal.presentation.PublicScheduleSettingsRoute(onBack = ::navigateHome)
         AppRoute.Assignments -> com.empuci.schoolmgt.feature.assignments.presentation.AssignmentsRoute(onBack = ::navigateHome)
         AppRoute.TimetableAuthoring -> com.empuci.schoolmgt.feature.timetables.presentation.TimetableAuthoringRoute(onBack = ::navigateHome)
         AppRoute.Forms -> com.empuci.schoolmgt.feature.forms.presentation.FormsRoute(onBack = ::navigateHome)
+        AppRoute.CustomFields -> com.empuci.schoolmgt.feature.forms.presentation.FormsRoute(onBack = ::navigateHome, initialTab = 2)
         AppRoute.AssessmentScheduling -> com.empuci.schoolmgt.feature.assessmentscheduling.presentation.AssessmentSchedulingRoute(onBack = ::navigateHome)
         AppRoute.Files -> com.empuci.schoolmgt.feature.assets.AssetLibraryRoute(onBack = ::navigateHome)
         AppRoute.OrganizationOverview -> com.empuci.schoolmgt.feature.dashboard.presentation.OrganizationOverviewRoute(onBack = ::navigateHome)
         AppRoute.Gate -> com.empuci.schoolmgt.feature.gate.presentation.GateRoute(onBack = ::navigateHome)
+        AppRoute.StudentSafety -> com.empuci.schoolmgt.feature.studentsafety.presentation.StudentSafetyRoute(onBack = ::navigateHome)
         AppRoute.ChildSafety -> com.empuci.schoolmgt.feature.childsafety.presentation.ChildSafetyRoute(onBack = ::navigateHome)
+        AppRoute.MyChildren -> com.empuci.schoolmgt.feature.parentportal.presentation.MyChildrenRoute(
+            onBack = ::navigateHome,
+            onOpenSchedule = { childId, tab ->
+                when (tab) {
+                    "Assignments" -> navigate(AppRoute.ChildAssignments(childId))
+                    else -> navigate(AppRoute.ChildSchedule(childId))
+                }
+            },
+            onOpenChildSafety = { navigate(AppRoute.ChildSafety) }
+        )
         AppRoute.Security -> com.empuci.schoolmgt.feature.profile.presentation.SecurityRoute(onBack = ::navigateHome)
         AppRoute.TenantData -> com.empuci.schoolmgt.feature.profile.presentation.TenantDataRoute(onBack = ::navigateHome)
         AppRoute.Support -> com.empuci.schoolmgt.feature.support.SupportRoute(onBack = ::navigateHome)
@@ -314,7 +363,8 @@ fun DashboardRoute(session: UserSession) {
         AppRoute.Staff -> StaffRoute(onBack = ::navigateHome)
         AppRoute.AcademicSetup -> AcademicSetupRoute(onBack = ::navigateHome)
         AppRoute.Academics -> AcademicRoute(onBack = ::navigateHome)
-        AppRoute.AccessAdmin -> AccessAdminRoute(onBack = ::navigateHome)
+        AppRoute.AccessAdmin -> AccessAdminRoute(onBack = ::navigateHome, initialTab = 0)
+        AppRoute.Roles -> AccessAdminRoute(onBack = ::navigateHome, initialTab = 3)
         AppRoute.Students -> StudentsRoute(onBack = ::navigateHome)
         else -> SchoolDashboard(
             tab = dashboardTab, onTabChange = { dashboardTab = it },
@@ -323,6 +373,7 @@ fun DashboardRoute(session: UserSession) {
             onSelectBranch = manager::selectBranch,
             onLogout = ::logoutFromServer,
             loggingOut = loggingOut,
+            isParentPortal = isParentPortal,
             onOpenStudents = { navigate(AppRoute.Students) },
             onOpenAccessAdmin = { navigate(AppRoute.AccessAdmin) },
             onOpenAcademics = { navigate(AppRoute.Academics) },
@@ -333,6 +384,9 @@ fun DashboardRoute(session: UserSession) {
             onOpenAssessments = { navigate(AppRoute.Assessment) },
             onOpenReportCards = { navigate(AppRoute.ReportCards) },
             onOpenBroadcast = { selectMenuModule("ANNOUNCEMENT_VIEW") },
+            onOpenNews = { selectMenuModule("NEWS_MODULE") },
+            onOpenMessages = { selectMenuModule("MESSAGES_MODULE") },
+            onOpenNotifications = { selectMenuModule("NOTIFICATIONS_MODULE") },
             onOpenCampuses = { selectMenuModule("CAMPUSES_MODULE") },
             onOpenGradeScales = { selectMenuModule("GRADE_SCALES_MODULE") },
             onOpenSettings = { selectMenuModule("SETTINGS_MODULE") },
@@ -345,15 +399,20 @@ fun DashboardRoute(session: UserSession) {
             onOpenFinance = { navigate(AppRoute.Finance) },
             onOpenPaymentSettings = { navigate(AppRoute.PaymentSettings) },
             onOpenSubscription = { navigate(AppRoute.Subscription) },
-            onOpenParentPortal = { navigate(AppRoute.ParentPortal) },
+            onOpenParentPortal = { navigate(AppRoute.ParentPortal()) },
+            onOpenChildSchedule = { navigate(AppRoute.ChildSchedule()) },
+            onOpenChildAssignments = { navigate(AppRoute.ChildAssignments()) },
+            onOpenMyChildren = { navigate(AppRoute.MyChildren) },
             onOpenPublicScheduleSettings = { navigate(AppRoute.PublicScheduleSettings) },
             onOpenAssignments = { navigate(AppRoute.Assignments) },
             onOpenTimetableAuthoring = { navigate(AppRoute.TimetableAuthoring) },
             onOpenForms = { navigate(AppRoute.Forms) },
+            onOpenCustomFields = { navigate(AppRoute.CustomFields) },
             onOpenAssessmentScheduling = { navigate(AppRoute.AssessmentScheduling) },
             onOpenFiles = { navigate(AppRoute.Files) },
             onOpenOrganizationOverview = { navigate(AppRoute.OrganizationOverview) },
             onOpenGate = { navigate(AppRoute.Gate) },
+            onOpenStudentSafety = { navigate(AppRoute.StudentSafety) },
             onOpenChildSafety = { navigate(AppRoute.ChildSafety) },
             onOpenSecurity = { navigate(AppRoute.Security) },
             onOpenTenantData = { navigate(AppRoute.TenantData) }
@@ -403,6 +462,7 @@ private fun SchoolDashboard(
     onSelectBranch: (String?) -> Unit,
     onLogout: () -> Unit,
     loggingOut: Boolean,
+    isParentPortal: Boolean,
     onOpenStudents: () -> Unit,
     onOpenAccessAdmin: () -> Unit,
     onOpenAcademics: () -> Unit,
@@ -412,6 +472,9 @@ private fun SchoolDashboard(
     onOpenAttendance: () -> Unit,
     onOpenAssessments: () -> Unit,
     onOpenBroadcast: () -> Unit,
+    onOpenNews: () -> Unit,
+    onOpenMessages: () -> Unit,
+    onOpenNotifications: () -> Unit,
     onOpenCampuses: () -> Unit,
     onOpenGradeScales: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -425,14 +488,19 @@ private fun SchoolDashboard(
     onOpenPaymentSettings: () -> Unit,
     onOpenSubscription: () -> Unit,
     onOpenParentPortal: () -> Unit,
+    onOpenChildSchedule: () -> Unit,
+    onOpenChildAssignments: () -> Unit,
+    onOpenMyChildren: () -> Unit,
     onOpenPublicScheduleSettings: () -> Unit,
     onOpenAssignments: () -> Unit,
     onOpenTimetableAuthoring: () -> Unit,
     onOpenForms: () -> Unit,
+    onOpenCustomFields: () -> Unit,
     onOpenAssessmentScheduling: () -> Unit,
     onOpenFiles: () -> Unit,
     onOpenOrganizationOverview: () -> Unit,
     onOpenGate: () -> Unit,
+    onOpenStudentSafety: () -> Unit,
     onOpenChildSafety: () -> Unit,
     onOpenSecurity: () -> Unit,
     onOpenTenantData: () -> Unit,
@@ -514,6 +582,9 @@ private fun SchoolDashboard(
                 onOpenAttendance = onOpenAttendance,
                 onOpenAssessments = onOpenAssessments,
                 onOpenBroadcast = onOpenBroadcast,
+                onOpenNews = onOpenNews,
+                onOpenMessages = onOpenMessages,
+                onOpenNotifications = onOpenNotifications,
                 onOpenCampuses = onOpenCampuses,
                 onOpenGradeScales = onOpenGradeScales,
                 onOpenSettings = onOpenSettings,
@@ -525,17 +596,23 @@ private fun SchoolDashboard(
                 onOpenPaymentSettings = onOpenPaymentSettings,
                 onOpenSubscription = onOpenSubscription,
                 onOpenParentPortal = onOpenParentPortal,
+                onOpenChildSchedule = onOpenChildSchedule,
+                onOpenChildAssignments = onOpenChildAssignments,
+                onOpenMyChildren = onOpenMyChildren,
                 onOpenPublicScheduleSettings = onOpenPublicScheduleSettings,
                 onOpenAssignments = onOpenAssignments,
                 onOpenTimetableAuthoring = onOpenTimetableAuthoring,
                 onOpenForms = onOpenForms,
+                onOpenCustomFields = onOpenCustomFields,
                 onOpenAssessmentScheduling = onOpenAssessmentScheduling,
                 onOpenFiles = onOpenFiles,
                 onOpenOrganizationOverview = onOpenOrganizationOverview,
                 onOpenGate = onOpenGate,
+                onOpenStudentSafety = onOpenStudentSafety,
                 onOpenChildSafety = onOpenChildSafety,
                 onOpenReportCards = onOpenReportCards,
-                onOpenSchool = { onTabChange(3) }
+                onOpenSchool = { onTabChange(3) },
+                isParentPortal = isParentPortal
             )
             1 -> AccessContent(
                 modifier = Modifier.padding(innerPadding),
@@ -589,6 +666,9 @@ private fun HomeContent(
     onOpenAttendance: () -> Unit,
     onOpenAssessments: () -> Unit,
     onOpenBroadcast: () -> Unit,
+    onOpenNews: () -> Unit,
+    onOpenMessages: () -> Unit,
+    onOpenNotifications: () -> Unit,
     onOpenCampuses: () -> Unit,
     onOpenGradeScales: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -600,18 +680,41 @@ private fun HomeContent(
     onOpenPaymentSettings: () -> Unit,
     onOpenSubscription: () -> Unit,
     onOpenParentPortal: () -> Unit,
+    onOpenChildSchedule: () -> Unit,
+    onOpenChildAssignments: () -> Unit,
+    onOpenMyChildren: () -> Unit,
     onOpenPublicScheduleSettings: () -> Unit,
     onOpenAssignments: () -> Unit,
     onOpenTimetableAuthoring: () -> Unit,
     onOpenForms: () -> Unit,
+    onOpenCustomFields: () -> Unit,
     onOpenAssessmentScheduling: () -> Unit,
     onOpenFiles: () -> Unit,
     onOpenOrganizationOverview: () -> Unit,
     onOpenGate: () -> Unit,
+    onOpenStudentSafety: () -> Unit,
     onOpenChildSafety: () -> Unit,
     onOpenReportCards: () -> Unit,
-    onOpenSchool: () -> Unit
+    onOpenSchool: () -> Unit,
+    isParentPortal: Boolean
 ) {
+    if (isParentPortal) {
+        ParentDashboardHome(
+            modifier = modifier,
+            firstName = firstName,
+            onOpenChildren = onOpenMyChildren,
+            onOpenChildSafety = onOpenChildSafety,
+            onOpenChildSchedule = onOpenChildSchedule,
+            onOpenChildAssignments = onOpenChildAssignments,
+            onOpenReportCards = onOpenReportCards,
+            onOpenAttendance = onOpenAttendance,
+            onOpenBills = onOpenFinance,
+            onOpenSessions = onOpenAcademics,
+            onOpenMessages = onOpenMessages,
+            onOpenNotifications = onOpenNotifications,
+        )
+        return
+    }
     SchoolOSDashboardHome(
         modifier = modifier,
         firstName = firstName,
@@ -641,6 +744,9 @@ private fun HomeContent(
         onOpenAttendance = onOpenAttendance,
                 onOpenAssessments = onOpenAssessments,
                 onOpenBroadcast = onOpenBroadcast,
+                onOpenNews = onOpenNews,
+                onOpenMessages = onOpenMessages,
+                onOpenNotifications = onOpenNotifications,
                 onOpenCampuses = onOpenCampuses,
                 onOpenGradeScales = onOpenGradeScales,
                 onOpenSettings = onOpenSettings,
@@ -652,14 +758,19 @@ private fun HomeContent(
                 onOpenPaymentSettings = onOpenPaymentSettings,
                 onOpenSubscription = onOpenSubscription,
                 onOpenParentPortal = onOpenParentPortal,
+                onOpenChildSchedule = onOpenChildSchedule,
+                onOpenChildAssignments = onOpenChildAssignments,
+        onOpenMyChildren = onOpenMyChildren,
                 onOpenPublicScheduleSettings = onOpenPublicScheduleSettings,
                 onOpenAssignments = onOpenAssignments,
                 onOpenTimetableAuthoring = onOpenTimetableAuthoring,
                 onOpenForms = onOpenForms,
+                onOpenCustomFields = onOpenCustomFields,
                 onOpenAssessmentScheduling = onOpenAssessmentScheduling,
                 onOpenFiles = onOpenFiles,
                 onOpenOrganizationOverview = onOpenOrganizationOverview,
                 onOpenGate = onOpenGate,
+                onOpenStudentSafety = onOpenStudentSafety,
                 onOpenChildSafety = onOpenChildSafety,
                 onOpenReportCards = onOpenReportCards,
                 onOpenSchool = onOpenSchool

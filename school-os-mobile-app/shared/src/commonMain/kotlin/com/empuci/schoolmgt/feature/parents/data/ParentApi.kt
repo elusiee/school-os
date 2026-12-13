@@ -78,6 +78,10 @@ class ParentApi(private val client: AuthenticatedSchoolApiClient) {
         client.get("/parents/me/children", scope).bodyAsText()
     )
 
+    suspend fun myChildrenSummary(scope: SchoolRequestScope): List<ParentChildSummaryDto> = json.decodeFromString(
+        client.get("/parents/me/children/summary", scope).bodyAsText()
+    )
+
     suspend fun link(request: ParentStudentMapRequest) {
         require(request.relationship in listOf("FATHER", "MOTHER", "GUARDIAN"))
         client.request("/parents/map-student", HttpMethod.Post, SchoolRequestScope.ACTIVE_BRANCH) {

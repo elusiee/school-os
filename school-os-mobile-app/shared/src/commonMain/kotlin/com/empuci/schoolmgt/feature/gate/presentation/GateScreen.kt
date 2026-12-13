@@ -1,427 +1,691 @@
 package com.empuci.schoolmgt.feature.gate.presentation
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.empuci.schoolmgt.core.ui.components.*
 import com.empuci.schoolmgt.core.ui.theme.*
 import com.empuci.schoolmgt.feature.gate.data.*
+import com.empuci.schoolmgt.feature.students.data.model.StudentDto
 import org.koin.compose.viewmodel.koinViewModel
 
-/** Form values live here so scrolling the list never resets what the user typed. */
-private class GateForms {
-    var arrival by mutableStateOf("")
-    var verifyCode by mutableStateOf("")
-    var verifySecret by mutableStateOf("")
-    var collectorId by mutableStateOf("")
-    var collectorName by mutableStateOf("")
-    var collectorVerification by mutableStateOf("VISUAL_ID_CHECK")
-    var exAuthorization by mutableStateOf("")
-    var exCollector by mutableStateOf("")
-    var exName by mutableStateOf("")
-    var exReason by mutableStateOf("")
-    var scanned by mutableStateOf("")
-    var settingsKey: Any? = null
-    var settingsForm: GateSettingsForms? = null
-    var cardDesignKey: Any? = null
-    var cardDesignForm: CardDesignForms? = null
+@Composable
+fun GateRoute(onBack: () -> Unit, vm: GateViewModel = koinViewModel()) {
+    val state by vm.state.collectAsStateWithLifecycle()
+    val permission = rememberCameraPermissionState()
 
-    fun resetSettings(settings: GateSettingsDto) {
-        val key = settings.id ?: settings.toString()
-        if (settingsKey != key) {
-            settingsKey = key
-            settingsForm = GateSettingsForms(settings)
+    when {
+        state.scannerOpen -> GateScannerScreen(state = state, permissionGranted = permission.granted, requestPermission = permission.request,
+            onDetected = vm::onQrDetected, onClose = vm::closeScanner)
+        state.noCardOpen -> NoCardScreen(state = state, onBack = vm::closeNoCard, onQuery = vm::setStudentQuery,
+            onClass = vm::setStudentClass, onSection = vm::setStudentSection, onSearch = vm::searchStudents,
+            onSelect = vm::selectStudent, onDismissConfirm = vm::dismissConfirm, onConfirm = vm::confirmNoCard)
+        state.adminTab != null -> GateAdminScreen(state = state, vm = vm)
+        else -> GateDashboard(state = state, onBack = onBack, onRefresh = vm::refresh, onMode = vm::setMode,
+            onScan = { permission.request(); vm.openScanner() }, onNoCard = vm::openNoCard, onOpenActivity = vm::openActivity,
+            onCloseActivity = vm::closeActivity, onAdmin = vm::openAdmin, onClearNotice = vm::clearNotice)
+    }
+}
+
+@Composable
+private fun GateDashboard(
+    state: GateState, onBack: () -> Unit, onRefresh: () -> Unit, onMode: (GateMode) -> Unit,
+    onScan: () -> Unit, onNoCard: () -> Unit, onOpenActivity: (GateActivityDto) -> Unit,
+    onCloseActivity: () -> Unit, onAdmin: (GateAdminTab) -> Unit, onClearNotice: () -> Unit,
+) {
+    var menuOpen by remember { mutableStateOf(false) }
+    SchoolOSScreen(
+        title = "Gate",
+        onBack = onBack,
+        subtitle = "Record arrivals and departures",
+        actions = {
+            SchoolOSIconAction(onClick = onRefresh, enabled = !state.loading && !state.busy, description = "Refresh", icon = Icons.Default.Refresh)
+            Box {
+                SchoolOSIconAction(onClick = { menuOpen = true }, enabled = true, description = "More", icon = Icons.Default.MoreVert)
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    GateAdminTab.entries.filter { tab ->
+                        when (tab) {
+                            GateAdminTab.ACTIVITY -> state.can("GATE_HISTORY_VIEW")
+                            GateAdminTab.REPORTS -> state.can("GATE_REPORT_VIEW")
+                            GateAdminTab.SETTINGS -> state.can("GATE_SETTINGS_MANAGE")
+                            GateAdminTab.PICKUP -> state.can("PICKUP_VERIFY") || state.can("PICKUP_RELEASE") || state.can("PICKUP_EXCEPTIONAL_RELEASE")
+                            GateAdminTab.CARDS -> state.hasCardAccess
+                        }
+                    }.forEach { tab ->
+                        DropdownMenuItem(text = { Text(tab.label) }, onClick = { menuOpen = false; onAdmin(tab) })
+                    }
+                }
+            }
+        }
+    ) { padding ->
+        LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(SchoolOSSpace.lg), verticalArrangement = Arrangement.spacedBy(SchoolOSSpace.lg)) {
+            state.notice?.let { item { AssistChip(onClick = onClearNotice, label = { Text(it) }) } }
+            state.error?.let { item { SchoolOSErrorBanner(it) } }
+            if (state.loading) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+
+            item { ModeSelector(state.mode, state.canArrive, state.canLeave, onMode) }
+            item { ScanCard(state.mode, onScan = onScan, onNoCard = onNoCard, enabled = !state.busy) }
+            item { TodayAtGate(state.dashboard) }
+            item { LastThroughHeader() }
+            if (state.recent.isEmpty()) {
+                item { SchoolOSEmptyState("No gate activity yet", "Arrivals and departures recorded today will appear here.") }
+            } else items(state.recent, key = { it.id ?: (it.eventTime + it.studentProfileId) }) { event ->
+                ActivityRow(event = event, onClick = { onOpenActivity(event) })
+            }
         }
     }
 
-    fun resetCardDesign(config: StudentIdCardConfigDto) {
-        val key = config.layout + config.primaryColor + config.accentColor
-        if (cardDesignKey != key) {
-            cardDesignKey = key
-            cardDesignForm = CardDesignForms(config)
+    state.selectedActivity?.let { event -> ActivityDetailSheet(event = event, onDismiss = onCloseActivity) }
+}
+
+@Composable
+private fun ModeSelector(mode: GateMode, canArrive: Boolean, canLeave: Boolean, onMode: (GateMode) -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Surface(shape = RoundedCornerShape(18.dp), color = cs.surfaceVariant.copy(alpha = 0.7f), tonalElevation = 0.dp) {
+        Row(Modifier.fillMaxWidth().padding(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            GateMode.entries.forEach { option ->
+                val selected = option == mode
+                val enabled = if (option == GateMode.ARRIVING) canArrive else canLeave
+                Surface(
+                    modifier = Modifier.weight(1f).height(52.dp).clip(RoundedCornerShape(14.dp))
+                        .clickable(enabled = enabled) { onMode(option) },
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (selected) cs.primary else Color.Transparent,
+                    tonalElevation = if (selected) 2.dp else 0.dp
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(option.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
+                            color = when {
+                                selected -> cs.onPrimary
+                                !enabled -> cs.onSurfaceVariant.copy(alpha = 0.45f)
+                                else -> cs.onSurface
+                            })
+                    }
+                }
+            }
         }
     }
 }
 
 @Composable
-fun GateRoute(onBack: () -> Unit, vm: GateViewModel = koinViewModel()) {
-    val state by vm.state.collectAsStateWithLifecycle()
-    val forms = remember { GateForms() }
-    SchoolOSScreen(
-        title = "Gate & student safety",
-        onBack = onBack,
-        subtitle = "Arrivals, departures, pickup verification and student ID cards",
-        actions = {
-            SchoolOSIconAction(onClick = vm::refresh, enabled = !state.loading && !state.busy,
-                description = "Refresh", icon = Icons.Default.Refresh)
+private fun ScanCard(mode: GateMode, onScan: () -> Unit, onNoCard: () -> Unit, enabled: Boolean) {
+    val cs = MaterialTheme.colorScheme
+    val isArriving = mode == GateMode.ARRIVING
+    Surface(shape = RoundedCornerShape(28.dp), color = cs.primary, tonalElevation = 4.dp, shadowElevation = 6.dp) {
+        Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Surface(shape = CircleShape, color = cs.onPrimary.copy(alpha = 0.16f), modifier = Modifier.size(72.dp)) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(if (isArriving) Icons.Default.Login else Icons.Default.Logout, contentDescription = null, tint = cs.onPrimary, modifier = Modifier.size(34.dp))
+                }
+            }
+            Text(if (isArriving) "Record arrival" else "Record departure", style = MaterialTheme.typography.headlineSmall, color = cs.onPrimary, fontWeight = FontWeight.SemiBold)
+            Text(
+                if (isArriving) "Scan a student ID card to record that they have entered school." else "Scan a student ID card to record that they have left school.",
+                style = MaterialTheme.typography.bodyMedium, color = cs.onPrimary.copy(alpha = 0.86f)
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Button(onClick = onScan, enabled = enabled, modifier = Modifier.weight(1f).height(52.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = cs.onPrimary, contentColor = cs.primary),
+                    shape = RoundedCornerShape(16.dp)) {
+                    Icon(Icons.Default.QrCodeScanner, contentDescription = null)
+                    Spacer(Modifier.width(8.dp)); Text("Scan", fontWeight = FontWeight.SemiBold)
+                }
+                OutlinedButton(onClick = onNoCard, enabled = enabled, modifier = Modifier.weight(1f).height(52.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    border = ButtonDefaults.outlinedButtonBorder(enabled = true).copy(brush = androidx.compose.ui.graphics.SolidColor(cs.onPrimary.copy(alpha = 0.7f))),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = cs.onPrimary)) {
+                    Icon(Icons.Default.Badge, contentDescription = null)
+                    Spacer(Modifier.width(8.dp)); Text("No Card", fontWeight = FontWeight.SemiBold)
+                }
+            }
+            Text("Use \"No Card\" for students without a card or with a lost/damaged card.", style = MaterialTheme.typography.bodySmall, color = cs.onPrimary.copy(alpha = 0.74f))
         }
-    ) { padding ->
-        LazyColumn(
-            Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(SchoolOSSpace.lg),
-            verticalArrangement = Arrangement.spacedBy(SchoolOSSpace.md)
-        ) {
-            state.notice?.let { note -> item { AssistChip(onClick = vm::clearNotice, label = { Text(note) }) } }
-            state.error?.let { error -> item { SchoolOSErrorBanner(error) } }
-            if (state.loading || state.busy) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+    }
+}
 
-            val tabs = GateTab.entries.filter { tab ->
-                when (tab) {
-                    GateTab.DASHBOARD -> state.can("GATE_DASHBOARD_VIEW") || state.can("GATE_HISTORY_VIEW")
-                    GateTab.ON_CAMPUS -> state.can("GATE_CAMPUS_VIEW")
-                    GateTab.ACTIVITY -> state.can("GATE_HISTORY_VIEW")
-                    GateTab.REPORTS -> state.can("GATE_REPORT_VIEW")
-                    GateTab.SETTINGS -> state.can("GATE_SETTINGS_MANAGE")
-                    GateTab.PICKUP -> state.can("PICKUP_VERIFY") || state.can("PICKUP_RELEASE") || state.can("PICKUP_EXCEPTIONAL_RELEASE")
-                    GateTab.CARDS -> state.hasCardAccess
-                }
-            }
-            item {
-                if (tabs.isEmpty()) {
-                    SchoolOSEmptyState("Gate is not available", "You do not currently have gate permissions.")
-                } else {
-                    SchoolOSChoiceChips(tabs.map { it to it.label }, state.tab, vm::selectTab)
-                }
-            }
+@Composable
+private fun TodayAtGate(dashboard: GateDashboardDto?) {
+    val cs = MaterialTheme.colorScheme
+    val eligible = (dashboard?.eligibleStudents ?: 0).toInt().coerceAtLeast(0)
+    val arrived = (dashboard?.arrived ?: 0).toInt().coerceAtLeast(0)
+    val notYet = (dashboard?.notYetArrived ?: 0).toInt().coerceAtLeast(0)
+    val late = (dashboard?.lateArrivals ?: 0).toInt().coerceAtLeast(0)
+    val onSite = (dashboard?.currentlyOnCampus ?: 0).toInt().coerceAtLeast(0)
+    val progress = if (eligible > 0) (arrived.toFloat() / eligible.toFloat()).coerceIn(0f, 1f) else 0f
 
-            when (state.tab) {
-                GateTab.DASHBOARD -> dashboardTab(state, vm, forms)
-                GateTab.ON_CAMPUS -> onCampusTab(state, vm, forms)
-                GateTab.ACTIVITY -> activityTab(state, vm)
-                GateTab.REPORTS -> reportsTab(state, vm)
-                GateTab.SETTINGS -> settingsTab(state, vm, forms)
-                GateTab.PICKUP -> pickupTab(state, vm, forms)
-                GateTab.CARDS -> cardsTab(state, vm, forms)
+    Column(verticalArrangement = Arrangement.spacedBy(SchoolOSSpace.sm)) {
+        SchoolOSSectionHeading("Today at the gate", "Live attendance for the selected campus")
+        SchoolOSCard {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                Box(Modifier.size(116.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(progress = { 1f }, modifier = Modifier.fillMaxSize(), color = cs.surfaceVariant, strokeWidth = 10.dp, trackColor = cs.surfaceVariant)
+                    CircularProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxSize(), color = cs.primary, strokeWidth = 10.dp, trackColor = Color.Transparent)
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("${(progress * 100).toInt()}%", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = cs.primary)
+                        Text("Arrived", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
+                    }
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    StatLine("Arrived", arrived.toString(), cs.primary)
+                    StatLine("Not yet in", notYet.toString(), cs.tertiary)
+                    StatLine("Late", late.toString(), cs.error)
+                    StatLine("On site now", onSite.toString(), cs.secondary)
+                }
             }
         }
     }
 }
 
-private fun LazyListScope.dashboardTab(state: GateState, vm: GateViewModel, forms: GateForms) {
-    val stats = state.dashboard
-    if (stats == null) {
-        item { SchoolOSEmptyState("No gate summary", "Select the Dashboard tab to load today's figures.") }
-    } else {
-        item {
-            val metrics = listOf(
-                "Eligible" to stats.eligibleStudents, "Arrived" to stats.arrived,
-                "Not yet arrived" to stats.notYetArrived, "Late" to stats.lateArrivals,
-                "On campus" to stats.currentlyOnCampus, "Departed" to stats.departed,
-                "Early departures" to stats.earlyDepartures, "Pickups" to stats.pickupActivity,
-                "Exceptional" to stats.exceptionalReleases
+@Composable
+private fun StatLine(label: String, value: String, color: Color) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(10.dp).clip(CircleShape).background(color))
+        Spacer(Modifier.width(10.dp))
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+        Text(value, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun LastThroughHeader() {
+    SchoolOSSectionHeading("Last through", "Most recent gate movements")
+}
+
+@Composable
+private fun ActivityRow(event: GateActivityDto, onClick: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    val isArrival = event.eventType == "ARRIVAL"
+    val isLate = event.classification == "LATE"
+    val method = when (event.method) { "QR", "CARD" -> "Card/QR"; "MANUAL" -> "No Card"; else -> event.method?.pretty() ?: "Recorded" }
+    val status = when { isLate -> "Late"; isArrival -> "On time"; else -> "Departed" }
+    val statusColor = when { isLate -> cs.error; isArrival -> cs.primary; else -> cs.secondary }
+    SchoolOSCard(modifier = Modifier.clickable(onClick = onClick)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Surface(shape = CircleShape, color = cs.primaryContainer, modifier = Modifier.size(44.dp)) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(initials(event.firstName, event.lastName), style = MaterialTheme.typography.labelLarge, color = cs.onPrimaryContainer, fontWeight = FontWeight.SemiBold)
+                }
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(event.fullName, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(listOfNotNull(event.classSectionName, method).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(formatEventTime(event.eventTime), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+            }
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Surface(shape = RoundedCornerShape(999.dp), color = statusColor.copy(alpha = 0.12f)) {
+                    Text(status, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp), style = MaterialTheme.typography.labelSmall, color = statusColor, fontWeight = FontWeight.SemiBold)
+                }
+                Text(if (isArrival) "Arriving" else "Leaving", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActivityDetailSheet(event: GateActivityDto, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        title = { Text(event.fullName) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                DetailRow("Operation", if (event.eventType == "ARRIVAL") "Arriving" else "Leaving")
+                DetailRow("Time", formatEventTime(event.eventTime))
+                DetailRow("Class/Section", event.classSectionName ?: "—")
+                DetailRow("Admission no.", event.admissionNumber ?: "—")
+                DetailRow("Method", when (event.method) { "QR","CARD" -> "Card / QR"; "MANUAL" -> "No Card"; else -> event.method ?: "—" })
+                DetailRow("Status", event.classification?.pretty() ?: if (event.eventType == "ARRIVAL") "On time" else "Recorded")
+            }
+        }
+    )
+}
+
+@Composable private fun DetailRow(label: String, value: String) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.width(12.dp))
+        Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+    }
+}
+
+private fun initials(first: String?, last: String?): String {
+    val a = first?.firstOrNull()?.uppercaseChar()?.toString().orEmpty()
+    val b = last?.firstOrNull()?.uppercaseChar()?.toString().orEmpty()
+    return (a + b).ifBlank { "S" }
+}
+
+private fun formatEventTime(raw: String?): String {
+    if (raw.isNullOrBlank()) return "—"
+    return raw.replace('T', ' ').replace(Regex("\\.\\d+.*$"), "").replace("Z", "").take(19)
+}
+
+private fun String.pretty(): String = lowercase().replace('_', ' ').replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
+
+
+@Composable
+private fun GateScannerScreen(
+    state: GateState,
+    permissionGranted: Boolean,
+    requestPermission: () -> Unit,
+    onDetected: (String) -> Unit,
+    onClose: () -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    SchoolOSScreen(
+        title = if (state.mode == GateMode.ARRIVING) "Scan arrival" else "Scan departure",
+        onBack = onClose,
+        subtitle = "Point the camera at a student ID QR code"
+    ) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).padding(SchoolOSSpace.lg), verticalArrangement = Arrangement.spacedBy(SchoolOSSpace.lg), horizontalAlignment = Alignment.CenterHorizontally) {
+            SchoolOSCard {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(if (state.mode == GateMode.ARRIVING) "Arriving mode" else "Leaving mode", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text("Point the camera at a student ID QR code. The scan will be processed automatically.", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                }
+            }
+
+            if (!permissionGranted) {
+                SchoolOSCard {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                        Icon(Icons.Default.CameraAlt, contentDescription = null, tint = cs.primary, modifier = Modifier.size(40.dp))
+                        Text("Camera permission is needed", style = MaterialTheme.typography.titleMedium)
+                        Text("Allow camera access to scan student QR codes.", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                        SchoolOSButton("Allow camera", onClick = requestPermission)
+                    }
+                }
+            } else {
+                Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(28.dp)).background(Color.Black)) {
+                    SchoolOSQrScanner(modifier = Modifier.fillMaxSize(), active = !state.scanProcessing, onDetected = onDetected)
+                    Box(Modifier.align(Alignment.Center).size(240.dp)) {
+                        Surface(Modifier.fillMaxSize(), color = Color.Transparent, shape = RoundedCornerShape(24.dp), border = ButtonDefaults.outlinedButtonBorder(true).copy(width = 3.dp, brush = androidx.compose.ui.graphics.SolidColor(cs.primary))) {}
+                    }
+                    if (state.scanProcessing) {
+                        Surface(Modifier.align(Alignment.Center), shape = RoundedCornerShape(16.dp), color = cs.surface.copy(alpha = 0.92f)) {
+                            Row(Modifier.padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                                Text("Processing scan...", style = MaterialTheme.typography.bodyMedium)
+                            }
+                        }
+                    }
+                }
+            }
+
+            state.scanError?.let { SchoolOSErrorBanner(it) }
+            state.scanResult?.let { result ->
+                SchoolOSCard {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(result.fullName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text(listOfNotNull(result.admissionNumber, result.classSectionName).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                        if (state.mode == GateMode.LEAVING && result.pickupVerificationRequired) {
+                            Text("Pickup verification is required. Use the pickup workflow to release this student.", color = cs.error, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+
+            SchoolOSOutlinedButton(onClick = onClose, modifier = Modifier.fillMaxWidth()) { Text("Close") }
+        }
+    }
+}
+
+@Composable
+private fun NoCardScreen(
+    state: GateState,
+    onBack: () -> Unit,
+    onQuery: (String) -> Unit,
+    onClass: (String) -> Unit,
+    onSection: (String) -> Unit,
+    onSearch: () -> Unit,
+    onSelect: (StudentDto) -> Unit,
+    onDismissConfirm: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    val filteredSections = remember(state.selectedClassId, state.sections) { state.sections.filter { state.selectedClassId.isBlank() || it.classId == state.selectedClassId } }
+    SchoolOSScreen(title = "No Card", onBack = onBack, subtitle = "Find the student and confirm ${state.mode.label.lowercase()}") { padding ->
+        LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(SchoolOSSpace.lg), verticalArrangement = Arrangement.spacedBy(SchoolOSSpace.md)) {
+            item { Text("Search by name or admission number. You can also narrow by class and section.", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant) }
+            item { SchoolOSTextField(state.studentQuery, onQuery, "Student name or admission number") }
+            item {
+                SchoolOSDropdownField(
+                    label = "Class",
+                    value = state.classes.firstOrNull { it.id == state.selectedClassId }?.name ?: "All classes",
+                    options = listOf("" to "All classes") + state.classes.map { it.id to it.name },
+                    onSelect = onClass
+                )
+            }
+            item {
+                SchoolOSDropdownField(
+                    label = "Section",
+                    value = filteredSections.firstOrNull { it.id == state.selectedSectionId }?.name ?: "All sections",
+                    options = listOf("" to "All sections") + filteredSections.map { it.id to it.name },
+                    onSelect = onSection
+                )
+            }
+            item { SchoolOSButton("Search students", onClick = onSearch, enabled = !state.studentsLoading) }
+            if (state.studentsLoading) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+            state.error?.let { item { SchoolOSErrorBanner(it) } }
+            if (!state.studentsLoading && state.students.isEmpty()) {
+                item { SchoolOSEmptyState("No students found", "Try a different name, class, or section.") }
+            } else items(state.students, key = { it.id ?: it.admissionNumber ?: it.displayName }) { student ->
+                SchoolOSCard(modifier = Modifier.clickable { onSelect(student) }) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Surface(shape = CircleShape, color = cs.primaryContainer, modifier = Modifier.size(44.dp)) {
+                            Box(contentAlignment = Alignment.Center) { Text(initials(student.firstName, student.lastName), color = cs.onPrimaryContainer, fontWeight = FontWeight.SemiBold) }
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text(student.displayName, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                            Text(listOfNotNull(student.admissionNumber, student.enrollmentStatus?.pretty()).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                        }
+                        Icon(Icons.Default.ChevronRight, contentDescription = null, tint = cs.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+    }
+
+    val selected = state.selectedStudent
+    if (state.confirmOpen && selected != null) {
+        AlertDialog(
+            onDismissRequest = onDismissConfirm,
+            title = { Text("Confirm ${state.mode.label.lowercase()}") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(selected.displayName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    DetailRow("Admission no.", selected.admissionNumber ?: "-")
+                    DetailRow("Status", selected.enrollmentStatus?.pretty() ?: "-")
+                    Spacer(Modifier.height(4.dp))
+                    Text("Record this student's ${state.mode.label.lowercase()} now?", style = MaterialTheme.typography.bodyMedium)
+                }
+            },
+            confirmButton = { Button(onClick = onConfirm, enabled = !state.busy) { Text("Confirm") } },
+            dismissButton = { TextButton(onClick = onDismissConfirm) { Text("Cancel") } }
+        )
+    }
+}
+
+
+@Composable
+private fun GateAdminScreen(state: GateState, vm: GateViewModel) {
+    val tab = state.adminTab ?: return
+    SchoolOSScreen(title = tab.label, onBack = vm::closeAdmin, subtitle = "Gate administration") { padding ->
+        LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(SchoolOSSpace.lg), verticalArrangement = Arrangement.spacedBy(SchoolOSSpace.md)) {
+            state.notice?.let { item { AssistChip(onClick = vm::clearNotice, label = { Text(it) }) } }
+            state.error?.let { item { SchoolOSErrorBanner(it) } }
+            if (state.loading || state.busy) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+
+            when (tab) {
+                GateAdminTab.ACTIVITY -> {
+                    item { SchoolOSTextField(state.search, vm::searchAdmin, "Search name or admission no.") }
+                    item {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("" to "All", "ARRIVAL" to "Arrivals", "DEPARTURE" to "Departures").forEach { (v, label) ->
+                                FilterChip(selected = state.eventType == v, onClick = { vm.filterEventType(v) }, label = { Text(label) })
+                            }
+                        }
+                    }
+                    if (state.activity.content.isEmpty() && !state.loading) item { SchoolOSEmptyState("No activity", "No gate events match this filter.") }
+                    items(state.activity.content, key = { it.id ?: (it.eventTime + it.studentProfileId) }) { event -> ActivityRow(event = event, onClick = { vm.openActivity(event) }) }
+                    item { PagingRow(page = state.activity.page.number, totalPages = state.activity.page.totalPages, onPrev = { vm.page(false) }, onNext = { vm.page(true) }) }
+                }
+                GateAdminTab.REPORTS -> {
+                    item { SchoolOSSectionHeading("Pickup report", "Recent pickup releases") }
+                    if (state.pickupReport.content.isEmpty() && !state.loading) item { SchoolOSEmptyState("No pickup releases", "Pickup release records will appear here.") }
+                    items(state.pickupReport.content, key = { it.releaseId ?: (it.studentProfileId + it.releaseTime) }) { row ->
+                        SchoolOSCard { Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(row.fullName, fontWeight = FontWeight.SemiBold)
+                            Text(listOfNotNull(row.releaseType?.pretty(), row.status?.pretty(), row.collectorName).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(formatEventTime(row.releaseTime), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        } }
+                    }
+                    item { SchoolOSSectionHeading("Reconciliation", "Students still on campus") }
+                    if (state.reconciliation.content.isEmpty() && !state.loading) item { SchoolOSEmptyState("No unresolved entries", "No students are currently pending reconciliation.") }
+                    items(state.reconciliation.content, key = { it.studentProfileId ?: it.admissionNumber.orEmpty() }) { row ->
+                        SchoolOSCard { Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(row.fullName, fontWeight = FontWeight.SemiBold)
+                            Text(listOfNotNull(row.classSectionName, row.admissionNumber).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Last arrival: ${formatEventTime(row.lastArrivalAt)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        } }
+                    }
+                }
+                GateAdminTab.SETTINGS -> {
+                    val s = state.settings
+                    if (s == null && !state.loading) item { SchoolOSEmptyState("Settings unavailable", "Gate settings could not be loaded for this campus.") }
+                    if (s != null) item { GateSettingsEditor(s, busy = state.busy, onSave = vm::saveSettings) }
+                }
+                GateAdminTab.PICKUP -> item { PickupAdmin(state = state, vm = vm) }
+                GateAdminTab.CARDS -> item { CardAdmin(state = state, vm = vm) }
+            }
+        }
+    }
+    state.selectedActivity?.let { event -> ActivityDetailSheet(event = event, onDismiss = vm::closeActivity) }
+}
+
+@Composable
+private fun PagingRow(page: Int, totalPages: Int, onPrev: () -> Unit, onNext: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        TextButton(onClick = onPrev, enabled = page > 0) { Text("Previous") }
+        Text("Page ${page + 1} of ${maxOf(totalPages, 1)}", style = MaterialTheme.typography.bodySmall)
+        TextButton(onClick = onNext, enabled = page + 1 < totalPages) { Text("Next") }
+    }
+}
+
+@Composable
+private fun GateSettingsEditor(s: GateSettingsDto, busy: Boolean, onSave: (GateSettingsUpdateRequest) -> Unit) {
+    var expected by remember(s.id) { mutableStateOf(s.expectedArrivalTime ?: "07:45") }
+    var grace by remember(s.id) { mutableStateOf((s.gracePeriodMinutes ?: 15).toString()) }
+    var dismissal by remember(s.id) { mutableStateOf(s.dismissalTime ?: "14:00") }
+    var pickupRequired by remember(s.id) { mutableStateOf(s.pickupVerificationRequired ?: true) }
+    var notifications by remember(s.id) { mutableStateOf(s.parentNotificationsEnabled ?: true) }
+    Column(verticalArrangement = Arrangement.spacedBy(SchoolOSSpace.md)) {
+        SchoolOSTextField(expected, { expected = it }, "Expected arrival time (HH:mm)")
+        SchoolOSTextField(grace, { grace = it.filter(Char::isDigit) }, "Grace period (minutes)")
+        SchoolOSTextField(dismissal, { dismissal = it }, "Dismissal time (HH:mm)")
+        Row(verticalAlignment = Alignment.CenterVertically) { Switch(checked = pickupRequired, onCheckedChange = { pickupRequired = it }); Spacer(Modifier.width(8.dp)); Text("Pickup verification required") }
+        Row(verticalAlignment = Alignment.CenterVertically) { Switch(checked = notifications, onCheckedChange = { notifications = it }); Spacer(Modifier.width(8.dp)); Text("Parent notifications enabled") }
+        SchoolOSButton("Save settings", onClick = {
+            onSave(GateSettingsUpdateRequest(expectedArrivalTime = expected, gracePeriodMinutes = grace.toIntOrNull(), dismissalTime = dismissal, pickupVerificationRequired = pickupRequired, parentNotificationsEnabled = notifications))
+        }, enabled = !busy)
+    }
+}
+
+@Composable
+private fun PickupAdmin(state: GateState, vm: GateViewModel) {
+    var code by remember { mutableStateOf("") }
+    var secret by remember { mutableStateOf("") }
+    var collectorId by remember { mutableStateOf("") }
+    var collectorName by remember { mutableStateOf("") }
+    Column(verticalArrangement = Arrangement.spacedBy(SchoolOSSpace.md)) {
+        SchoolOSSectionHeading("Verify pickup", "Verify a pickup credential before release")
+        SchoolOSTextField(code, { code = it }, "Pickup code")
+        SchoolOSTextField(secret, { secret = it }, "One-time secret")
+        SchoolOSButton("Verify", onClick = { vm.verifyPickup(code, secret) }, enabled = !state.busy)
+        state.verification?.let { v ->
+            SchoolOSCard { Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(v.studentName ?: "Student", fontWeight = FontWeight.SemiBold)
+                Text(listOfNotNull(v.admissionNumber, v.classSectionName).joinToString(" · "), style = MaterialTheme.typography.bodySmall)
+                Text("Status: ${v.status ?: "-"}", style = MaterialTheme.typography.bodySmall)
+                Text("Collector: ${v.collectorName ?: "-"} (${v.collectorRelationship ?: "-"})", style = MaterialTheme.typography.bodySmall)
+            } }
+            SchoolOSTextField(collectorId, { collectorId = it }, "Collector ID (from authorization)")
+            SchoolOSTextField(collectorName, { collectorName = it }, "Collector name")
+            SchoolOSButton("Release student", onClick = { vm.releasePickup(secret, collectorId, collectorName, "VISUAL_ID") }, enabled = !state.busy && v.status == "VALID")
+        }
+        state.releaseResult?.let { r -> AssistChip(onClick = {}, label = { Text("Release: ${r.status ?: "recorded"}") }) }
+    }
+}
+
+@Composable
+private fun CardAdmin(state: GateState, vm: GateViewModel) {
+    val cs = MaterialTheme.colorScheme
+    val filteredSections = remember(state.cardClassId, state.sections) { state.sections.filter { state.cardClassId.isBlank() || it.classId == state.cardClassId } }
+    val studentOptions = remember(state.cardStudents) {
+        state.cardStudents.mapNotNull { s -> s.id?.let { it to "${s.displayName}${s.admissionNumber?.let { n -> " ($n)" } ?: ""}" } }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(SchoolOSSpace.md)) {
+        SchoolOSSectionHeading("Student ID cards", "Select a student to issue or manage their ID card")
+        SchoolOSDropdownField(
+            label = "Class",
+            value = state.classes.firstOrNull { it.id == state.cardClassId }?.name ?: "All classes",
+            options = listOf("" to "All classes") + state.classes.map { it.id to it.name },
+            onSelect = vm::setCardClass
+        )
+        SchoolOSDropdownField(
+            label = "Section",
+            value = filteredSections.firstOrNull { it.id == state.cardSectionId }?.name ?: "All sections",
+            options = listOf("" to "All sections") + filteredSections.map { it.id to it.name },
+            onSelect = vm::setCardSection
+        )
+
+        if (state.cardStudentsLoading) {
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+        }
+
+        SchoolOSDropdownField(
+            label = "Student",
+            value = state.cardSelectedStudentName.ifBlank { "Select a student" },
+            options = if (studentOptions.isEmpty()) listOf("" to "No students found") else studentOptions,
+            onSelect = { if (it.isNotBlank()) vm.selectCardStudentId(it) },
+            enabled = studentOptions.isNotEmpty() && !state.cardStudentsLoading
+        )
+
+        state.cardStatus?.let { st ->
+            Text(
+                if (st.active) "Card active (version ${st.cardVersion ?: "-"})" else "No active card for this student",
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (st.active) cs.primary else cs.onSurfaceVariant
             )
-            Column(verticalArrangement = Arrangement.spacedBy(SchoolOSSpace.sm)) {
-                metrics.chunked(3).forEach { row ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(SchoolOSSpace.sm)) {
-                        row.forEach { (label, value) ->
-                            Box(Modifier.weight(1f)) { SchoolOSMetric(value.toString(), label) }
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SchoolOSButton("Issue", onClick = vm::issueCard, enabled = !state.busy && state.cardStudentId.isNotBlank())
+            SchoolOSOutlinedButton(onClick = { vm.viewCard() }, enabled = !state.busy && state.cardStudentId.isNotBlank()) { Text("View") }
+            SchoolOSOutlinedButton(onClick = { vm.revokeCard() }, enabled = !state.busy && state.cardStudentId.isNotBlank()) { Text("Revoke") }
+        }
+
+        state.issuedCard?.let { card ->
+            val exporter = rememberIdCardExporter()
+            var exportMsg by remember { mutableStateOf<String?>(null) }
+            StudentIdCardPreview(card = card, photoBytes = state.cardPhotoBytes, assetBytes = state.cardAssetBytes)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SchoolOSButton("Download", onClick = {
+                    exportMsg = runCatching { exporter.save(card, state.cardPhotoBytes, state.cardAssetBytes) }.getOrElse { it.message ?: "Could not save ID card" }
+                })
+                SchoolOSOutlinedButton(onClick = {
+                    runCatching { exporter.print(card, state.cardPhotoBytes, state.cardAssetBytes) }
+                        .onFailure { exportMsg = it.message ?: "Could not print ID card" }
+                }) { Text("Print") }
+            }
+            exportMsg?.let { msg -> AssistChip(onClick = { exportMsg = null }, label = { Text(msg) }) }
+        }
+
+        state.cardSettings?.let { cfg ->
+            Text("Card design: ${cfg.layout ?: "-"} · ${cfg.primaryColor ?: "-"}", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+        }
+    }
+}
+
+
+@Composable
+internal fun StudentIdCardPreview(
+    card: StudentIdCardIssueDto,
+    photoBytes: ByteArray? = null,
+    assetBytes: Map<String, ByteArray> = emptyMap(),
+) {
+    val cs = MaterialTheme.colorScheme
+    val config = card.config
+    val primary = parseHexColor(config?.primaryColor, cs.primary)
+    val accent = parseHexColor(config?.accentColor, cs.secondary)
+    val qr = rememberQrImageBitmap(card.qrPayload, 512)
+    val photo = remember(photoBytes) { photoBytes?.let { decodeImageBitmap(it) } }
+    val logo = remember(assetBytes, card.schoolLogoAssetId) { card.schoolLogoAssetId?.let { assetBytes[it] }?.let { decodeImageBitmap(it) } }
+    val teacherSig = remember(assetBytes, card.teacherSignatureAssetId) { card.teacherSignatureAssetId?.let { assetBytes[it] }?.let { decodeImageBitmap(it) } }
+    val headSig = remember(assetBytes, card.headTeacherSignatureAssetId) { card.headTeacherSignatureAssetId?.let { assetBytes[it] }?.let { decodeImageBitmap(it) } }
+    val stamp = remember(assetBytes, card.schoolStampAssetId) { card.schoolStampAssetId?.let { assetBytes[it] }?.let { decodeImageBitmap(it) } }
+
+    Column(verticalArrangement = Arrangement.spacedBy(SchoolOSSpace.md)) {
+        Text("ID card preview", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        // Front
+        Surface(shape = RoundedCornerShape(16.dp), color = primary, shadowElevation = 3.dp, modifier = Modifier.fillMaxWidth().heightIn(min = 190.dp)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Surface(shape = RoundedCornerShape(8.dp), color = Color.White, modifier = Modifier.size(34.dp)) {
+                        Box(contentAlignment = Alignment.Center) {
+                            if (logo != null) Image(bitmap = logo, contentDescription = "School logo", modifier = Modifier.fillMaxSize().padding(2.dp), contentScale = ContentScale.Fit)
+                            else Text(card.schoolName?.take(1)?.uppercase() ?: "S", color = primary, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    Text(card.schoolName ?: "School", color = Color.White, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+                HorizontalDivider(color = Color.White.copy(alpha = 0.35f))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(card.studentName ?: "Student", color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text("Admission no. ${card.admissionNumber ?: "-"}", color = Color.White.copy(alpha = 0.95f), style = MaterialTheme.typography.bodySmall)
+                        if (config?.showClass != false && !card.classSectionName.isNullOrBlank()) {
+                            Text("Class: ${card.classSectionName}", color = Color.White.copy(alpha = 0.95f), style = MaterialTheme.typography.bodySmall)
+                        }
+                        if (config?.showBranch != false && !card.branchName.isNullOrBlank()) {
+                            Text("Campus: ${card.branchName}", color = Color.White.copy(alpha = 0.95f), style = MaterialTheme.typography.bodySmall)
+                        }
+                        Text("Student identity card • v${card.cardVersion}", color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.labelSmall)
+                    }
+                    Surface(shape = RoundedCornerShape(10.dp), color = Color.White, modifier = Modifier.size(width = 88.dp, height = 108.dp)) {
+                        Box(contentAlignment = Alignment.Center) {
+                            if (photo != null) {
+                                Image(bitmap = photo, contentDescription = "Student photo", modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp)), contentScale = ContentScale.Crop)
+                            } else {
+                                Text(initialsFromName(card.studentName), color = Color.Gray, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
                 }
             }
         }
-        item { SchoolOSSectionHeading("On campus now", "Students currently inside the gate") }
-        if (stats.currentlyOnCampusStudents.isEmpty()) {
-            item { SchoolOSEmptyState("Nobody on campus", "No active arrivals for today.") }
-        } else items(stats.currentlyOnCampusStudents) { student ->
-            StudentRow(student.fullName, listOfNotNull(student.admissionNumber, student.classSectionName, student.eventTime).joinToString(" · ")) {
-                if (state.can("GATE_DEPARTURE_RECORD")) vm.recordMovement(student.studentProfileId.orEmpty(), false, "MANUAL")
-            }
-        }
-        item { SchoolOSSectionHeading("Record an arrival", "Enter the student profile ID from the student record") }
-        item {
-            SchoolOSPanel {
-                SchoolOSTextField(forms.arrival, { forms.arrival = it }, "Student profile ID")
-                SchoolOSButton("Record arrival", onClick = {
-                    vm.recordMovement(forms.arrival, true, "MANUAL")
-                    forms.arrival = ""
-                }, enabled = !state.busy && state.can("GATE_ARRIVAL_RECORD") && forms.arrival.isNotBlank())
-            }
-        }
-    }
-    item { SchoolOSSectionHeading("Late arrivals today", "Compared with the expected arrival time") }
-    if (state.lateArrivals.isEmpty()) {
-        item { Text("No late arrivals recorded.", style = MaterialTheme.typography.bodySmall) }
-    } else items(state.lateArrivals) { event ->
-        StudentRow(
-            listOfNotNull(event.firstName, event.lastName).joinToString(" ").ifBlank { event.admissionNumber ?: "Student" },
-            listOfNotNull(event.admissionNumber, event.eventTime, event.classification).joinToString(" · ")
-        )
-    }
-}
 
-private fun LazyListScope.onCampusTab(state: GateState, vm: GateViewModel, forms: GateForms) {
-    item { SchoolOSSearchBar(state.search, vm::search, "Search by name or admission number") }
-    if (state.campus.isEmpty()) {
-        item { SchoolOSEmptyState("No students on campus", "Record an arrival to add a student to this list.") }
-    } else items(state.campus) { student ->
-        StudentRow(student.fullName, listOfNotNull(student.admissionNumber, student.classSectionName, student.eventTime).joinToString(" · ")) {
-            if (state.can("GATE_DEPARTURE_RECORD")) vm.recordMovement(student.studentProfileId.orEmpty(), false, "MANUAL")
-        }
-    }
-    item {
-        SchoolOSPanel {
-            SchoolOSTextField(forms.arrival, { forms.arrival = it }, "Student profile ID to depart")
-            SchoolOSButton("Record departure", onClick = {
-                vm.recordMovement(forms.arrival, false, "MANUAL")
-                forms.arrival = ""
-            }, enabled = !state.busy && state.can("GATE_DEPARTURE_RECORD") && forms.arrival.isNotBlank())
-        }
-    }
-    paging(state, vm)
-}
-
-private fun LazyListScope.activityTab(state: GateState, vm: GateViewModel) {
-    item { SchoolOSSearchBar(state.search, vm::search, "Search movement history") }
-    item {
-        SchoolOSChoiceField("Event type", listOf("" to "All", "ARRIVAL" to "Arrivals", "DEPARTURE" to "Departures"),
-            state.eventType, vm::filterEventType)
-    }
-    if (state.activity.content.isEmpty()) {
-        item { SchoolOSEmptyState("No movements", "No gate activity matches this filter.") }
-    } else items(state.activity.content) { event ->
-        StudentRow(event.fullName, listOfNotNull(event.eventType, event.eventTime, event.classification, event.classSectionName).joinToString(" · "))
-    }
-    paging(state, vm)
-}
-
-private fun LazyListScope.reportsTab(state: GateState, vm: GateViewModel) {
-    item { SchoolOSSectionHeading("Pickup report", "Completed and exceptional releases") }
-    item { SchoolOSSearchBar(state.search, vm::search, "Search by student or collector") }
-    if (state.pickupReport.content.isEmpty()) {
-        item { Text("No pickup releases in this range.", style = MaterialTheme.typography.bodySmall) }
-    } else items(state.pickupReport.content) { row ->
-        StudentRow(row.fullName, listOfNotNull(row.collectorName, row.releaseMethod, row.status, row.releaseTime).joinToString(" · "))
-    }
-    item { SchoolOSSectionHeading("Open arrivals for review", "Read-only: reconciliation does not change presence") }
-    if (state.reconciliation.content.isEmpty()) {
-        item { Text("No open arrivals need review.", style = MaterialTheme.typography.bodySmall) }
-    } else items(state.reconciliation.content) { row ->
-        StudentRow(row.fullName, listOfNotNull(row.admissionNumber, row.lastArrivalAt, row.classSectionName).joinToString(" · "))
-    }
-    paging(state, vm)
-}
-
-private fun LazyListScope.paging(state: GateState, vm: GateViewModel) {
-    item {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(SchoolOSSpace.sm)) {
-            SchoolOSOutlinedButton(onClick = { vm.page(false) }, enabled = state.page > 0, modifier = Modifier.weight(1f)) {
-                Text("Previous")
-            }
-            SchoolOSOutlinedButton(onClick = { vm.page(true) }, modifier = Modifier.weight(1f)) {
-                Text("Next")
-            }
-        }
-    }
-}
-
-@Composable
-private fun StudentRow(title: String, subtitle: String, action: (@Composable () -> Unit)? = null) {
-    SchoolOSListRow(title, subtitle.ifBlank { null }, trailing = action)
-}
-
-private fun LazyListScope.settingsTab(state: GateState, vm: GateViewModel, forms: GateForms) {
-    item { SchoolOSSectionHeading("Gate hours & pickup rules", "Times use HH:MM in the campus timezone") }
-    val settings = state.settings
-    if (settings == null) {
-        item { SchoolOSEmptyState("No gate settings", "Select the Settings tab to load this campus configuration.") }
-        return
-    }
-    item {
-        LaunchedEffect(settings.id) { forms.resetSettings(settings) }
-        val draft = forms.settingsForm ?: GateSettingsForms(settings)
-        SchoolOSPanel {
-            SchoolOSTextField(draft.arrival, { draft.arrival = it }, "Arrival window opens (HH:MM)")
-            SchoolOSTextField(draft.expected, { draft.expected = it }, "Expected arrival (HH:MM)")
-            SchoolOSTextField(draft.dismissal, { draft.dismissal = it }, "Dismissal time (HH:MM)")
-            SchoolOSTextField(draft.dayStart, { draft.dayStart = it }, "School day starts (HH:MM)")
-            SchoolOSTextField(draft.dayEnd, { draft.dayEnd = it }, "School day ends (HH:MM)")
-            SchoolOSTextField(draft.grace, { draft.grace = it }, "Grace period (minutes)")
-            SchoolOSTextField(draft.early, { draft.early = it }, "Early departure window (minutes)")
-            SchoolOSTextField(draft.ttl, { draft.ttl = it }, "Pickup credential TTL (minutes)")
-            SchoolOSSwitchRow("Require pickup verification", draft.pickupRequired, { draft.pickupRequired = it })
-            SchoolOSSwitchRow("Verify collector in person", draft.collectorCheck, { draft.collectorCheck = it })
-            SchoolOSSwitchRow("Notify parents on movement", draft.notifyParents, { draft.notifyParents = it })
-            SchoolOSSwitchRow("Gate active", draft.active, { draft.active = it })
-            SchoolOSButton("Save gate settings", onClick = {
-                fun time(value: String) = if (value.isBlank()) null else if (value.length == 5) "$value:00" else value
-                vm.saveSettings(
-                    GateSettingsUpdateRequest(
-                        arrivalStartTime = time(draft.arrival), expectedArrivalTime = time(draft.expected),
-                        dismissalTime = time(draft.dismissal), schoolDayStartTime = time(draft.dayStart),
-                        schoolDayEndTime = time(draft.dayEnd), gracePeriodMinutes = draft.grace.toIntOrNull(),
-                        earlyDepartureMinutes = draft.early.toIntOrNull(), pickupCredentialTtlMinutes = draft.ttl.toIntOrNull(),
-                        pickupVerificationRequired = draft.pickupRequired, collectorVerificationRequired = draft.collectorCheck,
-                        parentNotificationsEnabled = draft.notifyParents, exceptionalReleasePolicy = "STAFF_ONLY",
-                        isActive = draft.active
-                    )
-                )
-            })
-        }
-    }
-    item {
-        Text("Exceptional release is always staff-only and requires an in-person verification record.",
-            style = MaterialTheme.typography.bodySmall)
-    }
-}
-
-private class GateSettingsForms(settings: GateSettingsDto) {
-    var arrival by mutableStateOf(settings.arrivalStartTime?.take(5).orEmpty())
-    var expected by mutableStateOf(settings.expectedArrivalTime?.take(5).orEmpty())
-    var dismissal by mutableStateOf(settings.dismissalTime?.take(5).orEmpty())
-    var dayStart by mutableStateOf(settings.schoolDayStartTime?.take(5).orEmpty())
-    var dayEnd by mutableStateOf(settings.schoolDayEndTime?.take(5).orEmpty())
-    var grace by mutableStateOf((settings.gracePeriodMinutes ?: 15).toString())
-    var early by mutableStateOf((settings.earlyDepartureMinutes ?: 30).toString())
-    var ttl by mutableStateOf((settings.pickupCredentialTtlMinutes ?: 30).toString())
-    var pickupRequired by mutableStateOf(settings.pickupVerificationRequired ?: true)
-    var collectorCheck by mutableStateOf(settings.collectorVerificationRequired ?: true)
-    var notifyParents by mutableStateOf(settings.parentNotificationsEnabled ?: true)
-    var active by mutableStateOf(settings.isActive ?: true)
-}
-
-private fun LazyListScope.pickupTab(state: GateState, vm: GateViewModel, forms: GateForms) {
-    item { SchoolOSSectionHeading("Verify a pickup credential", "Use the code and one-time secret shown to the parent") }
-    item {
-        SchoolOSPanel {
-            SchoolOSTextField(forms.verifyCode, { forms.verifyCode = it }, "Credential code (GC-...)")
-            SchoolOSTextField(forms.verifySecret, { forms.verifySecret = it }, "One-time secret",
-                visualTransformation = PasswordVisualTransformation())
-            SchoolOSButton("Verify credential", onClick = {
-                vm.verifyPickup(forms.verifyCode, forms.verifySecret)
-                forms.verifySecret = ""
-            }, enabled = !state.busy && forms.verifyCode.isNotBlank() && forms.verifySecret.isNotBlank())
-        }
-    }
-    state.verification?.let { credential ->
-        item {
-            SchoolOSPanel {
-                SchoolOSSectionHeading("Credential: ${credential.status ?: "UNKNOWN"}", credential.studentName)
-                SchoolOSKeyValueRow("Admission", credential.admissionNumber.orEmpty())
-                SchoolOSKeyValueRow("Collector", credential.collectorName.orEmpty())
-                SchoolOSKeyValueRow("Relationship", credential.collectorRelationship.orEmpty())
-                SchoolOSKeyValueRow("Expires", credential.expiresAt.orEmpty())
-                SchoolOSTextField(forms.collectorId, { forms.collectorId = it }, "Authorized collector ID")
-                SchoolOSTextField(forms.collectorName, { forms.collectorName = it }, "Collector name on site")
-                SchoolOSTextField(forms.collectorVerification, { forms.collectorVerification = it }, "In-person verification method")
-                SchoolOSButton("Confirm and release", onClick = {
-                    vm.releasePickup(forms.verifySecret, forms.collectorId, forms.collectorName, forms.collectorVerification)
-                    forms.verifySecret = ""
-                }, enabled = !state.busy && credential.status == "VALID" && forms.collectorId.isNotBlank()
-                    && forms.verifySecret.isNotBlank())
-                Text("Re-enter the one-time secret to release; it is not stored after verification.",
-                    style = MaterialTheme.typography.bodySmall)
-            }
-        }
-    }
-    state.releaseResult?.let { result ->
-        item { SchoolOSKeyValueRow("Release", "${result.status ?: "RECORDED"} · ${result.releaseMethod.orEmpty()}") }
-    }
-
-    if (state.can("PICKUP_EXCEPTIONAL_RELEASE")) {
-        item { SchoolOSSectionHeading("Exceptional release", "Staff override — audited and staff-only") }
-        item {
-            SchoolOSPanel {
-                SchoolOSTextField(forms.exAuthorization, { forms.exAuthorization = it }, "Authorization ID")
-                SchoolOSTextField(forms.exCollector, { forms.exCollector = it }, "Collector ID")
-                SchoolOSTextField(forms.exName, { forms.exName = it }, "Collector full name")
-                SchoolOSTextField(forms.exReason, { forms.exReason = it }, "Reason")
-                SchoolOSOutlinedButton(onClick = {
-                    vm.exceptionalRelease(forms.exAuthorization, forms.exCollector, forms.exName, "VISUAL_ID_CHECK", forms.exReason)
-                    forms.exAuthorization = ""; forms.exCollector = ""; forms.exName = ""; forms.exReason = ""
-                }, enabled = !state.busy && forms.exAuthorization.isNotBlank() && forms.exCollector.isNotBlank()
-                    && forms.exName.isNotBlank() && forms.exReason.isNotBlank()) {
-                    Text("Record exceptional release")
+        // Back
+        Surface(shape = RoundedCornerShape(16.dp), color = Color.White, shadowElevation = 3.dp, modifier = Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Surface(shape = RoundedCornerShape(10.dp), color = accent.copy(alpha = 0.18f), modifier = Modifier.size(132.dp)) {
+                    Box(Modifier.fillMaxSize().padding(8.dp), contentAlignment = Alignment.Center) {
+                        if (qr != null) {
+                            Image(bitmap = qr, contentDescription = "Student ID QR code", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                        } else {
+                            Text("QR", color = cs.onSurfaceVariant, style = MaterialTheme.typography.titleMedium)
+                        }
+                    }
                 }
-            }
-        }
-    }
-}
-
-private fun LazyListScope.cardsTab(state: GateState, vm: GateViewModel, forms: GateForms) {
-    item { SchoolOSSectionHeading("Student ID card scanner", "Paste the QR value; camera scanning is not available in this MVP") }
-    item {
-        SchoolOSPanel {
-            SchoolOSTextField(forms.scanned, { forms.scanned = it }, "SCHOOL-OS-ID:<token> or GATE:<student id>")
-            SchoolOSButton("Scan card", onClick = { vm.scanCard(forms.scanned); forms.scanned = "" },
-                enabled = !state.busy && forms.scanned.isNotBlank())
-        }
-    }
-    state.scanResult?.let { result ->
-        item {
-            SchoolOSPanel {
-                SchoolOSSectionHeading(result.fullName, listOfNotNull(result.admissionNumber, result.classSectionName, result.branchName).joinToString(" · "))
-                SchoolOSKeyValueRow("Currently on campus", if (result.currentlyOnCampus) "Inside" else "Outside")
-                SchoolOSKeyValueRow("Pickup verification required", if (result.pickupVerificationRequired) "Yes" else "No")
-                Text("A student ID card cannot release a child when pickup verification is required.",
-                    style = MaterialTheme.typography.bodySmall)
-            }
-        }
-    }
-
-    item { SchoolOSSectionHeading("Issue, reprint or revoke a card", "Requires student record access") }
-    item {
-        SchoolOSPanel {
-            SchoolOSTextField(state.cardStudentId, vm::cardStudentChanged, "Student profile ID")
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(SchoolOSSpace.sm)) {
-                SchoolOSOutlinedButton(onClick = vm::loadCardStatus,
-                    enabled = !state.busy && state.cardStudentId.isNotBlank(), modifier = Modifier.weight(1f)) {
-                    Text("Status")
-                }
-                SchoolOSOutlinedButton(onClick = vm::issueCard,
-                    enabled = !state.busy && state.cardStudentId.isNotBlank(), modifier = Modifier.weight(1f)) {
-                    Text("Issue")
-                }
-            }
-            SchoolOSOutlinedButton(onClick = vm::viewCard,
-                enabled = !state.busy && state.cardStudentId.isNotBlank()) {
-                Text("View / reprint")
-            }
-            SchoolOSOutlinedButton(onClick = vm::revokeCard,
-                enabled = !state.busy && state.cardStudentId.isNotBlank()) {
-                Text("Revoke card")
-            }
-        }
-    }
-    state.cardStatus?.let { status ->
-        item { SchoolOSKeyValueRow("Card status", if (status.active) "Active · v${status.cardVersion}" else "No active card") }
-    }
-    state.issuedCard?.let { card ->
-        item { SchoolOSSectionHeading("Card QR", "${card.studentName.orEmpty()} · version ${card.cardVersion}") }
-        item { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { SchoolOSQrCode(card.qrPayload, size = 220.dp) } }
-        item { SchoolOSKeyValueRow("QR payload", card.qrPayload) }
-    }
-
-    if (state.can("SCHOOL_SETTINGS_VIEW") || state.can("SCHOOL_SETTINGS_UPDATE")) {
-        item { SchoolOSSectionHeading("Card design", "Shared across the organization") }
-        val config = state.cardSettings
-        if (config != null) {
-            val design = forms.cardDesignForm ?: CardDesignForms(config)
-            item {
-                LaunchedEffect(config.layout) { forms.resetCardDesign(config) }
-                SchoolOSPanel {
-                    SchoolOSChoiceField("Layout", listOf("CLASSIC" to "Classic", "COMPACT" to "Compact"), design.layout, { design.layout = it },
-                        enabled = state.can("SCHOOL_SETTINGS_UPDATE"))
-                    SchoolOSTextField(design.primary, { design.primary = it }, "Primary colour (#RRGGBB)")
-                    SchoolOSTextField(design.accent, { design.accent = it }, "Accent colour (#RRGGBB)")
-                    SchoolOSSwitchRow("Show branch on card", design.showBranch, { design.showBranch = it })
-                    SchoolOSSwitchRow("Show class on card", design.showClass, { design.showClass = it })
-                    SchoolOSTextField(design.instructions, { design.instructions = it }, "Return instructions")
-                    if (state.can("SCHOOL_SETTINGS_UPDATE")) {
-                        SchoolOSButton("Save card design", onClick = {
-                            vm.saveCardSettings(StudentIdCardConfigRequest(design.layout, design.primary, design.accent,
-                                design.showBranch, design.showClass, design.instructions.ifBlank { null }))
-                        })
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(card.schoolName ?: "School", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = Color(0xFF0F172A))
+                    Text(config?.returnInstructions?.ifBlank { "If found, please return this card to the school office." } ?: "If found, please return this card to the school office.",
+                        style = MaterialTheme.typography.bodySmall, color = Color(0xFF334155))
+                    card.schoolAddress?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Color(0xFF334155)) }
+                    card.schoolPhone?.takeIf { it.isNotBlank() }?.let { Text("Tel: $it", style = MaterialTheme.typography.bodySmall, color = Color(0xFF334155)) }
+                    card.schoolEmail?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Color(0xFF334155)) }
+                    Spacer(Modifier.height(8.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        SignatoryBlock(title = "Class Teacher", name = card.classTeacherName ?: "Not assigned", signature = teacherSig, stamp = null, modifier = Modifier.weight(1f))
+                        SignatoryBlock(title = card.headTeacherTitle ?: "Head Teacher", name = card.headTeacherName ?: "Not assigned", signature = headSig, stamp = stamp, modifier = Modifier.weight(1f))
                     }
                 }
             }
@@ -429,11 +693,39 @@ private fun LazyListScope.cardsTab(state: GateState, vm: GateViewModel, forms: G
     }
 }
 
-private class CardDesignForms(config: StudentIdCardConfigDto) {
-    var layout by mutableStateOf(config.layout ?: "CLASSIC")
-    var primary by mutableStateOf(config.primaryColor.orEmpty())
-    var accent by mutableStateOf(config.accentColor.orEmpty())
-    var showBranch by mutableStateOf(config.showBranch)
-    var showClass by mutableStateOf(config.showClass)
-    var instructions by mutableStateOf(config.returnInstructions.orEmpty())
+@Composable
+private fun SignatoryBlock(title: String, name: String, signature: ImageBitmap?, stamp: ImageBitmap?, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Box(Modifier.fillMaxWidth().height(34.dp)) {
+            HorizontalDivider(color = Color(0xFF94A3B8), modifier = Modifier.align(Alignment.BottomCenter))
+            if (signature != null) {
+                Image(bitmap = signature, contentDescription = "$title signature", modifier = Modifier.align(Alignment.Center).fillMaxHeight().padding(bottom = 2.dp), contentScale = ContentScale.Fit)
+            } else {
+                Text(name, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 2.dp), style = MaterialTheme.typography.labelSmall, color = Color(0xFF334155), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (stamp != null) {
+                Image(bitmap = stamp, contentDescription = "School stamp", modifier = Modifier.align(Alignment.TopEnd).size(42.dp), contentScale = ContentScale.Fit, alpha = 0.78f)
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(name, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = Color(0xFF0F172A), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(title, style = MaterialTheme.typography.labelSmall, color = Color(0xFF475569), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+private fun parseHexColor(value: String?, fallback: Color): Color {
+    if (value.isNullOrBlank()) return fallback
+    val hex = value.removePrefix("#")
+    return runCatching {
+        when (hex.length) {
+            6 -> Color(("FF$hex").toLong(16))
+            8 -> Color(hex.toLong(16))
+            else -> fallback
+        }
+    }.getOrDefault(fallback)
+}
+
+private fun initialsFromName(name: String?): String {
+    val parts = name?.trim()?.split(Regex("\\s+"))?.filter { it.isNotBlank() }.orEmpty()
+    return parts.take(2).mapNotNull { it.firstOrNull()?.uppercaseChar()?.toString() }.joinToString("").ifBlank { "S" }
 }

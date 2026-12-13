@@ -188,6 +188,10 @@ export function UsersPage() {
     return matchesSearch && matchesStatus && matchesOrg
   })
 
+  const totalUsers = (users ?? []).length
+  const activeUsers = (users ?? []).filter((u) => u.isActive === true).length
+  const suspendedUsers = (users ?? []).filter((u) => u.isActive === false).length
+
   const columns: Column<PlatformUserDetailResponse>[] = [
     {
       header: 'Full Name',
@@ -316,6 +320,24 @@ export function UsersPage() {
         description="Global search across all multi-tenant schools: teachers, principals, staff, and account statuses."
       />
 
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Card className="p-4">
+          <p className="text-xs font-medium uppercase tracking-wider text-ink-3">Total school users</p>
+          <p className="mt-2 text-2xl font-semibold text-ink">{isLoading ? '—' : totalUsers}</p>
+          <p className="mt-1 text-xs text-ink-3">All users across school tenants</p>
+        </Card>
+        <Card className="p-4">
+          <p className="text-xs font-medium uppercase tracking-wider text-ink-3">Active</p>
+          <p className="mt-2 text-2xl font-semibold text-ok">{isLoading ? '—' : activeUsers}</p>
+          <p className="mt-1 text-xs text-ink-3">Accounts currently active</p>
+        </Card>
+        <Card className="p-4">
+          <p className="text-xs font-medium uppercase tracking-wider text-ink-3">Suspended</p>
+          <p className="mt-2 text-2xl font-semibold text-danger">{isLoading ? '—' : suspendedUsers}</p>
+          <p className="mt-1 text-xs text-ink-3">Accounts currently suspended</p>
+        </Card>
+      </div>
+
       {error && <ErrorState error={error} onRetry={() => refetch()} />}
 
       <Card className="p-4">
@@ -356,6 +378,12 @@ export function UsersPage() {
           </div>
         </div>
       </Card>
+
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm text-ink-3">
+          {isLoading ? 'Loading users…' : `Showing ${filteredUsers.length} of ${totalUsers} users`}
+        </p>
+      </div>
 
       {filteredUsers.length === 0 && !isLoading ? (
         <EmptyState

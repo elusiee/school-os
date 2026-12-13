@@ -399,23 +399,20 @@ public class UserController {
 
 
     // ============================================================
-    // LIST PARENTS IN CURRENT BRANCH
+    // LIST PARENTS (OPTIONAL BRANCH FILTER)
     // ============================================================
 
     @GetMapping("/branch/parents")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'PARENT_VIEW')")
     @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "guardian_records", displayName = "guardian records")
     public ResponseEntity<Page<UserResponse>> listParents(
+            @RequestParam(required = false) UUID branchId,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size
     ) {
-
-        UUID branchId = getActiveBranchId();
-
         return ResponseEntity.ok(
                 userService.getParents(
                         branchId,
-                        "PARENT",
                         PageRequest.of(page, size)
                 )
         );

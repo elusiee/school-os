@@ -10,6 +10,7 @@ import type { DocumentsConfig } from './documentsConfig';
 import type { LayoutConfig } from './layoutConfig';
 import type { LocalizationConfig } from './localizationConfig';
 import type { PortalConfig } from './portalConfig';
+import type { PreloaderConfig } from './preloaderConfig';
 import type { SchoolConfig } from './schoolConfig';
 import type { ThemeConfig } from './themeConfig';
 import type { TypographyConfig } from './typographyConfig';
@@ -24,4 +25,5 @@ export interface BrandingConfig {
   typography?: TypographyConfig;
   localization?: LocalizationConfig;
   admissionConfig?: AdmissionConfig;
+  preloader?: PreloaderConfig;
 }

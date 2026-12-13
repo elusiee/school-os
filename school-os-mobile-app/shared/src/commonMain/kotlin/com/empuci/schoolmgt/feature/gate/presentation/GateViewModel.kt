@@ -5,25 +5,55 @@ import androidx.lifecycle.viewModelScope
 import com.empuci.schoolmgt.core.security.PermissionEvaluator
 import com.empuci.schoolmgt.core.security.SessionManager
 import com.empuci.schoolmgt.core.security.SessionState
+import com.empuci.schoolmgt.feature.academicsetup.domain.AcademicSetupRepository
+import com.empuci.schoolmgt.core.network.SchoolRequestScope
 import com.empuci.schoolmgt.feature.gate.data.*
+import com.empuci.schoolmgt.feature.students.data.StudentApi
+import com.empuci.schoolmgt.feature.students.data.model.StudentDto
+import com.empuci.schoolmgt.feature.students.domain.StudentSearchCriteria
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
-enum class GateTab(val label: String) {
-    DASHBOARD("Dashboard"), ON_CAMPUS("On campus"), ACTIVITY("Activity"),
-    REPORTS("Reports"), SETTINGS("Settings"), PICKUP("Scanner & pickup"), CARDS("ID cards")
-}
+enum class GateMode(val label: String) { ARRIVING("Arriving"), LEAVING("Leaving") }
+enum class GateAdminTab(val label: String) { ACTIVITY("Activity"), REPORTS("Reports"), SETTINGS("Settings"), PICKUP("Pickup"), CARDS("ID cards") }
 
 data class GateState(
     val branchId: String? = null,
     val permissions: Set<String> = emptySet(),
-    val tab: GateTab = GateTab.DASHBOARD,
+    val mode: GateMode = GateMode.ARRIVING,
     val dashboard: GateDashboardDto? = null,
-    val campus: List<GateCampusEntryDto> = emptyList(),
+    val recent: List<GateActivityDto> = emptyList(),
+    val classes: List<ClassOption> = emptyList(),
+    val sections: List<SectionOption> = emptyList(),
+    val loading: Boolean = false,
+    val busy: Boolean = false,
+    val error: String? = null,
+    val notice: String? = null,
+
+    // Scanner
+    val scannerOpen: Boolean = false,
+    val scanProcessing: Boolean = false,
+    val scanResult: StudentIdCardScanDto? = null,
+    val scanError: String? = null,
+
+    // No-card lookup
+    val noCardOpen: Boolean = false,
+    val studentQuery: String = "",
+    val selectedClassId: String = "",
+    val selectedSectionId: String = "",
+    val students: List<StudentDto> = emptyList(),
+    val studentsLoading: Boolean = false,
+    val selectedStudent: StudentDto? = null,
+    val confirmOpen: Boolean = false,
+
+    // Detail
+    val selectedActivity: GateActivityDto? = null,
+
+    // Admin sub-screens
+    val adminTab: GateAdminTab? = null,
     val activity: GateActivityPageDto = GateActivityPageDto(),
-    val lateArrivals: List<GateEventDto> = emptyList(),
     val pickupReport: GatePickupReportPageDto = GatePickupReportPageDto(),
     val reconciliation: GateReconciliationPageDto = GateReconciliationPageDto(),
     val settings: GateSettingsDto? = null,
@@ -32,36 +62,39 @@ data class GateState(
     val cardSettings: StudentIdCardConfigDto? = null,
     val cardStatus: StudentIdCardStatusDto? = null,
     val issuedCard: StudentIdCardIssueDto? = null,
-    val scanResult: StudentIdCardScanDto? = null,
+    val cardPhotoBytes: ByteArray? = null,
+    val cardAssetBytes: Map<String, ByteArray> = emptyMap(),
     val cardStudentId: String = "",
+    val cardSelectedStudentName: String = "",
+    val cardStudents: List<StudentDto> = emptyList(),
+    val cardStudentsLoading: Boolean = false,
+    val cardClassId: String = "",
+    val cardSectionId: String = "",
     val search: String = "",
     val eventType: String = "",
     val page: Int = 0,
-    val loading: Boolean = false,
-    val busy: Boolean = false,
-    val error: String? = null,
-    val notice: String? = null
 ) {
     fun can(code: String) = code in permissions
-    val hasGateAccess: Boolean get() = permissions.any {
-        it in setOf("GATE_DASHBOARD_VIEW", "GATE_CAMPUS_VIEW", "GATE_HISTORY_VIEW", "GATE_REPORT_VIEW",
-            "GATE_ARRIVAL_RECORD", "GATE_DEPARTURE_RECORD", "PICKUP_VERIFY", "PICKUP_RELEASE",
-            "PICKUP_EXCEPTIONAL_RELEASE", "GATE_SETTINGS_MANAGE")
-    }
-    val hasCardAccess: Boolean get() = permissions.any {
-        it in setOf("SCHOOL_SETTINGS_VIEW", "SCHOOL_SETTINGS_UPDATE", "STUDENT_VIEW", "STUDENT_UPDATE",
-            "GATE_ARRIVAL_RECORD", "GATE_DEPARTURE_RECORD")
-    }
+    val canArrive: Boolean get() = can("GATE_ARRIVAL_RECORD")
+    val canLeave: Boolean get() = can("GATE_DEPARTURE_RECORD")
+    val canUseGate: Boolean get() = permissions.any { it.startsWith("GATE_") || it.startsWith("PICKUP_") }
+    val hasCardAccess: Boolean get() = can("SCHOOL_SETTINGS_VIEW") || can("STUDENT_VIEW") || can("STUDENT_UPDATE")
 }
+
+data class ClassOption(val id: String, val name: String)
+data class SectionOption(val id: String, val name: String, val classId: String)
 
 class GateViewModel(
     private val api: GateApi,
-    private val sessionManager: SessionManager
+    private val studentApi: StudentApi,
+    private val academicSetup: AcademicSetupRepository,
+    private val sessionManager: SessionManager,
 ) : ViewModel() {
     private val mutable = MutableStateFlow(GateState())
     val state: StateFlow<GateState> = mutable.asStateFlow()
     private var job: Job? = null
     private var generation = 0
+    private var lastScanValue: String? = null
 
     init {
         viewModelScope.launch {
@@ -69,20 +102,12 @@ class GateViewModel(
                 val session = (st as? SessionState.SignedIn)?.session
                 branch to session?.let { PermissionEvaluator.visiblePermissionCodes(it, branch).toSet() }.orEmpty()
             }.distinctUntilChanged().collect { (branch, permissions) ->
-                job?.cancel()
-                generation++
-                val initialTab = when {
-                    "GATE_DASHBOARD_VIEW" in permissions || "GATE_HISTORY_VIEW" in permissions -> GateTab.DASHBOARD
-                    "GATE_CAMPUS_VIEW" in permissions -> GateTab.ON_CAMPUS
-                    "GATE_REPORT_VIEW" in permissions -> GateTab.REPORTS
-                    "GATE_SETTINGS_MANAGE" in permissions -> GateTab.SETTINGS
-                    "PICKUP_VERIFY" in permissions || "PICKUP_RELEASE" in permissions -> GateTab.PICKUP
-                    "SCHOOL_SETTINGS_VIEW" in permissions || "STUDENT_VIEW" in permissions -> GateTab.CARDS
-                    else -> GateTab.DASHBOARD
+                job?.cancel(); generation++
+                mutable.value = GateState(branchId = branch, permissions = permissions)
+                if (permissions.any { it.startsWith("GATE_") || it.startsWith("PICKUP_") || it in setOf("SCHOOL_SETTINGS_VIEW","STUDENT_VIEW","STUDENT_UPDATE") }) {
+                    refresh()
+                    loadLookupData()
                 }
-                mutable.value = GateState(branchId = branch, permissions = permissions, tab = initialTab)
-                if (permissions.any { it.startsWith("GATE_") || it.startsWith("PICKUP_") ||
-                    it in setOf("SCHOOL_SETTINGS_VIEW", "STUDENT_VIEW", "STUDENT_UPDATE") }) refresh()
             }
         }
     }
@@ -92,15 +117,10 @@ class GateViewModel(
         val token = generation
         mutable.value = mutable.value.copy(loading = !busy, busy = busy, error = null)
         job = viewModelScope.launch {
-            try {
-                task()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                if (token == generation) mutable.value = mutable.value.copy(error = e.message ?: "Request failed")
-            } finally {
-                if (token == generation) mutable.value = mutable.value.copy(loading = false, busy = false)
-            }
+            try { task() }
+            catch (e: CancellationException) { throw e }
+            catch (e: Exception) { if (token == generation) mutable.value = mutable.value.copy(error = e.message ?: "Request failed") }
+            finally { if (token == generation) mutable.value = mutable.value.copy(loading = false, busy = false) }
         }
     }
 
@@ -110,68 +130,171 @@ class GateViewModel(
         return false
     }
 
-    fun selectTab(tab: GateTab) {
-        mutable.value = mutable.value.copy(tab = tab, search = "", page = 0, error = null, notice = null)
-        refresh()
-    }
+    fun setMode(mode: GateMode) { mutable.value = mutable.value.copy(mode = mode, notice = null, error = null) }
 
     fun refresh() = run {
         val s = mutable.value
-        when (s.tab) {
-            GateTab.DASHBOARD -> {
-                if (s.can("GATE_DASHBOARD_VIEW") && requireBranch()) {
-                    mutable.value = mutable.value.copy(dashboard = api.dashboard())
-                }
-                if (s.can("GATE_HISTORY_VIEW") && requireBranch()) {
-                    mutable.value = mutable.value.copy(lateArrivals = api.lateArrivals())
-                }
-            }
-            GateTab.ON_CAMPUS -> if (s.can("GATE_CAMPUS_VIEW") && requireBranch()) {
-                mutable.value = mutable.value.copy(campus = api.campus(search = s.search.ifBlank { null }, page = s.page))
-            }
-            GateTab.ACTIVITY -> if (s.can("GATE_HISTORY_VIEW") && requireBranch()) {
-                mutable.value = mutable.value.copy(activity = api.activity(
-                    search = s.search.ifBlank { null }, eventType = s.eventType.ifBlank { null }, page = s.page))
-            }
-            GateTab.REPORTS -> if (s.can("GATE_REPORT_VIEW") && requireBranch()) {
-                mutable.value = mutable.value.copy(
-                    pickupReport = api.pickupReport(search = s.search.ifBlank { null }, page = s.page),
-                    reconciliation = api.reconciliation(search = s.search.ifBlank { null }, page = s.page)
-                )
-            }
-            GateTab.SETTINGS -> if (s.can("GATE_SETTINGS_MANAGE") && requireBranch()) {
-                mutable.value = mutable.value.copy(settings = api.settings())
-            }
-            GateTab.CARDS -> if (s.can("SCHOOL_SETTINGS_VIEW")) {
-                mutable.value = mutable.value.copy(cardSettings = api.cardSettings())
-            }
-            GateTab.PICKUP -> Unit
+        if (s.can("GATE_DASHBOARD_VIEW") && requireBranch()) mutable.value = mutable.value.copy(dashboard = api.dashboard())
+        if (s.can("GATE_HISTORY_VIEW") && requireBranch()) {
+            val recent = api.activity(page = 0, size = 10)
+            mutable.value = mutable.value.copy(recent = recent.content)
         }
     }
 
-    fun search(value: String) {
-        mutable.value = mutable.value.copy(search = value, page = 0)
-        refresh()
+    private fun loadLookupData() = viewModelScope.launch {
+        runCatching {
+            val classes = academicSetup.classes(SchoolRequestScope.ACTIVE_BRANCH).mapNotNull { c -> c.id?.let { ClassOption(it, c.name ?: "Class") } }
+            val sections = academicSetup.classSections().mapNotNull { s -> s.id?.let { SectionOption(it, s.name ?: "Section", s.classId.orEmpty()) } }
+            mutable.value = mutable.value.copy(classes = classes, sections = sections)
+        }
     }
 
-    fun filterEventType(value: String) {
-        mutable.value = mutable.value.copy(eventType = value, page = 0)
-        refresh()
+    // Scanner ---------------------------------------------------------------
+    fun openScanner() { lastScanValue = null; mutable.value = mutable.value.copy(scannerOpen = true, scanProcessing = false, scanResult = null, scanError = null, notice = null, error = null) }
+    fun closeScanner() { mutable.value = mutable.value.copy(scannerOpen = false, scanProcessing = false, scanResult = null, scanError = null) }
+
+    fun onQrDetected(raw: String) {
+        val value = raw.trim()
+        if (value.isBlank() || mutable.value.scanProcessing) return
+        if (value == lastScanValue) return
+        lastScanValue = value
+        mutable.value = mutable.value.copy(scanProcessing = true, scanError = null)
+        viewModelScope.launch {
+            try {
+                if (!requireBranch()) { mutable.value = mutable.value.copy(scanProcessing = false); return@launch }
+                val mode = mutable.value.mode
+                if (value.startsWith("GATE:")) {
+                    val studentId = value.removePrefix("GATE:").trim()
+                    recordById(studentId, mode, method = "QR")
+                    mutable.value = mutable.value.copy(scanProcessing = false, notice = "${mode.label} recorded")
+                    closeScanner(); refresh()
+                    return@launch
+                }
+                val token = normalizeScannedValue(value)
+                if (token.length !in 40..64) {
+                    mutable.value = mutable.value.copy(scanProcessing = false, scanError = "This QR code is not a valid student card.")
+                    lastScanValue = null
+                    return@launch
+                }
+                val scanned = api.scanCard(StudentIdCardScanRequest(token))
+                mutable.value = mutable.value.copy(scanResult = scanned)
+                val canRecord = when (mode) {
+                    GateMode.ARRIVING -> mutable.value.canArrive
+                    GateMode.LEAVING -> mutable.value.canLeave
+                }
+                if (!canRecord) {
+                    mutable.value = mutable.value.copy(scanProcessing = false, scanError = "You don't have permission to record ${mode.label.lowercase()}.")
+                    return@launch
+                }
+                if (mode == GateMode.LEAVING && scanned.pickupVerificationRequired) {
+                    mutable.value = mutable.value.copy(scanProcessing = false, scanError = "Pickup verification is required for this student. Use the pickup workflow; the student ID card cannot release the child.")
+                    return@launch
+                }
+                recordById(scanned.studentProfileId.orEmpty(), mode, method = "CARD")
+                mutable.value = mutable.value.copy(scanProcessing = false, notice = "${mode.label} recorded for ${scanned.fullName}")
+                closeScanner(); refresh()
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) {
+                lastScanValue = null
+                mutable.value = mutable.value.copy(scanProcessing = false, scanError = e.message ?: "Could not process this QR code.")
+            }
+        }
     }
 
-    fun page(next: Boolean) {
-        val page = (mutable.value.page + if (next) 1 else -1).coerceAtLeast(0)
-        mutable.value = mutable.value.copy(page = page)
-        refresh()
+    fun confirmScannedDeparture() {
+        val scanned = mutable.value.scanResult ?: return
+        val id = scanned.studentProfileId ?: return
+        if (mutable.value.mode != GateMode.LEAVING) return
+        viewModelScope.launch {
+            mutable.value = mutable.value.copy(scanProcessing = true, scanError = null)
+            try {
+                recordById(id, GateMode.LEAVING, method = "CARD")
+                mutable.value = mutable.value.copy(scanProcessing = false, notice = "Leaving recorded for ${scanned.fullName}")
+                closeScanner(); refresh()
+            } catch (e: Exception) {
+                mutable.value = mutable.value.copy(scanProcessing = false, scanError = e.message ?: "Could not record departure.")
+            }
+        }
     }
 
-    fun recordMovement(studentId: String, arrival: Boolean, method: String) = run(busy = true) {
-        if (!requireBranch()) return@run
+    private suspend fun recordById(studentId: String, mode: GateMode, method: String) {
         val request = GateMovementRequest(studentProfileId = studentId.trim(), method = method)
-        if (arrival) api.recordArrival(request) else api.recordDeparture(request)
-        mutable.value = mutable.value.copy(notice = if (arrival) "Arrival recorded" else "Departure recorded")
-        refresh()
+        if (mode == GateMode.ARRIVING) api.recordArrival(request) else api.recordDeparture(request)
     }
+
+    // No card ---------------------------------------------------------------
+    fun openNoCard() { mutable.value = mutable.value.copy(noCardOpen = true, studentQuery = "", selectedClassId = "", selectedSectionId = "", students = emptyList(), selectedStudent = null, confirmOpen = false, error = null) }
+    fun closeNoCard() { mutable.value = mutable.value.copy(noCardOpen = false, confirmOpen = false, selectedStudent = null) }
+    fun setStudentQuery(v: String) { mutable.value = mutable.value.copy(studentQuery = v) }
+    fun setStudentClass(v: String) { mutable.value = mutable.value.copy(selectedClassId = v, selectedSectionId = "") }
+    fun setStudentSection(v: String) { mutable.value = mutable.value.copy(selectedSectionId = v) }
+
+    fun searchStudents() {
+        val s = mutable.value
+        if (s.studentQuery.isBlank() && s.selectedClassId.isBlank() && s.selectedSectionId.isBlank()) {
+            mutable.value = s.copy(error = "Enter a name or choose a class to search."); return
+        }
+        mutable.value = s.copy(studentsLoading = true, error = null)
+        viewModelScope.launch {
+            try {
+                val result = studentApi.getDirectory(
+                    criteria = StudentSearchCriteria(
+                        nameOrId = s.studentQuery.ifBlank { null },
+                        classId = s.selectedClassId.ifBlank { null },
+                        classSectionId = s.selectedSectionId.ifBlank { null },
+                    ),
+                    page = 0, size = 20, scope = SchoolRequestScope.ACTIVE_BRANCH
+                )
+                mutable.value = mutable.value.copy(students = result.content, studentsLoading = false)
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) {
+                mutable.value = mutable.value.copy(studentsLoading = false, error = e.message ?: "Could not search students.")
+            }
+        }
+    }
+
+    fun selectStudent(student: StudentDto) { mutable.value = mutable.value.copy(selectedStudent = student, confirmOpen = true) }
+    fun dismissConfirm() { mutable.value = mutable.value.copy(confirmOpen = false, selectedStudent = null) }
+
+    fun confirmNoCard() {
+        val student = mutable.value.selectedStudent ?: return
+        val id = student.id ?: return
+        val mode = mutable.value.mode
+        viewModelScope.launch {
+            mutable.value = mutable.value.copy(busy = true, error = null)
+            try {
+                if (!requireBranch()) { mutable.value = mutable.value.copy(busy = false); return@launch }
+                recordById(id, mode, method = "MANUAL")
+                mutable.value = mutable.value.copy(busy = false, confirmOpen = false, noCardOpen = false, selectedStudent = null,
+                    notice = "${mode.label} recorded for ${student.displayName}")
+                refresh()
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) {
+                mutable.value = mutable.value.copy(busy = false, error = e.message ?: "Could not record gate event.")
+            }
+        }
+    }
+
+    // Detail / admin --------------------------------------------------------
+    fun openActivity(item: GateActivityDto) { mutable.value = mutable.value.copy(selectedActivity = item) }
+    fun closeActivity() { mutable.value = mutable.value.copy(selectedActivity = null) }
+    fun openAdmin(tab: GateAdminTab) { mutable.value = mutable.value.copy(adminTab = tab, search = "", page = 0, error = null, notice = null); loadAdmin(); if (tab == GateAdminTab.CARDS) loadCardStudents() }
+    fun closeAdmin() { mutable.value = mutable.value.copy(adminTab = null) }
+
+    private fun loadAdmin() = run {
+        val s = mutable.value
+        when (s.adminTab) {
+            GateAdminTab.ACTIVITY -> if (s.can("GATE_HISTORY_VIEW") && requireBranch()) mutable.value = mutable.value.copy(activity = api.activity(search = s.search.ifBlank { null }, eventType = s.eventType.ifBlank { null }, page = s.page))
+            GateAdminTab.REPORTS -> if (s.can("GATE_REPORT_VIEW") && requireBranch()) mutable.value = mutable.value.copy(pickupReport = api.pickupReport(search = s.search.ifBlank { null }, page = s.page), reconciliation = api.reconciliation(search = s.search.ifBlank { null }, page = s.page))
+            GateAdminTab.SETTINGS -> if (s.can("GATE_SETTINGS_MANAGE") && requireBranch()) mutable.value = mutable.value.copy(settings = api.settings())
+            GateAdminTab.CARDS -> if (s.can("SCHOOL_SETTINGS_VIEW")) mutable.value = mutable.value.copy(cardSettings = api.cardSettings())
+            GateAdminTab.PICKUP, null -> Unit
+        }
+    }
+
+    fun searchAdmin(v: String) { mutable.value = mutable.value.copy(search = v, page = 0); loadAdmin() }
+    fun filterEventType(value: String) { mutable.value = mutable.value.copy(eventType = value, page = 0); loadAdmin() }
+    fun page(next: Boolean) { mutable.value = mutable.value.copy(page = (mutable.value.page + if (next) 1 else -1).coerceAtLeast(0)); loadAdmin() }
 
     fun saveSettings(request: GateSettingsUpdateRequest) = run(busy = true) {
         val branchId = mutable.value.branchId ?: return@run
@@ -179,98 +302,92 @@ class GateViewModel(
     }
 
     fun verifyPickup(rawCode: String, rawSecret: String) = run(busy = true) {
-        val code = rawCode.trim()
-        val secret = rawSecret.trim()
-        if (code.isBlank() || secret.isBlank()) {
-            mutable.value = mutable.value.copy(error = "Enter the pickup code and its one-time secret.")
-            return@run
-        }
+        val code = rawCode.trim(); val secret = rawSecret.trim()
+        if (code.isBlank() || secret.isBlank()) { mutable.value = mutable.value.copy(error = "Enter the pickup code and its one-time secret."); return@run }
         val result = api.verifyPickup(PickupVerifyRequest(code, secret))
-        mutable.value = mutable.value.copy(
-            verification = result,
-            notice = if (result.status == "VALID") "Credential verified — confirm the collector in person" else "Credential status: ${result.status}"
-        )
+        mutable.value = mutable.value.copy(verification = result, notice = if (result.status == "VALID") "Credential verified - confirm the collector in person" else "Credential status: ${result.status}")
     }
-
     fun releasePickup(secret: String, collectorId: String, collectorName: String, verificationMethod: String) = run(busy = true) {
         val credential = mutable.value.verification ?: return@run
         val id = credential.credentialId ?: return@run
-        val result = api.releasePickup(
-            PickupReleaseRequest(
-                credentialId = id,
-                secret = secret.trim(),
-                releaseMethod = "PICKUP_QR",
-                collectorId = collectorId.trim(),
-                collectorName = collectorName.ifBlank { null },
-                collectorVerificationMethod = verificationMethod.ifBlank { null }
-            )
-        )
-        mutable.value = mutable.value.copy(releaseResult = result, verification = null, notice = "Student released")
-        refresh()
+        val result = api.releasePickup(PickupReleaseRequest(id, secret.trim(), "PICKUP_QR", collectorId.trim(), collectorName.ifBlank { null }, verificationMethod.ifBlank { null }))
+        mutable.value = mutable.value.copy(releaseResult = result, verification = null, notice = "Student released"); refresh()
     }
-
-    fun exceptionalRelease(authorizationId: String, collectorId: String, collectorName: String,
-        verificationMethod: String, reason: String) = run(busy = true) {
+    fun exceptionalRelease(authorizationId: String, collectorId: String, collectorName: String, verificationMethod: String, reason: String) = run(busy = true) {
         if (!requireBranch()) return@run
-        val result = api.exceptionalRelease(
-            PickupExceptionalReleaseRequest(authorizationId.trim(), collectorId.trim(), collectorName.trim(),
-                verificationMethod.trim(), reason.trim())
-        )
-        mutable.value = mutable.value.copy(releaseResult = result, notice = "Exceptional release recorded")
-        refresh()
+        val result = api.exceptionalRelease(PickupExceptionalReleaseRequest(authorizationId.trim(), collectorId.trim(), collectorName.trim(), verificationMethod.trim(), reason.trim()))
+        mutable.value = mutable.value.copy(releaseResult = result, notice = "Exceptional release recorded"); refresh()
     }
-
-    fun scanCard(raw: String) = run(busy = true) {
-        if (!requireBranch()) return@run
-        val value = raw.trim()
-        if (value.startsWith("GATE:")) {
-            val studentId = value.removePrefix("GATE:").trim()
-            api.recordArrival(GateMovementRequest(studentProfileId = studentId, method = "QR"))
-            mutable.value = mutable.value.copy(notice = "Arrival recorded from legacy card")
-        } else {
-            val token = normalizeScannedValue(value)
-            if (token.length !in 40..64) {
-                mutable.value = mutable.value.copy(error = "Student card token must be 40–64 characters.")
-                return@run
-            }
-            mutable.value = mutable.value.copy(scanResult = api.scanCard(StudentIdCardScanRequest(token)))
+    fun setCardClass(v: String) { mutable.value = mutable.value.copy(cardClassId = v, cardSectionId = ""); loadCardStudents() }
+    fun setCardSection(v: String) { mutable.value = mutable.value.copy(cardSectionId = v); loadCardStudents() }
+    fun loadCardStudents() {
+        val s = mutable.value
+        mutable.value = s.copy(cardStudentsLoading = true, error = null)
+        viewModelScope.launch {
+            try {
+                val result = studentApi.getDirectory(
+                    criteria = StudentSearchCriteria(
+                        classId = s.cardClassId.ifBlank { mutable.value.cardClassId }.ifBlank { null },
+                        classSectionId = s.cardSectionId.ifBlank { mutable.value.cardSectionId }.ifBlank { null },
+                    ),
+                    page = 0, size = 50, scope = SchoolRequestScope.ACTIVE_BRANCH
+                )
+                val sorted = result.content.sortedWith(compareBy({ it.lastName?.lowercase().orEmpty() }, { it.firstName?.lowercase().orEmpty() }))
+                mutable.value = mutable.value.copy(cardStudents = sorted, cardStudentsLoading = false)
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { mutable.value = mutable.value.copy(cardStudentsLoading = false, error = e.message ?: "Could not load students.") }
         }
-        refresh()
     }
-
-    fun cardStudentChanged(value: String) { mutable.value = mutable.value.copy(cardStudentId = value, cardStatus = null, issuedCard = null) }
-
-    fun loadCardStatus() = run {
-        val id = mutable.value.cardStudentId.trim()
-        if (id.isBlank()) return@run
-        mutable.value = mutable.value.copy(cardStatus = api.cardStatus(id))
+    fun selectCardStudent(student: StudentDto) {
+        val id = student.id ?: return
+        mutable.value = mutable.value.copy(cardStudentId = id, cardSelectedStudentName = student.displayName, cardStatus = null, issuedCard = null, cardPhotoBytes = null, cardAssetBytes = emptyMap())
+        loadCardStatus()
+        loadCardPhoto(id)
     }
-
+    fun selectCardStudentId(id: String) {
+        val student = mutable.value.cardStudents.firstOrNull { it.id == id } ?: return
+        selectCardStudent(student)
+    }
+    fun cardStudentChanged(value: String) { mutable.value = mutable.value.copy(cardStudentId = value, cardSelectedStudentName = "", cardStatus = null, issuedCard = null) }
+    fun loadCardStatus() = run { val id = mutable.value.cardStudentId.trim(); if (id.isBlank()) { mutable.value = mutable.value.copy(error = "Select a student first."); return@run }; mutable.value = mutable.value.copy(cardStatus = api.cardStatus(id)) }
     fun issueCard() = run(busy = true) {
         if (!requireBranch()) return@run
-        val id = mutable.value.cardStudentId.trim()
-        if (id.isBlank()) return@run
-        mutable.value = mutable.value.copy(issuedCard = api.issueCard(id), cardStatus = api.cardStatus(id), notice = "ID card issued")
+        val id = mutable.value.cardStudentId.trim(); if (id.isBlank()) { mutable.value = mutable.value.copy(error = "Select a student first."); return@run }
+        val card = api.issueCard(id)
+        mutable.value = mutable.value.copy(issuedCard = card, cardStatus = api.cardStatus(id), notice = "ID card issued")
+        loadCardAssets(id, card)
+        loadCardPhoto(id)
     }
-
     fun viewCard() = run {
-        val id = mutable.value.cardStudentId.trim()
-        if (id.isBlank()) return@run
-        mutable.value = mutable.value.copy(issuedCard = api.viewCard(id), notice = "Card loaded for reprint")
+        val id = mutable.value.cardStudentId.trim(); if (id.isBlank()) { mutable.value = mutable.value.copy(error = "Select a student first."); return@run }
+        val card = api.viewCard(id)
+        mutable.value = mutable.value.copy(issuedCard = card, notice = "Card loaded for reprint")
+        loadCardAssets(id, card)
+        loadCardPhoto(id)
+    }
+    fun revokeCard() = run(busy = true) { val id = mutable.value.cardStudentId.trim(); if (id.isBlank()) { mutable.value = mutable.value.copy(error = "Select a student first."); return@run }; api.revokeCard(id); mutable.value = mutable.value.copy(issuedCard = null, cardAssetBytes = emptyMap(), cardStatus = api.cardStatus(id), notice = "ID card revoked") }
+
+    private fun loadCardPhoto(studentId: String) {
+        viewModelScope.launch {
+            val bytes = studentApi.getPhoto(studentId)
+            if (mutable.value.cardStudentId == studentId) {
+                mutable.value = mutable.value.copy(cardPhotoBytes = bytes)
+            }
+        }
     }
 
-    fun revokeCard() = run(busy = true) {
-        val id = mutable.value.cardStudentId.trim()
-        if (id.isBlank()) return@run
-        api.revokeCard(id)
-        mutable.value = mutable.value.copy(issuedCard = null, cardStatus = api.cardStatus(id), notice = "ID card revoked")
+    private fun loadCardAssets(studentId: String, card: StudentIdCardIssueDto) {
+        viewModelScope.launch {
+            val ids = listOfNotNull(card.schoolLogoAssetId, card.teacherSignatureAssetId, card.headTeacherSignatureAssetId, card.schoolStampAssetId).distinct()
+            val map = mutableMapOf<String, ByteArray>()
+            ids.forEach { assetId ->
+                api.getCardAsset(studentId, assetId)?.let { map[assetId] = it }
+            }
+            if (mutable.value.cardStudentId == studentId) {
+                mutable.value = mutable.value.copy(cardAssetBytes = map)
+            }
+        }
     }
-
-    fun saveCardSettings(request: StudentIdCardConfigRequest) = run(busy = true) {
-        mutable.value = mutable.value.copy(cardSettings = api.saveCardSettings(request), notice = "Card design saved")
-    }
-
+    fun saveCardSettings(request: StudentIdCardConfigRequest) = run(busy = true) { mutable.value = mutable.value.copy(cardSettings = api.saveCardSettings(request), notice = "Card design saved") }
     fun clearNotice() { mutable.value = mutable.value.copy(notice = null, error = null) }
-
-    fun clearPickupResult() { mutable.value = mutable.value.copy(verification = null, releaseResult = null) }
 }

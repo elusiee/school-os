@@ -78,6 +78,18 @@ button, [role="button"], a, select, summary { cursor: pointer; }
 button:disabled { cursor: not-allowed; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 @keyframes shimmer { 100% { transform: translateX(100%); } }
+@keyframes preloader-orbit { to { transform: rotate(360deg); } }
+@keyframes preloader-orbit-reverse { to { transform: rotate(-360deg); } }
+@keyframes preloader-pulse-ring {
+  0% { transform: scale(0.85); opacity: 0.7; }
+  70% { transform: scale(1.38); opacity: 0; }
+  100% { transform: scale(1.38); opacity: 0; }
+}
+@keyframes preloader-bar {
+  0% { transform: translateX(-100%); }
+  55% { transform: translateX(65%); }
+  100% { transform: translateX(220%); }
+}
 
 /* A small, local celebration when a child finishes first. No external assets or scripts. */
 .first-place-celebration { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }

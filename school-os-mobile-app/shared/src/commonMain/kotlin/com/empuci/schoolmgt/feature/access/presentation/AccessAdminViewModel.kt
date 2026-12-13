@@ -5,6 +5,9 @@ import androidx.lifecycle.viewModelScope
 import com.empuci.schoolmgt.core.network.SchoolRequestScope
 import com.empuci.schoolmgt.feature.access.data.model.*
 import com.empuci.schoolmgt.feature.access.domain.AccessRepository
+import com.empuci.schoolmgt.feature.forms.data.FormDetailDto
+import com.empuci.schoolmgt.feature.forms.data.activeFields
+import kotlinx.serialization.json.JsonElement
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -23,6 +26,8 @@ data class AccessAdminState(
     val oneTimePassword: String? = null,
     val passwordResetUserId: String? = null,
     val permissions: List<PermissionDto> = emptyList(),
+    val customUserForm: FormDetailDto? = null,
+    val customUserValues: Map<String, JsonElement> = emptyMap(),
     val assignments: List<UserRoleAssignmentDto> = emptyList(),
     val effectiveAssignments: List<UserRoleAssignmentDto>? = null,
     val effectiveUserId: String? = null,
@@ -76,6 +81,14 @@ class AccessAdminViewModel(private val repository: AccessRepository) : ViewModel
             errors.add("Roles: ${e.message ?: "Unable to load"}")
             emptyList()
         } else emptyList()
+        val customForm = try {
+            repository.userRegistrationForm()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            errors.add("Additional information: ${e.message ?: "Unable to load"}")
+            null
+        }
         val permissionList = if (loadPermissions) try {
             repository.permissions(scope)
         } catch (e: CancellationException) {
@@ -95,6 +108,7 @@ class AccessAdminViewModel(private val repository: AccessRepository) : ViewModel
         _state.value = _state.value.copy(
             roles = roleList,
             permissions = permissionList,
+            customUserForm = customForm,
             users = page?.content.orEmpty(),
             usersPage = 0,
             usersLastPage = page?.effectiveLast ?: true,
@@ -122,14 +136,34 @@ class AccessAdminViewModel(private val repository: AccessRepository) : ViewModel
         )
     }
 
+    private fun customPayload(): Map<String, JsonElement>? {
+        val form = _state.value.customUserForm ?: return null
+        val out = mutableMapOf<String, JsonElement>()
+        activeFields(form.fields).forEach { field ->
+            _state.value.customUserValues[field.key]?.let { out[field.key] = it }
+        }
+        return out.takeIf { it.isNotEmpty() }
+    }
+
+    fun setCustomUserValue(key: String, value: JsonElement) {
+        _state.value = _state.value.copy(customUserValues = _state.value.customUserValues + (key to value))
+    }
+
+    fun clearCustomUserValue(key: String) {
+        _state.value = _state.value.copy(customUserValues = _state.value.customUserValues - key)
+    }
+
+    fun clearCustomUserValues() { _state.value = _state.value.copy(customUserValues = emptyMap()) }
+
     fun createUser(request: UserCreateRequest, scope: SchoolRequestScope) = runTask {
         _state.value = _state.value.copy(createdUserId = null, createdUser = null)
-        val created = repository.createUser(request, scope)
+        val created = repository.createUser(request.copy(customFields = customPayload()), scope)
         _state.value = _state.value.copy(
             createdUserId = created.id,
             createdUser = created,
             message = "Account created. Assign access separately; the account has no new role yet."
         )
+        clearCustomUserValues()
     }
 
     fun clearSensitiveResult() {
@@ -140,9 +174,10 @@ class AccessAdminViewModel(private val repository: AccessRepository) : ViewModel
     fun editUserProfile(userId: String, request: UserUpdateRequest, scope: SchoolRequestScope) = runTask {
         require(request.firstName.isNotBlank() && request.lastName.isNotBlank()) { "First and last name are required." }
         require(request.email.contains('@')) { "Enter a valid email address." }
+        val withCustom = request.copy(customFields = customPayload())
         val response = when (scope) {
-            SchoolRequestScope.ORGANIZATION -> repository.updateUserInOrganization(userId, request)
-            SchoolRequestScope.ACTIVE_BRANCH -> repository.updateUserInCurrentBranch(userId, request)
+            SchoolRequestScope.ORGANIZATION -> repository.updateUserInOrganization(userId, withCustom)
+            SchoolRequestScope.ACTIVE_BRANCH -> repository.updateUserInCurrentBranch(userId, withCustom)
         }
         _state.value = _state.value.copy(
             updatedUser = response,

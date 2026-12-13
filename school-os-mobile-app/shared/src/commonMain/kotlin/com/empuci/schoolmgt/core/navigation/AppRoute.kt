@@ -86,9 +86,24 @@ sealed interface AppRoute {
         override val moduleId = "SUBSCRIPTION_MODULE"
     }
 
-    data object ParentPortal : AppRoute {
-        override val key = "PARENT_PORTAL"
+    data class ParentPortal(val childId: String? = null, val tab: String = "Timetable") : AppRoute {
+        override val key = if (childId == null && tab == "Timetable") "PARENT_PORTAL" else "PARENT_PORTAL|${childId.orEmpty()}|$tab"
         override val moduleId = "PARENT_PORTAL_SCHEDULE_MODULE"
+    }
+
+    data class ChildSchedule(val childId: String? = null) : AppRoute {
+        override val key = if (childId == null) "CHILD_SCHEDULE" else "CHILD_SCHEDULE|$childId"
+        override val moduleId = "PARENT_PORTAL_VIEW"
+    }
+
+    data class ChildAssignments(val childId: String? = null) : AppRoute {
+        override val key = if (childId == null) "CHILD_ASSIGNMENTS" else "CHILD_ASSIGNMENTS|$childId"
+        override val moduleId = "PARENT_PORTAL_VIEW"
+    }
+
+    data object MyChildren : AppRoute {
+        override val key = "MY_CHILDREN"
+        override val moduleId = "PARENT_PORTAL_VIEW"
     }
 
     data object PublicScheduleSettings : AppRoute {
@@ -108,6 +123,11 @@ sealed interface AppRoute {
 
     data object Forms : AppRoute {
         override val key = "FORMS"
+        override val moduleId = "FORMS_MODULE"
+    }
+
+    data object CustomFields : AppRoute {
+        override val key = "CUSTOM_FIELDS"
         override val moduleId = "FORMS_MODULE"
     }
 
@@ -134,6 +154,11 @@ sealed interface AppRoute {
     data object ChildSafety : AppRoute {
         override val key = "CHILD_SAFETY"
         override val moduleId = "CHILD_SAFETY_MODULE"
+    }
+
+    data object StudentSafety : AppRoute {
+        override val key = "STUDENT_SAFETY"
+        override val moduleId = "STUDENT_SAFETY_MODULE"
     }
 
     data object Security : AppRoute {
@@ -186,6 +211,11 @@ sealed interface AppRoute {
         override val moduleId = "MANAGE_ACCESS"
     }
 
+    data object Roles : AppRoute {
+        override val key = "ROLES"
+        override val moduleId = "ROLE_VIEW"
+    }
+
     data object Students : AppRoute {
         override val key = "STUDENTS"
         override val moduleId = "STUDENT_VIEW"
@@ -207,11 +237,25 @@ sealed interface AppRoute {
     }
 
     companion object {
-        fun fromKey(key: String): AppRoute = all.firstOrNull { it.key == key }
-            ?: key.takeIf { it.startsWith("COMMUNICATION:") }?.let {
-                val parts = it.split(":")
-                Communication(parts.getOrNull(1) ?: "ANNOUNCEMENTS", parts.getOrNull(2)?.toIntOrNull() ?: 0)
-            } ?: Home
+        fun fromKey(key: String): AppRoute {
+            all.firstOrNull { it.key == key }?.let { return it }
+            if (key.startsWith("COMMUNICATION:")) {
+                val parts = key.split(":")
+                return Communication(parts.getOrNull(1) ?: "ANNOUNCEMENTS", parts.getOrNull(2)?.toIntOrNull() ?: 0)
+            }
+            if (key.startsWith("CHILD_SCHEDULE|")) return AppRoute.ChildSchedule(childId = key.substringAfter("|").takeIf { it.isNotBlank() })
+            if (key == "CHILD_SCHEDULE") return AppRoute.ChildSchedule()
+            if (key.startsWith("CHILD_ASSIGNMENTS|")) return AppRoute.ChildAssignments(childId = key.substringAfter("|").takeIf { it.isNotBlank() })
+            if (key == "CHILD_ASSIGNMENTS") return AppRoute.ChildAssignments()
+            if (key.startsWith("PARENT_PORTAL|")) {
+                val parts = key.split("|")
+                val child = parts.getOrNull(1)?.let { value -> if (value.isBlank()) null else value }
+                val tab = parts.getOrNull(2)?.let { value -> if (value.isBlank()) "Timetable" else value } ?: "Timetable"
+                return AppRoute.ParentPortal(childId = child, tab = tab)
+            }
+            if (key == "PARENT_PORTAL") return AppRoute.ParentPortal()
+            return Home
+        }
 
         fun fromModuleId(id: String): AppRoute? = when (id) {
             "HOME" -> Home
@@ -221,13 +265,14 @@ sealed interface AppRoute {
             "ANNOUNCEMENT_VIEW" -> Broadcast
             "REPORTS_AUDIT_MODULE" -> Reports
             "LIBRARY_MODULE" -> Library
-            "COMMUNICATION_MODULE" -> Communication("ANNOUNCEMENTS", 0)
-            "NOTIFICATIONS_HISTORY" -> Communication("INBOX", 0)
+            "COMMUNICATION_MODULE", "NEWS_MODULE" -> Communication("ANNOUNCEMENTS", 0)
+            "MESSAGES_MODULE" -> Communication("MESSAGES", 0)
+            "NOTIFICATIONS_HISTORY", "NOTIFICATIONS_MODULE" -> Communication("INBOX", 0)
             "CALENDAR_MODULE" -> Calendar
             "FINANCE_MODULE" -> Finance
             "PAYMENT_SETTINGS_MODULE" -> PaymentSettings
             "SUBSCRIPTION_MODULE" -> Subscription
-            "PARENT_PORTAL_SCHEDULE_MODULE" -> ParentPortal
+            "PARENT_PORTAL_SCHEDULE_MODULE" -> AppRoute.ParentPortal()
             "PUBLIC_SCHEDULE_SETTINGS_MODULE" -> PublicScheduleSettings
             "ASSIGNMENTS_MODULE" -> Assignments
             "TIMETABLE_AUTHORING_MODULE" -> TimetableAuthoring
@@ -237,8 +282,10 @@ sealed interface AppRoute {
             "ORGANIZATION_OVERVIEW_MODULE" -> OrganizationOverview
             "GATE_MODULE" -> Gate
             "CHILD_SAFETY_MODULE" -> ChildSafety
+            "STUDENT_SAFETY_MODULE" -> StudentSafety
             "STUDENT_VIEW" -> Students
             "MANAGE_ACCESS" -> AccessAdmin
+            "ROLE_VIEW" -> Roles
             "ACADEMIC_SESSION_VIEW" -> Academics
             "CLASS_SECTION_VIEW" -> AcademicSetup
             "STAFF_VIEW" -> Staff
@@ -256,9 +303,9 @@ sealed interface AppRoute {
 
         private val all: List<AppRoute> = listOf(
             Home, Onboarding, Campuses, GradeScales, Settings, Broadcast, Reports, Library,
-            Legal, Support, Calendar, Finance, PaymentSettings, Subscription, ParentPortal, PublicScheduleSettings,
-            Assignments, TimetableAuthoring, Forms, AssessmentScheduling, Files, OrganizationOverview, Gate, ChildSafety, ReportCards, Assessment, Attendance, Parents,
-            Staff, AcademicSetup, Academics, AccessAdmin, Students, MyAccess, Profile, Security, TenantData, School
+            Legal, Support, Calendar, Finance, PaymentSettings, Subscription, ParentPortal(), MyChildren, PublicScheduleSettings,
+            Assignments, TimetableAuthoring, Forms, AssessmentScheduling, Files, OrganizationOverview, Gate, StudentSafety, ChildSafety, ReportCards, Assessment, Attendance, Parents,
+            Staff, AcademicSetup, Academics, AccessAdmin, Roles, Students, MyAccess, Profile, Security, TenantData, School
         )
     }
 }

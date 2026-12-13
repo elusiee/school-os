@@ -373,6 +373,7 @@
     <tr><td>Administration</td><td>Roles &amp; permissions</td><td><code>/admin/roles</code></td></tr>
     <tr><td>Administration</td><td>Branches</td><td><code>/admin/branches</code></td></tr>
     <tr><td>Administration</td><td>Organization settings</td><td><code>/admin/organization</code></td></tr>
+    <tr><td>Administration</td><td>Payment settings</td><td><code>/admin/payment-settings</code></td></tr>
     <tr><td>Administration</td><td>Subscription &amp; limits</td><td><code>/subscription</code></td></tr>
     <tr><td>Administration</td><td>Custom fields</td><td><code>/admin/custom-fields</code></td></tr>
     <tr><td>Administration</td><td>Files</td><td><code>/files</code></td></tr>
@@ -396,6 +397,7 @@
     <tr><td>Privacy request</td><td><code>/{schoolSlug}/privacy-request</code></td><td>Readable without signing in.</td></tr>
     <tr><td>Public timetable</td><td><code>/{schoolSlug}/public/timetable</code></td><td>Only when enabled and published.</td></tr>
     <tr><td>Public assessments</td><td><code>/{schoolSlug}/public/assessments</code></td><td>Only when enabled and published; no candidate names.</td></tr>
+    <tr><td>Public form</td><td><code>/{schoolSlug}/public/forms/{formId}</code></td><td>Only when public forms are enabled and the form is published/open. Optional <code>?branchId=...</code>. Forms that do not allow multiple submissions require sign-in before submitting.</td></tr>
   </tbody>
 </table>
 </div>

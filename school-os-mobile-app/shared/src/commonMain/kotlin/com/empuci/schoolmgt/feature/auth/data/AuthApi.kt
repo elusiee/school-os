@@ -51,8 +51,10 @@ class AuthApi(private val client: HttpClient) {
         }
         val body = response.bodyAsText()
         if (response.status.value !in 200..299) {
-            val message = runCatching { Json.parseToJsonElement(body).jsonObject["message"]?.jsonPrimitive?.contentOrNull }.getOrNull()
-            throw SchoolApiHttpException(response.status.value, message)
+            val obj = runCatching { Json.parseToJsonElement(body).jsonObject }.getOrNull()
+            val message = obj?.get("message")?.jsonPrimitive?.contentOrNull
+            val code = obj?.get("code")?.jsonPrimitive?.contentOrNull
+            throw SchoolApiHttpException(response.status.value, message, code)
         }
         val obj = runCatching { Json.parseToJsonElement(body).jsonObject }.getOrNull()
         val requires2fa = obj?.get("requiresTwoFactor")?.jsonPrimitive?.booleanOrNull == true
@@ -72,8 +74,10 @@ class AuthApi(private val client: HttpClient) {
         }
         val body = response.bodyAsText()
         if (response.status.value !in 200..299) {
-            val message = runCatching { Json.parseToJsonElement(body).jsonObject["message"]?.jsonPrimitive?.contentOrNull }.getOrNull()
-            throw SchoolApiHttpException(response.status.value, message)
+            val obj = runCatching { Json.parseToJsonElement(body).jsonObject }.getOrNull()
+            val message = obj?.get("message")?.jsonPrimitive?.contentOrNull
+            val code = obj?.get("code")?.jsonPrimitive?.contentOrNull
+            throw SchoolApiHttpException(response.status.value, message, code)
         }
         return Json { ignoreUnknownKeys = true }.decodeFromString<AuthResponse>(body)
     }
@@ -101,6 +105,24 @@ class AuthApi(private val client: HttpClient) {
             in 200..299 -> return response.body<RefreshTokenResponse>().accessToken
             400, 401 -> throw InvalidSessionException()
             else -> error("Token refresh failed (HTTP ${response.status.value})")
+        }
+    }
+
+    @Serializable
+    private data class ResendVerificationRequest(val email: String, val password: String)
+
+    suspend fun resendVerification(schoolSlug: String, email: String, password: String) {
+        val response = client.post(path(schoolSlug, "resend-verification")) {
+            expectSuccess = false
+            contentType(ContentType.Application.Json)
+            setBody(ResendVerificationRequest(email.trim(), password))
+        }
+        val body = response.bodyAsText()
+        if (response.status.value !in 200..299) {
+            val obj = runCatching { Json.parseToJsonElement(body).jsonObject }.getOrNull()
+            val message = obj?.get("message")?.jsonPrimitive?.contentOrNull
+            val code = obj?.get("code")?.jsonPrimitive?.contentOrNull
+            throw SchoolApiHttpException(response.status.value, message, code)
         }
     }
 

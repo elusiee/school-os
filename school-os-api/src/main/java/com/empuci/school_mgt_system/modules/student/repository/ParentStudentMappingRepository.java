@@ -1,6 +1,9 @@
 package com.empuci.school_mgt_system.modules.student.repository;
 
+import com.empuci.school_mgt_system.modules.identity.entity.User;
 import com.empuci.school_mgt_system.modules.student.entity.ParentStudentMapping;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -89,4 +92,34 @@ public interface ParentStudentMappingRepository extends org.springframework.data
             @Param("studentId") UUID studentId,
             @Param("organizationId") UUID organizationId,
             @Param("parentUserId") UUID parentUserId);
+
+    @Query(
+        value = """
+            SELECT u
+            FROM User u
+            WHERE u.organization.id = :orgId
+              AND EXISTS (
+                  SELECT 1
+                  FROM ParentStudentMapping m
+                  WHERE m.parent.id = u.id
+                    AND m.parent.organization.id = :orgId
+                    AND m.studentProfile.organization.id = :orgId
+                    AND m.studentProfile.branch.id = :branchId
+              )
+            """,
+        countQuery = """
+            SELECT COUNT(u)
+            FROM User u
+            WHERE u.organization.id = :orgId
+              AND EXISTS (
+                  SELECT 1
+                  FROM ParentStudentMapping m
+                  WHERE m.parent.id = u.id
+                    AND m.parent.organization.id = :orgId
+                    AND m.studentProfile.organization.id = :orgId
+                    AND m.studentProfile.branch.id = :branchId
+              )
+            """
+    )
+    Page<User> findDistinctParentsByOrganizationAndBranch(@Param("orgId") UUID orgId, @Param("branchId") UUID branchId, Pageable pageable);
 }

@@ -1,4 +1,5 @@
 import { Hammer } from 'lucide-react'
+import { Navigate } from '@tanstack/react-router'
 import { itemEntitlements, navItemApplies, type NavItem } from '@/app/navigation'
 import { usePermissions } from '@/lib/permissions/use-permissions'
 import { useIsParentPortal } from '@/lib/permissions/use-parent-portal'
@@ -8,6 +9,8 @@ import { ForbiddenPage } from '@/components/layout/forbidden'
 import { SubscriptionRestrictedPage } from '@/features/subscription/plan-gate'
 import { PageHeader } from '@/components/ui/states'
 import { Badge, Card, Skeleton } from '@/components/ui/primitives'
+import { useAuth } from '@/stores/auth'
+import { usePreloaderHold, usePreloaderOptional } from '@/features/settings/preloader-context'
 
 /** Plan codes required by an item. Empty means the item is plan-independent. */
 function requiredCodes(item: NavItem): readonly EntitlementCode[] {
@@ -28,12 +31,26 @@ function PlanLoading() {
 
 /** Honest placeholder for screens that arrive in a later phase. Still permission-guarded. */
 export function PlannedPage({ item }: { item: NavItem }) {
+  const authStatus = useAuth((s) => s.status)
+  const slug = useAuth((s) => s.tenantSlug)
   const { allows } = usePermissions()
   const isParentPortal = useIsParentPortal()
   const entitlements = useSchoolEntitlements()
+  const preloader = usePreloaderOptional()
+  if (authStatus === 'anonymous') {
+    const current = typeof window !== 'undefined' ? `${window.location.pathname}${window.location.search}${window.location.hash}` : ''
+    const loginTo = slug ? `/${slug}/login` : '/login'
+    return (
+      <Navigate
+        to={loginTo as never}
+        search={slug && current.startsWith(`/${slug}/`) ? ({ redirect: current } as never) : ({} as never)}
+        replace
+      />
+    )
+  }
   if (!navItemApplies(item, isParentPortal) || (item.audience !== 'parent' && !allows(item.rule))) return <ForbiddenPage />
   const status = planStatus(item, entitlements)
-  if (status === 'loading') return <PlanLoading />
+  if (status === 'loading') return preloader?.effective.enabled ? null : <PlanLoading />
   if (status === 'restricted') return <SubscriptionRestrictedPage code={requiredCodes(item)[0]} />
   return (
     <>
@@ -49,13 +66,28 @@ export function PlannedPage({ item }: { item: NavItem }) {
 
 /** Blocks a screen the user has no permission for, even if they type its address by hand. */
 export function RouteGuard({ item, children }: { item: NavItem; children: React.ReactNode }) {
+  const status = useAuth((s) => s.status)
+  const slug = useAuth((s) => s.tenantSlug)
   const { allows } = usePermissions()
   const isParentPortal = useIsParentPortal()
   const entitlements = useSchoolEntitlements()
+  const preloader = usePreloaderOptional()
+  const planStatusResult = planStatus(item, entitlements)
+  usePreloaderHold('entitlements', planStatusResult === 'loading')
+  if (status === 'anonymous') {
+    const current = typeof window !== 'undefined' ? `${window.location.pathname}${window.location.search}${window.location.hash}` : ''
+    const loginTo = slug ? `/${slug}/login` : '/login'
+    return (
+      <Navigate
+        to={loginTo as never}
+        search={slug && current.startsWith(`/${slug}/`) ? ({ redirect: current } as never) : ({} as never)}
+        replace
+      />
+    )
+  }
   const rbacAllowed = navItemApplies(item, isParentPortal) && (item.audience === 'parent' || allows(item.rule))
   if (!rbacAllowed) return <ForbiddenPage />
-  const status = planStatus(item, entitlements)
-  if (status === 'loading') return <PlanLoading />
-  if (status === 'restricted') return <SubscriptionRestrictedPage code={requiredCodes(item)[0]} />
+  if (planStatusResult === 'loading') return preloader?.effective.enabled ? null : <PlanLoading />
+  if (planStatusResult === 'restricted') return <SubscriptionRestrictedPage code={requiredCodes(item)[0]} />
   return <>{children}</>
 }

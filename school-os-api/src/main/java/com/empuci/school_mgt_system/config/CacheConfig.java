@@ -48,6 +48,14 @@ public class CacheConfig {
         cacheManager.registerCustomCache("platformTheme",
                 Caffeine.newBuilder().maximumSize(10).expireAfterWrite(Duration.ofMinutes(5)).build());
 
+        // --- new: global platform preloader --- single cached entry, evicted on admin update
+        cacheManager.registerCustomCache("platformPreloader",
+                Caffeine.newBuilder().maximumSize(10).expireAfterWrite(Duration.ofMinutes(5)).build());
+
+        // --- new: public per-school preloader summary --- keyed by normalized slug, evicted on org settings save
+        cacheManager.registerCustomCache("schoolPreloaderBySlug",
+                Caffeine.newBuilder().maximumSize(10_000).expireAfterWrite(Duration.ofMinutes(5)).build());
+
         // Plan resources are read from the admin DB on tenant writes, so keep the
         // cross-DB hop short and evict on plan/subscription changes.
         cacheManager.registerCustomCache("planEntitlements",

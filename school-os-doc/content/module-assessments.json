@@ -169,7 +169,7 @@
     },
     {
       "type": "paragraph",
-      "text": "Public access is off by default and controlled independently of the timetable. When enabled, only published sessions are shown. Candidate names are never included. You can choose whether invigilator names and venues appear and whether search engines may index the page. The public address is `/{schoolSlug}/public/assessments`."
+      "text": "Public access is off by default and controlled independently of the timetable. When enabled, only published sessions are shown. Candidate names are never included. You can choose whether invigilator names and venues appear and whether search engines may index the page. The public address is `/{schoolSlug}/public/assessments`. Manage this from [Public schedule access](#/module-public-schedule-access)."
     },
     {
       "type": "heading",

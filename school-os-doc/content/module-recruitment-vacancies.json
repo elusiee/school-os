@@ -1,0 +1,52 @@
+{
+  "slug": "module-recruitment-vacancies",
+  "title": "Recruitment: Vacancies",
+  "group": "modules",
+  "order": 46,
+  "summary": "Create, publish and manage job vacancies for your school.",
+  "evidence": "Verified in recruitment-vacancies-page.tsx and navigation rules",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "The Vacancies page lets authorised staff create job openings, manage their status, and keep listings up to date for candidates."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Navigation",
+      "id": "navigation"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Group",
+        "Label",
+        "Address"
+      ],
+      "rows": [
+        [
+          "**Recruitment**",
+          "Vacancies",
+          "`/{schoolSlug}/careers/recruitment/vacancies`"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Access",
+      "id": "access"
+    },
+    {
+      "type": "paragraph",
+      "text": "Requires `CAREER\\_VACANCY\\_VIEW` to view. Vacancy management actions (create, edit, publish, close, archive as allowed) require `CAREER\\_VACANCY\\_MANAGE`."
+    },
+    {
+      "type": "figure",
+      "src": "assets/screenshots/recruitment-vacancies.png",
+      "alt": "Recruitment vacancies page showing job openings and actions",
+      "caption": "**Recruitment: Vacancies.** Job openings list with management actions (permissions permitting)."
+    }
+  ]
+}

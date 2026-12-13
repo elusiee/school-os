@@ -170,10 +170,20 @@ fun SchoolOSPersonRow(name: String, modifier: Modifier = Modifier, subtitle: Str
 /** Profile hero: large avatar, name and a line of tags. */
 @Composable
 fun SchoolOSProfileHeader(name: String, modifier: Modifier = Modifier, subtitle: String? = null,
-    tags: List<String> = emptyList(), content: (@Composable ColumnScope.() -> Unit)? = null) {
+    tags: List<String> = emptyList(), photoBitmap: androidx.compose.ui.graphics.ImageBitmap? = null,
+    content: (@Composable ColumnScope.() -> Unit)? = null) {
     SchoolOSHeroCard(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(SchoolOSSpace.md)) {
-            SchoolOSAvatar(name, size = SchoolOSSize.touch + SchoolOSSpace.md, onHero = true)
+            if (photoBitmap != null) {
+                androidx.compose.foundation.Image(
+                    bitmap = photoBitmap,
+                    contentDescription = "$name photo",
+                    modifier = Modifier.size(SchoolOSSize.touch + SchoolOSSpace.md).clip(androidx.compose.foundation.shape.CircleShape),
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                )
+            } else {
+                SchoolOSAvatar(name, size = SchoolOSSize.touch + SchoolOSSpace.md, onHero = true)
+            }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(SchoolOSSpace.xs)) {
                 Text(name, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (!subtitle.isNullOrBlank()) Text(subtitle, style = MaterialTheme.typography.bodyMedium,

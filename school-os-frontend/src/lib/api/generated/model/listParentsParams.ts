@@ -6,6 +6,7 @@
  */
 
 export type ListParentsParams = {
+branchId?: string;
 page?: number;
 size?: number;
 };

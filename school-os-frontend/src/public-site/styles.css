@@ -1,0 +1,14 @@
+/* Public-site-only additions. Global tokens/resets come from the main app styles.
+   All rules are scoped under .public-site to avoid leaking into the authenticated app. */
+.public-site {
+  min-height: 100%;
+}
+
+.public-site .animate-shimmer {
+  animation: public-site-shimmer 1.4s infinite;
+}
+
+@keyframes public-site-shimmer {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}

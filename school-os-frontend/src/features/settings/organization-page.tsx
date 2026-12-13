@@ -27,6 +27,7 @@ import type { OrganizationUpdateRequest } from '@/lib/api/generated/model'
 import { LogoSection } from '@/features/branding/logo-section'
 import { ReportCardBrandingSettings } from './report-card-branding-settings'
 import { StudentIdCardSettings } from './student-id-card-settings'
+import { WorkspacePreloaderSection } from './workspace-preloader-section'
 import { ForbiddenPage } from '@/components/layout/forbidden'
 
 type Tab = 'details' | 'appearance' | 'documents' | 'regional' | 'admissions' | 'danger'
@@ -236,6 +237,12 @@ function BrandingEditor({ tab, canEdit }: { tab: Exclude<Tab, 'details'>; canEdi
               <Row label="Allow collapsing the sidebar" hint="People can shrink it to icons"><Switch label="Allow collapsing the sidebar" checked={draft.layout.sidebar.collapsible} onCheckedChange={(v) => patch((d) => { d.layout.sidebar.collapsible = v })} /></Row>
               <Row label="Show school name and logo in the sidebar" hint="Turn off to show the product name instead"><Switch label="Show school branding" checked={draft.portal.showSchoolBranding} onCheckedChange={(v) => patch((d) => { d.portal.showSchoolBranding = v })} /></Row>
             </Section>
+            <WorkspacePreloaderSection
+              draft={draft}
+              schoolDisplayName={draft.school.name.trim() || organization?.name?.trim() || 'School OS'}
+              errors={errors}
+              onPatch={patch}
+            />
           </>
         )}
 

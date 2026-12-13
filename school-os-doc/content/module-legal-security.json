@@ -2,7 +2,7 @@
   "slug": "module-legal-security",
   "title": "Legal agreements and account security",
   "group": "modules",
-  "order": 34,
+  "order": 35,
   "summary": "Accept the terms that apply to you, review acceptance history, request your data, and protect your account with two-factor authentication.",
   "evidence": "Verified in legal-page.tsx, security-page.tsx and two-factor flows",
   "tags": [],

@@ -8,6 +8,7 @@ import com.empuci.school_mgt_system.modules.academic.assessment.repository.Asses
 import com.empuci.school_mgt_system.modules.academic.scheduling.dto.publicapi.PublicAssessmentEvent;
 import com.empuci.school_mgt_system.modules.academic.scheduling.dto.publicapi.PublicAssessmentResponse;
 import com.empuci.school_mgt_system.modules.academic.scheduling.dto.publicapi.PublicAssessmentSession;
+import com.empuci.school_mgt_system.modules.academic.scheduling.dto.publicapi.PublicScheduleOption;
 import com.empuci.school_mgt_system.modules.academic.scheduling.dto.publicapi.PublicTimetableEntry;
 import com.empuci.school_mgt_system.modules.academic.scheduling.dto.publicapi.PublicTimetablePeriod;
 import com.empuci.school_mgt_system.modules.academic.scheduling.dto.publicapi.PublicTimetableResponse;
@@ -57,19 +58,50 @@ public class PublicScheduleService {
     private final AssessmentSessionRepository assessmentSessionRepository;
 
     @Transactional(readOnly = true)
-    public PublicTimetableResponse timetable(String schoolSlug, UUID requestedBranchId, UUID termId) {
+    public PublicTimetableResponse timetable(String schoolSlug, UUID requestedBranchId, UUID sessionId, UUID termId) {
         ResolvedScope scope = resolve(schoolSlug, requestedBranchId);
         SchedulePublicSettings settings = scope.settings();
         if (!Boolean.TRUE.equals(settings.getPublicTimetableEnabled())) {
             throw new ResourceNotFoundException("Public timetable access is not enabled for this school.");
         }
 
-        TimetableVersion version = timetableVersionRepository
-                .findPublishedByBranch(scope.branch().getId(), termId)
-                .stream()
+        List<TimetableVersion> published = timetableVersionRepository
+                .findPublishedByBranch(scope.branch().getId(), null);
+
+        List<PublicScheduleOption> options = published.stream()
+                .map(v -> new PublicScheduleOption(
+                        v.getTimetable().getAcademicSession().getId(),
+                        v.getTimetable().getAcademicSession().getName(),
+                        v.getTimetable().getTerm().getId(),
+                        v.getTimetable().getTerm().getName()))
+                .filter(o -> o.termId() != null)
+                .collect(java.util.stream.Collectors.collectingAndThen(
+                        java.util.stream.Collectors.toMap(PublicScheduleOption::termId, o -> o, (a, b) -> a, LinkedHashMap::new),
+                        m -> new ArrayList<>(m.values())));
+
+        TimetableVersion version = published.stream()
+                .filter(v -> termId == null || termId.equals(v.getTimetable().getTerm().getId()))
+                .filter(v -> sessionId == null || sessionId.equals(v.getTimetable().getAcademicSession().getId()))
+                .sorted(Comparator
+                        .comparing((TimetableVersion v) -> v.getTimetable().getTerm().getStartDate() == null ? LocalDate.MIN : v.getTimetable().getTerm().getStartDate(), Comparator.reverseOrder())
+                        .thenComparing((TimetableVersion v) -> v.getPublishedAt() == null ? OffsetDateTime.MIN : v.getPublishedAt(), Comparator.reverseOrder()))
                 .findFirst()
-                .orElseThrow(() -> new ResourceNotFoundException(
-                        "No published timetable is available for this branch."));
+                .orElse(null);
+
+        if (version == null) {
+            return new PublicTimetableResponse(
+                    scope.organization().getName(),
+                    scope.branch().getName(),
+                    sessionId,
+                    options.stream().filter(o -> sessionId != null && sessionId.equals(o.sessionId())).map(PublicScheduleOption::sessionName).findFirst().orElse(null),
+                    termId,
+                    options.stream().filter(o -> termId != null && termId.equals(o.termId())).map(PublicScheduleOption::termName).findFirst().orElse(null),
+                    OffsetDateTime.now(),
+                    Boolean.TRUE.equals(settings.getPublicTimetableSearchEngineIndexing()),
+                    List.of(),
+                    List.of(),
+                    options);
+        }
 
         boolean showTeachers = Boolean.TRUE.equals(settings.getPublicShowTeacherNames());
         boolean showRooms = Boolean.TRUE.equals(settings.getPublicShowRoomNames());
@@ -95,17 +127,21 @@ public class PublicScheduleService {
         return new PublicTimetableResponse(
                 scope.organization().getName(),
                 scope.branch().getName(),
+                version.getTimetable().getAcademicSession().getId(),
                 version.getTimetable().getAcademicSession().getName(),
+                version.getTimetable().getTerm().getId(),
                 version.getTimetable().getTerm().getName(),
                 OffsetDateTime.now(),
                 Boolean.TRUE.equals(settings.getPublicTimetableSearchEngineIndexing()),
                 periods,
-                entries);
+                entries,
+                options);
     }
 
     @Transactional(readOnly = true)
     public PublicAssessmentResponse assessments(String schoolSlug, UUID requestedBranchId,
-                                                UUID termId, LocalDate from, LocalDate to) {
+                                                UUID sessionId, UUID termId, UUID assessmentId,
+                                                LocalDate from, LocalDate to) {
         ResolvedScope scope = resolve(schoolSlug, requestedBranchId);
         SchedulePublicSettings settings = scope.settings();
         if (!Boolean.TRUE.equals(settings.getPublicAssessmentsEnabled())) {
@@ -115,11 +151,38 @@ public class PublicScheduleService {
 
         LocalDate start = from == null ? MIN_DATE : from;
         LocalDate end = to == null ? MAX_DATE : to;
+        // Load by term when provided; otherwise load the full branch range and filter below.
         List<AssessmentSession> sessions = termId == null
                 ? assessmentSessionRepository.findPublishedByBranchBetween(
                         scope.branch().getId(), start, end)
                 : assessmentSessionRepository.findPublishedForPublicView(
                         scope.branch().getId(), termId, start, end);
+
+        // Build options from all published sessions in scope (before narrowing by session/assessment).
+        List<PublicScheduleOption> options = sessions.stream()
+                .map(s -> s.getVersion().getAssessment())
+                .map(a -> new PublicScheduleOption(a.getAcademicSession().getId(), a.getAcademicSession().getName(), a.getTerm().getId(), a.getTerm().getName()))
+                .filter(o -> o.termId() != null)
+                .collect(java.util.stream.Collectors.collectingAndThen(
+                        java.util.stream.Collectors.toMap(PublicScheduleOption::termId, o -> o, (a, b) -> a, LinkedHashMap::new),
+                        m -> new ArrayList<>(m.values())));
+
+        // Default to the most recent term when no filter is specified, so the public view
+        // doesn't mix terms and "show another term" unexpectedly.
+        UUID effectiveTermId = termId;
+        UUID effectiveSessionId = sessionId;
+        if (effectiveTermId == null && effectiveSessionId == null && assessmentId == null && !options.isEmpty()) {
+            PublicScheduleOption latest = sessions.stream()
+                    .map(s -> s.getVersion().getAssessment())
+                    .sorted(Comparator
+                            .comparing((Assessment a) -> a.getTerm().getStartDate() == null ? LocalDate.MIN : a.getTerm().getStartDate(), Comparator.reverseOrder())
+                            .thenComparing(Assessment::getStartDate, Comparator.nullsLast(Comparator.reverseOrder())))
+                    .map(a -> new PublicScheduleOption(a.getAcademicSession().getId(), a.getAcademicSession().getName(), a.getTerm().getId(), a.getTerm().getName()))
+                    .filter(o -> o.termId() != null)
+                    .findFirst().orElse(options.get(0));
+            effectiveTermId = latest.termId();
+            effectiveSessionId = latest.sessionId();
+        }
 
         boolean showInvigilators =
                 Boolean.TRUE.equals(settings.getPublicAssessmentsShowInvigilatorNames());
@@ -133,6 +196,15 @@ public class PublicScheduleService {
                 continue;
             }
             Assessment assessment = session.getVersion().getAssessment();
+            if (effectiveSessionId != null && !effectiveSessionId.equals(assessment.getAcademicSession().getId())) {
+                continue;
+            }
+            if (effectiveTermId != null && !effectiveTermId.equals(assessment.getTerm().getId())) {
+                continue;
+            }
+            if (assessmentId != null && !assessmentId.equals(assessment.getId())) {
+                continue;
+            }
             events.putIfAbsent(assessment.getId(), assessment);
             sessionsByEvent.computeIfAbsent(assessment.getId(), ignored -> new ArrayList<>())
                     .add(new PublicAssessmentSession(
@@ -166,23 +238,22 @@ public class PublicScheduleService {
                         .thenComparing(PublicAssessmentEvent::name))
                 .toList();
 
-        String academicSessionName = events.values().stream()
-                .findFirst()
-                .map(assessment -> assessment.getAcademicSession().getName())
-                .orElse(null);
-        String termName = events.values().stream()
-                .findFirst()
-                .map(assessment -> assessment.getTerm().getName())
-                .orElse(null);
+        UUID resolvedSessionId = events.values().stream().findFirst().map(a -> a.getAcademicSession().getId()).orElse(effectiveSessionId);
+        String academicSessionName = events.values().stream().findFirst().map(a -> a.getAcademicSession().getName()).orElse(null);
+        UUID resolvedTermId = events.values().stream().findFirst().map(a -> a.getTerm().getId()).orElse(effectiveTermId);
+        String termName = events.values().stream().findFirst().map(a -> a.getTerm().getName()).orElse(null);
 
         return new PublicAssessmentResponse(
                 scope.organization().getName(),
                 scope.branch().getName(),
+                resolvedSessionId,
                 academicSessionName,
+                resolvedTermId,
                 termName,
                 OffsetDateTime.now(),
                 Boolean.TRUE.equals(settings.getPublicAssessmentsSearchEngineIndexing()),
-                assessmentEvents);
+                assessmentEvents,
+                options);
     }
 
     private ResolvedScope resolve(String schoolSlug, UUID requestedBranchId) {

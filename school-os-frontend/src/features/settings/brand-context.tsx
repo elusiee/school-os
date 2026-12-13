@@ -4,7 +4,9 @@ import type { OrganizationResponse as Organization } from '@/lib/api/generated/m
 import { useTheme } from '@/stores/theme'
 import { applyBrandTheme, parseBrand, type BrandConfig } from './brand'
 import { restorePlatformTheme, setWorkspaceThemeActive } from './platform-theme'
+import { usePreloaderHold, usePreloaderOptional } from './preloader-context'
 import { formatDate, formatDateTime, formatMoney } from '@/lib/format'
+import { useAuth } from '@/stores/auth'
 
 interface BrandCtx { brand: BrandConfig; organization: Organization | undefined; rawBranding: unknown; loading: boolean }
 const Ctx = createContext<BrandCtx | null>(null)
@@ -28,10 +30,37 @@ export function useLocale() {
 
 /** Loads the school's configuration once and applies it to the whole workspace. */
 export function BrandProvider({ children }: { children: ReactNode }) {
+  const slug = useAuth((s) => s.tenantSlug)
   const org = useGetMyOrganization({ query: { retry: false, staleTime: 5 * 60_000 } })
   const raw = org.data?.brandingConfig
   const brand = useMemo(() => parseBrand(raw), [raw])
   const choice = useTheme((s) => s.choice)
+  const preloader = usePreloaderOptional()
+  const setWorkspaceSchoolPreloader = preloader?.setWorkspaceSchoolPreloader
+  const clearWorkspaceSchoolPreloader = preloader?.clearWorkspaceSchoolPreloader
+
+  usePreloaderHold('brand', org.isPending)
+
+  useEffect(() => {
+    if (!slug || !org.data || !setWorkspaceSchoolPreloader || !clearWorkspaceSchoolPreloader) return
+    setWorkspaceSchoolPreloader({
+      slug,
+      config: brand.preloader,
+      logoUrl: brand.assets.logo,
+      schoolName: brand.school.name || org.data.name || null,
+      fallbackPrimaryColor: brand.theme.primaryColor,
+    })
+    return () => clearWorkspaceSchoolPreloader(slug)
+  }, [
+    slug,
+    org.data,
+    brand.preloader,
+    brand.assets.logo,
+    brand.school.name,
+    brand.theme.primaryColor,
+    setWorkspaceSchoolPreloader,
+    clearWorkspaceSchoolPreloader,
+  ])
 
   useEffect(() => {
     // From here until unmount the school owns the shared CSS variables; the platform provider

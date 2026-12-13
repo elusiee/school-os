@@ -15,11 +15,12 @@ describe('tokens', () => {
     expect(tokens.accessBelongsTo('school-a')).toBe(true)
     expect(tokens.accessBelongsTo('school-b')).toBe(false)
   })
-  it('stores the refresh token in sessionStorage per school, never localStorage', () => {
+  it('stores the normal session in localStorage per school (not sessionStorage)', () => {
     tokens.saveSession('school-a', { refreshToken: 'r1', profile })
     expect(tokens.readSession('school-a')?.refreshToken).toBe('r1')
     expect(tokens.readSession('school-b')).toBeNull()
-    expect(localStorage.length).toBe(0)
+    expect(sessionStorage.getItem('aula:school-a:session')).toBeNull()
+    expect(localStorage.getItem('aula:school-a:session')).toBeTruthy()
   })
   it('clears one school without touching another', () => {
     tokens.saveSession('a', { refreshToken: 'r1', profile })
@@ -28,8 +29,8 @@ describe('tokens', () => {
     expect(tokens.readSession('a')).toBeNull()
     expect(tokens.readSession('b')?.refreshToken).toBe('r2')
   })
-  it('ignores corrupted storage', () => {
-    sessionStorage.setItem('aula:a:session', '{not json')
+  it('ignores corrupted storage in localStorage', () => {
+    localStorage.setItem('aula:a:session', '{not json')
     expect(tokens.readSession('a')).toBeNull()
   })
 })

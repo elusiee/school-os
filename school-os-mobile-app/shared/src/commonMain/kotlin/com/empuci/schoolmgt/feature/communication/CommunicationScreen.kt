@@ -42,7 +42,7 @@ internal fun CommunicationScreen(s:CommunicationState,vm:CommunicationViewModel,
     LaunchedEffect(s.completed){draft=null;confirm=null;clearRead=false}
     LaunchedEffect(s.notice){s.notice?.let{snackbar.showSnackbar(it);vm.clearNotice()}}
     Scaffold(containerColor=MaterialTheme.colorScheme.background,snackbarHost={SnackbarHost(snackbar)},topBar={
-        SchoolOSTopBar("Updates",leading={SchoolOSIconAction(onClick=onBack,enabled=!s.busy,description="Back",icon=Icons.Default.ArrowBack)},actions={
+        SchoolOSTopBar("Communication",leading={SchoolOSIconAction(onClick=onBack,enabled=!s.busy,description="Back",icon=Icons.Default.ArrowBack)},actions={
             SchoolOSIconAction(onClick=vm::refresh,enabled=active,description="Refresh messages",icon=Icons.Default.Refresh)
             if(onManage!=null)SchoolOSIconAction(onClick=onManage,enabled=active,description="Alerts and delivery settings",icon=Icons.Default.Settings)
             if(!s.tab.personal)SchoolOSIconAction(onClick={draft=CommDraft(s.tab);vm.prepareRecipients()},enabled=writable,description="Compose",icon=Icons.Default.Add)
@@ -50,7 +50,7 @@ internal fun CommunicationScreen(s:CommunicationState,vm:CommunicationViewModel,
     }){padding->Column(Modifier.fillMaxSize().padding(padding).padding(horizontal=SchoolOSSpace.md),verticalArrangement=Arrangement.spacedBy(SchoolOSSpace.sm)){
         ScrollableTabRow(selectedTabIndex=s.tab.ordinal,edgePadding=SchoolOSSpace.none,
             containerColor=MaterialTheme.colorScheme.background){
-            CommTab.entries.forEach{tab->Tab(selected=s.tab==tab,onClick={vm.tab(tab)},enabled=active,text={Text(when(tab){CommTab.ANNOUNCEMENTS->"News";CommTab.HISTORY->"History";else->tab.title},style=MaterialTheme.typography.labelLarge)})}
+            CommTab.entries.forEach{tab->Tab(selected=s.tab==tab,onClick={vm.tab(tab)},enabled=active,text={Text(when(tab){CommTab.ANNOUNCEMENTS->"News";CommTab.HISTORY->"Read alerts";CommTab.INBOX->"Alerts";CommTab.MESSAGES->"Messages"},style=MaterialTheme.typography.labelLarge)})}
         }
         if(s.branch==null)Text("Select a campus to open communication.")
         s.error?.let{SchoolOSErrorBanner(it)}

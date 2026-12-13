@@ -459,7 +459,92 @@
 
 <h2 id="related">Related</h2>
 <ul>
-  <li><a href="#/module-files">Files</a> &middot; <a href="#/module-student-id-cards">Student ID cards</a> &middot; <a href="#/module-report-cards">Report cards</a> &middot; <a href="#/module-access">Users, roles &amp; branches</a> &middot; <a href="#/role-leadership">Leadership role guide</a></li>
+  <li><a href="#/module-files">Files</a> &middot; <a href="#/module-student-id-cards">Student ID cards</a> &middot; <a href="#/module-report-cards">Report cards</a> &middot; <a href="#/module-payment-settings">Payment settings</a> &middot; <a href="#/module-access">Users, roles &amp; branches</a> &middot; <a href="#/role-leadership">Leadership role guide</a></li>
+</ul>
+`
+  });
+
+  DOCS.add({
+    slug: 'module-payment-settings',
+    title: 'Payment settings',
+    group: 'modules',
+    order: 32,
+    summary: 'Set the school bank transfer details, online payment provider keys, and the school-wide base currency used by finance.',
+    evidence: 'Verified in payment-settings-page.tsx, payment-settings.ts, navigation.ts/router.ts, and finance manual-payment/checkout flow',
+    body: `
+<p class="lead">Payment settings tell parents where to pay and tell School OS how online fee payments should be charged. It also holds the school's base currency, which finance screens and parent payment screens use everywhere.</p>
+
+<h2 id="navigation">Navigation</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Group</th><th>Label</th><th>Address</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Administration</strong></td><td>Payment settings</td><td><code>/{schoolSlug}/admin/payment-settings</code></td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="access">Access requirements</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Action</th><th>Requirement</th></tr></thead>
+  <tbody>
+    <tr><td>Open Payment settings</td><td><code>SCHOOL_SETTINGS_UPDATE</code></td></tr>
+    <tr><td>Plan/subscription</td><td>Available only while the school subscription is active (organization-settings entitlement gate).</td></tr>
+  </tbody>
+</table>
+</div>
+<p>If the school subscription is inactive, the Payment settings menu item is hidden and the page is not available.</p>
+
+<h2 id="prerequisites">Prerequisites</h2>
+<ul>
+  <li>An active school subscription.</li>
+  <li>The school's official bank transfer details, if you want parents to pay by transfer.</li>
+  <li>Paystack keys from your Paystack account, if you want online checkout to use this school's own provider keys.</li>
+  <li>A deliberate decision on the school base currency before creating fees and sharing bills.</li>
+</ul>
+
+<figure>
+  <img class="diagram" src="assets/screenshots/settings-payment-settings.png" alt="Payment settings page showing manual bank transfer details, Paystack provider fields and base currency">
+  <figcaption><strong>Payment settings.</strong> Manual bank transfer details, online provider configuration and the school base currency.</figcaption>
+</figure>
+
+<h2 id="manual">Manual bank payment</h2>
+<p>The <strong>Manual bank payment</strong> card controls the bank-transfer option parents see on <a href="#/module-bills">Bills</a>.</p>
+<ul>
+  <li><strong>Enable manual bank payment</strong> shows or hides the transfer option for parents.</li>
+  <li><strong>Transfer details</strong> is a free-form box. Write everything parents need: bank name, account name, account number, routing/branch code, and any transfer instruction. The text is shown exactly as typed on the Bills page.</li>
+  <li>After transferring, parents upload a receipt from Bills. An accountant verifies or rejects the submitted proof in <a href="#/module-payments">Payments &amp; receipts</a>.</li>
+</ul>
+
+<h2 id="provider">Online payment provider</h2>
+<p>The <strong>Online payment provider</strong> card configures Paystack for this school.</p>
+<ul>
+  <li><strong>Provider</strong> selects the online provider (Paystack).</li>
+  <li><strong>Paystack public key</strong> is stored for checkout.</li>
+  <li><strong>Paystack secret key</strong> is write-only. Leave it blank to keep the stored key; enter a new key to replace it. Keys are encrypted at rest and are never shown again after saving.</li>
+  <li>The badge shows <strong>Secret key configured</strong> when this school has its own stored secret key, or <strong>Using the deployment-wide key</strong> when no school-specific secret key is stored.</li>
+</ul>
+
+<h2 id="currency">Base currency</h2>
+<p>The <strong>Base currency</strong> card sets one currency for the whole school.</p>
+<ul>
+  <li>Fees, bills, payments, receipts and every parent screen use this currency automatically.</li>
+  <li>Online checkout charges in this currency too.</li>
+  <li>Use <strong>Save currency</strong> to apply it. The preview shows how amounts will be formatted.</li>
+</ul>
+
+<h2 id="cautions">Cautions</h2>
+<ul>
+  <li>Manual bank payment and online checkout are different flows. A transfer receipt does not settle a bill until it is reviewed in Payments &amp; receipts.</li>
+  <li>Do not paste secret keys into chat or tickets. The secret key field is intentionally hidden after save.</li>
+  <li>Changing currency affects how finance amounts are displayed/charged across the school. Set it deliberately before rolling out fees.</li>
+  <li>Payment settings are separate from Organization settings; use <a href="#/module-settings">Organization settings</a> for school identity and regional display formats.</li>
+</ul>
+
+<h2 id="related">Related</h2>
+<ul>
+  <li><a href="#/module-bills">Bills</a> &middot; <a href="#/module-payments">Payments &amp; receipts</a> &middot; <a href="#/module-fees">Fees</a> &middot; <a href="#/module-settings">Organization settings</a> &middot; <a href="#/module-subscription">Subscription &amp; limits</a></li>
 </ul>
 `
   });
@@ -468,7 +553,7 @@
     slug: 'module-custom-fields',
     title: 'Custom fields',
     group: 'modules',
-    order: 32,
+    order: 33,
     summary: 'Add the extra information your school collects when creating users, staff and students.',
     evidence: 'Verified in custom-fields-settings-page.tsx and field-manager',
     body: `
@@ -527,7 +612,7 @@
     slug: 'module-files',
     title: 'Files',
     group: 'modules',
-    order: 33,
+    order: 34,
     summary: 'The school media library: upload, find, download and delete documents and images, with storage usage visible.',
     evidence: 'Verified in files-page.tsx, upload-dialog.tsx and files-model.ts',
     body: `
@@ -608,7 +693,7 @@
     slug: 'module-legal-security',
     title: 'Legal agreements and account security',
     group: 'modules',
-    order: 34,
+    order: 35,
     summary: 'Accept the terms that apply to you, review acceptance history, request your data, and protect your account with two-factor authentication.',
     evidence: 'Verified in legal-page.tsx, security-page.tsx and two-factor flows',
     body: `
@@ -699,7 +784,7 @@
     slug: 'module-support',
     title: 'Support',
     group: 'modules',
-    order: 35,
+    order: 36,
     summary: 'Open a support ticket, follow its status, reply, and reopen a resolved issue.',
     evidence: 'Verified in support-page.tsx, ticket-detail-page.tsx and support-model.ts',
     body: `

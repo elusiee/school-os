@@ -7,6 +7,7 @@ import { login as loginRequest, logout as logoutRequest, getCurrentUserInfo } fr
 import type { AuthorizationAssignment } from '@/lib/api/generated/model'
 import { bootstrapClient } from '@/lib/api/query-client'
 import { completeTwoFactorLogin as completeTwoFactorLoginRequest, type LoginResult } from '@/lib/api/two-factor'
+import { apiRequest } from '@/lib/api/mutator'
 
 export type AuthStatus = 'idle' | 'restoring' | 'authenticated' | 'anonymous' | 'error'
 
@@ -33,8 +34,11 @@ interface AuthState {
   restore: () => Promise<void>
   /** Re-read /auth/me so recent role edits show up without signing out. */
   refreshAssignments: () => Promise<void>
+  selfAssignParent: () => Promise<void>
   logout: () => Promise<void>
   expire: () => void
+  endImpersonation: () => void
+  expireNormalSessionOnly: () => void
 }
 
 const blank = { user: null, organizationId: null, assignments: [] as AuthorizationAssignment[], error: null, twoFactor: null as TwoFactorChallengeState | null }
@@ -202,6 +206,13 @@ export const useAuth = create<AuthState>((set, get) => ({
     }
   },
 
+  async selfAssignParent() {
+    const slug = get().tenantSlug
+    if (!slug) throw new ApiError({ message: 'No school selected.', kind: 'unknown' })
+    await apiRequest({ url: '/auth/self-assign-parent', method: 'POST' })
+    await get().refreshAssignments()
+  },
+
   async logout() {
     const slug = get().tenantSlug
     const refreshToken = slug ? tokens.readSession(slug)?.refreshToken : undefined
@@ -213,12 +224,38 @@ export const useAuth = create<AuthState>((set, get) => ({
     get().expire()
   },
 
-  /** Local sign-out: forget everything about this session. */
+  /** Local sign-out: forget everything about this session (normal + impersonation). */
   expire() {
     const slug = get().tenantSlug
     if (slug) {
       tokens.clearSession(slug)
       tokens.clearImpersonation(slug)
+    }
+    tokens.clearAccess()
+    scope.setBranchId(null)
+    bootstrapClient.clear()
+    set({ status: 'anonymous', ...blank })
+  },
+  /** End impersonation only (school app): clear impersonation + access, reset UI; never touch normal session in localStorage. */
+  endImpersonation() {
+    const slug = get().tenantSlug
+    if (slug) {
+      tokens.clearImpersonation(slug)
+    }
+    tokens.clearAccess()
+    scope.setBranchId(null)
+    bootstrapClient.clear()
+    set({ status: 'anonymous', tenantSlug: slug, ...blank })
+  },
+  /** Cross-tab sync for normal session only: never touch impersonation state. */
+  expireNormalSessionOnly() {
+    const slug = get().tenantSlug
+    if (slug) {
+      tokens.clearSession(slug)
+    }
+    // If this tab has an active impersonation session for this slug, never disturb it.
+    if (slug && tokens.getImpersonation(slug)?.token) {
+      return
     }
     tokens.clearAccess()
     scope.setBranchId(null)

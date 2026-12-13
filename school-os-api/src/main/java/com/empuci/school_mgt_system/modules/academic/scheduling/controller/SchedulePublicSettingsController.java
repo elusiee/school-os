@@ -20,7 +20,8 @@ public class SchedulePublicSettingsController {
 
     @GetMapping
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'TIMETABLE_MANAGE_PUBLIC_ACCESS')"
-            + " or @authorizationEvaluator.hasPermission(authentication, 'ASSESSMENT_MANAGE_PUBLIC_ACCESS')")
+            + " or @authorizationEvaluator.hasPermission(authentication, 'ASSESSMENT_MANAGE_PUBLIC_ACCESS')"
+            + " or @authorizationEvaluator.hasPermission(authentication, 'FORM_MANAGE_PUBLIC_ACCESS')")
     public ResponseEntity<PublicSettingsResponse> get() {
         return ResponseEntity.ok(settingsService.get());
     }
@@ -37,5 +38,12 @@ public class SchedulePublicSettingsController {
     public ResponseEntity<PublicSettingsResponse> updateAssessments(
             @Valid @RequestBody UpdatePublicSettingsRequest request) {
         return ResponseEntity.ok(settingsService.updateAssessments(request));
+    }
+
+    @PutMapping("/forms")
+    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'FORM_MANAGE_PUBLIC_ACCESS')")
+    public ResponseEntity<PublicSettingsResponse> updateForms(
+            @Valid @RequestBody UpdatePublicSettingsRequest request) {
+        return ResponseEntity.ok(settingsService.updateForms(request));
     }
 }

@@ -83,3 +83,67 @@ internal class ReportResultActions(private val client: AuthenticatedSchoolApiCli
         // 200 has an empty body. Never deserialize it as a result/report.
     }
 }
+
+@kotlinx.serialization.Serializable
+internal data class ReportCardTemplateSummaryDto(
+    val id: String? = null,
+    val name: String? = null,
+    val description: String? = null,
+    val builtInKey: String? = null,
+    val baseKey: String? = null,
+    val active: Boolean = false,
+    val draftVersionNumber: Int? = null,
+    val activeVersionNumber: Int? = null,
+)
+
+@kotlinx.serialization.Serializable
+internal data class ReportCardAssignmentDto(
+    val id: String? = null,
+    val scopeType: String? = null,
+    val branchId: String? = null,
+    val classId: String? = null,
+    val classSectionId: String? = null,
+    val templateId: String? = null,
+    val templateName: String? = null,
+    val priority: Int = 0,
+    val active: Boolean = true,
+)
+
+internal class ReportCardTemplateActions(private val client: AuthenticatedSchoolApiClient) {
+    private val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
+
+    suspend fun templates(): List<ReportCardTemplateSummaryDto> {
+        val raw = client.get("/report-card/templates", SchoolRequestScope.ORGANIZATION).bodyAsText()
+        return json.decodeFromString(raw)
+    }
+
+    suspend fun activate(templateId: String): ReportCardTemplateSummaryDto {
+        val raw = client.request("/report-card/templates/${resultUuid(templateId)}/activate", HttpMethod.Post, SchoolRequestScope.ORGANIZATION).bodyAsText()
+        val obj = json.parseToJsonElement(raw).jsonObject
+        val template = obj["template"]?.jsonObject
+        return if (template != null) json.decodeFromJsonElement(ReportCardTemplateSummaryDto.serializer(), template) else json.decodeFromString(raw)
+    }
+
+    suspend fun deactivate(templateId: String): ReportCardTemplateSummaryDto {
+        val raw = client.request("/report-card/templates/${resultUuid(templateId)}/deactivate", HttpMethod.Post, SchoolRequestScope.ORGANIZATION).bodyAsText()
+        val obj = json.parseToJsonElement(raw).jsonObject
+        val template = obj["template"]?.jsonObject
+        return if (template != null) json.decodeFromJsonElement(ReportCardTemplateSummaryDto.serializer(), template) else json.decodeFromString(raw)
+    }
+
+    suspend fun assignments(): List<ReportCardAssignmentDto> {
+        val raw = client.get("/report-card/assignments", SchoolRequestScope.ORGANIZATION).bodyAsText()
+        return json.decodeFromString(raw)
+    }
+
+    suspend fun saveAssignment(body: JsonObject): ReportCardAssignmentDto {
+        val raw = client.request("/report-card/assignments", HttpMethod.Post, SchoolRequestScope.ORGANIZATION) {
+            contentType(ContentType.Application.Json); setBody(body.toString())
+        }.bodyAsText()
+        return json.decodeFromString(raw)
+    }
+
+    suspend fun deleteAssignment(assignmentId: String) {
+        client.request("/report-card/assignments/${resultUuid(assignmentId)}", HttpMethod.Delete, SchoolRequestScope.ORGANIZATION)
+    }
+}

@@ -57,7 +57,7 @@ for (const name of fs.readdirSync(jsDir).filter((name) => /^content-.*\.js$/.tes
   runIn(authoredSandbox, name);
 }
 const oldArticles = authoredSandbox.window.DOCS.articles;
-check(oldArticles.length === 66, 'authored source has 66 articles');
+check(oldArticles.length === 75, 'authored source has 75 articles');
 
 /* ----------------------------------- 3. VM load: core + bundle + renderer + loader */
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost/school-os-doc/' });
@@ -97,7 +97,7 @@ sandbox.globalThis = sandbox;
 vm.createContext(sandbox);
 runIn(sandbox, 'docs-core.js');
 runIn(sandbox, 'content-bundled.js');
-check(sandbox.window.DOCS.articles.length === 66, 'bundled fallback registers 66 articles from file://-safe script');
+check(sandbox.window.DOCS.articles.length === 75, 'bundled fallback registers 75 articles from file://-safe script');
 for (const article of sandbox.window.DOCS.articles) {
   if (!article.body || article.body.indexOf('<') < 0) failures.push('empty bundled body: ' + article.slug);
 }
@@ -114,14 +114,14 @@ check(reloadCalls >= 1, 'loader called window.DOCS_UI.reload()');
 check(fetchCalls.some((url) => url.includes('permissions.json')), 'loader fetched permissions.json');
 check(fetchCalls.some((url) => url.includes('manifest.json')), 'loader fetched manifest.json');
 const articleFetches = fetchCalls.filter((url) => /content\/[a-z0-9-]+\.json$/.test(url) && !url.endsWith('/manifest.json'));
-check(articleFetches.length === 66, 'loader fetched 66 article JSON files (saw ' + articleFetches.length + ')');
+check(articleFetches.length === 75, 'loader fetched 75 article JSON files (saw ' + articleFetches.length + ')');
 
 /* ------------------------------------------------------- 4. registry checks */
 const slugs = DOCS.articles.map((a) => a.slug);
-check(slugs.length === 66, 'loader registered 66 articles');
+check(slugs.length === 75, 'loader registered 68 articles');
 check(new Set(slugs).size === slugs.length, 'no duplicate slugs');
 const manifest = JSON.parse(fs.readFileSync(path.join(contentDir, 'manifest.json'), 'utf8'));
-check(manifest.length === 66 && manifest.every((m) => slugs.includes(m.slug)), 'manifest lists every article');
+check(manifest.length === 75 && manifest.every((m) => slugs.includes(m.slug)), 'manifest lists every article');
 check(manifest.every((m) => m.blocks === undefined), 'manifest contains metadata only');
 for (const article of DOCS.articles) {
   if (!article.body) failures.push('empty rendered body: ' + article.slug);
@@ -229,7 +229,7 @@ for (const oldArticle of oldArticles) {
       + '" != "' + after.slice(Math.max(0, at - 40), at + 80) + '"');
   }
 }
-check(mismatches.length === 0, 'normalized text matches all 66 authored bodies'
+check(mismatches.length === 0, 'normalized text matches all 75 authored bodies'
   + (mismatches.length ? ' (' + mismatches.length + ' mismatches)' : ''));
 
 /* ----------------------------------------------------------- 11. file:// load */
@@ -258,7 +258,7 @@ runIn(fileSandbox, 'content-bundled.js');
 runIn(fileSandbox, 'content-renderer.js');
 runIn(fileSandbox, 'docs-loader.js');
 await new Promise((resolve) => setTimeout(resolve, 50));
-check(fileSandbox.window.DOCS.articles.length === 66, 'file:// fallback keeps 66 articles');
+check(fileSandbox.window.DOCS.articles.length === 75, 'file:// fallback keeps 75 articles');
 check(fileSandbox.window.DOCS.source === 'bundled', 'file:// uses bundled source without fetch');
 
 /* ------------------------------------------------------------------ report */
@@ -267,3 +267,4 @@ for (const label of checks) console.log((failures.includes(label) ? 'FAIL ' : 'P
 for (const mismatch of mismatches.slice(0, 12)) console.log('TEXT  ' + mismatch);
 for (const failure of failures) console.log('ERROR ' + failure);
 process.exitCode = failures.length ? 1 : 0;
+

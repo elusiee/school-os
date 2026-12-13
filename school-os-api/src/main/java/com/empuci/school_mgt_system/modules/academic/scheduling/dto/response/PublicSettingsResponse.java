@@ -13,6 +13,7 @@ public record PublicSettingsResponse(
         boolean publicAssessmentsShowInvigilatorNames,
         boolean publicAssessmentsShowVenues,
         boolean publicAssessmentsSearchEngineIndexing,
+        boolean publicFormsEnabled,
         OffsetDateTime updatedAt
 ) {
 }

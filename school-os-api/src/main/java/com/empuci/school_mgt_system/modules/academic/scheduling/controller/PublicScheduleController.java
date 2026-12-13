@@ -31,9 +31,10 @@ public class PublicScheduleController {
     public ResponseEntity<PublicTimetableResponse> timetable(
             @PathVariable("schoolSlug") String schoolSlug,
             @RequestParam(required = false) UUID branchId,
+            @RequestParam(required = false) UUID sessionId,
             @RequestParam(required = false) UUID termId) {
         PublicTimetableResponse response =
-                publicScheduleService.timetable(schoolSlug, branchId, termId);
+                publicScheduleService.timetable(schoolSlug, branchId, sessionId, termId);
         return publicResponse(response.searchEngineIndexing(), response);
     }
 
@@ -41,11 +42,13 @@ public class PublicScheduleController {
     public ResponseEntity<PublicAssessmentResponse> assessments(
             @PathVariable("schoolSlug") String schoolSlug,
             @RequestParam(required = false) UUID branchId,
+            @RequestParam(required = false) UUID sessionId,
             @RequestParam(required = false) UUID termId,
+            @RequestParam(required = false) UUID assessmentId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
         PublicAssessmentResponse response =
-                publicScheduleService.assessments(schoolSlug, branchId, termId, from, to);
+                publicScheduleService.assessments(schoolSlug, branchId, sessionId, termId, assessmentId, from, to);
         return publicResponse(response.searchEngineIndexing(), response);
     }
 

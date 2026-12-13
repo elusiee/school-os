@@ -4,6 +4,7 @@ import com.empuci.schoolmgt.core.network.AuthenticatedSchoolApiClient
 import com.empuci.schoolmgt.core.network.SchoolRequestScope
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
+import io.ktor.client.statement.readRawBytes
 import io.ktor.http.ContentType
 import io.ktor.http.HttpMethod
 import io.ktor.http.contentType
@@ -153,6 +154,17 @@ class GateApi(private val client: AuthenticatedSchoolApiClient) {
 
     suspend fun revokeCard(studentId: String): RevokedDto =
         json.decodeFromString(mutate("/gate/student-cards/students/$studentId/revoke", HttpMethod.Post))
+
+    suspend fun getCardAsset(studentId: String, assetId: String): ByteArray? {
+        return runCatching {
+            val response = client.request(
+                "/gate/student-cards/students/${studentId.trim()}/assets/${assetId.trim()}",
+                HttpMethod.Get,
+                scope
+            )
+            response.readRawBytes().takeIf { it.isNotEmpty() }
+        }.getOrNull()
+    }
 
     suspend fun cardStatus(studentId: String): StudentIdCardStatusDto =
         json.decodeFromString(get("/gate/student-cards/students/$studentId"))

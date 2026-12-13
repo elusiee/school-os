@@ -65,6 +65,17 @@ class AuthRepositoryImpl(
         }
     }
 
+    override suspend fun resendVerification(schoolSlug: String, email: String, password: String): Result<Unit> {
+        return try {
+            api.resendVerification(schoolSlug.trim().lowercase(), email, password)
+            Result.success(Unit)
+        } catch (exception: CancellationException) {
+            throw exception
+        } catch (exception: Exception) {
+            Result.failure(exception)
+        }
+    }
+
     override suspend fun logout() {
         sessionManager.logout()
     }

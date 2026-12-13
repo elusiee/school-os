@@ -1,0 +1,80 @@
+{
+  "slug": "module-child-schedule",
+  "title": "Child schedule",
+  "group": "modules",
+  "order": 5,
+  "summary": "A parent view of one linked child's published timetable and assessment dates for the chosen session and term.",
+  "evidence": "Verified in child-schedule-page.tsx and navigation rules",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "Child schedule shows published timetable and assessment dates for one linked child at a time. It is read-only and uses the same published data staff see, filtered to that child."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Navigation",
+      "id": "navigation"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Group",
+        "Label",
+        "Address"
+      ],
+      "rows": [
+        [
+          "**People** (parent portal)",
+          "Child schedule",
+          "`/{schoolSlug}/child-schedule`"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Access requirements",
+      "id": "access"
+    },
+    {
+      "type": "paragraph",
+      "text": "Requires `PARENT\\_PORTAL\\_VIEW` and plan entitlement `parent\\_portal`. The Timetable tab needs `TIMETABLE\\_VIEW` (or equivalent viewing access in that context); the Assessments tab needs `ASSESSMENT\\_SCHEDULE\\_VIEW`. `ACADEMIC\\_SESSION\\_VIEW` provides session and term pickers (defaulting to the current session and active term)."
+    },
+    {
+      "type": "figure",
+      "src": "assets/screenshots/child-schedule.png",
+      "alt": "Child schedule page with the current session and active term prefilled for one linked child",
+      "caption": "**Child schedule.** Child schedule with the current session and active term prefilled for one linked child (parent view)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Using the page",
+      "id": "using"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Choose a linked child.**Select a child from the list (children come from your guardian links across the school).",
+        "**Select session and term.**Change them if needed; switching session refreshes the term list.",
+        "**Switch tabs.**Use **Timetable** or **Assessments** depending on what you need and your permissions.",
+        "**Read-only view.**Draft or unpublished schedules are not shown."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Related",
+      "id": "related"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "[My children](#/module-children) · [Timetables](#/module-timetables) · [Assessments](#/module-assessments)"
+      ]
+    }
+  ]
+}

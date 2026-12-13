@@ -53,6 +53,7 @@ dependencies {
     implementation("org.jsoup:jsoup:1.23.2")
     implementation("org.springframework.boot:spring-boot-starter-restclient")
     implementation("org.springframework.boot:spring-boot-starter-data-redis")
+    implementation("io.sentry:sentry-spring-boot-4:8.67.0")
 
     implementation("org.springframework.boot:spring-boot-starter-actuator")
     runtimeOnly("io.micrometer:micrometer-registry-prometheus")

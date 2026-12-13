@@ -1,6 +1,7 @@
 package com.empuci.school_mgt_system.config;
 
 import com.empuci.school_mgt_system.modules.admin.security.AdminJwtAuthenticationFilter;
+import com.empuci.school_mgt_system.modules.careers.candidate.security.CareerCandidateJwtAuthenticationFilter;
 import com.empuci.school_mgt_system.security.JwtAuthenticationFilter;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
@@ -27,6 +28,15 @@ public class FilterRegistrationConfig {
             AdminJwtAuthenticationFilter filter
     ) {
         FilterRegistrationBean<AdminJwtAuthenticationFilter> reg = new FilterRegistrationBean<>(filter);
+        reg.setEnabled(false);
+        return reg;
+    }
+
+    @Bean
+    public FilterRegistrationBean<CareerCandidateJwtAuthenticationFilter> disableCareerCandidateJwtAutoRegistration(
+            CareerCandidateJwtAuthenticationFilter filter
+    ) {
+        FilterRegistrationBean<CareerCandidateJwtAuthenticationFilter> reg = new FilterRegistrationBean<>(filter);
         reg.setEnabled(false);
         return reg;
     }

@@ -1,6 +1,7 @@
 package com.empuci.schoolmgt.feature.access.data.model
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 
 @Serializable
 data class RoleDto(
@@ -99,7 +100,8 @@ data class UserCreateRequest(
     val lastName: String,
     val otherNames: String? = null,
     val phone: String? = null,
-    val targetRole: String? = null
+    val targetRole: String? = null,
+    val customFields: Map<String, JsonElement>? = null,
 )
 
 /** Never log/print this DTO; backend can include a temporaryPassword property. */
@@ -114,7 +116,8 @@ data class UserResponseDto(
     val phone: String? = null,
     val temporaryPassword: String? = null,
     val isActive: Boolean? = null,
-    val createdAt: String? = null
+    val createdAt: String? = null,
+    val customFields: Map<String, JsonElement>? = null,
 )
 
 /** Current-branch user edit only. Account enable/disable use dedicated endpoints. */
@@ -124,7 +127,8 @@ data class UserUpdateRequest(
     val lastName: String,
     val otherNames: String? = null,
     val phone: String? = null,
-    val email: String
+    val email: String,
+    val customFields: Map<String, JsonElement>? = null,
 )
 
 /** Spring Data may serialize paging fields under `page` (current backend). */

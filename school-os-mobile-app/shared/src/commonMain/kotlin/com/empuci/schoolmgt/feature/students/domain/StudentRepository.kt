@@ -37,6 +37,9 @@ interface StudentRepository {
 suspend fun enroll(request: StudentCreateRequest): StudentDto
 suspend fun update(studentId: String, request: StudentUpdateRequest): StudentDto
 suspend fun getStudent(studentId: String): StudentDto
+    suspend fun getPhoto(studentId: String): ByteArray?
+    suspend fun uploadPhoto(studentId: String, fileName: String, bytes: ByteArray)
+    suspend fun removePhoto(studentId: String)
 suspend fun sections(): List<StudentSectionChoice>
 suspend fun sessions(): List<StudentSessionChoice>
 suspend fun terms(sessionId: String): List<StudentTermChoice>

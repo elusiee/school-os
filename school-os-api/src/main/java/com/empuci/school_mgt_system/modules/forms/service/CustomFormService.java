@@ -1,15 +1,19 @@
 package com.empuci.school_mgt_system.modules.forms.service;
 
 import com.empuci.school_mgt_system.common.exception.ConflictException;
+import com.empuci.school_mgt_system.modules.audit.service.AuditService;
 import com.empuci.school_mgt_system.modules.forms.dto.request.FieldCreateRequest;
 import com.empuci.school_mgt_system.modules.forms.dto.request.FieldReorderRequest;
 import com.empuci.school_mgt_system.modules.forms.dto.request.FieldUpdateRequest;
 import com.empuci.school_mgt_system.modules.forms.dto.request.FormCreateRequest;
 import com.empuci.school_mgt_system.modules.forms.dto.request.FormUpdateRequest;
 import com.empuci.school_mgt_system.modules.forms.dto.response.FormResponse;
+import com.empuci.school_mgt_system.modules.forms.dto.response.FormRoleSummaryResponse;
 import com.empuci.school_mgt_system.modules.forms.dto.response.FormSummaryResponse;
 import com.empuci.school_mgt_system.modules.forms.entity.CustomForm;
 import com.empuci.school_mgt_system.modules.forms.entity.CustomFormField;
+import com.empuci.school_mgt_system.modules.forms.enums.FormAccessMode;
+import com.empuci.school_mgt_system.modules.forms.enums.FormAudienceMode;
 import com.empuci.school_mgt_system.modules.forms.enums.FormPurpose;
 import com.empuci.school_mgt_system.modules.forms.enums.FormStatus;
 import com.empuci.school_mgt_system.modules.forms.repository.CustomFormFieldRepository;
@@ -17,8 +21,13 @@ import com.empuci.school_mgt_system.modules.forms.repository.CustomFormRepositor
 import com.empuci.school_mgt_system.modules.forms.validation.CustomFieldValidationException;
 import com.empuci.school_mgt_system.modules.forms.validation.DynamicFieldValidator;
 import com.empuci.school_mgt_system.modules.forms.validation.FieldDefinitionRules;
+import com.empuci.school_mgt_system.modules.identity.entity.Role;
+import com.empuci.school_mgt_system.modules.identity.entity.User;
+import com.empuci.school_mgt_system.modules.identity.repository.UserRepository;
+import com.empuci.school_mgt_system.security.BranchContext;
 import com.empuci.school_mgt_system.security.SecurityContextHelper;
 import com.empuci.school_mgt_system.security.TenantContext;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,8 +41,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * Manages form DEFINITIONS (the schema): forms and their fields. Reading and writing submissions lives
@@ -51,42 +62,71 @@ public class CustomFormService {
     private final CustomFormRepository formRepository;
     private final CustomFormFieldRepository fieldRepository;
     private final SecurityContextHelper securityContextHelper;
+    private final FormAudienceService formAudienceService;
+    private final AuditService auditService;
+    private final UserRepository userRepository;
 
+    @Autowired
     public CustomFormService(CustomFormRepository formRepository,
                              CustomFormFieldRepository fieldRepository,
-                             SecurityContextHelper securityContextHelper) {
+                             SecurityContextHelper securityContextHelper,
+                             FormAudienceService formAudienceService,
+                             AuditService auditService,
+                             UserRepository userRepository) {
         this.formRepository = formRepository;
         this.fieldRepository = fieldRepository;
         this.securityContextHelper = securityContextHelper;
+        this.formAudienceService = formAudienceService;
+        this.auditService = auditService;
+        this.userRepository = userRepository;
     }
 
     // ------------------------------------------------------------------ reads
 
     @Transactional(readOnly = true)
-    public List<FormSummaryResponse> listStandaloneForms() {
-        return formRepository
-                .findByOrganizationIdAndPurposeOrderByCreatedAtDesc(orgId(), FormPurpose.STANDALONE)
-                .stream().map(FormMapper::toSummary).toList();
+    public List<FormRoleSummaryResponse> listAudienceRoles() {
+        return formAudienceService.listEligibleRoles(orgId());
     }
 
-    /** Published forms that are inside their opening window, for people who can submit but not manage. */
+    @Transactional(readOnly = true)
+    public List<FormSummaryResponse> listStandaloneForms() {
+        UUID orgId = orgId();
+        List<CustomForm> forms = formRepository
+                .findByOrganizationIdAndPurposeOrderByCreatedAtDesc(orgId, FormPurpose.STANDALONE);
+        Map<UUID, List<FormRoleSummaryResponse>> rolesByForm = formAudienceService.loadTargetRolesByFormId(
+                orgId, forms.stream().map(CustomForm::getId).toList());
+        return forms.stream()
+                .map(f -> FormMapper.toSummary(f, rolesByForm.getOrDefault(f.getId(), List.of())))
+                .toList();
+    }
+
+    /** Published forms that are inside their opening window and eligible for the signed-in respondent. */
     @Transactional(readOnly = true)
     public List<FormSummaryResponse> listAvailableForSubmission() {
+        UUID orgId = orgId();
+        UUID userId = securityContextHelper.getAuthenticatedUserId();
         Instant now = Instant.now();
-        return formRepository
-                .findByOrganizationIdAndPurposeAndStatusOrderByTitleAsc(orgId(), FormPurpose.STANDALONE,
+        List<CustomForm> openForms = formRepository
+                .findByOrganizationIdAndPurposeAndStatusOrderByTitleAsc(orgId, FormPurpose.STANDALONE,
                         FormStatus.PUBLISHED)
-                .stream().filter(f -> isOpen(f, now)).map(FormMapper::toSummary).toList();
+                .stream().filter(f -> isOpen(f, now)).toList();
+        Map<UUID, List<FormRoleSummaryResponse>> rolesByForm = formAudienceService.loadTargetRolesByFormId(
+                orgId, openForms.stream().map(CustomForm::getId).toList());
+        Set<UUID> userRoleIds = formAudienceService.loadEffectiveRoleIds(orgId, userId);
+        return openForms.stream()
+                .filter(f -> formAudienceService.canRespondentAccess(f, userRoleIds, rolesByForm))
+                .map(f -> FormMapper.toSummary(f, rolesByForm.getOrDefault(f.getId(), List.of())))
+                .toList();
     }
 
     @Transactional(readOnly = true)
     public FormResponse getForm(UUID formId) {
         UUID orgId = orgId();
         CustomForm form = requireForm(orgId, formId);
-        return FormMapper.toFormResponse(form, loadFields(orgId, formId));
+        return toFormResponse(orgId, form, loadFields(orgId, formId));
     }
 
-    /** What a submitter sees: published, open, standalone forms only, active fields only. */
+    /** What a submitter sees: published, open, eligible standalone forms only, active fields only. */
     @Transactional(readOnly = true)
     public FormResponse getFormForFilling(UUID formId) {
         UUID orgId = orgId();
@@ -95,8 +135,12 @@ public class CustomFormService {
                 || !isOpen(form, Instant.now())) {
             throw notFound();
         }
+        UUID userId = securityContextHelper.getAuthenticatedUserId();
+        if (!formAudienceService.canRespondentAccess(orgId, userId, form)) {
+            throw notFound();
+        }
         List<CustomFormField> active = loadFields(orgId, formId).stream().filter(CustomFormField::isActive).toList();
-        return FormMapper.toFormResponse(form, active);
+        return toFormResponse(orgId, form, active);
     }
 
     /** The school's USER_REGISTRATION or STUDENT_ONBOARDING form, created on first use. */
@@ -104,7 +148,7 @@ public class CustomFormService {
     public FormResponse getBuiltInForm(FormPurpose purpose) {
         UUID orgId = orgId();
         CustomForm form = ensureBuiltIn(orgId, purpose);
-        return FormMapper.toFormResponse(form, loadFields(orgId, form.getId()));
+        return toFormResponse(orgId, form, loadFields(orgId, form.getId()));
     }
 
     // ------------------------------------------------------------------ form lifecycle
@@ -119,6 +163,10 @@ public class CustomFormService {
         String description = FieldDefinitionRules.cleanPlainText(request.description(), true, 1000,
                 "description", "Description");
         validateWindow(request.opensAt(), request.closesAt());
+        FormAccessMode accessMode = request.accessMode() != null ? request.accessMode() : FormAccessMode.PRIVATE;
+        FormAudienceMode audienceMode = request.audienceMode() != null ? request.audienceMode() : FormAudienceMode.ALL;
+        List<Role> targetRoles = formAudienceService.validateAndResolveTargetRoles(
+                orgId, audienceMode, request.targetRoleIds());
 
         CustomForm form = new CustomForm();
         form.setOrganizationId(orgId);
@@ -127,6 +175,8 @@ public class CustomFormService {
         form.setTitle(title);
         form.setDescription(description);
         form.setStatus(FormStatus.DRAFT);
+        form.setAccessMode(accessMode);
+        form.setAudienceMode(audienceMode);
         form.setSchemaVersion(1);
         form.setAllowMultipleSubmissions(request.allowMultipleSubmissions() == null
                 || request.allowMultipleSubmissions());
@@ -134,6 +184,10 @@ public class CustomFormService {
         form.setClosesAt(request.closesAt());
         form.setCreatedBy(securityContextHelper.getAuthenticatedUserId());
         form = formRepository.save(form);
+        formAudienceService.syncTargetRoles(orgId, form.getId(), targetRoles);
+
+        recordAccessAudit("CREATE", form, null, null, List.of(),
+                accessMode, audienceMode, targetRoles.stream().map(FormAudienceService::toRoleSummary).toList());
 
         if (request.fields() != null) {
             int index = 0;
@@ -146,13 +200,17 @@ public class CustomFormService {
                 index++;
             }
         }
-        return FormMapper.toFormResponse(form, loadFields(orgId, form.getId()));
+        return toFormResponse(orgId, form, loadFields(orgId, form.getId()));
     }
 
     @Transactional
     public FormResponse updateForm(UUID formId, FormUpdateRequest request) {
         UUID orgId = orgId();
         CustomForm form = requireStandaloneMutable(orgId, formId);
+        FormAccessMode previousAccess = form.getAccessMode() != null ? form.getAccessMode() : FormAccessMode.PRIVATE;
+        FormAudienceMode previousAudience = form.getAudienceMode() != null ? form.getAudienceMode() : FormAudienceMode.ALL;
+        List<FormRoleSummaryResponse> previousRoles = formAudienceService.loadTargetRolesForForm(orgId, formId);
+
         form.setTitle(requireTitle(request.title()));
         form.setDescription(FieldDefinitionRules.cleanPlainText(request.description(), true, 1000,
                 "description", "Description"));
@@ -160,8 +218,28 @@ public class CustomFormService {
         form.setOpensAt(request.opensAt());
         form.setClosesAt(request.closesAt());
         form.setAllowMultipleSubmissions(request.allowMultipleSubmissions());
+
+        FormAccessMode nextAccess = request.accessMode() != null ? request.accessMode() : previousAccess;
+        FormAudienceMode nextAudience = request.audienceMode() != null ? request.audienceMode() : previousAudience;
+        boolean audienceUpdated = request.audienceMode() != null || request.targetRoleIds() != null;
+        List<FormRoleSummaryResponse> nextRoles = previousRoles;
+        if (audienceUpdated) {
+            List<Role> resolved = formAudienceService.validateAndResolveTargetRoles(
+                    orgId, nextAudience, request.targetRoleIds());
+            formAudienceService.syncTargetRoles(orgId, formId, resolved);
+            nextRoles = resolved.stream().map(FormAudienceService::toRoleSummary).toList();
+        }
+        form.setAccessMode(nextAccess);
+        form.setAudienceMode(nextAudience);
         form = formRepository.save(form);
-        return FormMapper.toFormResponse(form, loadFields(orgId, formId));
+
+        if (previousAccess != nextAccess || previousAudience != nextAudience
+                || !roleIdSet(previousRoles).equals(roleIdSet(nextRoles))) {
+            recordAccessAudit("UPDATE_ACCESS", form, previousAccess, previousAudience, previousRoles,
+                    nextAccess, nextAudience, nextRoles);
+        }
+
+        return toFormResponse(orgId, form, loadFields(orgId, formId));
     }
 
     @Transactional
@@ -202,7 +280,7 @@ public class CustomFormService {
         }
         form.setStatus(target);
         form = formRepository.save(form);
-        return FormMapper.toFormResponse(form, fields);
+        return toFormResponse(orgId, form, fields);
     }
 
     // ------------------------------------------------------------------ field management
@@ -212,7 +290,7 @@ public class CustomFormService {
         UUID orgId = orgId();
         CustomForm form = requireMutable(orgId, formId);
         buildField(orgId, form, request, (int) fieldRepository.countByOrganizationIdAndFormId(orgId, formId));
-        return FormMapper.toFormResponse(form, loadFields(orgId, formId));
+        return toFormResponse(orgId, form, loadFields(orgId, formId));
     }
 
     @Transactional
@@ -235,7 +313,7 @@ public class CustomFormService {
         field.setOptions(n.options());
         fieldRepository.save(field);
         bumpVersion(form);
-        return FormMapper.toFormResponse(form, loadFields(orgId, formId));
+        return toFormResponse(orgId, form, loadFields(orgId, formId));
     }
 
     @Transactional
@@ -248,7 +326,7 @@ public class CustomFormService {
             fieldRepository.save(field);
             bumpVersion(form);
         }
-        return FormMapper.toFormResponse(form, loadFields(orgId, formId));
+        return toFormResponse(orgId, form, loadFields(orgId, formId));
     }
 
     @Transactional
@@ -275,10 +353,57 @@ public class CustomFormService {
             byId.get(id).setSortOrder(position++);
         }
         fieldRepository.saveAll(byId.values());
-        return FormMapper.toFormResponse(form, loadFields(orgId, formId));
+        return toFormResponse(orgId, form, loadFields(orgId, formId));
     }
 
     // ------------------------------------------------------------------ internals
+
+    private FormResponse toFormResponse(UUID orgId, CustomForm form, List<CustomFormField> fields) {
+        List<FormRoleSummaryResponse> targetRoles = form.getPurpose() == FormPurpose.STANDALONE
+                ? formAudienceService.loadTargetRolesForForm(orgId, form.getId())
+                : List.of();
+        return FormMapper.toFormResponse(form, fields, targetRoles);
+    }
+
+    private void recordAccessAudit(String action, CustomForm form,
+                                   FormAccessMode prevAccess, FormAudienceMode prevAudience,
+                                   List<FormRoleSummaryResponse> prevRoles,
+                                   FormAccessMode nextAccess, FormAudienceMode nextAudience,
+                                   List<FormRoleSummaryResponse> nextRoles) {
+        if (auditService == null) {
+            return;
+        }
+        String nextSummary = "access=" + nextAccess + ", audience=" + nextAudience
+                + ", targetRoles=" + formatRoleSummary(nextRoles);
+        String details = prevAccess == null
+                ? "Created form '" + form.getTitle() + "' [" + nextSummary + "]"
+                : "Updated access/audience for '" + form.getTitle() + "': previous=[access=" + prevAccess
+                        + ", audience=" + prevAudience + ", targetRoles=" + formatRoleSummary(prevRoles)
+                        + "] -> new=[" + nextSummary + "]";
+        UUID actorId = securityContextHelper.getAuthenticatedUserId();
+        User actor = (actorId != null && userRepository != null)
+                ? userRepository.findById(actorId).orElse(null)
+                : null;
+        if (actor != null) {
+            auditService.record(actor, action, "CUSTOM_FORM", form.getId(), details);
+        } else {
+            auditService.recordSystemEvent(BranchContext.getBranchId(), action, "CUSTOM_FORM", form.getId(), details);
+        }
+    }
+
+    private static Set<UUID> roleIdSet(List<FormRoleSummaryResponse> roles) {
+        return roles.stream().map(FormRoleSummaryResponse::id).filter(Objects::nonNull).collect(Collectors.toSet());
+    }
+
+    private static String formatRoleSummary(List<FormRoleSummaryResponse> roles) {
+        if (roles == null || roles.isEmpty()) {
+            return "none";
+        }
+        return roles.stream()
+                .map(r -> r.id() + ":" + r.name())
+                .sorted()
+                .collect(Collectors.joining(", "));
+    }
 
     private CustomFormField buildField(UUID orgId, CustomForm form, FieldCreateRequest r, int defaultSortOrder) {
         String key = FieldDefinitionRules.requireValidKey(r.fieldKey());

@@ -53,8 +53,15 @@ class AuthServiceTwoFactorLoginTest {
     private final EmailVerificationTokenRepository emailVerificationTokenRepository =
             mock(EmailVerificationTokenRepository.class);
     private final PlatformThemeService platformThemeService = mock(PlatformThemeService.class);
+    private final com.empuci.school_mgt_system.security.SecurityContextHelper securityContextHelper =
+            mock(com.empuci.school_mgt_system.security.SecurityContextHelper.class);
+    private final com.empuci.school_mgt_system.modules.identity.service.RoleProvisioningService roleProvisioningService =
+            mock(com.empuci.school_mgt_system.modules.identity.service.RoleProvisioningService.class);
     private final com.empuci.school_mgt_system.modules.subscriptionbilling.service.TrialProvisioningService trialProvisioningService =
             mock(com.empuci.school_mgt_system.modules.subscriptionbilling.service.TrialProvisioningService.class);
+
+    private final com.empuci.school_mgt_system.modules.admin.repository.PlanRepository planRepository =
+            mock(com.empuci.school_mgt_system.modules.admin.repository.PlanRepository.class);
 
     private final AuthService service = new AuthService(
             userRepository,
@@ -67,12 +74,15 @@ class AuthServiceTwoFactorLoginTest {
             assignmentRepository,
             permissionRepository,
             roleRepository,
+            roleProvisioningService,
             assignmentResourceScopeRepository,
             twoFactorAuthService,
             portalUrlBuilder,
             emailVerificationTokenRepository,
             platformThemeService,
-            trialProvisioningService);
+            securityContextHelper,
+            trialProvisioningService,
+            planRepository);
 
     private final UUID userId = UUID.randomUUID();
     private final Organization organization = Organization.builder()

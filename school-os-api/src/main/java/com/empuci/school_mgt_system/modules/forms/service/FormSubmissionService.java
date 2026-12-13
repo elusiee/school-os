@@ -62,19 +62,22 @@ public class FormSubmissionService {
     private final SecurityContextHelper securityContextHelper;
     private final AuthorizationEvaluator authorizationEvaluator;
     private final UserRepository userRepository;
+    private final FormAudienceService formAudienceService;
 
     public FormSubmissionService(CustomFormRepository formRepository,
                                  CustomFormFieldRepository fieldRepository,
                                  CustomFormSubmissionRepository submissionRepository,
                                  SecurityContextHelper securityContextHelper,
                                  AuthorizationEvaluator authorizationEvaluator,
-                                 UserRepository userRepository) {
+                                 UserRepository userRepository,
+                                 FormAudienceService formAudienceService) {
         this.formRepository = formRepository;
         this.fieldRepository = fieldRepository;
         this.submissionRepository = submissionRepository;
         this.securityContextHelper = securityContextHelper;
         this.authorizationEvaluator = authorizationEvaluator;
         this.userRepository = userRepository;
+        this.formAudienceService = formAudienceService;
     }
 
     // ------------------------------------------------------------------ submit
@@ -87,10 +90,13 @@ public class FormSubmissionService {
                 || form.getStatus() == FormStatus.DRAFT || form.getStatus() == FormStatus.ARCHIVED) {
             throw notFound();
         }
+        UUID userId = securityContextHelper.getAuthenticatedUserId();
+        if (!formAudienceService.canRespondentAccess(orgId, userId, form)) {
+            throw notFound();
+        }
         if (form.getStatus() != FormStatus.PUBLISHED || !CustomFormService.isOpen(form, Instant.now())) {
             throw new ConflictException("This form is not accepting responses.");
         }
-        UUID userId = securityContextHelper.getAuthenticatedUserId();
         if (!form.isAllowMultipleSubmissions()
                 && submissionRepository.existsByOrganizationIdAndFormIdAndSubmittedBy(orgId, formId, userId)) {
             throw new ConflictException("You have already responded to this form.");

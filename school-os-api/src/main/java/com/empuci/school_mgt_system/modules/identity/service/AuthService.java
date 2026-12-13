@@ -10,6 +10,8 @@ import com.empuci.school_mgt_system.modules.admin.dto.response.PlatformThemeResp
 import com.empuci.school_mgt_system.modules.admin.service.PlatformThemeService;
 import com.empuci.school_mgt_system.modules.identity.dto.request.LoginRequest;
 import com.empuci.school_mgt_system.modules.identity.dto.request.OrganizationRegistrationRequest;
+import com.empuci.school_mgt_system.modules.admin.repository.PlanRepository;
+import com.empuci.school_mgt_system.modules.admin.entity.Plan;
 import com.empuci.school_mgt_system.modules.identity.dto.request.RefreshTokenRequest;
 import com.empuci.school_mgt_system.modules.identity.dto.request.ChangePasswordRequest;
 import com.empuci.school_mgt_system.modules.identity.dto.response.*;
@@ -18,7 +20,9 @@ import com.empuci.school_mgt_system.modules.identity.repository.*;
 import com.empuci.school_mgt_system.modules.organization.entity.Organization;
 import com.empuci.school_mgt_system.modules.organization.repository.OrganizationRepository;
 import com.empuci.school_mgt_system.security.JwtService;
+import com.empuci.school_mgt_system.security.SecurityContextHelper;
 import com.empuci.school_mgt_system.security.TenantContext;
+
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
@@ -59,12 +63,16 @@ public class AuthService {
     private final UserRoleAssignmentRepository assignmentRepository;
     private final PermissionRepository permissionRepository;
     private final RoleRepository roleRepository;
+    private final RoleProvisioningService roleProvisioningService;
     private final AssignmentResourceScopeRepository assignmentResourceScopeRepository;
     private final TwoFactorAuthService twoFactorAuthService;
     private final PortalUrlBuilder portalUrlBuilder;
     private final EmailVerificationTokenRepository emailVerificationTokenRepository;
     private final PlatformThemeService platformThemeService;
+    private final SecurityContextHelper securityContextHelper;
+
     private final com.empuci.school_mgt_system.modules.subscriptionbilling.service.TrialProvisioningService trialProvisioningService;
+    private final PlanRepository planRepository;
 
     @Value("${app.token.expiration}")
     private int EXPIRATION_MINUTES; // Tokens expire rapidly for safety
@@ -73,6 +81,15 @@ public class AuthService {
     public OrganizationRegistrationResponse registerOrganization(
             OrganizationRegistrationRequest request
     ) {
+        UUID selectedPlanId = null;
+        if (request.planId() != null) {
+            Plan selectedPlan = planRepository.findById(request.planId())
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Selected plan was not found."));
+            if (!Boolean.TRUE.equals(selectedPlan.getIsActive()) || !Boolean.TRUE.equals(selectedPlan.getIsPublic())) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Selected plan is not available.");
+            }
+            selectedPlanId = selectedPlan.getId();
+        }
         String normalizedSlug = request.schoolSlug().trim().toLowerCase(Locale.ROOT);
         if (!normalizedSlug.matches("[a-z0-9]+(?:-[a-z0-9]+)*")) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "School slug must contain lowercase letters, numbers, and hyphens only");
@@ -106,25 +123,7 @@ public class AuthService {
                 .build();
         owner = userRepository.save(owner);
 
-        Role ownerRole = Role.builder()
-                .organization(organization)
-                .name("SCHOOL_OWNER")
-                .description("Full control over this school and its users")
-                .systemRole(true)
-                .active(true)
-                .build();
-        ownerRole = roleRepository.save(ownerRole);
-        Role persistedOwnerRole = ownerRole;
-
-        List<Permission> permissions = permissionRepository.findAll();
-        ownerRole.getRolePermissions().addAll(permissions.stream()
-                .map(permission -> RolePermission.builder()
-                        .id(new RolePermissionId(persistedOwnerRole.getId(), permission.getId()))
-                        .role(persistedOwnerRole)
-                        .permission(permission)
-                        .build())
-                .toList());
-        roleRepository.save(ownerRole);
+        Role ownerRole = roleProvisioningService.createSchoolOwnerRole(organization);
 
         UserRoleAssignment assignment = UserRoleAssignment.builder()
                 .user(owner)
@@ -133,6 +132,9 @@ public class AuthService {
                 .scopeType(ScopeType.ORGANIZATION)
                 .build();
         assignmentRepository.save(assignment);
+
+        // Provision PARENT role (idempotent, centralized) for new organizations.
+        roleProvisioningService.ensureParentRole(organization);
 
         // Snapshot the persisted entities for the after-commit callback: owner and organization
         // were reassigned above, so they are not effectively final for the anonymous class.
@@ -163,7 +165,8 @@ public class AuthService {
                 organization.getSlug(),
                 owner.getId(),
                 owner.getEmail(),
-                ownerRole.getId()
+                ownerRole.getId(),
+                selectedPlanId
         );
     }
 
@@ -341,6 +344,15 @@ public class AuthService {
         }
 
         return issueSession(user, organization, userAgent);
+    }
+
+    /** Resolves a school slug for public routing/UX checks. Returns 400 if blank, 404 if not found. */
+    public void resolveSchoolSlug(String schoolSlug) {
+        if (schoolSlug == null || schoolSlug.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "schoolSlug is required");
+        }
+        organizationRepository.findBySlug(schoolSlug.trim().toLowerCase(Locale.ROOT))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "School not found"));
     }
 
     /**
@@ -636,5 +648,41 @@ public class AuthService {
     @Transactional(readOnly = true)
     public boolean hasPermission(UUID userId, UUID orgId, String permissionCode) {
         return getUserPermissions(userId, orgId).contains(permissionCode);
+    }
+
+    @Transactional
+    public void selfAssignParentRole(String schoolSlug) {
+        UUID userId = securityContextHelper.getAuthenticatedUserId();
+        UUID orgId = securityContextHelper.getAuthenticatedOrganizationId();
+        Organization org = organizationRepository.findById(orgId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Organization not found"));
+        if (!org.getSlug().equalsIgnoreCase(schoolSlug)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "School context mismatch");
+        }
+        boolean isSchoolOwner = assignmentRepository.findByUserId(userId).stream()
+                .anyMatch(a -> orgId.equals(a.getOrganization().getId()) && "SCHOOL_OWNER".equalsIgnoreCase(a.getRole().getName()));
+        if (!isSchoolOwner) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only School Owner accounts can add the Parent role to themselves");
+        }
+        Role parentRole = roleRepository.findByOrganizationIdAndName(orgId, "PARENT")
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Parent role is not configured for this school"));
+        if (!parentRole.isActive() || !parentRole.isSystemRole()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Parent role is not available");
+        }
+        boolean alreadyHas = assignmentRepository.findByUserId(userId).stream()
+                .anyMatch(a -> orgId.equals(a.getOrganization().getId()) && "PARENT".equalsIgnoreCase(a.getRole().getName()));
+        if (alreadyHas) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Parent role is already assigned to your account");
+        }
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+        UserRoleAssignment assignment = UserRoleAssignment.builder()
+                .user(user)
+                .role(parentRole)
+                .organization(org)
+                .scopeType(ScopeType.ORGANIZATION)
+                .branch(null)
+                .build();
+        assignmentRepository.save(assignment);
     }
 }

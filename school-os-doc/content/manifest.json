@@ -135,6 +135,15 @@
     "tags": []
   },
   {
+    "slug": "module-child-schedule",
+    "title": "Child schedule",
+    "group": "modules",
+    "order": 5,
+    "summary": "A parent view of one linked child's published timetable and assessment dates for the chosen session and term.",
+    "evidence": "Verified in child-schedule-page.tsx and navigation rules",
+    "tags": []
+  },
+  {
     "slug": "module-staff",
     "title": "Staff",
     "group": "modules",
@@ -198,6 +207,15 @@
     "tags": []
   },
   {
+    "slug": "module-public-schedule-access",
+    "title": "Public schedule access",
+    "group": "modules",
+    "order": 11,
+    "summary": "Control whether published timetables, assessment schedules, or forms can be viewed from public links, per branch.",
+    "evidence": "Verified in schedule-public-settings-page.tsx and schedule-public-settings-controller routes",
+    "tags": []
+  },
+  {
     "slug": "module-my-schedule",
     "title": "My schedule",
     "group": "modules",
@@ -256,8 +274,8 @@
     "title": "Bills",
     "group": "modules",
     "order": 18,
-    "summary": "Generate and inspect student bills for a session and term, built from the compulsory fee catalogue.",
-    "evidence": "Verified in bills-page.tsx and the billing rules",
+    "summary": "Generate and inspect student bills for a session and term, collect online/manual payments, and track balances.",
+    "evidence": "Verified in bills-page.tsx, student-picker.tsx, payment-settings.ts and billing/payment flow",
     "tags": []
   },
   {
@@ -265,8 +283,8 @@
     "title": "Payments & receipts",
     "group": "modules",
     "order": 19,
-    "summary": "Record, verify, reverse and refund payments, print receipts, and follow online checkout.",
-    "evidence": "Verified in payments-page.tsx, receipt actions and checkout flow",
+    "summary": "Record, verify, reject, reverse and refund payments, review uploaded transfer proofs, and print receipts.",
+    "evidence": "Verified in payments-page.tsx, bills-page.tsx, receipt actions and checkout/manual-payment flow",
     "tags": []
   },
   {
@@ -319,8 +337,8 @@
     "title": "Forms",
     "group": "modules",
     "order": 25,
-    "summary": "Build forms and surveys, publish them, collect submissions, and fill in forms the school sends you.",
-    "evidence": "Verified in forms-page.tsx, form-builder-page.tsx, form-fill-page.tsx, submissions-page.tsx and form permissions",
+    "summary": "Build forms and surveys, publish them, collect submissions, and share a public link when the school allows it.",
+    "evidence": "Verified in forms-page.tsx, form-builder-page.tsx, form-fill-page.tsx, public-form-fill-page.tsx, submissions-page.tsx, schedule-public-settings-page.tsx and form permissions",
     "tags": []
   },
   {
@@ -378,10 +396,19 @@
     "tags": []
   },
   {
+    "slug": "module-payment-settings",
+    "title": "Payment settings",
+    "group": "modules",
+    "order": 32,
+    "summary": "Set the school bank transfer details, online payment provider keys, and the school-wide base currency used by finance.",
+    "evidence": "Verified in payment-settings-page.tsx, payment-settings.ts, navigation.ts/router.ts, and finance manual-payment/checkout flow",
+    "tags": []
+  },
+  {
     "slug": "module-custom-fields",
     "title": "Custom fields",
     "group": "modules",
-    "order": 32,
+    "order": 33,
     "summary": "Add the extra information your school collects when creating users, staff and students.",
     "evidence": "Verified in custom-fields-settings-page.tsx and field-manager",
     "tags": []
@@ -390,7 +417,7 @@
     "slug": "module-files",
     "title": "Files",
     "group": "modules",
-    "order": 33,
+    "order": 34,
     "summary": "The school media library: upload, find, download and delete documents and images, with storage usage visible.",
     "evidence": "Verified in files-page.tsx, upload-dialog.tsx and files-model.ts",
     "tags": []
@@ -399,18 +426,9 @@
     "slug": "module-legal-security",
     "title": "Legal agreements and account security",
     "group": "modules",
-    "order": 34,
+    "order": 35,
     "summary": "Accept the terms that apply to you, review acceptance history, request your data, and protect your account with two-factor authentication.",
     "evidence": "Verified in legal-page.tsx, security-page.tsx and two-factor flows",
-    "tags": []
-  },
-  {
-    "slug": "module-support",
-    "title": "Support",
-    "group": "modules",
-    "order": 35,
-    "summary": "Open a support ticket, follow its status, reply, and reopen a resolved issue.",
-    "evidence": "Verified in support-page.tsx, ticket-detail-page.tsx and support-model.ts",
     "tags": []
   },
   {
@@ -420,6 +438,15 @@
     "order": 36,
     "summary": "Create work for classes, publish it to a resolved audience, record submitted/pending completion, and add marks and feedback.",
     "evidence": "Verified in assignments-page.tsx, assignment-detail-page.tsx, assignment-dialog.tsx, child-assignments-page.tsx and V60",
+    "tags": []
+  },
+  {
+    "slug": "module-support",
+    "title": "Support",
+    "group": "modules",
+    "order": 36,
+    "summary": "Open a support ticket, follow its status, reply, and reopen a resolved issue.",
+    "evidence": "Verified in support-page.tsx, ticket-detail-page.tsx and support-model.ts",
     "tags": []
   },
   {
@@ -474,6 +501,60 @@
     "order": 42,
     "summary": "Manage student photos and ID cards: design the card, issue, replace, revoke and print it, and understand what the QR code proves.",
     "evidence": "Verified in student-id-card-tools.tsx, student-id-card-settings.tsx, student-id-cards.ts and V65/V67/V68",
+    "tags": []
+  },
+  {
+    "slug": "module-recruitment-vacancies",
+    "title": "Recruitment: Vacancies",
+    "group": "modules",
+    "order": 46,
+    "summary": "Create, publish and manage job vacancies for your school.",
+    "evidence": "Verified in recruitment-vacancies-page.tsx and navigation rules",
+    "tags": []
+  },
+  {
+    "slug": "module-recruitment-applications",
+    "title": "Recruitment: Applications",
+    "group": "modules",
+    "order": 47,
+    "summary": "Review candidate applications and move them through the hiring workflow.",
+    "evidence": "Verified in recruitment-applications-page.tsx and navigation rules",
+    "tags": []
+  },
+  {
+    "slug": "module-recruitment-interviews",
+    "title": "Recruitment: Interviews",
+    "group": "modules",
+    "order": 48,
+    "summary": "View and coordinate interviews scheduled as part of recruitment.",
+    "evidence": "Verified in recruitment-interviews-page.tsx and navigation rules",
+    "tags": []
+  },
+  {
+    "slug": "module-recruitment-evaluation-templates",
+    "title": "Recruitment: Evaluation templates",
+    "group": "modules",
+    "order": 49,
+    "summary": "Create and manage evaluation templates and versions used in interviews.",
+    "evidence": "Verified in recruitment-evaluation-templates-page.tsx and navigation rules",
+    "tags": []
+  },
+  {
+    "slug": "module-recruitment-onboarding",
+    "title": "Recruitment: Onboarding",
+    "group": "modules",
+    "order": 50,
+    "summary": "Track onboarding handoffs created from accepted offers.",
+    "evidence": "Verified in recruitment-onboarding-page.tsx and navigation rules",
+    "tags": []
+  },
+  {
+    "slug": "module-recruitment-onboarding-templates",
+    "title": "Recruitment: Onboarding templates",
+    "group": "modules",
+    "order": 51,
+    "summary": "Manage onboarding templates and versions used to standardize onboarding steps.",
+    "evidence": "Verified in recruitment-onboarding-templates-page.tsx and navigation rules",
     "tags": []
   },
   {

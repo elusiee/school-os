@@ -28,9 +28,10 @@
 <h2 id="order">The order that works</h2>
 <ol class="steps">
   <li><strong>Confirm the session and term.</strong><p>Fees belong to a session; bills belong to a session and term. Use the current year unless you are deliberately working ahead.</p></li>
+  <li><strong>Set payment details.</strong><p>In <a href="#/module-payment-settings">Payment settings</a>, confirm the school base currency, bank transfer details, and online payment provider before families start paying.</p></li>
   <li><strong>Build the fee catalogue.</strong><p>Add each charge once, with the correct class scope and compulsory flag. See <a href="#/module-fees">Fees</a>.</p></li>
   <li><strong>Generate bills.</strong><p>Bills are generated for a session and term from compulsory fees. See <a href="#/module-bills">Bills</a>.</p></li>
-  <li><strong>Collect and record payments.</strong><p>Record manual payments, verify them, and issue receipts. Families may also pay online. See <a href="#/module-payments">Payments &amp; receipts</a>.</p></li>
+  <li><strong>Collect and record payments.</strong><p>Families may pay online or submit a bank-transfer receipt from Bills. Staff record manual payments, review uploaded proofs, verify/reject them, and issue receipts. See <a href="#/module-payments">Payments &amp; receipts</a>.</p></li>
   <li><strong>Review the numbers.</strong><p>Use <a href="#/module-financial-reports">Financial reports</a> to see collection and outstanding balances.</p></li>
 </ol>
 
@@ -56,6 +57,7 @@
   <li>Students enrolled in the session and term you are billing.</li>
   <li>A fee catalogue for the session.</li>
   <li>Class sections if fees are class-specific.</li>
+  <li>Payment settings configured if families will pay online or by bank transfer (currency, transfer details, provider keys).</li>
 </ul>
 
 <figure>
@@ -66,7 +68,7 @@
 <h2 id="related">Related</h2>
 <ul>
   <li><a href="#/workflow-fees">Workflow: billing and collecting fees</a></li>
-  <li><a href="#/module-fees">Fees</a> &middot; <a href="#/module-bills">Bills</a> &middot; <a href="#/module-payments">Payments &amp; receipts</a> &middot; <a href="#/module-financial-reports">Financial reports</a></li>
+  <li><a href="#/module-fees">Fees</a> &middot; <a href="#/module-bills">Bills</a> &middot; <a href="#/module-payments">Payments &amp; receipts</a> &middot; <a href="#/module-financial-reports">Financial reports</a> &middot; <a href="#/module-payment-settings">Payment settings</a></li>
 </ul>
 `
   });
@@ -165,8 +167,8 @@
     title: 'Bills',
     group: 'modules',
     order: 18,
-    summary: 'Generate and inspect student bills for a session and term, built from the compulsory fee catalogue.',
-    evidence: 'Verified in bills-page.tsx and the billing rules',
+    summary: 'Generate and inspect student bills for a session and term, collect online/manual payments, and track balances.',
+    evidence: 'Verified in bills-page.tsx, student-picker.tsx, payment-settings.ts and billing/payment flow',
     body: `
 <p class="lead">A bill is what a student owes for a session and term. Bills are generated from compulsory fees in the catalogue and then behave as fixed records: a later fee edit does not silently rewrite them.</p>
 
@@ -179,27 +181,30 @@
 </div>
 
 <h2 id="access">Access requirements</h2>
-<p>The menu requires <code>FEE_VIEW</code>. Generating bills depends on the finance management permissions used by the page, and viewing payment status requires the payment permissions. Ask an accountant if the Generate action is absent.</p>
+<p>The menu requires <code>FEE_VIEW</code>. Generating bills depends on the finance management permissions used by the page. Online payment uses the payment flow, and manual transfer submission is available to parent/guardian bill payers when the school has manual bank payment enabled in <a href="#/module-payment-settings">Payment settings</a>.</p>
 
 <h2 id="prerequisites">Prerequisites</h2>
 <ul>
   <li>Enrolled students in the session and term.</li>
   <li>At least one compulsory fee in the catalogue for the session.</li>
-  <li>The correct term selected. Bills are per session and term.</li>
+  <li>The correct session and term selected. Bills are per session and term.</li>
+  <li>For online checkout or bank transfer, configure <a href="#/module-payment-settings">Payment settings</a> (currency, provider keys, and/or transfer details).</li>
 </ul>
 
 <h2 id="understanding">Understanding the page</h2>
 <ul>
-  <li><strong>Filters</strong> narrow bills by student, class or status.</li>
+  <li><strong>Staff filters</strong> (staff view) narrow the student picker by Session, Term, Class and Class section. Changing a filter clears the selected student and any selected amounts.</li>
+  <li><strong>Student/child picker</strong> selects whose bills to show. Staff search by name or number; parents choose a linked child.</li>
   <li><strong>Generate bills</strong> applies compulsory fees for the chosen session and term.</li>
-  <li><strong>Rows</strong> show the student, amount, amount paid, balance and a category badge (<strong>School fees</strong> or <strong>Other fees</strong>).</li>
-  <li><strong>Back to report card</strong> appears when you arrive from a restricted parent report card, taking you back to that card after verification.</li>
-  <li><strong>Empty state</strong> means no bills exist for the current filters; generate them or widen the filter.</li>
+  <li><strong>Bill rows</strong> show the fee, category (<strong>School fees</strong> or <strong>Other fees</strong>), amount billed, amount paid, status and balance due. You can tick bills and enter the amount to pay.</li>
+  <li><strong>Pay online</strong> starts online checkout for the selected bill amounts.</li>
+  <li><strong>Pay by transfer</strong> (parent view, when manual bank payment is enabled) opens receipt upload for the selected amount.</li>
+  <li><strong>Back to report card</strong> appears when you arrive from a restricted parent report card.</li>
 </ul>
 
 <figure>
-  <img class="diagram" src="assets/screenshots/finance-bills.png" alt="Bills for one student showing billed, paid and balance totals with two unpaid fee lines">
-  <figcaption><strong>Bills.</strong> Bills for one demo student showing billed, paid and balance totals with two unpaid fee lines.</figcaption>
+  <img class="diagram" src="assets/screenshots/finance-bills.png" alt="Bills page showing session and class filters, a selected student, bill totals and unpaid fee lines">
+  <figcaption><strong>Bills.</strong> Bills for a selected student with session/class filters, totals and fee lines.</figcaption>
 </figure>
 
 <h2 id="generate">Generate bills</h2>
@@ -216,7 +221,19 @@
 </div>
 
 <h2 id="inspect">Inspect a bill</h2>
-<p>Open a row to see the fees that make up the bill, the payments allocated to it and the outstanding balance. This is the right place to answer a parent's question about what they are being charged for. Do not reconstruct a bill from memory or from the fee catalogue alone.</p>
+<p>Select a student to see their bills, billed/paid/balance totals, and each fee line. This is the right place to answer a parent's question about what they are being charged for. Do not reconstruct a bill from memory or from the fee catalogue alone.</p>
+
+<h2 id="manual-transfer">Pay by bank transfer (manual proof)</h2>
+<p>When manual bank payment is enabled, parents see the school's transfer details on Bills and can submit proof after paying.</p>
+<ol class="steps">
+  <li><strong>Review the transfer details.</strong><p>The card shows the school's transfer details/instructions exactly as configured in Payment settings.</p></li>
+  <li><strong>Select the bill(s) and amount.</strong><p>Tick the bill you are paying and confirm the amount.</p></li>
+  <li><strong>Choose Pay by transfer.</strong><p>Enter the transfer reference (bank reference or teller number) and upload the receipt (PDF or image, up to 5 MB).</p></li>
+  <li><strong>Submit receipt.</strong><p>The payment is submitted for school verification. It does not count as settled until an accountant verifies it in <a href="#/module-payments">Payments &amp; receipts</a>.</p></li>
+</ol>
+<div class="callout">
+  <p><strong>Manual submission limit.</strong> If more than one bill is selected, the manual receipt submission uses the first selected bill. Submit separate proofs when paying multiple bills separately.</p>
+</div>
 
 <h2 id="report-card">Report-card pay and return</h2>
 <p>If a parent reached Bills from a restricted report card, the page preselects the blocking bill balances and carries the student and term in the address. After an online payment, it can verify the <code>reference</code>/<code>trxref</code> against the payment gateway, show a pending, confirmed or not-completed banner, and offer <strong>View report card</strong> or <strong>Back to report card</strong> when verification succeeds. This does not override the policy: the report card becomes available only when the fee-clearance conditions are satisfied.</p>
@@ -226,10 +243,12 @@
 <table>
   <thead><tr><th>Field</th><th>Required</th><th>Notes</th></tr></thead>
   <tbody>
-    <tr><td>Session</td><td>Yes</td><td>Determines which catalogue is used.</td></tr>
-    <tr><td>Term</td><td>Yes</td><td>Bills belong to a term.</td></tr>
-    <tr><td>Student</td><td>From enrollment</td><td>Only enrolled students should be billed.</td></tr>
-    <tr><td>Amount</td><td>Calculated</td><td>Sum of applicable compulsory fees at generation time.</td></tr>
+    <tr><td>Session / Term</td><td>Yes</td><td>Determines the catalogue and the bills shown. Bills belong to a term.</td></tr>
+    <tr><td>Class / Class section</td><td>No</td><td>Staff filters for narrowing the student picker.</td></tr>
+    <tr><td>Student</td><td>Yes to view bills</td><td>Only enrolled students should be billed.</td></tr>
+    <tr><td>Amount to pay</td><td>When paying</td><td>Cannot be negative or greater than the bill balance due.</td></tr>
+    <tr><td>Transfer reference</td><td>For manual transfer</td><td>Bank reference or teller number.</td></tr>
+    <tr><td>Receipt file</td><td>For manual transfer</td><td>PDF or image, up to 5 MB.</td></tr>
   </tbody>
 </table>
 </div>
@@ -237,15 +256,16 @@
 <h2 id="states">States and side effects</h2>
 <ul>
   <li><strong>Unpaid</strong>, <strong>partly paid</strong> and <strong>paid</strong> are derived from payments, not typed in by hand.</li>
+  <li>Online payments are verified through the payment gateway; manual transfer proofs stay pending until reviewed.</li>
   <li>Payments are recorded on the Payments screen; a bill is never marked paid by editing it.</li>
   <li>Reversing a payment can reopen a balance. Check the bill after any reversal or refund.</li>
-  <li>A verified payment can restore a parent’s report-card access when the fee-clearance policy allows it; the parent still needs to refresh or follow the return link.</li>
+  <li>A verified payment can restore a parent's report-card access when the fee-clearance policy allows it; the parent still needs to refresh or follow the return link.</li>
   <li>Bill generation is recorded in audit history.</li>
 </ul>
 
 <h2 id="related">Related</h2>
 <ul>
-  <li><a href="#/module-payments">Payments &amp; receipts</a> &middot; <a href="#/module-fees">Fees</a> &middot; <a href="#/workflow-fees">Workflow: billing and collecting fees</a></li>
+  <li><a href="#/module-payments">Payments &amp; receipts</a> &middot; <a href="#/module-fees">Fees</a> &middot; <a href="#/module-payment-settings">Payment settings</a> &middot; <a href="#/workflow-fees">Workflow: billing and collecting fees</a></li>
 </ul>
 `
   });
@@ -255,10 +275,10 @@
     title: 'Payments & receipts',
     group: 'modules',
     order: 19,
-    summary: 'Record, verify, reverse and refund payments, print receipts, and follow online checkout.',
-    evidence: 'Verified in payments-page.tsx, receipt actions and checkout flow',
+    summary: 'Record, verify, reject, reverse and refund payments, review uploaded transfer proofs, and print receipts.',
+    evidence: 'Verified in payments-page.tsx, bills-page.tsx, receipt actions and checkout/manual-payment flow',
     body: `
-<p class="lead">Payments settle bills. Manual payments are recorded by staff; online payments arrive through the checkout flow. Every payment can produce a receipt, and mistakes are corrected by reversal or refund rather than deletion.</p>
+<p class="lead">Payments settle bills. Manual payments are recorded by staff; bank-transfer proofs can be submitted by parents from Bills; online payments arrive through checkout. Every payment can produce a receipt, and mistakes are corrected by reversal or refund rather than deletion.</p>
 
 <h2 id="navigation">Navigation</h2>
 <div class="table-wrap">
@@ -275,7 +295,7 @@
   <tbody>
     <tr><td>View payments</td><td><code>PAYMENT_VIEW</code></td></tr>
     <tr><td>Record a payment</td><td><code>PAYMENT_RECORD</code></td></tr>
-    <tr><td>Change payment details</td><td><code>PAYMENT_UPDATE</code></td></tr>
+    <tr><td>Change / verify / reject a pending manual payment</td><td><code>PAYMENT_UPDATE</code></td></tr>
     <tr><td>Reverse a payment</td><td><code>PAYMENT_REVERSE</code></td></tr>
     <tr><td>Refund a payment</td><td><code>PAYMENT_REFUND</code></td></tr>
     <tr><td>View, generate or print receipts</td><td><code>RECEIPT_VIEW</code>, <code>RECEIPT_GENERATE</code>, <code>RECEIPT_PRINT</code></td></tr>
@@ -287,20 +307,21 @@
 <ul>
   <li>A student with a bill for the relevant session and term.</li>
   <li>A payment method the school recognises, such as cash, transfer or online checkout.</li>
-  <li>For online payment, checkout must be configured for the school. Configuration is outside this handbook.</li>
+  <li>For online payment or parent bank-transfer instructions, configure <a href="#/module-payment-settings">Payment settings</a>.</li>
 </ul>
 
 <h2 id="understanding">Understanding the page</h2>
 <ul>
-  <li><strong>Search and filters</strong> find transactions by student, reference, method, status or date.</li>
+  <li><strong>Search and filters</strong> find transactions by payment reference, student, and status. The list can be sorted by newest/oldest, highest/lowest amount, or status.</li>
   <li><strong>Record payment</strong> captures a manual payment against a student's bill.</li>
-  <li><strong>Row menu</strong> offers receipt, verification, reversal or refund actions your permissions allow.</li>
-  <li><strong>Online payments</strong> start from the family-facing bill view and return to the same records once settled.</li>
+  <li><strong>Row menu</strong> offers actions your permissions allow: view receipt, view uploaded proof, verify/reject pending payments, reverse, or refund.</li>
+  <li><strong>Manual transfer proofs</strong> submitted from Bills appear as payments awaiting review. Verify them only after confirming the transfer.</li>
+  <li><strong>Online payments</strong> start from the bill view and return to the same records once settled.</li>
 </ul>
 
 <figure>
-  <img class="diagram" src="assets/screenshots/finance-payments.png" alt="Payments list showing paid, verified and waiting payments and the row action menu">
-  <figcaption><strong>Payments.</strong> Payments list with paid, verified and waiting payments and the row action menu.</figcaption>
+  <img class="diagram" src="assets/screenshots/finance-payments.png" alt="Payments list showing status filters, sorting and the payment row action menu">
+  <figcaption><strong>Payments.</strong> Payments list with filters, sorting and row actions for receipts and review.</figcaption>
 </figure>
 
 <h2 id="record">Record a payment</h2>
@@ -313,8 +334,14 @@
   <li><strong>Print the receipt.</strong><p>With <code>RECEIPT_PRINT</code>, print or save the receipt for the payer.</p></li>
 </ol>
 
-<h2 id="verify">Verify an online payment</h2>
-<p>An online payment may arrive in a pending state. Verification confirms it with the payment provider. Verify before issuing a receipt. If verification fails, do not record a manual payment to paper over it; investigate the reference and the provider status.</p>
+<h2 id="verify">Verify or reject a pending payment</h2>
+<p>Pending payments include online checkout payments and manual bank-transfer proofs submitted from Bills.</p>
+<ul>
+  <li><strong>View uploaded proof</strong> opens the receipt/proof file the parent uploaded (when present).</li>
+  <li><strong>Verify payment</strong> confirms a pending payment. For manual transfers, add a short note describing how you confirmed it (for example, bank statement match).</li>
+  <li><strong>Reject payment</strong> records the payment as rejected with a reason. Rejected manual payments do not count toward the bill.</li>
+  <li>Do not record a duplicate manual payment to compensate for a failed or unverified online payment; investigate the reference and provider/bank status first.</li>
+</ul>
 
 <h2 id="reverse">Reverse or refund</h2>
 <div class="table-wrap">
@@ -341,7 +368,7 @@
     <tr><td>Method</td><td>Yes</td><td>Cash, transfer, card or online, as configured.</td></tr>
     <tr><td>Reference</td><td>Usually</td><td>Bank or provider reference.</td></tr>
     <tr><td>Date</td><td>Yes</td><td>Date received.</td></tr>
-    <tr><td>Reason</td><td>For reversal or refund</td><td>Recorded in audit history.</td></tr>
+    <tr><td>Reason / note</td><td>For verification, rejection, reversal or refund</td><td>Recorded with the action.</td></tr>
   </tbody>
 </table>
 </div>
@@ -349,13 +376,14 @@
 <h2 id="cautions">Cautions</h2>
 <ul>
   <li>Do not reverse a payment to "fix" a wrong amount and then re-record without a note; the audit trail should explain both entries.</li>
+  <li>Verify uploaded transfer proofs against the actual bank record before approving them.</li>
   <li>A refunded payment may still appear in collection totals for the period it was received. Read financial reports with that in mind.</li>
-  <li>Receipts contain personal data. Print only what the payer needs.</li>
+  <li>Receipts and uploaded proofs contain personal/financial data. Open or print only what is needed.</li>
 </ul>
 
 <h2 id="related">Related</h2>
 <ul>
-  <li><a href="#/module-bills">Bills</a> &middot; <a href="#/module-financial-reports">Financial reports</a> &middot; <a href="#/workflow-fees">Workflow: billing and collecting fees</a></li>
+  <li><a href="#/module-bills">Bills</a> &middot; <a href="#/module-payment-settings">Payment settings</a> &middot; <a href="#/module-financial-reports">Financial reports</a> &middot; <a href="#/workflow-fees">Workflow: billing and collecting fees</a></li>
 </ul>
 `
   });
@@ -732,8 +760,8 @@
     title: 'Forms',
     group: 'modules',
     order: 25,
-    summary: 'Build forms and surveys, publish them, collect submissions, and fill in forms the school sends you.',
-    evidence: 'Verified in forms-page.tsx, form-builder-page.tsx, form-fill-page.tsx, submissions-page.tsx and form permissions',
+    summary: 'Build forms and surveys, publish them, collect submissions, and share a public link when the school allows it.',
+    evidence: 'Verified in forms-page.tsx, form-builder-page.tsx, form-fill-page.tsx, public-form-fill-page.tsx, submissions-page.tsx, schedule-public-settings-page.tsx and form permissions',
     body: `
 <p class="lead">Forms collect structured information: consent, trip details, surveys or requests. A form is built from fields, published to make it available, and then answered. Submissions are reviewed separately from the form definition.</p>
 
@@ -746,6 +774,7 @@
     <tr><td><strong>Communication</strong></td><td>Form builder</td><td><code>/{schoolSlug}/forms/{formId}</code></td></tr>
     <tr><td><strong>Communication</strong></td><td>Fill a form</td><td><code>/{schoolSlug}/forms/{formId}/fill</code></td></tr>
     <tr><td><strong>Communication</strong></td><td>Submissions</td><td><code>/{schoolSlug}/forms/{formId}/submissions</code></td></tr>
+    <tr><td><strong>Public</strong></td><td>Public form</td><td><code>/{schoolSlug}/public/forms/{formId}</code> (optional <code>?branchId=...</code>)</td></tr>
   </tbody>
 </table>
 </div>
@@ -762,6 +791,7 @@
     <tr><td>Submit an answer</td><td><code>FORM_SUBMIT</code></td></tr>
     <tr><td>View or export submissions</td><td><code>FORM_SUBMISSION_VIEW</code>, <code>FORM_SUBMISSION_EXPORT</code></td></tr>
     <tr><td>See sensitive fields</td><td><code>FORM_SENSITIVE_VIEW</code></td></tr>
+    <tr><td>Allow public form access</td><td><code>FORM_MANAGE_PUBLIC_ACCESS</code> in <a href="#/module-public-schedule-access">Public schedule access</a></td></tr>
   </tbody>
 </table>
 </div>
@@ -770,13 +800,15 @@
 <ul>
   <li>A form with at least one active field before it can be published.</li>
   <li>An audience: the people who should fill it in need access to the form and, where relevant, to the fill link.</li>
+  <li>For public sharing, turn on <strong>Allow public form access</strong> in <a href="#/module-public-schedule-access">Public schedule access</a>. Publishing a form does not make it public by itself.</li>
 </ul>
 
 <h2 id="understanding">Understanding the page</h2>
 <ul>
-  <li><strong>Forms list</strong> shows drafts, published forms and archived forms.</li>
+  <li><strong>Forms list</strong> shows drafts, published forms and archived forms. The row menu can copy a public form link.</li>
   <li><strong>Builder</strong> adds, edits, reorders and hides fields, with a live preview.</li>
-  <li><strong>Fill view</strong> is the respondent's form. It validates required fields before submitting.</li>
+  <li><strong>Fill view</strong> is the signed-in respondent's form. It validates required fields before submitting.</li>
+  <li><strong>Public form</strong> is the shared-link view. It is available only when public form access is enabled and the form is published/open.</li>
   <li><strong>Submissions</strong> lists responses for review and export.</li>
 </ul>
 
@@ -792,7 +824,7 @@
   <li><strong>Order the questions.</strong><p>Ask for identity or class first, then the information you need. Keep it as short as the purpose allows.</p></li>
   <li><strong>Preview.</strong><p>Read it as a parent would. Check required markers and help text.</p></li>
   <li><strong>Publish.</strong><p>Publishing requires at least one active field. A published form becomes available to respondents.</p></li>
-  <li><strong>Share or announce it.</strong><p>Use <a href="#/module-announcements">Announcements</a> if people need to be told the form exists.</p></li>
+  <li><strong>Share or announce it.</strong><p>Use <a href="#/module-announcements">Announcements</a> if people need to be told the form exists. For a public link, enable public form access first, then use <strong>Copy public link</strong> from the Forms list.</p></li>
 </ol>
 
 <h2 id="fill">Fill a form</h2>
@@ -802,6 +834,15 @@
   <li><strong>Complete the required fields.</strong><p>The form will not submit while a required field is empty or invalid.</p></li>
   <li><strong>Submit.</strong><p>A confirmation appears. If you need to change an answer later, contact the school unless the form allows resubmission.</p></li>
 </ol>
+
+<h2 id="public">Public form link</h2>
+<p>A public form uses a shared link instead of the signed-in Forms list. Public access is controlled from <a href="#/module-public-schedule-access">Public schedule access</a> and is separate from publishing.</p>
+<ul>
+  <li><strong>When it works:</strong> public form access is enabled for the branch, and the form is published/open.</li>
+  <li><strong>Multiple submissions:</strong> if the form does not allow multiple submissions, the public page can be viewed but submitting requires sign-in.</li>
+  <li><strong>Unavailable forms:</strong> private, closed, or not-yet-published forms show that the form is not available.</li>
+  <li><strong>Branch context:</strong> copied public links can include <code>branchId</code> so the link opens the correct branch form.</li>
+</ul>
 
 <h2 id="submissions">Review submissions</h2>
 <p>Open submissions for a form to read responses. Export where permitted. Sensitive fields may be masked unless you hold <code>FORM_SENSITIVE_VIEW</code>; this is deliberate, not a bug. Do not copy submission data into chat or email.</p>
@@ -824,12 +865,13 @@
   <li>A form cannot be published with no active fields.</li>
   <li>Editing a published form changes what later respondents see; earlier submissions keep the answers they were given.</li>
   <li>Archiving is not deletion. Submissions remain part of the record.</li>
+  <li>Public visibility is separate from publishing. Turning public form access off takes effect immediately.</li>
   <li>Forms are not a payment channel; use <a href="#/module-payments">Payments &amp; receipts</a> for money.</li>
 </ul>
 
 <h2 id="related">Related</h2>
 <ul>
-  <li><a href="#/module-custom-fields">Custom fields</a> &middot; <a href="#/module-announcements">Announcements</a> &middot; <a href="#/role-family">Family &amp; learner guide</a></li>
+  <li><a href="#/module-custom-fields">Custom fields</a> &middot; <a href="#/module-announcements">Announcements</a> &middot; <a href="#/module-public-schedule-access">Public schedule access</a> &middot; <a href="#/role-family">Family &amp; learner guide</a></li>
 </ul>
 `
   });

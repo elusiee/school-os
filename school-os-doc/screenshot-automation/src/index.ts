@@ -59,7 +59,7 @@ async function captureOne(page: Page, scenario: Scenario, mobile: boolean): Prom
     if (!err) break;
   }
 
-  const desktopPath = await captureScreenshot(page, scenario.file);
+  const desktopPath = await captureScreenshot(page, scenario.file, { fullPage: scenario.fullPage ?? true });
   const desktop = validateScreenshotFile(desktopPath);
   const result: CaptureResult = {
     id: scenario.id,

@@ -87,13 +87,13 @@ class PublicScheduleServiceTest {
 
     @Test
     void publicTimetableIsDisabledByDefault() {
-        assertThatThrownBy(() -> service.timetable("springfield", branch.getId(), null))
+        assertThatThrownBy(() -> service.timetable("springfield", branch.getId(), null, null))
                 .isInstanceOf(ResourceNotFoundException.class);
     }
 
     @Test
     void publicAssessmentsAreDisabledByDefault() {
-        assertThatThrownBy(() -> service.assessments("springfield", branch.getId(), null, null, null))
+        assertThatThrownBy(() -> service.assessments("springfield", branch.getId(), null, null, null, null, null))
                 .isInstanceOf(ResourceNotFoundException.class);
     }
 
@@ -101,7 +101,7 @@ class PublicScheduleServiceTest {
     void enablingTimetableDoesNotEnableAssessments() {
         settings.setPublicTimetableEnabled(true);
 
-        assertThatThrownBy(() -> service.assessments("springfield", branch.getId(), null, null, null))
+        assertThatThrownBy(() -> service.assessments("springfield", branch.getId(), null, null, null, null, null))
                 .isInstanceOf(ResourceNotFoundException.class);
     }
 
@@ -109,7 +109,7 @@ class PublicScheduleServiceTest {
     void enablingAssessmentsDoesNotEnableTimetable() {
         settings.setPublicAssessmentsEnabled(true);
 
-        assertThatThrownBy(() -> service.timetable("springfield", branch.getId(), null))
+        assertThatThrownBy(() -> service.timetable("springfield", branch.getId(), null, null))
                 .isInstanceOf(ResourceNotFoundException.class);
     }
 
@@ -122,7 +122,7 @@ class PublicScheduleServiceTest {
                 .thenReturn(List.of(version));
         when(entryRepository.findDetailedByVersionId(version.getId())).thenReturn(List.of(entry));
 
-        PublicTimetableResponse response = service.timetable("springfield", branch.getId(), null);
+        PublicTimetableResponse response = service.timetable("springfield", branch.getId(), null, null);
 
         assertThat(response.entries()).hasSize(1);
         assertThat(response.entries().get(0).teacherName()).isNull();
@@ -139,7 +139,7 @@ class PublicScheduleServiceTest {
                 .thenReturn(List.of(session));
 
         PublicAssessmentResponse response =
-                service.assessments("springfield", branch.getId(), null, null, null);
+                service.assessments("springfield", branch.getId(), null, null, null, null, null);
 
         assertThat(response.assessments()).hasSize(1);
         assertThat(response.assessments().get(0).sessions()).hasSize(1);

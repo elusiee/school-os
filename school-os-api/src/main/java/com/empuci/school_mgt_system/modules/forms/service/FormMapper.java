@@ -2,9 +2,12 @@ package com.empuci.school_mgt_system.modules.forms.service;
 
 import com.empuci.school_mgt_system.modules.forms.dto.response.FieldResponse;
 import com.empuci.school_mgt_system.modules.forms.dto.response.FormResponse;
+import com.empuci.school_mgt_system.modules.forms.dto.response.FormRoleSummaryResponse;
 import com.empuci.school_mgt_system.modules.forms.dto.response.FormSummaryResponse;
 import com.empuci.school_mgt_system.modules.forms.entity.CustomForm;
 import com.empuci.school_mgt_system.modules.forms.entity.CustomFormField;
+import com.empuci.school_mgt_system.modules.forms.enums.FormAccessMode;
+import com.empuci.school_mgt_system.modules.forms.enums.FormAudienceMode;
 import com.empuci.school_mgt_system.modules.forms.validation.FieldDefinition;
 
 import java.util.List;
@@ -28,17 +31,42 @@ final class FormMapper {
                 f.getOptions() == null ? null : List.copyOf(f.getOptions()));
     }
 
-    static FormResponse toFormResponse(CustomForm form, List<CustomFormField> fields) {
-        return new FormResponse(form.getId(), form.getPurpose(), form.getSlug(), form.getTitle(),
-                form.getDescription(), form.getStatus(), form.getSchemaVersion(),
-                form.isAllowMultipleSubmissions(), form.getOpensAt(), form.getClosesAt(),
-                form.getCreatedAt(), form.getUpdatedAt(),
+    static FormResponse toFormResponse(CustomForm form, List<CustomFormField> fields,
+                                       List<FormRoleSummaryResponse> targetRoles) {
+        List<FormRoleSummaryResponse> roles = targetRoles == null ? List.of() : List.copyOf(targetRoles);
+        return new FormResponse(
+                form.getId(),
+                form.getPurpose(),
+                form.getSlug(),
+                form.getTitle(),
+                form.getDescription(),
+                form.getStatus(),
+                form.getAccessMode() != null ? form.getAccessMode() : FormAccessMode.PRIVATE,
+                form.getAudienceMode() != null ? form.getAudienceMode() : FormAudienceMode.ALL,
+                roles,
+                form.getSchemaVersion(),
+                form.isAllowMultipleSubmissions(),
+                form.getOpensAt(),
+                form.getClosesAt(),
+                form.getCreatedAt(),
+                form.getUpdatedAt(),
                 fields.stream().map(FormMapper::toFieldResponse).toList());
     }
 
-    static FormSummaryResponse toSummary(CustomForm form) {
-        return new FormSummaryResponse(form.getId(), form.getPurpose(), form.getSlug(), form.getTitle(),
-                form.getDescription(), form.getStatus(), form.getSchemaVersion(), form.getOpensAt(),
+    static FormSummaryResponse toSummary(CustomForm form, List<FormRoleSummaryResponse> targetRoles) {
+        List<FormRoleSummaryResponse> roles = targetRoles == null ? List.of() : List.copyOf(targetRoles);
+        return new FormSummaryResponse(
+                form.getId(),
+                form.getPurpose(),
+                form.getSlug(),
+                form.getTitle(),
+                form.getDescription(),
+                form.getStatus(),
+                form.getAccessMode() != null ? form.getAccessMode() : FormAccessMode.PRIVATE,
+                form.getAudienceMode() != null ? form.getAudienceMode() : FormAudienceMode.ALL,
+                roles,
+                form.getSchemaVersion(),
+                form.getOpensAt(),
                 form.getClosesAt());
     }
 }

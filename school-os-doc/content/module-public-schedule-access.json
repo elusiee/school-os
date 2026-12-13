@@ -1,0 +1,143 @@
+{
+  "slug": "module-public-schedule-access",
+  "title": "Public schedule access",
+  "group": "modules",
+  "order": 11,
+  "summary": "Control whether published timetables, assessment schedules, or forms can be viewed from public links, per branch.",
+  "evidence": "Verified in schedule-public-settings-page.tsx and schedule-public-settings-controller routes",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "Public schedule access decides what people who are not signed in can see. Timetable, assessment schedule, and form visibility are separate controls, and each is off by default."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Navigation",
+      "id": "navigation"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Group",
+        "Label",
+        "Address"
+      ],
+      "rows": [
+        [
+          "**Academics**",
+          "Public schedule access",
+          "`/{schoolSlug}/academics/schedule-public-settings`"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Access requirements",
+      "id": "access"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Control",
+        "Permission"
+      ],
+      "rows": [
+        [
+          "Public regular timetable",
+          "`TIMETABLE\\_MANAGE\\_PUBLIC\\_ACCESS`"
+        ],
+        [
+          "Public assessment schedule",
+          "`ASSESSMENT\\_MANAGE\\_PUBLIC\\_ACCESS`"
+        ],
+        [
+          "Public forms",
+          "`FORM\\_MANAGE\\_PUBLIC\\_ACCESS`"
+        ]
+      ]
+    },
+    {
+      "type": "paragraph",
+      "text": "Each card can be saved independently. If you do not hold a permission, that card is read-only."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Prerequisites",
+      "id": "prerequisites"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "Select the correct branch in the workspace. Settings apply per branch.",
+        "For timetables or assessments, publish a version first. Drafts are never shown publicly.",
+        "Public forms are now configured per form (Public or Private) inside [Forms](#/module-forms), rather than through this schedule settings page."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Understanding the page",
+      "id": "understanding"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "**Public regular timetable** shows only the latest published timetable version. You can choose whether teacher names, room names, and search-engine indexing are allowed.",
+        "**Public assessment schedule** shows only published assessment sessions. Candidate names are never included. You can choose whether invigilator names, venues, and search-engine indexing are shown.",
+        "**Public forms** allows published standalone forms that are open to be viewed and submitted from a shared link without signing in. Forms that do not allow multiple submissions still require sign-in before submitting.",
+        "**Open public page / Copy link** gives the public URL for the current branch. Public and private form links are copied from [Forms](#/module-forms)."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Operations",
+      "id": "operations"
+    },
+    {
+      "type": "steps",
+      "items": [
+        "**Open Public schedule access.**Confirm the active branch is the one you intend to change.",
+        "**Turn on only what should be public.**Timetable, assessments, and forms are controlled separately.",
+        "**Review the visibility options.**For timetables and assessments, decide whether names/rooms/venues and search-engine indexing should be exposed.",
+        "**Save the card.**Each section has its own Save button.",
+        "**Share the correct link.**Use Open public page or Copy link for timetable/assessment schedules. For forms, copy the form's public link from [Forms](#/module-forms)."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "States and cautions",
+      "id": "states"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "**Off** is the default. Nothing is public until enabled.",
+        "**Publication and public visibility are separate decisions.** Publishing does not make a timetable, assessment, or form public; turning public access off takes effect immediately.",
+        "Public timetable/assessment pages show published content only; drafts and candidate names are not exposed.",
+        "Public form availability also depends on the form being published/open and the form's own submission rules."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Related",
+      "id": "related"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "[Timetables](#/module-timetables) · [Assessments & examinations](#/module-assessments) · [Forms](#/module-forms) · [My schedule](#/module-my-schedule)"
+      ]
+    }
+  ]
+}

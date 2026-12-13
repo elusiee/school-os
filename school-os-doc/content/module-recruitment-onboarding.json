@@ -1,0 +1,52 @@
+{
+  "slug": "module-recruitment-onboarding",
+  "title": "Recruitment: Onboarding",
+  "group": "modules",
+  "order": 50,
+  "summary": "Track onboarding handoffs created from accepted offers.",
+  "evidence": "Verified in recruitment-onboarding-page.tsx and navigation rules",
+  "tags": [],
+  "blocks": [
+    {
+      "type": "lead",
+      "text": "Onboarding tracks the handoff process for candidates who have accepted offers, helping HR and administrators coordinate next steps."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Navigation",
+      "id": "navigation"
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Group",
+        "Label",
+        "Address"
+      ],
+      "rows": [
+        [
+          "**Recruitment**",
+          "Onboarding",
+          "`/{schoolSlug}/careers/recruitment/onboarding`"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Access",
+      "id": "access"
+    },
+    {
+      "type": "paragraph",
+      "text": "Requires any of `CAREER\\_ONBOARDING\\_VIEW`, `CAREER\\_ONBOARDING\\_MANAGE`, or `CAREER\\_ONBOARDING\\_APPROVE` depending on the action."
+    },
+    {
+      "type": "figure",
+      "src": "assets/screenshots/recruitment-onboarding.png",
+      "alt": "Recruitment onboarding page showing onboarding handoffs",
+      "caption": "**Recruitment: Onboarding.** Onboarding handoffs for accepted offers."
+    }
+  ]
+}

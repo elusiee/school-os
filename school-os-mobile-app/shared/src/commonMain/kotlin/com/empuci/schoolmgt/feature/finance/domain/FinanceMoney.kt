@@ -46,4 +46,68 @@ data class FinanceMoney private constructor(val number: String) : Comparable<Fin
         val n = number.removePrefix("-"); val whole = n.substringBefore('.')
         return sign + whole.reversed().chunked(3).joinToString(",").reversed() + "." + n.substringAfter('.', "").padEnd(2,'0')
     }
+
+    operator fun minus(other: FinanceMoney): FinanceMoney = decimalOp(this.number, other.number, subtract = true)
+    operator fun plus(other: FinanceMoney): FinanceMoney = decimalOp(this.number, other.number, subtract = false)
+}
+
+private fun decimalOp(aRaw: String, bRaw: String, subtract: Boolean): FinanceMoney {
+    fun split(v: String): Pair<Boolean, String> {
+        val neg = v.startsWith('-'); val n = v.removePrefix("-")
+        val whole = n.substringBefore('.')
+        val frac = n.substringAfter('.', "")
+        return neg to (whole + "." + frac)
+    }
+    val (aNeg0, aNum) = split(aRaw)
+    val (bNeg0, bNum) = split(bRaw)
+    val bNeg = if (subtract) !bNeg0 else bNeg0
+    val aParts = aNum.split('.'); val bParts = bNum.split('.')
+    val scale = maxOf(aParts[1].length, bParts[1].length)
+    val aMag = aParts[0] + aParts[1].padEnd(scale, '0')
+    val bMag = bParts[0] + bParts[1].padEnd(scale, '0')
+    val len = maxOf(aMag.length, bMag.length)
+    val ai = aMag.padStart(len, '0')
+    val bi = bMag.padStart(len, '0')
+
+    fun cmp(x: String, y: String): Int = when {
+        x.length != y.length -> x.length.compareTo(y.length)
+        else -> x.compareTo(y)
+    }
+    fun sub(x: String, y: String): String { // x >= y
+        val sb = StringBuilder()
+        var borrow = 0
+        for (i in x.indices.reversed()) {
+            var d = (x[i] - '0') - (y[i] - '0') - borrow
+            if (d < 0) { d += 10; borrow = 1 } else borrow = 0
+            sb.append(('0' + d))
+        }
+        return sb.reverse().toString().trimStart('0').ifEmpty { "0" }
+    }
+    fun add(x: String, y: String): String {
+        val sb = StringBuilder()
+        var carry = 0
+        for (i in x.indices.reversed()) {
+            val d = (x[i] - '0') + (y[i] - '0') + carry
+            sb.append(('0' + (d % 10))); carry = d / 10
+        }
+        if (carry > 0) sb.append(('0' + carry))
+        return sb.reverse().toString().trimStart('0').ifEmpty { "0" }
+    }
+
+    val sameSign = aNeg0 == bNeg
+    val mag: String
+    val neg: Boolean
+    if (sameSign) {
+        mag = add(ai, bi); neg = aNeg0 && mag != "0".padStart(1,'0')
+    } else {
+        val c = cmp(ai, bi)
+        if (c == 0) { mag = "0"; neg = false }
+        else if (c > 0) { mag = sub(ai, bi); neg = aNeg0 }
+        else { mag = sub(bi, ai); neg = bNeg }
+    }
+    val padded = mag.padStart(scale + 1, '0')
+    val whole = padded.dropLast(scale).ifEmpty { "0" }.trimStart('0').ifEmpty { "0" }
+    val frac = if (scale == 0) "" else padded.takeLast(scale).trimEnd('0')
+    val out = (if (neg && (whole != "0" || frac.isNotEmpty())) "-" else "") + whole + if (frac.isEmpty()) "" else ".$frac"
+    return FinanceMoney.parse(out) ?: FinanceMoney.zero
 }
