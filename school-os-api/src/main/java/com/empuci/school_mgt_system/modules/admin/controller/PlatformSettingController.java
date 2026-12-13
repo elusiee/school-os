@@ -7,7 +7,6 @@ import com.empuci.school_mgt_system.modules.admin.dto.request.PlatformThemeReque
 import com.empuci.school_mgt_system.modules.admin.dto.response.PlatformPreloaderResponse;
 import com.empuci.school_mgt_system.modules.admin.dto.response.PlatformSettingResponse;
 import com.empuci.school_mgt_system.modules.admin.dto.response.PlatformThemeResponse;
-import com.empuci.school_mgt_system.modules.admin.entity.PlatformAdmin;
 import com.empuci.school_mgt_system.modules.admin.security.AdminAuthenticatedUser;
 import com.empuci.school_mgt_system.modules.admin.service.PlatformPreloaderService;
 import com.empuci.school_mgt_system.modules.admin.service.PlatformSettingManagerService;
@@ -82,11 +81,11 @@ public class PlatformSettingController {
     }
 
     @PutMapping("/recaptcha")
-    @PreAuthorize("hasAuthority('SYSTEM_VIEW')")
+    @PreAuthorize("hasAuthority('SYSTEM_MANAGE')")
     public ResponseEntity<Void> update(
             @RequestBody @Valid PlatformSettingManagerService.RecaptchaUpdateRequest req,
-            @AuthenticationPrincipal PlatformAdmin admin) {
-        settingService.updateRecaptchaConfig(req, admin.getId());
+            @AuthenticationPrincipal AdminAuthenticatedUser principal) {
+        settingService.updateRecaptchaConfig(req, principal.adminId());
         return ResponseEntity.noContent().build();
     }
 

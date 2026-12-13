@@ -773,6 +773,51 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       > => {
       return useMutation(getAssignSubjectTeacherMutationOptions(options), queryClient);
     }
+
+    export const unassignSubjectTeacher = (
+    sectionId: string,
+    subjectId: string,
+ options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
+) => {
+      return apiRequest<void>(
+      {url: `/academics/class-sections/${sectionId}/subjects/${subjectId}`, method: 'DELETE', signal
+    },
+      options);
+    }
+
+    export const getUnassignSubjectTeacherMutationKey = () => ['unassignSubjectTeacher'] as const;
+
+    export const getUnassignSubjectTeacherMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unassignSubjectTeacher>>, TError,UnassignSubjectTeacherMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof unassignSubjectTeacher>>, TError,UnassignSubjectTeacherMutationVariables, TContext> => {
+const mutationKey = getUnassignSubjectTeacherMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof unassignSubjectTeacher>>, UnassignSubjectTeacherMutationVariables> = (props) => {
+          const {sectionId, subjectId} = props ?? {};
+          return unassignSubjectTeacher(sectionId, subjectId, requestOptions)
+        }
+  return  { mutationFn, ...mutationOptions }
+}
+
+    export type UnassignSubjectTeacherMutationResult = NonNullable<Awaited<ReturnType<typeof unassignSubjectTeacher>>>
+    export type UnassignSubjectTeacherMutationError = ErrorType<unknown>
+    export type UnassignSubjectTeacherMutationVariables = {sectionId: string; subjectId: string}
+
+    export const useUnassignSubjectTeacher = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unassignSubjectTeacher>>, TError,UnassignSubjectTeacherMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof unassignSubjectTeacher>>,
+        TError,
+        UnassignSubjectTeacherMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUnassignSubjectTeacherMutationOptions(options), queryClient);
+    }
+
     export const reactivateSection = (
     sectionId: string,
  options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal

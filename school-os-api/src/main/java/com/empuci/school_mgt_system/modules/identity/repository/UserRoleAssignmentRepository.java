@@ -195,6 +195,32 @@ public interface UserRoleAssignmentRepository extends JpaRepository<UserRoleAssi
             @Param("permissionCode") String permissionCode
     );
 
+    /**
+     * Unrestricted access for classroom/resource-scoped permissions is granted only by an
+     * ORGANIZATION-scoped assignment with no resource-scope rows. BRANCH-scoped assignments
+     * without scope rows must not implicitly grant branch-wide classroom access.
+     */
+    @Query("""
+        SELECT COUNT(a) > 0
+        FROM UserRoleAssignment a
+        JOIN a.role r
+        JOIN r.rolePermissions rp
+        JOIN rp.permission p
+        WHERE a.user.id = :userId
+          AND a.organization.id = :organizationId
+          AND r.active = true
+          AND p.code = :permissionCode
+          AND a.scopeType = com.empuci.school_mgt_system.modules.identity.entity.ScopeType.ORGANIZATION
+          AND NOT EXISTS (
+              SELECT 1 FROM AssignmentResourceScope s WHERE s.assignment.id = a.id
+          )
+    """)
+    boolean hasUnrestrictedOrganizationAccess(
+            @Param("userId") UUID userId,
+            @Param("organizationId") UUID organizationId,
+            @Param("permissionCode") String permissionCode
+    );
+
 
     @Query("""
     SELECT COUNT(a) > 0

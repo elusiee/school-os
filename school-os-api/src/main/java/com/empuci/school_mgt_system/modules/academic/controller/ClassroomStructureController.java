@@ -136,4 +136,12 @@ public class ClassroomStructureController {
             @Valid @RequestBody ClassSectionSubjectMapRequest request) {
         return ResponseEntity.ok(service.assignSubjectTeacher(sectionId, request));
     }
+
+    @DeleteMapping("/class-sections/{sectionId}/subjects/{subjectId}")
+    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'CURRICULUM_MANAGE')")
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "teaching_assignments", displayName = "teaching assignments")
+    public ResponseEntity<Void> unassignSubjectTeacher(@PathVariable UUID sectionId, @PathVariable UUID subjectId) {
+        service.unassignSubjectTeacher(sectionId, subjectId);
+        return ResponseEntity.noContent().build();
+    }
 }

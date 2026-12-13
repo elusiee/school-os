@@ -91,6 +91,7 @@ class AuthServiceRegistrationTest {
             emailVerificationTokenRepository,
             platformThemeService,
             securityContextHelper,
+            mock(com.empuci.school_mgt_system.common.service.AuthorizationService.class),
             trialProvisioningService,
             planRepository);
 

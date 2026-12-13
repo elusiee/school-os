@@ -59,7 +59,7 @@ class AuthServiceSelfAssignParentTest {
                 organizationRepository, notificationService, assignmentRepository, permissionRepository,
                 roleRepository, roleProvisioningService, assignmentResourceScopeRepository, twoFactorAuthService, portalUrlBuilder,
                 emailVerificationTokenRepository, platformThemeService, securityContextHelper,
-                trialProvisioningService, planRepository
+                mock(com.empuci.school_mgt_system.common.service.AuthorizationService.class), trialProvisioningService, planRepository
         );
         when(securityContextHelper.getAuthenticatedUserId()).thenReturn(userId);
         when(securityContextHelper.getAuthenticatedOrganizationId()).thenReturn(orgId);

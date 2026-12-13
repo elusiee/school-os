@@ -207,23 +207,51 @@ public class ClassroomStructureService {
                 .orElseThrow(() -> new RuntimeException("Class section arm not found on this branch"));
         requireResourceAccess("CLASS_SECTION_UPDATE", ResourceType.CLASS_SECTION, sectionId);
         UUID previousTeacherId = section.getClassTeacher() == null ? null : section.getClassTeacher().getId();
-        User classTeacher = null;
-        if (request.name() != null) section.setName(request.name());
-        if (request.classTeacherId() != null) {
-            classTeacher = userRepository.findByOrganizationIdAndId(TenantContext.getOrganizationId(), request.classTeacherId())
-                    .orElseThrow(() -> new RuntimeException("Class teacher reference not found"));
-            section.setClassTeacher(classTeacher);
+        boolean clear = Boolean.TRUE.equals(request.clearClassTeacher());
+        if (clear && request.classTeacherId() != null) {
+            throw new IllegalArgumentException("Provide either classTeacherId or clearClassTeacher=true, not both");
         }
+
+        boolean appointmentChanged = false;
+        UUID newTeacherId = previousTeacherId;
+
+        if (request.name() != null) section.setName(request.name());
+        if (clear) {
+            if (previousTeacherId != null) {
+                section.setClassTeacher(null);
+                appointmentChanged = true;
+                newTeacherId = null;
+            }
+        } else if (request.classTeacherId() != null) {
+            if (!Objects.equals(previousTeacherId, request.classTeacherId())) {
+                User classTeacher = userRepository.findByOrganizationIdAndId(TenantContext.getOrganizationId(), request.classTeacherId())
+                        .orElseThrow(() -> new RuntimeException("Class teacher reference not found"));
+                section.setClassTeacher(classTeacher);
+                appointmentChanged = true;
+                newTeacherId = classTeacher.getId();
+            }
+        }
+        // omitted classTeacherId + clearClassTeacher not true => leave appointment unchanged
+
         if (request.capacity() != null) section.setCapacity(request.capacity());
         rejectActivationChange(request.isActive(), section.getIsActive());
         ClassSection saved = classSectionRepository.save(section);
 
-        if (classTeacher != null && classTeacher.getId() != null
-                && !Objects.equals(previousTeacherId, classTeacher.getId())) {
-            teacherScopeService.syncScopes(classTeacher.getId(), TenantContext.getOrganizationId(),
-                    BranchContext.getBranchId());
+        if (appointmentChanged) {
+            syncAppointmentUsers(previousTeacherId, newTeacherId);
         }
         return toSectionResponse(saved);
+    }
+
+    private void syncAppointmentUsers(UUID previousTeacherId, UUID newTeacherId) {
+        UUID orgId = TenantContext.getOrganizationId();
+        UUID branchId = BranchContext.getBranchId();
+        if (previousTeacherId != null) {
+            teacherScopeService.syncScopes(previousTeacherId, orgId, branchId);
+        }
+        if (newTeacherId != null && !Objects.equals(previousTeacherId, newTeacherId)) {
+            teacherScopeService.syncScopes(newTeacherId, orgId, branchId);
+        }
     }
 
     private ClassSectionResponse toSectionResponse(ClassSection section) {
@@ -326,6 +354,22 @@ public class ClassroomStructureService {
                 teacherId,
                 teacherName
         );
+    }
+
+    @Transactional
+    public void unassignSubjectTeacher(UUID sectionId, UUID subjectId) {
+        classSectionRepository.findByIdAndBranchId(sectionId, BranchContext.getBranchId())
+                .orElseThrow(() -> new RuntimeException("Access denied or section missing"));
+        requireResourceAccess("CURRICULUM_MANAGE", ResourceType.CLASS_SECTION, sectionId);
+
+        ClassSectionSubject css = cssRepository.findByClassSectionIdAndSubjectId(sectionId, subjectId)
+                .orElseThrow(() -> new ResourceNotFoundException("Assigned subject not found for this section"));
+        UUID previousTeacherId = css.getTeacher() == null ? null : css.getTeacher().getId();
+        cssRepository.delete(css);
+        if (previousTeacherId != null) {
+            teacherScopeService.syncScopes(previousTeacherId, TenantContext.getOrganizationId(),
+                    BranchContext.getBranchId());
+        }
     }
 
     // --- REACTIVATION: restoring archived records -------------------------------------------------

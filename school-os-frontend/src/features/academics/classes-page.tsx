@@ -2,12 +2,12 @@ import { useEffect, useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { Plus } from 'lucide-react'
+import { Plus, Trash2 } from 'lucide-react'
 import { sectionLabel, useSessionTerm, useStaffOptions } from './options'
 import { humanizeKey } from '@/features/report-cards/model'
 import { RowMenu, useRefresh, useRun } from '@/features/shared/actions'
 import { usePermissions } from '@/lib/permissions/use-permissions'
-import { getListClassesQueryKey, getListSectionsQueryKey, getListAssignedSubjectsQueryKey, useAssignSubjectTeacher, useCreateClass, useCreateSection, useDeleteClass, useDeleteSection, useListAssignedSubjects, useListClasses, useListSections, useListSubjects, usePatchClass, usePatchSection, useReactivateClass, useReactivateSection } from '@/lib/api/generated/endpoints/classroom-structure-controller/classroom-structure-controller'
+import { getListClassesQueryKey, getListSectionsQueryKey, getListAssignedSubjectsQueryKey, useAssignSubjectTeacher, useUnassignSubjectTeacher, useCreateClass, useCreateSection, useDeleteClass, useDeleteSection, useListAssignedSubjects, useListClasses, useListSections, useListSubjects, usePatchClass, usePatchSection, useReactivateClass, useReactivateSection } from '@/lib/api/generated/endpoints/classroom-structure-controller/classroom-structure-controller'
 import type { ClassSectionResponse as ClassSection, ClassesResponse as Classes } from '@/lib/api/generated/model'
 import { DataTable, type Column } from '@/components/ui/data-table'
 import { Button } from '@/components/ui/button'
@@ -96,7 +96,7 @@ function SubjectsDialog({ section, onClose }: { section: ClassSection | null; on
   const assigned = useListAssignedSubjects(id, { query: { enabled: !!id && has('CURRICULUM_VIEW') } })
   const subjects = useListSubjects(undefined, { query: { enabled: !!id && canManage } })
   const staff = useStaffOptions(!!id && canManage)
-  const assign = useAssignSubjectTeacher(), run = useRun(), refresh = useRefresh()
+  const assign = useAssignSubjectTeacher(), unassign = useUnassignSubjectTeacher(), run = useRun(), refresh = useRefresh()
   const [subjectId, setSubjectId] = useState('')
   const [teacherId, setTeacherId] = useState('')
   useEffect(() => { setSubjectId(''); setTeacherId('') }, [id])
@@ -106,7 +106,22 @@ function SubjectsDialog({ section, onClose }: { section: ClassSection | null; on
       <div className="space-y-5">
         {assigned.isError ? <ErrorState error={assigned.error} onRetry={() => assigned.refetch()} />
           : (assigned.data ?? []).length === 0 && !assigned.isPending ? <p className="rounded-lg bg-surface-2 p-3 text-sm text-ink-2">No subjects yet.</p>
-          : <Card className="divide-y divide-line">{(assigned.data ?? []).map((a) => <div key={a.id} className="flex items-center justify-between gap-3 px-4 py-3"><p className="text-sm font-medium text-ink">{a.subjectName ?? 'Subject'}</p><p className="text-sm text-ink-2">{a.teacherName ? a.teacherName : <span className="text-ink-3">No teacher yet</span>}</p></div>)}</Card>}
+          : <Card className="divide-y divide-line">{(assigned.data ?? []).map((a) => (
+              <div key={a.id} className="flex items-center justify-between gap-3 px-4 py-3">
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-ink">{a.subjectName ?? 'Subject'}</p>
+                  <p className="text-sm text-ink-2">{a.teacherName ? a.teacherName : <span className="text-ink-3">No teacher yet</span>}</p>
+                </div>
+                {canManage && a.subjectId && (
+                  <Button size="sm" variant="ghost" className="shrink-0 text-danger hover:text-danger" aria-label={`Remove ${a.subjectName ?? 'subject'}`}
+                    onClick={async () => { await run(async () => { await unassign.mutateAsync({ sectionId: id, subjectId: a.subjectId! }); await refresh(getListAssignedSubjectsQueryKey(id)) }, 'Subject removed.') }}
+                    loading={unassign.isPending}>
+                    <Trash2 className="h-4 w-4" aria-hidden />
+                    Remove
+                  </Button>
+                )}
+              </div>
+            ))}</Card>}
         {canManage && (
           <div className="space-y-3 border-t border-line pt-4">
             <p className="text-sm font-semibold text-ink">Add a subject</p>

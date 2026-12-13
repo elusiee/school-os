@@ -76,7 +76,7 @@ class AuthServiceEmailGateTest {
             passwordResetTokenRepository, organizationRepository, notificationService,
             assignmentRepository, permissionRepository, roleRepository, roleProvisioningService, scopeRepository,
             twoFactorAuthService, portalUrlBuilder, tokenRepository, platformThemeService,
-            securityContextHelper, trialProvisioningService,
+            securityContextHelper, mock(com.empuci.school_mgt_system.common.service.AuthorizationService.class), trialProvisioningService,
             planRepository);
 
     private final Organization organization = Organization.builder()

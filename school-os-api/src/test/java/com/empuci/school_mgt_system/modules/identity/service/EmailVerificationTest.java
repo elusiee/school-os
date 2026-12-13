@@ -63,6 +63,7 @@ class EmailVerificationTest {
             tokenRepository,
             mock(PlatformThemeService.class),
             securityContextHelper,
+            mock(com.empuci.school_mgt_system.common.service.AuthorizationService.class),
             mock(com.empuci.school_mgt_system.modules.subscriptionbilling.service.TrialProvisioningService.class),
             planRepository);
 

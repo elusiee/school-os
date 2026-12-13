@@ -6,5 +6,10 @@ import java.util.UUID;
 public record AuthorizationResponse(
         UUID userId,
         UUID organizationId,
-        List<AuthorizationAssignment> assignments
-) {}
+        List<AuthorizationAssignment> assignments,
+        List<AppointmentAccess> appointmentAccess
+) {
+    public AuthorizationResponse(UUID userId, UUID organizationId, List<AuthorizationAssignment> assignments) {
+        this(userId, organizationId, assignments, List.of());
+    }
+}

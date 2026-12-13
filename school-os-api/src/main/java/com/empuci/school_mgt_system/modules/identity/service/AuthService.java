@@ -70,6 +70,7 @@ public class AuthService {
     private final EmailVerificationTokenRepository emailVerificationTokenRepository;
     private final PlatformThemeService platformThemeService;
     private final SecurityContextHelper securityContextHelper;
+    private final com.empuci.school_mgt_system.common.service.AuthorizationService authorizationService;
 
     private final com.empuci.school_mgt_system.modules.subscriptionbilling.service.TrialProvisioningService trialProvisioningService;
     private final PlanRepository planRepository;
@@ -592,13 +593,8 @@ public class AuthService {
     }
 
     public AuthorizationResponse getAuthorization(UUID userId, UUID orgId){
-        List<UserRoleAssignment> assignments = assignmentRepository.findAllAuthorizationAssignments(userId, orgId);
-
-        List<AuthorizationAssignment> result = assignments.stream()
-                .map(this::toAuthorizationAssignment)
-                .toList();
-
-        return new AuthorizationResponse(userId, orgId, result);
+        // Single authoritative implementation (includes appointmentAccess).
+        return authorizationService.getAuthorization(userId, orgId);
     }
 
     private AuthorizationAssignment toAuthorizationAssignment(UserRoleAssignment assignment){
