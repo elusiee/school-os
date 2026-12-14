@@ -192,8 +192,13 @@ public class StudentLifecycleService {
                 .filter(profile -> !Boolean.TRUE.equals(profile.getIsArchived()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Student not found"));
         UUID userId = securityHelper.getAuthenticatedUserId();
-        boolean hasStaffAccess = userId != null && authorizationService.hasPermission(
-                userId, organizationId, student.getBranch().getId(), "STUDENT_VIEW");
+        // Staff need STUDENT_VIEW for this student's branch AND resource access to the student
+        // (their section or an explicit student scope); a branch-wide permission is not enough.
+        boolean hasStaffAccess = userId != null
+                && authorizationService.hasPermission(
+                        userId, organizationId, student.getBranch().getId(), "STUDENT_VIEW")
+                && hasStudentResourceAccess(
+                        userId, organizationId, student.getBranch().getId(), "STUDENT_VIEW", student);
         if (!hasStaffAccess) {
             if (userId == null || !parentPortalAccess.isParentPortalUser(userId, organizationId)) {
                 throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Student not found");
@@ -217,7 +222,34 @@ public class StudentLifecycleService {
                 userId, organizationId, student.getBranch().getId(), permission)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Permission denied for this student's branch");
         }
+        // Changing a student's data must also respect the caller's class-section / student scope.
+        if ("STUDENT_UPDATE".equals(permission) && !hasStudentResourceAccess(
+                userId, organizationId, student.getBranch().getId(), permission, student)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Student not found");
+        }
         return student;
+    }
+
+    /**
+     * True when the caller may reach this student under {@code permissionCode}: an unrestricted
+     * grant, the student's current class section (including a Class Teacher appointment, which
+     * AuthorizationService merges into the CLASS_SECTION ids) or an explicit STUDENT scope.
+     * Fails closed when no scope matches.
+     */
+    private boolean hasStudentResourceAccess(UUID userId, UUID organizationId, UUID branchId,
+                                             String permissionCode, StudentProfile student) {
+        ResourceAccess sectionAccess = authorizationService.getAccessibleResourceIds(
+                userId, organizationId, branchId, permissionCode, ResourceType.CLASS_SECTION);
+        ResourceAccess studentAccess = authorizationService.getAccessibleResourceIds(
+                userId, organizationId, branchId, permissionCode, ResourceType.STUDENT);
+        if ((sectionAccess != null && sectionAccess.unrestricted())
+                || (studentAccess != null && studentAccess.unrestricted())) {
+            return true;
+        }
+        UUID sectionId = student.getCurrentClassSection() == null
+                ? null : student.getCurrentClassSection().getId();
+        return (sectionId != null && sectionAccess != null && sectionAccess.resourceIds().contains(sectionId))
+                || (studentAccess != null && studentAccess.resourceIds().contains(student.getId()));
     }
 
     /** Soft-archives a student record without changing its enrollment history. */

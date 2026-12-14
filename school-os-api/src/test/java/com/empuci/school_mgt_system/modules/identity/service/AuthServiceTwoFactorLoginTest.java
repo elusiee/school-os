@@ -19,6 +19,7 @@ import com.empuci.school_mgt_system.modules.identity.repository.UserRoleAssignme
 import com.empuci.school_mgt_system.modules.organization.entity.Organization;
 import com.empuci.school_mgt_system.modules.organization.repository.OrganizationRepository;
 import com.empuci.school_mgt_system.security.JwtService;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
@@ -62,6 +63,8 @@ class AuthServiceTwoFactorLoginTest {
 
     private final com.empuci.school_mgt_system.modules.admin.repository.PlanRepository planRepository =
             mock(com.empuci.school_mgt_system.modules.admin.repository.PlanRepository.class);
+    private final com.empuci.school_mgt_system.common.service.AuthorizationService authorizationService =
+            mock(com.empuci.school_mgt_system.common.service.AuthorizationService.class);
 
     private final AuthService service = new AuthService(
             userRepository,
@@ -81,9 +84,16 @@ class AuthServiceTwoFactorLoginTest {
             emailVerificationTokenRepository,
             platformThemeService,
             securityContextHelper,
-            mock(com.empuci.school_mgt_system.common.service.AuthorizationService.class),
+            authorizationService,
             trialProvisioningService,
             planRepository);
+
+    @BeforeEach
+    void setUp() {
+        when(authorizationService.getAuthorization(any(), any()))
+                .thenReturn(new com.empuci.school_mgt_system.modules.identity.dto.response.AuthorizationResponse(
+                        UUID.randomUUID(), UUID.randomUUID(), List.of(), List.of()));
+    }
 
     private final UUID userId = UUID.randomUUID();
     private final Organization organization = Organization.builder()

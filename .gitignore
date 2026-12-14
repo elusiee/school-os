@@ -13,3 +13,5 @@ school-os-ops-assistant-patch-backup-20261127-210021/
 SUBSCRIPTION-TASK.txt
 semgrep-report.json
 gitleaks-report.json
+*.patch
+*.ps1

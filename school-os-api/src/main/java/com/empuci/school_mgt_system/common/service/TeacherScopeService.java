@@ -4,7 +4,6 @@ import com.empuci.school_mgt_system.modules.academic.entity.ClassSection;
 import com.empuci.school_mgt_system.modules.academic.entity.ClassSectionSubject;
 import com.empuci.school_mgt_system.modules.academic.entity.Classes;
 import com.empuci.school_mgt_system.modules.academic.entity.Subject;
-import com.empuci.school_mgt_system.modules.academic.repository.ClassSectionRepository;
 import com.empuci.school_mgt_system.modules.academic.repository.ClassSectionSubjectRepository;
 import com.empuci.school_mgt_system.modules.academic.repository.ClassesRepository;
 import com.empuci.school_mgt_system.modules.academic.repository.SubjectRepository;
@@ -29,9 +28,13 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Derives a teacher's resource scopes from their real academic assignments instead of from the
- * role name alone. A homeroom teacher owns the section, its parent class and (through the section
- * subjects) its subjects; a subject teacher owns the section/subject they actually teach.
+ * Derives a teacher's resource scopes from their real subject-teaching allocations
+ * ({@code class_section_subjects.teacher_id}) instead of from the role name alone.
+ *
+ * <p>Class Teacher appointments ({@code class_sections.class_teacher_id}) are deliberately NOT
+ * handled here. An appointment is not a role: its access is calculated independently by
+ * {@code AuthorizationService} and is never materialised as role-assignment scope rows. Subject
+ * teaching and Class Teacher appointment are separate relationships.
  *
  * <p>The derived ids are added to BRANCH-scoped assignments that carry classroom permissions.
  * ORGANIZATION-scoped assignments are deliberately left alone: they are unrestricted org-wide by
@@ -43,16 +46,30 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class TeacherScopeService {
 
-    /** Permissions whose holder needs the resources they actually teach or mentor. */
+    /**
+     * Permissions whose holder needs the resources they actually teach or mentor.
+     * Must stay aligned with AuthorizationService.CLASSROOM_RESOURCE_SCOPED_PERMISSIONS so that
+     * BRANCH-scoped assignments do not fail closed when a classroom permission is present.
+     * Sync only adds CLASS_SECTION/CLASS/SUBJECT scopes justified by real subject-teaching
+     * allocations; it never grants access without a relationship.
+     */
     private static final Set<String> CLASSROOM_PERMISSIONS = Set.of(
-            "STUDENT_VIEW",
-            "SCORE_VIEW",
-            "ATTENDANCE_MARK",
-            "ASSESSMENT_VIEW",
-            "ASSIGNMENT_VIEW"
+            "STUDENT_VIEW", "STUDENT_UPDATE", "STUDENT_EXPORT",
+            "PARENT_VIEW",
+            "ATTENDANCE_VIEW", "ATTENDANCE_MARK", "ATTENDANCE_UPDATE",
+            "ASSESSMENT_VIEW", "ASSESSMENT_SCHEDULE_VIEW",
+            "SCORE_VIEW", "SCORE_CREATE", "SCORE_UPDATE", "SCORE_SUBMIT", "SCORE_UPLOAD",
+            "RESULT_VIEW", "RESULT_UPDATE", "RESULT_GENERATE",
+            "ASSIGNMENT_VIEW", "ASSIGNMENT_VIEW_REPORTS", "ASSIGNMENT_CREATE", "ASSIGNMENT_UPDATE",
+            "ASSIGNMENT_PUBLISH", "ASSIGNMENT_TRACK", "ASSIGNMENT_SCORE",
+            "TIMETABLE_VIEW", "TIMETABLE_MANAGE",
+            "REPORT_CARD_TEMPLATE_VIEW", "REPORT_CARD_CUSTOM_DATA_ENTRY",
+            "LESSON_NOTE_VIEW", "LESSON_NOTE_CREATE", "LESSON_NOTE_UPDATE", "LESSON_NOTE_SUBMIT",
+            "LESSON_NOTE_REVIEW", "LESSON_NOTE_APPROVE",
+            "CURRICULUM_VIEW",
+            "CLASS_VIEW", "CLASS_SECTION_VIEW"
     );
 
-    private final ClassSectionRepository classSectionRepository;
     private final ClassSectionSubjectRepository classSectionSubjectRepository;
     private final ClassesRepository classesRepository;
     private final SubjectRepository subjectRepository;
@@ -60,9 +77,9 @@ public class TeacherScopeService {
     private final AssignmentResourceScopeRepository assignmentResourceScopeRepository;
 
     /**
-     * Resource ids derivable from the teacher's homeroom and subject-teaching assignments.
-     * Every lookup is restricted to the given organization and active branch; duplicates collapse
-     * because a section may be reached both as homeroom and through a subject allocation.
+     * Resource ids derivable from the teacher's subject-teaching allocations only. Class Teacher
+     * appointments never contribute. Every lookup is restricted to the given organization and
+     * active branch; duplicates collapse because a section can hold several allocations.
      */
     @Transactional(readOnly = true)
     public Map<ResourceType, Set<UUID>> deriveScopes(UUID userId, UUID organizationId, UUID branchId) {
@@ -71,17 +88,6 @@ public class TeacherScopeService {
         Set<UUID> subjectIds = new HashSet<>();
 
         if (userId != null && organizationId != null && branchId != null) {
-            List<ClassSection> homerooms = classSectionRepository.findByClassTeacherId(userId);
-            if (homerooms != null) {
-                for (ClassSection section : homerooms) {
-                    if (!isInScope(section, organizationId, branchId)) {
-                        continue;
-                    }
-                    sectionIds.add(section.getId());
-                    addClass(section.getClasses(), organizationId, classIds);
-                }
-            }
-
             List<ClassSectionSubject> allocations = classSectionSubjectRepository.findByTeacherId(userId);
             if (allocations != null) {
                 for (ClassSectionSubject allocation : allocations) {

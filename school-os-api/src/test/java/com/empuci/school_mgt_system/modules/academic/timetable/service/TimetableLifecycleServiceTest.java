@@ -52,9 +52,12 @@ class TimetableLifecycleServiceTest {
     private final TimetableValidationService validationService = mock(TimetableValidationService.class);
     private final ScheduleAccessService access = mock(ScheduleAccessService.class);
     private final AuditService audit = mock(AuditService.class);
+    private final com.empuci.school_mgt_system.common.service.AuthorizationService authorizationService = mock(com.empuci.school_mgt_system.common.service.AuthorizationService.class);
+    private final com.empuci.school_mgt_system.security.SecurityContextHelper securityContextHelper = mock(com.empuci.school_mgt_system.security.SecurityContextHelper.class);
 
     private final TimetableService service = new TimetableService(timetableRepository,
-            versionRepository, entryRepository, periodRepository, validationService, access, audit);
+            versionRepository, entryRepository, periodRepository, validationService, access, audit,
+            authorizationService, securityContextHelper);
 
     private Organization organization;
     private Branch branch;
@@ -68,6 +71,8 @@ class TimetableLifecycleServiceTest {
 
     @BeforeEach
     void setUp() {
+        when(authorizationService.getAccessibleResourceIds(any(), any(), any(), any(), any()))
+                .thenReturn(new com.empuci.school_mgt_system.modules.identity.entity.ResourceAccess(true, java.util.Set.of()));
         organization = Organization.builder().id(UUID.randomUUID()).name("School").slug("school").build();
         branch = Branch.builder().id(UUID.randomUUID()).name("Main").organization(organization).build();
         admin = User.builder().id(UUID.randomUUID()).organization(organization)

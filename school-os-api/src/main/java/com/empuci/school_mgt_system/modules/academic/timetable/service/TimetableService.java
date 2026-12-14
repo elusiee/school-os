@@ -23,6 +23,10 @@ import com.empuci.school_mgt_system.modules.academic.timetable.repository.Timeta
 import com.empuci.school_mgt_system.modules.academic.timetable.repository.TimetableRepository;
 import com.empuci.school_mgt_system.modules.academic.timetable.repository.TimetableVersionRepository;
 import com.empuci.school_mgt_system.modules.audit.service.AuditService;
+import com.empuci.school_mgt_system.common.service.AuthorizationService;
+import com.empuci.school_mgt_system.modules.identity.entity.ResourceType;
+import com.empuci.school_mgt_system.security.SecurityContextHelper;
+import com.empuci.school_mgt_system.security.TenantContext;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,6 +35,7 @@ import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -44,6 +49,8 @@ public class TimetableService {
     private final TimetableValidationService validationService;
     private final ScheduleAccessService access;
     private final AuditService audit;
+    private final AuthorizationService authorizationService;
+    private final SecurityContextHelper securityContextHelper;
 
     @Transactional(readOnly = true)
     public List<TimetableSummaryResponse> list(UUID academicSessionId, UUID termId) {
@@ -51,6 +58,7 @@ public class TimetableService {
                 .stream()
                 .map(timetable -> toSummary(timetable,
                         versionRepository.findByTimetableIdOrderByVersionNumberDesc(timetable.getId())))
+                .filter(this::canViewTimetable)
                 .toList();
     }
 
@@ -96,6 +104,9 @@ public class TimetableService {
         Timetable timetable = requireTimetable(timetableId);
         List<TimetableVersion> versions =
                 versionRepository.findByTimetableIdOrderByVersionNumberDesc(timetableId);
+        if (!canViewTimetable(timetable, versions)) {
+            throw new ResourceNotFoundException("Timetable not found on this branch.");
+        }
         return new TimetableDetailResponse(toSummary(timetable, versions),
                 versions.stream().map(this::toVersionResponse).toList());
     }
@@ -157,7 +168,9 @@ public class TimetableService {
         Timetable timetable = requireTimetable(timetableId);
         TimetableVersion version = versionRepository.findByIdAndTimetableId(versionId, timetableId)
                 .orElseThrow(() -> new ResourceNotFoundException("Timetable version not found."));
-        return versionDetail(timetable, version);
+        TimetableVersionDetailResponse detail = versionDetail(timetable, version);
+        requireVisibleEntriesIfRestricted(timetable, detail);
+        return detail;
     }
 
     @Transactional(readOnly = true)
@@ -167,7 +180,9 @@ public class TimetableService {
                 ? versionRepository.findByIdAndTimetableId(versionId, timetableId)
                 .orElseThrow(() -> new ResourceNotFoundException("Timetable version not found."))
                 : defaultVersion(timetableId);
-        return versionDetail(timetable, version);
+        TimetableVersionDetailResponse detail = versionDetail(timetable, version);
+        requireVisibleEntriesIfRestricted(timetable, detail);
+        return detail;
     }
 
     @Transactional
@@ -457,6 +472,7 @@ public class TimetableService {
 
     private TimetableVersionDetailResponse versionDetail(Timetable timetable, TimetableVersion version) {
         List<TimetableEntry> entries = entryRepository.findDetailedByVersionId(version.getId());
+        entries = filterEntriesByAccessibleSection(entries);
         return new TimetableVersionDetailResponse(
                 new TimetableVersionResponse(
                         version.getId(),
@@ -471,6 +487,77 @@ public class TimetableService {
                         version.getCreatedAt(),
                         entries.size()),
                 entries.stream().map(TimetableService::toEntryResponse).toList());
+    }
+
+    private boolean canViewTimetable(TimetableSummaryResponse summary) {
+        com.empuci.school_mgt_system.modules.identity.entity.ResourceAccess resourceAccess =
+                authorizationService.getAccessibleResourceIds(
+                        securityContextHelper.getAuthenticatedUserId(),
+                        TenantContext.getOrganizationId(),
+                        access.branchId(),
+                        "TIMETABLE_VIEW",
+                        ResourceType.CLASS_SECTION);
+        if (resourceAccess.unrestricted()) return true;
+        // Restricted users: only timetables that contain at least one accessible section entry.
+        UUID timetableId = summary.id();
+        List<TimetableVersion> versions = versionRepository.findByTimetableIdOrderByVersionNumberDesc(timetableId);
+        return canViewTimetableVersions(versions, resourceAccess.resourceIds());
+    }
+
+    private boolean canViewTimetable(Timetable timetable, List<TimetableVersion> versions) {
+        com.empuci.school_mgt_system.modules.identity.entity.ResourceAccess resourceAccess =
+                authorizationService.getAccessibleResourceIds(
+                        securityContextHelper.getAuthenticatedUserId(),
+                        TenantContext.getOrganizationId(),
+                        access.branchId(),
+                        "TIMETABLE_VIEW",
+                        ResourceType.CLASS_SECTION);
+        if (resourceAccess.unrestricted()) return true;
+        return canViewTimetableVersions(versions, resourceAccess.resourceIds());
+    }
+
+    private boolean canViewTimetableVersions(List<TimetableVersion> versions, Set<UUID> accessibleSectionIds) {
+        if (accessibleSectionIds == null || accessibleSectionIds.isEmpty()) return false;
+        for (TimetableVersion version : versions) {
+            List<TimetableEntry> entries = entryRepository.findDetailedByVersionId(version.getId());
+            for (TimetableEntry entry : entries) {
+                if (entry.getClassSection() != null && accessibleSectionIds.contains(entry.getClassSection().getId())) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private List<TimetableEntry> filterEntriesByAccessibleSection(List<TimetableEntry> entries) {
+        com.empuci.school_mgt_system.modules.identity.entity.ResourceAccess resourceAccess =
+                authorizationService.getAccessibleResourceIds(
+                        securityContextHelper.getAuthenticatedUserId(),
+                        TenantContext.getOrganizationId(),
+                        access.branchId(),
+                        "TIMETABLE_VIEW",
+                        ResourceType.CLASS_SECTION);
+        if (resourceAccess.unrestricted()) return entries;
+        Set<UUID> allowed = resourceAccess.resourceIds();
+        if (allowed == null || allowed.isEmpty()) return List.of();
+        return entries.stream()
+                .filter(e -> e.getClassSection() != null && allowed.contains(e.getClassSection().getId()))
+                .toList();
+    }
+
+    private void requireVisibleEntriesIfRestricted(Timetable timetable, TimetableVersionDetailResponse detail) {
+        com.empuci.school_mgt_system.modules.identity.entity.ResourceAccess resourceAccess =
+                authorizationService.getAccessibleResourceIds(
+                        securityContextHelper.getAuthenticatedUserId(),
+                        TenantContext.getOrganizationId(),
+                        access.branchId(),
+                        "TIMETABLE_VIEW",
+                        ResourceType.CLASS_SECTION);
+        if (resourceAccess.unrestricted()) return;
+        if (detail.entries() == null || detail.entries().isEmpty()) {
+            // No visible section entries for this restricted user.
+            throw new ResourceNotFoundException("Timetable not found on this branch.");
+        }
     }
 
     public static TimetableEntryResponse toEntryResponse(TimetableEntry entry) {

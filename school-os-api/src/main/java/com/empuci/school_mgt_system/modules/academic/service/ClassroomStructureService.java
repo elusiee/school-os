@@ -193,11 +193,9 @@ public class ClassroomStructureService {
                 .build();
         ClassSection saved = classSectionRepository.save(section);
 
-        // Keep the new homeroom teacher's derived scopes in sync. This only adds rows; a teacher
-        // removed from a section keeps any existing scope rows (they may be manual grants).
-        if (classTeacher != null && classTeacher.getId() != null) {
-            teacherScopeService.syncScopes(classTeacher.getId(), TenantContext.getOrganizationId(), activeBranchId);
-        }
+        // The Class Teacher appointment is independent of role-assignment scopes: its access is
+        // derived live from class_sections.class_teacher_id by AuthorizationService, so no scope
+        // synchronisation is needed here.
         return toSectionResponse(saved);
     }
 
@@ -212,23 +210,16 @@ public class ClassroomStructureService {
             throw new IllegalArgumentException("Provide either classTeacherId or clearClassTeacher=true, not both");
         }
 
-        boolean appointmentChanged = false;
-        UUID newTeacherId = previousTeacherId;
-
         if (request.name() != null) section.setName(request.name());
         if (clear) {
             if (previousTeacherId != null) {
                 section.setClassTeacher(null);
-                appointmentChanged = true;
-                newTeacherId = null;
             }
         } else if (request.classTeacherId() != null) {
             if (!Objects.equals(previousTeacherId, request.classTeacherId())) {
                 User classTeacher = userRepository.findByOrganizationIdAndId(TenantContext.getOrganizationId(), request.classTeacherId())
                         .orElseThrow(() -> new RuntimeException("Class teacher reference not found"));
                 section.setClassTeacher(classTeacher);
-                appointmentChanged = true;
-                newTeacherId = classTeacher.getId();
             }
         }
         // omitted classTeacherId + clearClassTeacher not true => leave appointment unchanged
@@ -237,21 +228,10 @@ public class ClassroomStructureService {
         rejectActivationChange(request.isActive(), section.getIsActive());
         ClassSection saved = classSectionRepository.save(section);
 
-        if (appointmentChanged) {
-            syncAppointmentUsers(previousTeacherId, newTeacherId);
-        }
+        // Appointment access is derived live from class_sections.class_teacher_id, so the previous
+        // appointee loses it and the new appointee gains it as soon as this transaction commits.
+        // No role-assignment scope synchronisation is involved.
         return toSectionResponse(saved);
-    }
-
-    private void syncAppointmentUsers(UUID previousTeacherId, UUID newTeacherId) {
-        UUID orgId = TenantContext.getOrganizationId();
-        UUID branchId = BranchContext.getBranchId();
-        if (previousTeacherId != null) {
-            teacherScopeService.syncScopes(previousTeacherId, orgId, branchId);
-        }
-        if (newTeacherId != null && !Objects.equals(previousTeacherId, newTeacherId)) {
-            teacherScopeService.syncScopes(newTeacherId, orgId, branchId);
-        }
     }
 
     private ClassSectionResponse toSectionResponse(ClassSection section) {

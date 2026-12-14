@@ -632,9 +632,8 @@ public class AuthService {
 
     @Transactional(readOnly = true)
     public Set<String> getUserPermissions(UUID userId, UUID orgId) {
-        return getAuthorization(userId, orgId).assignments().stream()
-                .flatMap(assignment -> assignment.permissions().stream())
-                .collect(Collectors.toSet());
+        // Effective permissions: role assignments + appointment-derived access.
+        return authorizationService.getUserPermissions(userId, orgId);
     }
 
     public List<AuthorizationAssignment> getUserAssignments(UUID userId, UUID orgId) {
