@@ -21,7 +21,7 @@ class TeacherPermissionProfileContractTest {
     @Test
     void migrationNormalizesOnlyTheBuiltinTeacherRoleToTheCanonicalProfile() throws IOException {
         String migration = Files.readString(Path.of(
-                "src/main/resources/db/migration/V99__normalize_teacher_permission_profile.sql"));
+                "src/main/resources/db/migration/V98__normalize_teacher_permission_profile.sql"));
         Matcher profile = PROFILE_CODES.matcher(migration);
 
         assertThat(profile.find()).as("migration must declare its canonical permission set").isTrue();
