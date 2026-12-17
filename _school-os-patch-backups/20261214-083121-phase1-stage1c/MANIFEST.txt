@@ -1,7 +1,0 @@
-Patch: D:\Projects\IntelliJ\school-os\school-os-phase1-stage1c-fix-teacher-scope-test-stubbing.patch
-Created: 20261214-083121
-
-Backed up (restore by copying back into school-os-api):
-src/test/java/com/empuci/school_mgt_system/common/service/TeacherScopeServiceTest.java
-
-New files added by the patch (delete these to undo):

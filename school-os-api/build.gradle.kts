@@ -44,10 +44,13 @@ dependencies {
     implementation("org.apache.poi:poi-ooxml:5.4.0")
     implementation("org.springframework.boot:spring-boot-starter-mail")
     implementation("org.springframework.boot:spring-boot-starter-thymeleaf")
-    implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.1.1")
-    // 5.34.1 is the first Swagger UI WebJar bundling DOMPurify 3.4.17, which
-    // fixes the DOMPurify CVEs previously listed in dependency-check-suppressions.xml.
-    implementation("org.webjars:swagger-ui:5.34.1")
+    implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.1.1") {
+        exclude(group = "org.webjars", module = "swagger-ui")
+    }
+
+    // School OS custom Swagger UI 5.36.0 with DOMPurify 3.5.1.
+    // The JAR is maintained in school-os-api/libs.
+    implementation(files("libs/swagger-ui-webjar-5.36.0-schoolos.1.jar"))
     implementation("net.logstash.logback:logstash-logback-encoder:7.4")
     implementation("com.twilio.sdk:twilio:13.0.2")
     implementation("org.jsoup:jsoup:1.23.2")
