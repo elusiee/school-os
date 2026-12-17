@@ -277,8 +277,11 @@ class FormAccessControlIntegrationTest {
         UUID publicFormId = UUID.fromString(objectMapper.readTree(createdRes.getResponse().getContentAsString()).get("id").asText());
 
         // Draft must not be publicly accessible
-        mockMvc.perform(get("/{slug}/api/v1/public/forms/{id}", orgA.getSlug(), publicFormId))
-                .andExpect(status().isNotFound());
+        MvcResult draftPublicRes = mockMvc.perform(get("/{slug}/api/v1/public/forms/{id}", orgA.getSlug(), publicFormId))
+                .andReturn();
+        assertThat(draftPublicRes.getResponse().getStatus())
+                .as("Draft public form should be 404; body=%s", draftPublicRes.getResponse().getContentAsString())
+                .isEqualTo(404);
 
         // Publish -> public endpoint works even though schedule_public_settings.public_forms_enabled = false
         mockMvc.perform(post("/{slug}/api/v1/forms/{id}/publish", orgA.getSlug(), publicFormId)
