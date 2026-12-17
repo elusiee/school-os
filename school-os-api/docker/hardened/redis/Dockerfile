@@ -14,8 +14,10 @@ ARG REDIS_IMAGE=redis@sha256:95f35d033e2a07b986450bd9c6191fd5ca04adf3a9ff1ba815f
 FROM ${REDIS_IMAGE}
 
 USER root
+# Defensive: upgrade all installed Alpine packages to pick up security fixes
+# (busybox/ssl_client CVEs seen in image scans), then smoke-test Redis.
 RUN set -eux; \
-    apk upgrade --no-cache busybox busybox-binsh ssl_client libcrypto3 libssl3; \
+    apk upgrade --no-cache; \
     redis-server --version; \
     redis-cli --version
 USER redis
