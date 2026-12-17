@@ -40,7 +40,7 @@ dependencies {
     implementation("org.flywaydb:flyway-database-postgresql")
     implementation("me.paulschwarz:spring-dotenv:4.0.0")
     implementation("org.springframework.boot:spring-boot-starter-validation")
-    implementation("org.apache.poi:poi:5.4.0")
+    implementation("org.apache.poi:poi:6.0.0")
     implementation("org.apache.poi:poi-ooxml:5.4.0")
     implementation("org.springframework.boot:spring-boot-starter-mail")
     implementation("org.springframework.boot:spring-boot-starter-thymeleaf")
