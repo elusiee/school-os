@@ -278,15 +278,9 @@ class FormAccessControlIntegrationTest {
         UUID publicFormId = UUID.fromString(objectMapper.readTree(createdRes.getResponse().getContentAsString()).get("id").asText());
 
         // Draft must not be publicly accessible
-        MvcResult draftPublicRes = mockMvc.perform(get("/{slug}/api/v1/public/forms/{id}", orgA.getSlug(), publicFormId))
-                .andReturn();
-        int draftStatus = draftPublicRes.getResponse().getStatus();
-        String draftBody = draftPublicRes.getResponse().getContentAsString();
-        org.slf4j.LoggerFactory.getLogger(FormAccessControlIntegrationTest.class)
-                .error("DRAFT_PUBLIC_STATUS={} BODY={}", draftStatus, draftBody);
-        assertThat(draftStatus)
-                .withFailMessage("Draft public form should be 404 but was %s; body=%s", draftStatus, draftBody)
-                .isEqualTo(404);
+        mockMvc.perform(get("/{slug}/api/v1/public/forms/{id}", orgA.getSlug(), publicFormId)
+                        .header("Origin", ORIGIN))
+                .andExpect(status().isNotFound());
 
         // Publish -> public endpoint works even though schedule_public_settings.public_forms_enabled = false
         mockMvc.perform(post("/{slug}/api/v1/forms/{id}/publish", orgA.getSlug(), publicFormId)
@@ -294,12 +288,14 @@ class FormAccessControlIntegrationTest {
                         .header("Authorization", "Bearer " + token(adminUser, orgA)))
                 .andExpect(status().isOk());
 
-        mockMvc.perform(get("/{slug}/api/v1/public/forms/{id}", orgA.getSlug(), publicFormId))
+        mockMvc.perform(get("/{slug}/api/v1/public/forms/{id}", orgA.getSlug(), publicFormId)
+                        .header("Origin", ORIGIN))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.title").value("Open Showcase"));
 
         // Anonymous submission succeeds with submittedBy = null
         mockMvc.perform(post("/{slug}/api/v1/public/forms/{id}/submissions", orgA.getSlug(), publicFormId)
+                        .header("Origin", ORIGIN)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"answers\":{\"guest_name\":\"Anonymous Visitor\"}}"))
                 .andExpect(status().isCreated());
@@ -341,9 +337,11 @@ class FormAccessControlIntegrationTest {
                 .andExpect(jsonPath("$.accessMode").value("PRIVATE"))
                 .andExpect(jsonPath("$.audienceMode").value("SELECTED"));
 
-        mockMvc.perform(get("/{slug}/api/v1/public/forms/{id}", orgA.getSlug(), publicFormId))
+        mockMvc.perform(get("/{slug}/api/v1/public/forms/{id}", orgA.getSlug(), publicFormId)
+                        .header("Origin", ORIGIN))
                 .andExpect(status().isNotFound());
         mockMvc.perform(post("/{slug}/api/v1/public/forms/{id}/submissions", orgA.getSlug(), publicFormId)
+                        .header("Origin", ORIGIN)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"answers\":{\"guest_name\":\"Anon\"}}"))
                 .andExpect(status().isNotFound());
