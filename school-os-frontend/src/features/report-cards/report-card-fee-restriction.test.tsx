@@ -21,7 +21,7 @@ let currentPolicy = {
   configured: false,
 }
 
-function setupBackend(roleName: string) {
+function setupBackend(roleName: string, systemRole = roleName === 'SCHOOL_OWNER') {
   api.defaults.adapter = async (cfg: InternalAxiosRequestConfig) => {
     const url = cfg.url ?? ''
     const method = (cfg.method ?? 'get').toLowerCase()
@@ -43,7 +43,7 @@ function setupBackend(roleName: string) {
     assignments: [
       {
         assignmentId: 'assign-1',
-        role: { id: 'role-1', name: roleName },
+        role: { id: 'role-1', name: roleName, systemRole },
         scope: { type: 'ORGANIZATION', resources: [] },
         permissions: ['SCHOOL_SETTINGS_VIEW', 'SCHOOL_SETTINGS_UPDATE'],
       },
@@ -104,6 +104,14 @@ describe('fee-based report card access UI', () => {
     expect(await screen.findByText(/Only the School Owner can modify/i)).toBeInTheDocument()
     expect(await screen.findByRole('switch', { name: /owing school fees/i })).toBeDisabled()
     expect(screen.queryByRole('button', { name: 'Save access policy' })).toBeNull()
+  })
+
+  it('does not infer School Owner access from a custom role label', async () => {
+    setupBackend('SCHOOL_OWNER', false)
+    renderWithRouter(<ReportCardFeePolicySettings />)
+
+    expect(await screen.findByText(/Only the School Owner can modify/i)).toBeInTheDocument()
+    expect(await screen.findByRole('switch', { name: /owing school fees/i })).toBeDisabled()
   })
 
   it('displays student details, blocking fee breakdown, and Pay Outstanding Fees link when restricted', async () => {

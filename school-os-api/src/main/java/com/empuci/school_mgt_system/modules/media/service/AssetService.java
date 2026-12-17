@@ -56,6 +56,7 @@ import java.util.stream.Collectors;
 public class AssetService {
 
     public static final String PERM_VIEW = "ASSET_VIEW";
+    private static final String PERM_UPLOAD = "ASSET_UPLOAD";
 
     public record AssetContent(String fileName, String contentType, byte[] bytes, String sha256, boolean inlineSafe) {}
 
@@ -287,7 +288,12 @@ public class AssetService {
     @Transactional(readOnly = true)
     public StorageUsageResponse usage() {
         AuthenticatedUser user = securityHelper.getAuthenticatedUser();
-        return new StorageUsageResponse(assetRepository.totalBytesForOrganization(user.organizationId()), maxTotalBytes);
+        Visibility visibility = visibility(user);
+        long usedBytes = visibility.orgWide
+                ? assetRepository.totalBytesForOrganization(user.organizationId())
+                : assetRepository.totalBytesForOrganizationAndVisibleBranch(
+                        user.organizationId(), visibility.branchId);
+        return new StorageUsageResponse(usedBytes, maxTotalBytes);
     }
 
     // ------------------------------------------------------------------
@@ -386,21 +392,27 @@ public class AssetService {
 
     private UUID resolveUploadBranch(AuthenticatedUser user, UUID requested) {
         UUID active = BranchContext.getBranchId();
-        boolean orgScope = authorizationService.hasOrganizationScope(user.userId(), user.organizationId());
+        boolean organizationWideUpload = authorizationService.hasUnrestrictedOrganizationPermission(
+                user.userId(), user.organizationId(), PERM_UPLOAD);
 
         if (requested != null) {
             branchRepository.findByIdAndOrganizationId(requested, user.organizationId())
                     .orElseThrow(() -> new ResourceNotFoundException("Branch not found"));
-            if (!orgScope && !authorizationService.hasBranchAccess(user.userId(), user.organizationId(), requested)) {
+            if (!organizationWideUpload && !authorizationService.hasPermission(
+                    user.userId(), user.organizationId(), requested, PERM_UPLOAD)) {
                 throw new AccessDeniedException("You do not have access to that branch");
             }
             return requested;
         }
-        if (orgScope) {
+        if (organizationWideUpload) {
             return null;                                  // school-wide
         }
         if (active == null) {
             throw new AccessDeniedException("Select a branch to upload to");
+        }
+        if (!authorizationService.hasPermission(
+                user.userId(), user.organizationId(), active, PERM_UPLOAD)) {
+            throw new AccessDeniedException("You do not have access to the active branch");
         }
         return active;                                    // branch staff upload to their own branch
     }

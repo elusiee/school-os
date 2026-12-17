@@ -20,5 +20,7 @@ public interface CareerOnboardingHandoffRepository extends JpaRepository<CareerO
 
     List<CareerOnboardingHandoff> findByOrganizationIdOrderByCreatedAtDesc(UUID organizationId);
 
+    List<CareerOnboardingHandoff> findByOrganizationIdAndBranchIdOrderByCreatedAtDesc(UUID organizationId, UUID branchId);
+
     Optional<CareerOnboardingHandoff> findByIdAndOrganizationId(UUID id, UUID organizationId);
 }

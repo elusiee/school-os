@@ -46,9 +46,17 @@ import { Modal, ConfirmDialog } from '@/components/ui/dialog'
 import { PageHeader, EmptyState, ErrorState } from '@/components/ui/states'
 import { useToasts } from '@/stores/toast'
 import { queryClient } from '@/lib/api/query-client'
+import { useAdminPermissions } from '@/lib/permissions/use-admin-permissions'
 
 export function LegalPage() {
-  const [activeTab, setActiveTab] = useState<'documents' | 'dsr' | 'acceptances' | 'settings'>('documents')
+  const { has } = useAdminPermissions()
+  const canViewLegal = has('PLATFORM_LEGAL_VIEW')
+  const canManageLegal = has('PLATFORM_LEGAL_MANAGE')
+  const canPublishLegal = has('PLATFORM_LEGAL_PUBLISH')
+  const canManagePrivacy = has('PLATFORM_PRIVACY_MANAGE')
+  const [activeTab, setActiveTab] = useState<'documents' | 'dsr' | 'acceptances' | 'settings'>(
+    canViewLegal ? 'documents' : 'dsr'
+  )
   const [search, setSearch] = useState('')
 
   // Documents state
@@ -69,16 +77,16 @@ export function LegalPage() {
   const { push: toast } = useToasts()
 
   // Queries
-  const docsQuery = useDocuments({ query: { enabled: activeTab === 'documents' } })
+  const docsQuery = useDocuments({ query: { enabled: activeTab === 'documents' && canViewLegal } })
   const docDetailQuery = useDocument1(selectedDocId ?? '', {
-    query: { enabled: !!selectedDocId },
+    query: { enabled: !!selectedDocId && canViewLegal },
   })
   const previewQuery = usePreview(previewVersionId ?? '', {
-    query: { enabled: !!previewVersionId },
+    query: { enabled: !!previewVersionId && canViewLegal },
   })
-  const dsrQuery = useDataRequests({ pageable: { page: 0, size: 50 } }, { query: { enabled: activeTab === 'dsr' } })
-  const acceptancesQuery = useAcceptances({ pageable: { page: 0, size: 50 } }, { query: { enabled: activeTab === 'acceptances' } })
-  const legalSettingsQuery = useSettings({ query: { enabled: activeTab === 'settings' } })
+  const dsrQuery = useDataRequests({ pageable: { page: 0, size: 50 } }, { query: { enabled: activeTab === 'dsr' && canManagePrivacy } })
+  const acceptancesQuery = useAcceptances({ pageable: { page: 0, size: 50 } }, { query: { enabled: activeTab === 'acceptances' && canViewLegal } })
+  const legalSettingsQuery = useSettings({ query: { enabled: activeTab === 'settings' && canViewLegal } })
 
   // Mutations
   const createDocMutation = useCreateDocument()
@@ -108,7 +116,7 @@ export function LegalPage() {
 
   const handleCreateDocumentSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!docForm.key || !docForm.title) return
+    if (!canManageLegal || !docForm.key || !docForm.title) return
 
     try {
       await createDocMutation.mutateAsync({ data: docForm })
@@ -132,7 +140,7 @@ export function LegalPage() {
 
   const handleCreateVersionSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!selectedDocId || !versionForm.versionLabel) return
+    if (!canManageLegal || !selectedDocId || !versionForm.versionLabel) return
 
     try {
       await createVersionMutation.mutateAsync({
@@ -149,7 +157,7 @@ export function LegalPage() {
   }
 
   const handlePublishVersion = async () => {
-    if (!publishTargetVersionId) return
+    if (!canPublishLegal || !publishTargetVersionId) return
     try {
       await publishMutation.mutateAsync({ versionId: publishTargetVersionId })
       toast('Legal agreement revision published globally.', 'ok')
@@ -162,7 +170,7 @@ export function LegalPage() {
 
   const handleUpdateDsrSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!selectedDsrId) return
+    if (!canManagePrivacy || !selectedDsrId) return
 
     try {
       await updateDsrMutation.mutateAsync({
@@ -329,18 +337,18 @@ export function LegalPage() {
       {/* Tabs */}
       <div className="flex border-b border-line">
         {[
-          { id: 'documents', label: 'Legal Agreements', icon: FileText },
-          { id: 'dsr', label: 'Data Subject Privacy Requests (DSR)', icon: Shield },
-          { id: 'acceptances', label: 'Tenant Acceptance Trail', icon: UserCheck },
-          { id: 'settings', label: 'Compliance Policies', icon: Scale },
-        ].map((tab) => {
+          { id: 'documents' as const, label: 'Legal Agreements', icon: FileText, visible: canViewLegal },
+          { id: 'dsr' as const, label: 'Data Subject Privacy Requests (DSR)', icon: Shield, visible: canManagePrivacy },
+          { id: 'acceptances' as const, label: 'Tenant Acceptance Trail', icon: UserCheck, visible: canViewLegal },
+          { id: 'settings' as const, label: 'Compliance Policies', icon: Scale, visible: canViewLegal },
+        ].filter((tab) => tab.visible).map((tab) => {
           const Icon = tab.icon
           const active = activeTab === tab.id
           return (
             <button
               key={tab.id}
               type="button"
-              onClick={() => setActiveTab(tab.id as any)}
+              onClick={() => setActiveTab(tab.id)}
               className={`flex items-center gap-2 border-b-2 px-5 py-3 text-sm font-medium transition-colors ${
                 active
                   ? 'border-brand text-brand font-semibold'
@@ -359,10 +367,10 @@ export function LegalPage() {
         <div className="space-y-4">
           <div className="flex justify-between items-center">
             <h3 className="text-sm font-semibold text-ink">Platform Legal Contracts</h3>
-            <Button onClick={() => setCreateDocOpen(true)}>
+            {canManageLegal && <Button onClick={() => setCreateDocOpen(true)}>
               <Plus className="h-4 w-4 mr-1.5" />
               New Agreement
-            </Button>
+            </Button>}
           </div>
 
           <DataTable
@@ -523,10 +531,10 @@ export function LegalPage() {
         size="lg"
         footer={
           <div className="flex justify-between w-full">
-            <Button onClick={() => setCreateVersionOpen(true)}>
+            {canManageLegal && <Button onClick={() => setCreateVersionOpen(true)}>
               <Plus className="h-4 w-4 mr-1.5" />
               Draft New Revision
-            </Button>
+            </Button>}
             <Button variant="secondary" onClick={() => setSelectedDocId(null)}>
               Close
             </Button>
@@ -568,7 +576,7 @@ export function LegalPage() {
                     <Eye className="h-4 w-4 mr-1" />
                     Preview
                   </Button>
-                  {ver.status !== 'PUBLISHED' && (
+                  {canPublishLegal && ver.status !== 'PUBLISHED' && (
                     <Button
                       size="sm"
                       onClick={() => setPublishTargetVersionId(ver.id!)}

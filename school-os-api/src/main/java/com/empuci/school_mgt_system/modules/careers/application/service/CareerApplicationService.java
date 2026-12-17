@@ -40,7 +40,8 @@ public class CareerApplicationService {
 
     private static final Set<CareerApplicationStatus> ACTIVE_STATUSES = EnumSet.of(
             CareerApplicationStatus.SUBMITTED, CareerApplicationStatus.UNDER_REVIEW,
-            CareerApplicationStatus.SHORTLISTED, CareerApplicationStatus.INTERVIEW, CareerApplicationStatus.OFFERED
+            CareerApplicationStatus.SHORTLISTED, CareerApplicationStatus.INTERVIEW,
+            CareerApplicationStatus.OFFERED, CareerApplicationStatus.HIRED
     );
     public static final Set<String> ALLOWED_CONTENT_TYPES = Set.of(
             "application/pdf",

@@ -10,10 +10,12 @@ import com.empuci.school_mgt_system.modules.gate.repository.StudentIdCardReposit
 import com.empuci.school_mgt_system.modules.grading.repository.ReportCardBranchSignatoryRepository;
 import com.empuci.school_mgt_system.modules.grading.repository.ReportCardUserSignatureRepository;
 import com.empuci.school_mgt_system.modules.identity.entity.User;
+import com.empuci.school_mgt_system.modules.identity.entity.ResourceType;
 import com.empuci.school_mgt_system.modules.identity.repository.UserRepository;
 import com.empuci.school_mgt_system.modules.media.repository.AssetRepository;
 import com.empuci.school_mgt_system.modules.media.repository.OrganizationBrandingRepository;
 import com.empuci.school_mgt_system.modules.media.service.AssetService;
+import com.empuci.school_mgt_system.common.service.AuthorizationService;
 import com.empuci.school_mgt_system.modules.organization.entity.Branch;
 import com.empuci.school_mgt_system.modules.organization.entity.Organization;
 import com.empuci.school_mgt_system.modules.organization.repository.BranchRepository;
@@ -59,9 +61,10 @@ class StudentIdCardServiceTest {
     private final ReportCardUserSignatureRepository userSignatures = mock(ReportCardUserSignatureRepository.class);
     private final AssetRepository assets = mock(AssetRepository.class);
     private final AssetService assetService = mock(AssetService.class);
+    private final AuthorizationService authorizationService = mock(AuthorizationService.class);
     private final StudentIdCardService service = new StudentIdCardService(
             cards, students, gateEvents, gateConfigurations, branches, users, branding, security, audit,
-            tokenCipher, branchSignatories, userSignatures, assets, assetService);
+            tokenCipher, branchSignatories, userSignatures, assets, assetService, authorizationService);
     private final Organization organization = Organization.builder().id(organizationId).name("North School").build();
     private final Branch branch = Branch.builder().id(branchId).name("Main Campus").organization(organization).build();
 
@@ -71,6 +74,16 @@ class StudentIdCardServiceTest {
         BranchContext.setBranchId(branchId);
         when(branches.findByIdAndOrganizationId(branchId, organizationId)).thenReturn(Optional.of(branch));
         when(security.getAuthenticatedUserId()).thenReturn(actorId);
+        when(authorizationService.hasPermission(actorId, organizationId, branchId, "STUDENT_UPDATE"))
+                .thenReturn(true);
+        when(authorizationService.hasResourceAccess(
+                actorId, organizationId, branchId, "STUDENT_UPDATE", ResourceType.STUDENT, studentId))
+                .thenReturn(true);
+        when(authorizationService.hasPermission(actorId, organizationId, branchId, "STUDENT_VIEW"))
+                .thenReturn(true);
+        when(authorizationService.hasResourceAccess(
+                actorId, organizationId, branchId, "STUDENT_VIEW", ResourceType.STUDENT, studentId))
+                .thenReturn(true);
         when(users.findByIdAndOrganization_Id(actorId, organizationId))
                 .thenReturn(Optional.of(User.builder().id(actorId).organization(organization).build()));
         when(branding.findById(organizationId)).thenReturn(Optional.empty());
@@ -140,6 +153,20 @@ class StudentIdCardServiceTest {
     }
 
     @Test
+    void issueRejectsStudentsOutsideTheCallersResourceScope() {
+        when(students.findForGateMovement(studentId, branchId, organizationId))
+                .thenReturn(Optional.of(activeStudent()));
+        when(authorizationService.hasResourceAccess(
+                actorId, organizationId, branchId, "STUDENT_UPDATE", ResourceType.STUDENT, studentId))
+                .thenReturn(false);
+
+        assertThatThrownBy(() -> service.issue(studentId))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        error -> assertThat(error.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
+        verify(cards, never()).save(any(StudentIdCard.class));
+    }
+
+    @Test
     void scanRejectsAValidCredentialWhenItIsNotIssuedForTheActiveBranch() {
         String token = "0123456789abcdef0123456789abcdef0123456789A";
         when(cards.findByOrganizationIdAndBranchIdAndTokenHashAndRevokedAtIsNull(
@@ -198,6 +225,22 @@ class StudentIdCardServiceTest {
                     assertThat(error.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
                     assertThat(error.getReason()).contains("Replace it once");
                 });
+        verify(tokenCipher, never()).decrypt(anyString(), anyString());
+    }
+
+    @Test
+    void viewingActiveCardRejectsStudentsOutsideTheCallersResourceScope() {
+        when(students.findForGateMovement(studentId, branchId, organizationId))
+                .thenReturn(Optional.of(activeStudent()));
+        when(authorizationService.hasResourceAccess(
+                actorId, organizationId, branchId, "STUDENT_UPDATE", ResourceType.STUDENT, studentId))
+                .thenReturn(false);
+
+        assertThatThrownBy(() -> service.viewActive(studentId))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        error -> assertThat(error.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
+        verify(cards, never()).findFirstByOrganizationIdAndBranchIdAndStudentProfileIdAndRevokedAtIsNull(
+                organizationId, branchId, studentId);
         verify(tokenCipher, never()).decrypt(anyString(), anyString());
     }
 

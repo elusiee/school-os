@@ -21,7 +21,7 @@ describe('useIsParentPortal', () => {
     expect(result.current).toBe(false)
   })
 
-  it('returns true when active assignment is PARENT -> Parent Portal mode', () => {
+  it('returns true when the active assignment has PARENT_PORTAL_VIEW', () => {
     useAuth.setState({
       assignments: [
         { assignmentId: 'p1', role: { id: 'rp', name: 'PARENT', description: null, systemRole: true }, permissions: ['PARENT_PORTAL_VIEW', 'ACADEMIC_SESSION_VIEW'], scope: { type: 'ORGANIZATION' } } as any,
@@ -30,6 +30,17 @@ describe('useIsParentPortal', () => {
     useWorkspace.setState({ activeAssignmentId: 'p1' })
     const { result } = renderHook(() => useIsParentPortal())
     expect(result.current).toBe(true)
+  })
+
+  it('does not infer Parent Portal mode from the role name alone', () => {
+    useAuth.setState({
+      assignments: [
+        { assignmentId: 'p1', role: { id: 'rp', name: 'PARENT', description: null, systemRole: true }, permissions: ['ACADEMIC_SESSION_VIEW'], scope: { type: 'ORGANIZATION' } } as any,
+      ],
+    })
+    useWorkspace.setState({ activeAssignmentId: 'p1' })
+    const { result } = renderHook(() => useIsParentPortal())
+    expect(result.current).toBe(false)
   })
 
   it('returns true when active custom role has PARENT_PORTAL_VIEW -> Parent Portal mode', () => {

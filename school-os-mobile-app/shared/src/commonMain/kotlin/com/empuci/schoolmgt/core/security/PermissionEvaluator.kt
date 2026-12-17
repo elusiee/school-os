@@ -37,13 +37,7 @@ object PermissionEvaluator {
         .sorted()
 
     fun isParentPortal(session: UserSession, activeBranchId: String?): Boolean {
-        val hasPortal = applicableAssignments(session, activeBranchId).any { "PARENT_PORTAL_VIEW" in it.permissions }
-        if (hasPortal) return true
-        return session.user.assignments.any { a ->
-            a.scope.type == "ORGANIZATION" &&
-                a.scope.organization?.id == session.user.organizationId &&
-                a.role.name.trim().uppercase() == "PARENT"
-        }
+        return hasPermissionForMenu(session, activeBranchId, "PARENT_PORTAL_VIEW")
     }
 
     /** Only explicitly represented branch assignments; org-wide branch discovery needs an API. */

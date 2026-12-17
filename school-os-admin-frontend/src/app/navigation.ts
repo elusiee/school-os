@@ -140,7 +140,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         label: 'Credit Wallets',
         path: '/credits',
         icon: Wallet,
-        rule: any('ORGANIZATION_VIEW', 'PAYMENT_MANAGE'),
+        rule: any('PAYMENT_VIEW'),
         purpose: 'Tenant notification and compute credit balances.',
       },
     ],
@@ -219,7 +219,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         label: 'Legal & Privacy',
         path: '/legal',
         icon: Scale,
-        rule: any('PLATFORM_LEGAL_VIEW'),
+        rule: any('PLATFORM_LEGAL_VIEW', 'PLATFORM_PRIVACY_MANAGE'),
         purpose: 'Terms of service versions, school acceptance records, and DSRs.',
       },
       {

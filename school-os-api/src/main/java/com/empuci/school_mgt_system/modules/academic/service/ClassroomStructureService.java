@@ -193,9 +193,11 @@ public class ClassroomStructureService {
                 .build();
         ClassSection saved = classSectionRepository.save(section);
 
-        // The Class Teacher appointment is independent of role-assignment scopes: its access is
-        // derived live from class_sections.class_teacher_id by AuthorizationService, so no scope
-        // synchronisation is needed here.
+        // Reconcile legacy DERIVED scopes left by V61, which also materialized appointments.
+        if (classTeacher != null) {
+            teacherScopeService.syncScopes(classTeacher.getId(), TenantContext.getOrganizationId(),
+                    activeBranchId);
+        }
         return toSectionResponse(saved);
     }
 
@@ -228,9 +230,17 @@ public class ClassroomStructureService {
         rejectActivationChange(request.isActive(), section.getIsActive());
         ClassSection saved = classSectionRepository.save(section);
 
-        // Appointment access is derived live from class_sections.class_teacher_id, so the previous
-        // appointee loses it and the new appointee gains it as soon as this transaction commits.
-        // No role-assignment scope synchronisation is involved.
+        UUID newTeacherId = saved.getClassTeacher() == null ? null : saved.getClassTeacher().getId();
+        if (!Objects.equals(previousTeacherId, newTeacherId)) {
+            if (previousTeacherId != null) {
+                teacherScopeService.syncScopes(previousTeacherId, TenantContext.getOrganizationId(),
+                        BranchContext.getBranchId());
+            }
+            if (newTeacherId != null) {
+                teacherScopeService.syncScopes(newTeacherId, TenantContext.getOrganizationId(),
+                        BranchContext.getBranchId());
+            }
+        }
         return toSectionResponse(saved);
     }
 
@@ -257,8 +267,13 @@ public class ClassroomStructureService {
         ClassSection section = classSectionRepository.findByIdAndBranchId(sectionId, BranchContext.getBranchId())
                 .orElseThrow(() -> new RuntimeException("Class section arm not found on this branch"));
         requireResourceAccess("CLASS_SECTION_DELETE", ResourceType.CLASS_SECTION, sectionId);
+        UUID previousTeacherId = section.getClassTeacher() == null ? null : section.getClassTeacher().getId();
         section.setIsActive(false);
         classSectionRepository.save(section);
+        if (previousTeacherId != null) {
+            teacherScopeService.syncScopes(previousTeacherId, TenantContext.getOrganizationId(),
+                    BranchContext.getBranchId());
+        }
         audit.record(actor(), "ARCHIVE", "CLASS_SECTION", section.getId(), "Class section archived: " + section.getName());
     }
 

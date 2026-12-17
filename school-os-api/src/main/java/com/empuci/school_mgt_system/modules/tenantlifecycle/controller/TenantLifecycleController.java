@@ -37,14 +37,14 @@ public class TenantLifecycleController {
     private final TenantLifecycleService lifecycle;
 
     @GetMapping("/exports")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'SCHOOL_EXPORT')")
+    @PreAuthorize("@authorizationEvaluator.hasOrganizationPermission(authentication, 'SCHOOL_EXPORT')")
     public ResponseEntity<List<TenantExportResponse>> listExports() {
         UUID organizationId = TenantContext.getOrganizationId();
         return ResponseEntity.ok(lifecycle.listExports(organizationId));
     }
 
     @PostMapping("/exports")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'SCHOOL_EXPORT')")
+    @PreAuthorize("@authorizationEvaluator.hasOrganizationPermission(authentication, 'SCHOOL_EXPORT')")
     public ResponseEntity<TenantExportResponse> requestExport(Authentication authentication) {
         UUID organizationId = TenantContext.getOrganizationId();
         UUID userId = TenantContext.getUserId();
@@ -54,7 +54,7 @@ public class TenantLifecycleController {
     }
 
     @GetMapping("/exports/{exportId}/download")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'SCHOOL_EXPORT')")
+    @PreAuthorize("@authorizationEvaluator.hasOrganizationPermission(authentication, 'SCHOOL_EXPORT')")
     public ResponseEntity<InputStreamResource> download(@PathVariable UUID exportId,
                                                         Authentication authentication) throws IOException {
         UUID organizationId = TenantContext.getOrganizationId();
@@ -72,7 +72,7 @@ public class TenantLifecycleController {
     }
 
     @PostMapping("/deletion-request")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'SCHOOL_DELETE')")
+    @PreAuthorize("@authorizationEvaluator.hasOrganizationPermission(authentication, 'SCHOOL_DELETE')")
     public ResponseEntity<OrganizationResponse> requestDeletion(
             @Valid @RequestBody TenantDeletionRequest request,
             Authentication authentication,
@@ -89,7 +89,7 @@ public class TenantLifecycleController {
     }
 
     @PostMapping("/deletion-cancel")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'SCHOOL_DELETE')")
+    @PreAuthorize("@authorizationEvaluator.hasOrganizationPermission(authentication, 'SCHOOL_DELETE')")
     public ResponseEntity<OrganizationResponse> cancelDeletion(Authentication authentication,
                                                                HttpServletRequest httpRequest) {
         UUID organizationId = TenantContext.getOrganizationId();

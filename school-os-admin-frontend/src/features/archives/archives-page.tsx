@@ -9,8 +9,12 @@ import { Button } from '@/components/ui/button'
 import { Modal, ConfirmDialog } from '@/components/ui/dialog'
 import { PageHeader, EmptyState, ErrorState } from '@/components/ui/states'
 import { useToasts } from '@/stores/toast'
+import { useAdminPermissions } from '@/lib/permissions/use-admin-permissions'
 
 export function ArchivesPage() {
+  const { has } = useAdminPermissions()
+  const canRestore = has('ORGANIZATION_RESTORE')
+  const canPurge = has('ORGANIZATION_PURGE')
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'READY' | 'FAILED' | 'EXPIRED'>('ALL')
   const [importOpen, setImportOpen] = useState(false)
@@ -114,14 +118,16 @@ export function ArchivesPage() {
       className: 'text-right',
       cell: (row) => (
         <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
-          {row.status === 'READY' && (
+          {canRestore && row.status === 'READY' && (
             <Button variant="ghost" size="sm" onClick={() => { setRestoreTarget({ id: row.id, name: row.organizationName ?? '', slug: row.organizationSlug ?? '' }) }} title="Restore">
               <CheckCircle2 className="h-4 w-4" />
             </Button>
           )}
-          <Button variant="ghost" size="sm" onClick={() => { setDeleteTarget({ id: row.id, name: row.organizationName ?? '' }) }} title="Delete archive forever">
-            <Trash2 className="h-4 w-4 text-danger" />
-          </Button>
+          {canPurge && (
+            <Button variant="ghost" size="sm" onClick={() => { setDeleteTarget({ id: row.id, name: row.organizationName ?? '' }) }} title="Delete archive forever">
+              <Trash2 className="h-4 w-4 text-danger" />
+            </Button>
+          )}
         </div>
       ),
     },
@@ -132,9 +138,9 @@ export function ArchivesPage() {
       <PageHeader
         title="Deleted School Archives"
         description="Restorable archives of deleted school tenants. Archives are kept for 90 days after purge, then securely deleted."
-        actions={
+        actions={canRestore ? (
           <Button onClick={() => setImportOpen(true)}><Upload className="h-4 w-4 mr-1.5" />Import ZIP</Button>
-        }
+        ) : undefined}
       />
 
       {error && <ErrorState error={error} onRetry={() => refetch()} />}
@@ -191,7 +197,7 @@ export function ArchivesPage() {
         footer={
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={() => setRestoreTarget(null)}>Cancel</Button>
-            <Button onClick={handleRestore} disabled={!restoreTarget}>Restore School</Button>
+            {canRestore && <Button onClick={handleRestore} disabled={!restoreTarget}>Restore School</Button>}
           </div>
         }
       >
@@ -242,7 +248,7 @@ export function ArchivesPage() {
         footer={
           <>
             <Button variant="secondary" onClick={() => setImportOpen(false)} disabled={!importFile || importFile.size === 0}>Cancel</Button>
-            <Button onClick={handleImport} disabled={!importFile || importFile.size === 0}>Import Archive</Button>
+            {canRestore && <Button onClick={handleImport} disabled={!importFile || importFile.size === 0}>Import Archive</Button>}
           </>
         }
       >

@@ -282,6 +282,16 @@ public class AuthorizationService {
                         )));
     }
 
+    public boolean hasUnrestrictedOrganizationPermission(
+            UUID userId,
+            UUID organizationId,
+            String permissionCode
+    ) {
+        return userId != null && organizationId != null && permissionCode != null
+                && assignmentRepository.hasUnrestrictedOrganizationAccess(
+                        userId, organizationId, permissionCode);
+    }
+
 
     public boolean hasOrganizationScope(
             UUID userId,
@@ -563,6 +573,36 @@ public class AuthorizationService {
             return isStudentInAppointedSection(userId, organizationId, branchId, resourceId);
         }
         return false;
+    }
+
+    /**
+     * Checks only role-assignment scopes, without adding appointment-derived section access.
+     * Use this when a point check must distinguish an explicit role grant from an appointment.
+     */
+    public boolean hasAssignmentResourceAccess(
+            UUID userId,
+            UUID organizationId,
+            UUID branchId,
+            String permissionCode,
+            ResourceType resourceType,
+            UUID resourceId
+    ) {
+        if (userId == null || organizationId == null || permissionCode == null
+                || resourceType == null || resourceId == null) {
+            return false;
+        }
+
+        boolean unrestricted = requiresExplicitResourceScope(permissionCode)
+                ? assignmentRepository.hasUnrestrictedOrganizationAccess(
+                        userId, organizationId, permissionCode)
+                : assignmentRepository.hasUnrestrictedAccess(
+                        userId, organizationId, branchId, permissionCode);
+        if (unrestricted) {
+            return true;
+        }
+
+        return resourceScopeRepository.findAccessibleResourceIds(
+                userId, organizationId, branchId, permissionCode, resourceType).contains(resourceId);
     }
 
     private boolean isStudentInAppointedSection(UUID userId, UUID organizationId, UUID branchId, UUID studentId) {

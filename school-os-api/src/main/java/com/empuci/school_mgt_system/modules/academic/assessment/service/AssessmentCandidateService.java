@@ -66,17 +66,27 @@ public class AssessmentCandidateService {
     @Transactional
     public List<AssessmentCandidateResponse> allocate(UUID assessmentId, UUID sessionId,
                                                       CandidateAllocationRequest request) {
-        Assessment assessment = assessmentService.lockAssessment(assessmentId);
+        Assessment assessment = assessmentService.lockAssessment(
+                assessmentId, AssessmentAccessService.CANDIDATE_PERMISSION);
         AssessmentVersion version = assessmentService.workingVersion(assessment);
         AssessmentSession session = requireSession(sessionId, version.getId());
         accessControl.requireVisibleSession(session, AssessmentAccessService.CANDIDATE_PERMISSION);
 
         if (request.classSectionIds() != null) {
+            AssessmentAccessService.SectionScope scope =
+                    accessControl.scope(AssessmentAccessService.CANDIDATE_PERMISSION);
+            accessControl.requireAllVisibleSessionSections(session, scope);
+            requireTargetSections(request.classSectionIds(), scope);
             replaceClasses(session, request.classSectionIds());
             sessionRepository.save(session);
         }
         boolean derive = Boolean.TRUE.equals(request.recreateClassDerived())
                 || request.classSectionIds() != null;
+        AssessmentAccessService.SectionScope candidateScope =
+                accessControl.scope(AssessmentAccessService.CANDIDATE_PERMISSION);
+        if (derive) {
+            accessControl.requireAllVisibleSessionSections(session, candidateScope);
+        }
 
         Map<UUID, AssessmentCandidate> byStudent = new LinkedHashMap<>();
         for (AssessmentCandidate candidate : candidateRepository.findBySessionId(sessionId)) {
@@ -106,7 +116,8 @@ public class AssessmentCandidateService {
             }
             for (AssessmentCandidate candidate : byStudent.values()) {
                 if (candidate.getSource() == CandidateSource.CLASS_DERIVED
-                        && !derivedIds.contains(candidate.getStudentProfile().getId())) {
+                        && !derivedIds.contains(candidate.getStudentProfile().getId())
+                        && accessControl.isVisibleCandidate(candidate, candidateScope)) {
                     candidate.setIncluded(false);
                 }
             }
@@ -114,7 +125,7 @@ public class AssessmentCandidateService {
 
         if (request.addStudentProfileIds() != null) {
             for (UUID studentId : request.addStudentProfileIds().stream().distinct().toList()) {
-                StudentProfile student = requireStudent(studentId);
+                StudentProfile student = requireStudent(studentId, candidateScope);
                 AssessmentCandidate candidate = byStudent.get(studentId);
                 if (candidate == null) {
                     candidate = candidateRepository.save(AssessmentCandidate.builder()
@@ -137,6 +148,7 @@ public class AssessmentCandidateService {
             for (UUID studentId : request.excludeStudentProfileIds().stream().distinct().toList()) {
                 AssessmentCandidate candidate = byStudent.get(studentId);
                 if (candidate != null) {
+                    accessControl.requireVisibleCandidate(candidate, candidateScope);
                     candidate.setIncluded(false);
                 }
             }
@@ -159,7 +171,8 @@ public class AssessmentCandidateService {
 
     @Transactional
     public void remove(UUID assessmentId, UUID sessionId, UUID candidateId) {
-        Assessment assessment = assessmentService.lockAssessment(assessmentId);
+        Assessment assessment = assessmentService.lockAssessment(
+                assessmentId, AssessmentAccessService.CANDIDATE_PERMISSION);
         AssessmentVersion version = assessmentService.workingVersion(assessment);
         AssessmentSession session = requireSession(sessionId, version.getId());
         AssessmentCandidate candidate = candidateRepository.findById(candidateId)
@@ -192,14 +205,26 @@ public class AssessmentCandidateService {
         }
     }
 
-    private StudentProfile requireStudent(UUID studentId) {
+    private StudentProfile requireStudent(UUID studentId, AssessmentAccessService.SectionScope scope) {
         StudentProfile student = studentProfileRepository.findByIdAndBranchId(
                         studentId, access.branchId())
                 .orElseThrow(() -> new ResourceNotFoundException("Student not found on this branch."));
-        if (!access.organizationId().equals(student.getOrganization().getId())) {
+        if (student.getOrganization() == null
+                || !access.organizationId().equals(student.getOrganization().getId())
+                || !scope.allows(student.getCurrentClassSection() == null
+                        ? null : student.getCurrentClassSection().getId())) {
             throw new ResourceNotFoundException("Student not found on this branch.");
         }
         return student;
+    }
+
+    private void requireTargetSections(List<UUID> sectionIds, AssessmentAccessService.SectionScope scope) {
+        if (sectionIds == null || sectionIds.isEmpty()) {
+            return;
+        }
+        if (sectionIds.stream().distinct().anyMatch(sectionId -> !scope.allows(sectionId))) {
+            throw new ResourceNotFoundException("Class section not found on this branch.");
+        }
     }
 
     private AssessmentSession requireSession(UUID sessionId, UUID versionId) {

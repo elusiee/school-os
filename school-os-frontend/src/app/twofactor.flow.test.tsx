@@ -35,6 +35,8 @@ function backend() {
     const url = cfg.url ?? ''
     seen.push({ url, auth: cfg.headers.get('Authorization') as string | undefined, branch: cfg.headers.get('X-Active-Branch') as string | undefined, body: cfg.data ? JSON.parse(cfg.data) : undefined })
     const ok = (data: unknown) => ({ data, status: 200, statusText: 'OK', headers: {}, config: cfg })
+    if (url === '/public/schools/resolve') return ok({ id: 'o2', name: 'Twofactor Academy', slug: SLUG })
+    if (url === '/public/config') return ok({ recaptchaEnabled: false })
     if (url === '/notifications/unread-count') return ok({ count: 0 })
     if (url === '/subscription/current') return ok(activeSubscription)
     if (url === '/subscription/resources') return ok(entitledResources())
@@ -126,7 +128,7 @@ describe('two-factor sign-in', () => {
 
     await waitFor(() => expect(useAuth.getState().status).toBe('authenticated'))
     expect(tokens.getAccess()).toBe('A2')
-    expect(sessionStorage.getItem(`aula:${SLUG}:session`)).toContain('R2')
+    expect(localStorage.getItem(`aula:${SLUG}:session`)).toContain('R2')
     expect(useAuth.getState().twoFactor).toBeNull()
 
     const challengeCall = seen.find((r) => r.url === '/auth/2fa/login')!

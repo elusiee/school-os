@@ -59,6 +59,14 @@ public class AttendanceSyncService {
                 ResourceType.CLASS_SECTION, request.classSectionId()))
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You can no longer mark attendance in this class.");
 
+        List<Integer> students = jdbc.query("""
+            SELECT 1 FROM student_profiles st WHERE st.id=? AND st.branch_id=?
+             AND st.organization_id=? AND st.current_class_section_id=?
+             AND st.enrollment_status::text NOT IN ('WITHDRAWN','GRADUATED','EXPELLED')
+            """, (rs, row) -> 1, request.studentProfileId(), branch, org, request.classSectionId());
+        if (students.isEmpty())
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Student is no longer enrolled in this section.");
+
         // Lock per operation first, then attendance key. All requests follow this order.
         lockKey("schoolos:attendance:op:" + request.operationId());
         Receipt existingReceipt = findReceipt(request.operationId());
@@ -81,13 +89,6 @@ public class AttendanceSyncService {
             """, (rs, row) -> 1, org, request.classSectionId(), branch, org, request.date());
         if (sections.isEmpty())
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Class section is unavailable or no longer active.");
-        List<Integer> students = jdbc.query("""
-            SELECT 1 FROM student_profiles st WHERE st.id=? AND st.branch_id=?
-             AND st.organization_id=? AND st.current_class_section_id=?
-             AND st.enrollment_status::text NOT IN ('WITHDRAWN','GRADUATED','EXPELLED')
-            """, (rs, row) -> 1, request.studentProfileId(), branch, org, request.classSectionId());
-        if (students.isEmpty())
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Student is no longer enrolled in this section.");
         if (request.subjectId() != null) {
             List<Integer> subjects = jdbc.query("""
                 SELECT 1 FROM class_section_subjects css JOIN subjects su ON su.id=css.subject_id

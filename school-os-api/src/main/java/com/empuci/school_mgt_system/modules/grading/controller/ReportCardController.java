@@ -38,7 +38,7 @@ public class ReportCardController {
     }
 
     @GetMapping("/results/student/{studentId}/term/{termId}/access")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'RESULT_VIEW') || @authorizationEvaluator.canAccessStudentData(#studentId)")
+    @PreAuthorize("@authorizationEvaluator.hasResourcePermission(authentication, 'RESULT_VIEW', T(com.empuci.school_mgt_system.modules.identity.entity.ResourceType).STUDENT, #studentId) || @authorizationEvaluator.canAccessStudentData(#studentId)")
     public ResponseEntity<StudentFeeClearanceResponse> getStudentReportCardAccess(
             @PathVariable UUID studentId,
             @PathVariable UUID termId) {
@@ -46,7 +46,7 @@ public class ReportCardController {
     }
 
     @GetMapping("/results/student/{studentId}/term/{termId}")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'RESULT_VIEW') || @authorizationEvaluator.canAccessStudentData(#studentId)")
+    @PreAuthorize("@authorizationEvaluator.hasResourcePermission(authentication, 'RESULT_VIEW', T(com.empuci.school_mgt_system.modules.identity.entity.ResourceType).STUDENT, #studentId) || @authorizationEvaluator.canAccessStudentData(#studentId)")
     public ResponseEntity<ReportCardResponse> getStudentReportCard(
             @PathVariable UUID studentId,
             @PathVariable UUID termId) {
@@ -56,7 +56,7 @@ public class ReportCardController {
     }
 
     @GetMapping("/results/staff/student/{studentId}/term/{termId}")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'RESULT_VIEW')")
+    @PreAuthorize("@authorizationEvaluator.hasResourcePermission(authentication, 'RESULT_VIEW', T(com.empuci.school_mgt_system.modules.identity.entity.ResourceType).STUDENT, #studentId)")
     public ResponseEntity<ReportCardResponse> getStaffReportCard(
             @PathVariable UUID studentId, @PathVariable UUID termId) {
         ReportCardResponse res = reportCardService.loadStaffReportCard(studentId, termId);

@@ -19,6 +19,7 @@ import {
 import { usePlatformThemePreview } from '@/stores/platform-theme'
 import { useTheme } from '@/stores/theme'
 import { useToasts } from '@/stores/toast'
+import { useAdminPermissions } from '@/lib/permissions/use-admin-permissions'
 import { Button } from '@/components/ui/button'
 import { Select } from '@/components/ui/controls'
 import { Card, Field, Input } from '@/components/ui/primitives'
@@ -43,6 +44,7 @@ function ColorField({
   hint,
   value,
   error,
+  disabled,
   onChange,
 }: {
   id: string
@@ -50,6 +52,7 @@ function ColorField({
   hint: string
   value: string
   error?: string
+  disabled: boolean
   onChange: (value: string) => void
 }) {
   return (
@@ -61,6 +64,7 @@ function ColorField({
             aria-label={`${label} color picker`}
             value={normalizeHexColor(value)?.toLowerCase() ?? '#000000'}
             onChange={(event) => onChange(event.target.value)}
+            disabled={disabled}
             className="h-10 w-14 shrink-0 cursor-pointer rounded-lg border border-line bg-surface p-1"
           />
           <Input
@@ -69,6 +73,7 @@ function ColorField({
             onChange={(event) => onChange(event.target.value)}
             placeholder="#000000"
             className="font-mono uppercase"
+            disabled={disabled}
           />
         </div>
       )}
@@ -77,6 +82,7 @@ function ColorField({
 }
 
 export function PlatformThemeSection() {
+  const canManage = useAdminPermissions().has('SYSTEM_MANAGE')
   const { push: toast } = useToasts()
   const resolvedMode = useTheme((state) => state.resolved)
   const setPreview = usePlatformThemePreview((state) => state.setPreview)
@@ -155,7 +161,7 @@ export function PlatformThemeSection() {
 
   const handleSave = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (hasErrors) return
+    if (!canManage || hasErrors) return
 
     const payload = normalizePlatformTheme(form)
     try {
@@ -201,6 +207,7 @@ export function PlatformThemeSection() {
                   value={form.productName}
                   onChange={(event) => setForm((current) => ({ ...current, productName: event.target.value }))}
                   placeholder="School OS"
+                  disabled={!canManage}
                 />
               )}
             </Field>
@@ -213,6 +220,7 @@ export function PlatformThemeSection() {
                 hint={field.hint}
                 value={form[field.key]}
                 error={colorErrors[field.key]}
+                disabled={!canManage}
                 onChange={(value) => setForm((current) => ({ ...current, [field.key]: value }))}
               />
             ))}
@@ -227,6 +235,7 @@ export function PlatformThemeSection() {
                   onChange={(event) =>
                     setForm((current) => ({ ...current, fontFamily: event.target.value as PlatformThemeFont }))
                   }
+                  disabled={!canManage}
                 >
                   {PLATFORM_THEME_FONTS.map((font) => (
                     <option key={font} value={font}>
@@ -292,7 +301,7 @@ export function PlatformThemeSection() {
           </div>
         </div>
 
-        <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-4">
+        {canManage && <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-4">
           <Button type="button" variant="ghost" onClick={handleRestoreDefaults} disabled={updateMutation.isPending}>
             <RotateCcw className="h-4 w-4" />
             Restore defaults
@@ -304,7 +313,7 @@ export function PlatformThemeSection() {
             <Save className="h-4 w-4" />
             Save platform theme
           </Button>
-        </div>
+        </div>}
       </form>
     </Card>
   )

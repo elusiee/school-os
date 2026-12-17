@@ -13,5 +13,30 @@ if (typeof window !== 'undefined') {
   Element.prototype.scrollIntoView ??= () => {}
   window.matchMedia ??= ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false, onchange: null })) as never
   globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as never
+  globalThis.IntersectionObserver ??= class implements IntersectionObserver {
+    readonly root = null
+    readonly rootMargin = '0px'
+    readonly scrollMargin = '0px'
+    readonly thresholds = [0]
+
+    constructor(private readonly callback: IntersectionObserverCallback, _options?: IntersectionObserverInit) {}
+
+    observe(target: Element) {
+      const rect = target.getBoundingClientRect()
+      this.callback([{
+        boundingClientRect: rect,
+        intersectionRatio: 1,
+        intersectionRect: rect,
+        isIntersecting: true,
+        rootBounds: null,
+        target,
+        time: 0,
+      }], this)
+    }
+
+    unobserve() {}
+    disconnect() {}
+    takeRecords() { return [] }
+  }
   window.scrollTo = (() => {}) as never
 }

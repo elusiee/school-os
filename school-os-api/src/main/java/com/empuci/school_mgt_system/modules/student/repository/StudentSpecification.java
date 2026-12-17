@@ -5,6 +5,7 @@ import com.empuci.school_mgt_system.modules.student.entity.StudentProfile;
 import com.empuci.school_mgt_system.modules.student.entity.EnrollmentStatus;
 import com.empuci.school_mgt_system.modules.student.entity.ParentStudentMapping;
 import com.empuci.school_mgt_system.modules.academic.entity.AttendanceRecord;
+import com.empuci.school_mgt_system.modules.academic.entity.AttendanceStatus;
 import com.empuci.school_mgt_system.modules.academic.entity.ClassSection;
 import com.empuci.school_mgt_system.modules.finance.entity.StudentBill;
 import jakarta.persistence.criteria.*;
@@ -13,10 +14,53 @@ import org.springframework.data.jpa.domain.Specification;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.time.LocalDate;
 import java.util.UUID;
 
 @Slf4j
 public class StudentSpecification {
+
+    public static Specification<StudentProfile> buildMissedAttendanceQuery(
+            UUID branchId,
+            UUID organizationId,
+            LocalDate date,
+            AttendanceStatus status,
+            Set<UUID> allowedClassSections,
+            Set<UUID> allowedStudents,
+            boolean unrestricted
+    ) {
+        return (root, query, cb) -> {
+            if (branchId == null || organizationId == null) return cb.disjunction();
+
+            List<Predicate> predicates = new ArrayList<>();
+            predicates.add(cb.equal(root.get("branch").get("id"), branchId));
+            predicates.add(cb.equal(root.get("organization").get("id"), organizationId));
+
+            if (!unrestricted) {
+                List<Predicate> resourcePredicates = new ArrayList<>();
+                if (allowedClassSections != null && !allowedClassSections.isEmpty()) {
+                    resourcePredicates.add(root.get("currentClassSection").get("id").in(allowedClassSections));
+                }
+                if (allowedStudents != null && !allowedStudents.isEmpty()) {
+                    resourcePredicates.add(root.get("id").in(allowedStudents));
+                }
+                if (resourcePredicates.isEmpty()) return cb.disjunction();
+                predicates.add(cb.or(resourcePredicates.toArray(new Predicate[0])));
+            }
+
+            Subquery<UUID> attendanceSubquery = query.subquery(UUID.class);
+            Root<AttendanceRecord> attendanceRoot = attendanceSubquery.from(AttendanceRecord.class);
+            attendanceSubquery.select(attendanceRoot.get("studentProfile").get("id"))
+                    .where(
+                            cb.equal(attendanceRoot.get("status"), status),
+                            cb.equal(attendanceRoot.get("date"), date)
+                    );
+            predicates.add(cb.not(root.get("id").in(attendanceSubquery)));
+
+            query.distinct(true);
+            return cb.and(predicates.toArray(new Predicate[0]));
+        };
+    }
 
     public static Specification<StudentProfile> buildDynamicQuery(StudentSearchCriteria criteria, Set<UUID> allowedClassSections) {
         return buildDynamicQuery(criteria, allowedClassSections, null, null);

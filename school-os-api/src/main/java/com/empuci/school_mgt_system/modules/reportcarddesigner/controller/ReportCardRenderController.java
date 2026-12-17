@@ -19,7 +19,7 @@ public class ReportCardRenderController {
     private final ReportCardRenderService service;
 
     @GetMapping("/students/{studentId}/terms/{termId}")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'RESULT_VIEW') || @authorizationEvaluator.canAccessStudentData(#studentId)")
+    @PreAuthorize("@authorizationEvaluator.hasResourcePermission(authentication, 'RESULT_VIEW', T(com.empuci.school_mgt_system.modules.identity.entity.ResourceType).STUDENT, #studentId) || @authorizationEvaluator.canAccessStudentData(#studentId)")
     public RcDtos.RenderData render(@PathVariable UUID studentId, @PathVariable UUID termId) {
         return service.render(TenantContext.getOrganizationId(), studentId, termId);
     }

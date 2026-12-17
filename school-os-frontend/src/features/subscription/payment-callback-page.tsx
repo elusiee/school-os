@@ -11,15 +11,19 @@ import { useAuth } from '@/stores/auth'
 import { Badge, Card, Skeleton } from '@/components/ui/primitives'
 import { Button } from '@/components/ui/button'
 import { PageHeader, ErrorState } from '@/components/ui/states'
+import { usePermissions } from '@/lib/permissions/use-permissions'
 
 /** Paystack redirects the browser here. The backend remains the source of truth. */
 export function PaymentCallbackPage() {
   const slug = useAuth((s) => s.tenantSlug)
+  const { hasSchoolWide } = usePermissions()
+  const canViewPaymentHistory = hasSchoolWide('SCHOOL_SETTINGS_VIEW')
+  const canUpdateSubscription = hasSchoolWide('SCHOOL_SETTINGS_UPDATE')
   const reference = new URLSearchParams(window.location.search).get('reference')
   const query = useQuery({
     queryKey: [...subscriptionKeys.payments, reference ?? 'none'] as const,
     queryFn: listSubscriptionPayments,
-    enabled: !!reference,
+    enabled: !!reference && canViewPaymentHistory,
     retry: false,
     refetchInterval: (q) => (q.state.data?.some((p) => p.reference === reference && p.status === 'PENDING') ? 3000 : false),
   })
@@ -29,16 +33,24 @@ export function PaymentCallbackPage() {
   const attempted = useRef(false)
   const verify = useMutation({
     mutationFn: () => verifySubscriptionPayment(reference as string),
-    onSettled: () => query.refetch(),
+    onSettled: () => {
+      if (canViewPaymentHistory) void query.refetch()
+    },
   })
   useEffect(() => {
-    if (!reference || attempted.current || !query.data) return
+    if (!reference || attempted.current || !canUpdateSubscription) return
+    if (!canViewPaymentHistory) {
+      attempted.current = true
+      verify.mutate()
+      return
+    }
+    if (!query.data) return
     const found = query.data.find((p) => p.reference === reference)
     if (found?.status === 'PENDING') {
       attempted.current = true
       verify.mutate()
     }
-  }, [reference, query.data, verify])
+  }, [reference, query.data, canViewPaymentHistory, canUpdateSubscription, verify])
 
   const payment = reference ? query.data?.find((p) => p.reference === reference) : undefined
   const status = payment?.status ?? 'UNKNOWN'
@@ -47,10 +59,30 @@ export function PaymentCallbackPage() {
 
   return (
     <>
-      <PageHeader title="Payment result" description="We checked this payment against the school's billing records." />
+      <PageHeader
+        title="Payment result"
+        description={canViewPaymentHistory
+          ? "We checked this payment against the school's billing records."
+          : 'Payment verification is available, but payment details are restricted to organization viewers.'}
+      />
       <Card className="mx-auto max-w-xl p-6 text-center">
         {!reference ? (
           <p className="text-sm text-ink-2">No payment reference was supplied by the payment provider.</p>
+        ) : !canViewPaymentHistory ? (
+          <>
+            <Clock3 className="mx-auto mb-3 h-9 w-9 text-warn" aria-hidden />
+            <h2 className="text-lg font-semibold text-ink">Payment details are restricted</h2>
+            <p className="mt-2 text-sm text-ink-2">
+              {canUpdateSubscription
+                ? verify.isError
+                  ? 'We could not request payment verification. Ask an organization admin with payment-history access to check the result.'
+                  : verify.isSuccess
+                    ? 'Verification was requested. Payment status is not available with your access; ask an organization admin to confirm settlement.'
+                    : 'Requesting provider verification. Payment status is not available with your access; ask an organization admin to confirm settlement.'
+                : 'An organization admin with School Settings View permission can check this payment.'}
+            </p>
+            {verify.isError && <ErrorState error={verify.error} />}
+          </>
         ) : query.isPending ? (
           <div className="space-y-3"><Skeleton className="mx-auto h-6 w-40" /><p className="text-sm text-ink-2">Checking payment {reference}…</p></div>
         ) : query.isError ? (

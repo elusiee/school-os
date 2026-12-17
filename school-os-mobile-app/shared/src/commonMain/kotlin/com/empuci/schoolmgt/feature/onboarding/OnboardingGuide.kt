@@ -121,8 +121,14 @@ fun guideStep(id: String): GuideStep? = GUIDE_STEPS.firstOrNull { it.id == id }
  * A ready-made role. The permission list is not typed by hand: it is computed from the operations the role must be
  * able to perform, using the backend's real requirements, so no role is created that quietly lacks a prerequisite.
  */
-data class StarterRole(val name: String, val description: String, val operations: List<Pair<String, String>>) {
+data class StarterRole(
+    val name: String,
+    val description: String,
+    val operations: List<Pair<String, String>>,
+    private val permissionOverride: List<String>? = null
+) {
     fun permissionCodes(): List<String> {
+        permissionOverride?.let { return it }
         val codes = linkedSetOf<String>()
         operations.forEach { (method, path) ->
             val rule = EndpointAccess.rule(method, path) ?: return@forEach
@@ -133,13 +139,47 @@ data class StarterRole(val name: String, val description: String, val operations
     }
 }
 
+private val TEACHER_CANONICAL_PERMISSION_CODES = listOf(
+    "DASHBOARD_VIEW",
+    "ACADEMIC_SESSION_VIEW",
+    "TERM_VIEW",
+    "CLASS_VIEW",
+    "CLASS_SECTION_VIEW",
+    "SUBJECT_VIEW",
+    "STUDENT_VIEW",
+    "ATTENDANCE_VIEW",
+    "ATTENDANCE_MARK",
+    "ATTENDANCE_UPDATE",
+    "ASSESSMENT_VIEW",
+    "ASSESSMENT_SCHEDULE_VIEW",
+    "SCORE_VIEW",
+    "SCORE_CREATE",
+    "SCORE_UPDATE",
+    "SCORE_SUBMIT",
+    "ASSIGNMENT_VIEW",
+    "ASSIGNMENT_CREATE",
+    "ASSIGNMENT_UPDATE",
+    "ASSIGNMENT_PUBLISH",
+    "ASSIGNMENT_TRACK",
+    "ASSIGNMENT_SCORE",
+    "TIMETABLE_VIEW",
+    "ANNOUNCEMENT_VIEW",
+    "MESSAGE_VIEW",
+    "MESSAGE_SEND",
+    "NOTIFICATION_VIEW",
+    "RESULT_VIEW",
+    "ASSET_UPLOAD",
+    "ASSET_VIEW"
+)
+
 val STARTER_ROLES: List<StarterRole> = listOf(
     StarterRole("Teacher", "Takes attendance, enters scores and views report cards for assigned classes.", listOf(
         "GET" to "/students", "POST" to "/attendance/sync", "GET" to "/attendance/student/{studentId}",
         "GET" to "/grading/scores/subject", "POST" to "/grading/scores/subject/batch", "POST" to "/grading/scores/{id}/submit",
         "GET" to "/grading/assessments", "GET" to "/academics/class-sections", "GET" to "/academic-sessions",
-        "GET" to "/calendar-events", "GET" to "/communication/announcements", "GET" to "/notifications",
-        "PATCH" to "/notifications/{notificationId}/read", "GET" to "/report-card/results/staff/student/{studentId}/term/{termId}")),
+        "GET" to "/communication/announcements", "GET" to "/notifications",
+        "PATCH" to "/notifications/{notificationId}/read", "GET" to "/report-card/results/staff/student/{studentId}/term/{termId}"),
+        permissionOverride = TEACHER_CANONICAL_PERMISSION_CODES),
     StarterRole("Registrar", "Enrolls and manages students and links parents.", listOf(
         "GET" to "/students", "POST" to "/students", "PUT" to "/students/{studentId}", "GET" to "/students/{studentId}",
         "POST" to "/students/upload/bulk", "GET" to "/students/templates/download", "GET" to "/students/{studentId}/enrollment-history",

@@ -432,12 +432,17 @@ public class FinanceService {
         if (note == null || note.isBlank()) {
             throw new IllegalArgumentException("A rejection reason is required.");
         }
-        Transaction tx = transactionRepository.findById(transactionId)
-                .orElseThrow(() -> new IllegalArgumentException("Transaction not found."));
+        Transaction tx = transactionRepository.findByIdForUpdate(transactionId)
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.NOT_FOUND, "Transaction not found"));
+        requireTransactionOwnership(tx);
+        requireStudentResourceAccess(tx.getStudentProfile(), accountantUserId, "PAYMENT_UPDATE");
         if (!TransactionStatus.PENDING.equals(tx.getStatus())) {
             throw new IllegalStateException("Only pending payments can be rejected.");
         }
         User accountant = userRepository.findById(accountantUserId)
+                .filter(user -> user.getOrganization() != null
+                        && TenantContext.getOrganizationId().equals(user.getOrganization().getId()))
                 .orElseThrow(() -> new IllegalArgumentException("Accountant not found."));
         tx.setStatus(TransactionStatus.FAILED);
         transactionRepository.save(tx);
@@ -449,9 +454,20 @@ public class FinanceService {
     }
 
     public String getTransactionReceiptPath(UUID transactionId) {
-        return transactionRepository.findById(transactionId)
-                .orElseThrow(() -> new IllegalArgumentException("Transaction not found."))
-                .getReceiptUrl();
+        Transaction tx = transactionRepository.findById(transactionId)
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.NOT_FOUND, "Transaction not found"));
+        requireTransactionOwnership(tx);
+
+        UUID actorId = securityContextHelper.getAuthenticatedUserId();
+        UUID organizationId = TenantContext.getOrganizationId();
+        boolean parentPortalUser = parentPortalAccess.isParentPortalUser(actorId, organizationId);
+        if (parentPortalUser) {
+            parentPortalAccess.requireChildAccess(actorId, organizationId, tx.getStudentProfile().getId());
+        } else {
+            requireStudentResourceAccess(tx.getStudentProfile(), actorId, "PAYMENT_VIEW");
+        }
+        return tx.getReceiptUrl();
     }
 
     /**

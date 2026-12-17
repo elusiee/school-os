@@ -28,11 +28,14 @@ import com.empuci.school_mgt_system.modules.grading.entity.TermResult;
 import com.empuci.school_mgt_system.modules.grading.entity.TermResultStatus;
 import com.empuci.school_mgt_system.modules.grading.repository.GradeScaleRepository;
 import com.empuci.school_mgt_system.modules.grading.repository.TermResultRepository;
+import com.empuci.school_mgt_system.modules.identity.entity.ResourceAccess;
+import com.empuci.school_mgt_system.modules.identity.entity.ResourceType;
 import com.empuci.school_mgt_system.modules.identity.entity.User;
 import com.empuci.school_mgt_system.modules.identity.repository.UserRepository;
 import com.empuci.school_mgt_system.modules.organization.entity.Branch;
 import com.empuci.school_mgt_system.modules.organization.repository.BranchRepository;
 import com.empuci.school_mgt_system.modules.organization.repository.OrganizationRepository;
+import com.empuci.school_mgt_system.modules.student.dto.response.LinkedChildResponse;
 import com.empuci.school_mgt_system.modules.student.dto.response.ParentChildSummaryResponse;
 import com.empuci.school_mgt_system.modules.student.entity.ParentStudentMapping;
 import com.empuci.school_mgt_system.modules.student.entity.ParentStudentRelationship;
@@ -41,6 +44,7 @@ import com.empuci.school_mgt_system.modules.student.repository.ParentStudentMapp
 import com.empuci.school_mgt_system.modules.student.repository.StudentEnrollmentHistoryRepository;
 import com.empuci.school_mgt_system.modules.student.repository.StudentProfileRepository;
 import com.empuci.school_mgt_system.modules.subscriptionbilling.service.PlanEntitlementService;
+import com.empuci.school_mgt_system.security.BranchContext;
 import com.empuci.school_mgt_system.security.SecurityContextHelper;
 import com.empuci.school_mgt_system.security.TenantContext;
 import org.junit.jupiter.api.AfterEach;
@@ -52,9 +56,11 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -161,6 +167,7 @@ class StudentLifecycleServiceParentSummaryTest {
     @AfterEach
     void tearDown() {
         TenantContext.clear();
+        BranchContext.clear();
     }
 
     @Test
@@ -338,6 +345,103 @@ class StudentLifecycleServiceParentSummaryTest {
         assertNull(row.reportAverageScore());
         assertNull(row.reportGradeLabel());
         assertNull(row.reportTeacherRemark());
+    }
+
+    @Test
+    void hasChildrenLinked_hidesChildrenOutsideResourceScopeAndActiveBranch() {
+        UUID branchId = UUID.randomUUID();
+        UUID otherBranchId = UUID.randomUUID();
+        UUID allowedSectionId = UUID.randomUUID();
+        UUID hiddenSectionId = UUID.randomUUID();
+        UUID actorId = UUID.randomUUID();
+        Branch branch = Branch.builder().id(branchId).name("Main campus").build();
+        Branch otherBranch = Branch.builder().id(otherBranchId).name("North campus").build();
+        ClassSection allowedSection = ClassSection.builder().id(allowedSectionId).name("A").build();
+        ClassSection hiddenSection = ClassSection.builder().id(hiddenSectionId).name("B").build();
+        User parent = User.builder().id(parentId).build();
+        StudentProfile hiddenStudent = student(
+                childAId, "Ada", "Okafor", "ADM-01", branch, hiddenSection);
+        StudentProfile otherBranchStudent = student(
+                childBId, "Tomi", "Adebayo", "ADM-02", otherBranch, allowedSection);
+        BranchContext.setBranchId(branchId);
+        when(userRepository.existsByIdAndOrganizationId(parentId, organizationId)).thenReturn(true);
+        when(parentMappingRepository.findByParentAndOrganization(parentId, organizationId))
+                .thenReturn(List.of(
+                        link(parent, hiddenStudent, ParentStudentRelationship.GUARDIAN, false),
+                        link(parent, otherBranchStudent, ParentStudentRelationship.GUARDIAN, false)));
+        when(securityHelper.getAuthenticatedUserId()).thenReturn(actorId);
+        when(authorizationService.getAccessibleResourceIds(
+                actorId, organizationId, branchId, "PARENT_VIEW", ResourceType.CLASS_SECTION))
+                .thenReturn(new ResourceAccess(false, Set.of(allowedSectionId)));
+        when(authorizationService.getAccessibleResourceIds(
+                actorId, organizationId, branchId, "PARENT_VIEW", ResourceType.STUDENT))
+                .thenReturn(new ResourceAccess(false, Set.of()));
+
+        assertFalse(service.hasChildrenLinked(parentId));
+
+        verify(parentMappingRepository).findByParentAndOrganization(parentId, organizationId);
+        verify(parentMappingRepository, never()).existsByParentAndOrganization(any(), any());
+        verify(authorizationService, never()).getAccessibleResourceIds(
+                actorId, organizationId, otherBranchId, "PARENT_VIEW", ResourceType.CLASS_SECTION);
+    }
+
+    @Test
+    void hasChildrenLinked_returnsTrueForAVisibleChild() {
+        UUID branchId = UUID.randomUUID();
+        UUID sectionId = UUID.randomUUID();
+        UUID actorId = UUID.randomUUID();
+        Branch branch = Branch.builder().id(branchId).name("Main campus").build();
+        ClassSection section = ClassSection.builder().id(sectionId).name("A").build();
+        User parent = User.builder().id(parentId).build();
+        StudentProfile visibleStudent = student(
+                childAId, "Ada", "Okafor", "ADM-01", branch, section);
+        BranchContext.setBranchId(branchId);
+        when(userRepository.existsByIdAndOrganizationId(parentId, organizationId)).thenReturn(true);
+        when(parentMappingRepository.findByParentAndOrganization(parentId, organizationId))
+                .thenReturn(List.of(link(parent, visibleStudent, ParentStudentRelationship.GUARDIAN, false)));
+        when(securityHelper.getAuthenticatedUserId()).thenReturn(actorId);
+        when(authorizationService.getAccessibleResourceIds(
+                actorId, organizationId, branchId, "PARENT_VIEW", ResourceType.CLASS_SECTION))
+                .thenReturn(new ResourceAccess(false, Set.of(sectionId)));
+        when(authorizationService.getAccessibleResourceIds(
+                actorId, organizationId, branchId, "PARENT_VIEW", ResourceType.STUDENT))
+                .thenReturn(new ResourceAccess(false, Set.of()));
+
+        assertTrue(service.hasChildrenLinked(parentId));
+    }
+
+    @Test
+    void listLinkedChildrenFiltersStudentsOutsideParentViewResourceScope() {
+        UUID branchId = UUID.randomUUID();
+        UUID allowedSectionId = UUID.randomUUID();
+        UUID hiddenSectionId = UUID.randomUUID();
+        UUID actorId = UUID.randomUUID();
+        Branch branch = Branch.builder().id(branchId).name("Main campus").build();
+        ClassSection allowedSection = ClassSection.builder().id(allowedSectionId).name("A").build();
+        ClassSection hiddenSection = ClassSection.builder().id(hiddenSectionId).name("B").build();
+        User parent = User.builder().id(parentId).build();
+        StudentProfile allowedStudent = student(
+                childAId, "Ada", "Okafor", "ADM-01", branch, allowedSection);
+        StudentProfile hiddenStudent = student(
+                childBId, "Tomi", "Adebayo", "ADM-02", branch, hiddenSection);
+        BranchContext.setBranchId(branchId);
+        when(userRepository.existsByIdAndOrganizationId(parentId, organizationId)).thenReturn(true);
+        when(parentMappingRepository.findByParentAndOrganization(parentId, organizationId))
+                .thenReturn(List.of(
+                        link(parent, allowedStudent, ParentStudentRelationship.GUARDIAN, false),
+                        link(parent, hiddenStudent, ParentStudentRelationship.GUARDIAN, false)));
+        when(securityHelper.getAuthenticatedUserId()).thenReturn(actorId);
+        when(authorizationService.getAccessibleResourceIds(
+                actorId, organizationId, branchId, "PARENT_VIEW", ResourceType.CLASS_SECTION))
+                .thenReturn(new ResourceAccess(false, Set.of(allowedSectionId)));
+        when(authorizationService.getAccessibleResourceIds(
+                actorId, organizationId, branchId, "PARENT_VIEW", ResourceType.STUDENT))
+                .thenReturn(new ResourceAccess(false, Set.of()));
+
+        List<LinkedChildResponse> rows = service.listLinkedChildren(parentId);
+
+        assertEquals(1, rows.size());
+        assertEquals(childAId, rows.getFirst().studentProfileId());
     }
 
     private StudentProfile student(UUID id, String firstName, String lastName, String admissionNumber,

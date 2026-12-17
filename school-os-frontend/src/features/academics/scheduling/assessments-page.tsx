@@ -3,7 +3,7 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { Plus, Share2 } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { useSectionOptions, useSessionTerm } from '../options'
 import { SectionCheckboxes } from './components'
 import { ASSESSMENT_TYPES, isoDate, label, prettyDate, publicationLabel, publicationTone } from './model'
@@ -108,12 +108,6 @@ export function AssessmentsPage() {
   const navigate = useNavigate()
   const toast = useToasts((s) => s.push)
   const branchId = useWorkspace((s) => s.activeBranchId)
-  const copyPublicLink = async () => {
-    const qs = branchId ? `?branchId=${encodeURIComponent(branchId)}` : ''
-    const url = `${window.location.origin}/${slug}/public/assessments${qs}`
-    try { await navigator.clipboard.writeText(url); toast('Public assessment link copied.', 'ok'); return } catch {}
-    window.prompt('Copy public link', url)
-  }
   const st = useSessionTerm()
   const { options: sectionOptions } = useSectionOptions()
   const [academicSessionId, setAcademicSessionId] = useState('')
@@ -182,7 +176,7 @@ export function AssessmentsPage() {
   return (
     <>
       <PageHeader title="Assessments & examinations" description="Quizzes, tests and examinations with their sessions, candidates and invigilators."
-        actions={<div className="flex items-center gap-2"><Button variant="secondary" onClick={() => void copyPublicLink()}><Share2 className="h-4 w-4" aria-hidden />Copy public link</Button>{has('ASSESSMENT_CREATE') ? <Button onClick={() => setCreateOpen(true)}><Plus className="h-4 w-4" aria-hidden />New assessment</Button> : null}</div>} />
+        actions={has('ASSESSMENT_CREATE') ? <Button onClick={() => setCreateOpen(true)}><Plus className="h-4 w-4" aria-hidden />New assessment</Button> : null} />
 
       <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div><label htmlFor="as-filter-session" className="mb-1 block text-xs font-medium text-ink-2">Session</label>

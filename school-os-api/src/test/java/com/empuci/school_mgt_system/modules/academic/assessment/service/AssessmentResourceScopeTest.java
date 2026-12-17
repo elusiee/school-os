@@ -54,6 +54,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -202,6 +203,25 @@ class AssessmentResourceScopeTest {
     }
 
     @Test
+    void mixedAssessmentSummaryOnlyExposesAllowedSections() {
+        scoped(AssessmentAccessService.VIEW_PERMISSION, s1.getId());
+        Assessment mixedAssessment = assessment("Mixed", a1.getOrganization(), a1.getBranch(),
+                a1.getAcademicSession(), a1.getTerm(), s1);
+        mixedAssessment.getClassSections().add(AssessmentClassSection.builder()
+                .id(UUID.randomUUID()).assessment(mixedAssessment).classSection(s2).build());
+        when(assessmentRepository.searchByBranch(branchId, null, null, false))
+                .thenReturn(List.of(mixedAssessment));
+        when(classSectionRepository.findByAssessmentId(mixedAssessment.getId()))
+                .thenReturn(List.copyOf(mixedAssessment.getClassSections()));
+
+        List<AssessmentSummaryResponse> result = assessmentService.list(null, null, false);
+
+        assertThat(result).singleElement().satisfies(summary ->
+                assertThat(summary.classSections()).extracting(section -> section.id())
+                        .containsExactly(s1.getId()));
+    }
+
+    @Test
     void teacherScopedToS1IsDeniedTheS2AssessmentAndCandidateSession() {
         scoped("ASSESSMENT_VIEW", s1.getId());
         scoped("ASSESSMENT_MANAGE_CANDIDATES", s1.getId());
@@ -323,6 +343,133 @@ class AssessmentResourceScopeTest {
 
         assertThat(result).extracting(AssessmentCandidateResponse::studentProfileId)
                 .containsExactly(c1.getStudentProfile().getId());
+    }
+
+    @Test
+    void allocateCannotAddStudentFromAnotherSection() {
+        candidateScopedTo(s1.getId());
+        prepareCandidateMutation(session1);
+        StudentProfile studentFromS2 = c2.getStudentProfile();
+        when(candidateRepository.findBySessionId(session1.getId())).thenReturn(List.of(c1));
+        when(studentProfileRepository.findByIdAndBranchId(studentFromS2.getId(), branchId))
+                .thenReturn(Optional.of(studentFromS2));
+
+        assertThatThrownBy(() -> candidateService.allocate(a1.getId(), session1.getId(),
+                new com.empuci.school_mgt_system.modules.academic.assessment.dto.request
+                        .CandidateAllocationRequest(null, List.of(studentFromS2.getId()), null, null)))
+                .isInstanceOf(ResourceNotFoundException.class);
+
+        verify(candidateRepository, never()).save(any());
+    }
+
+    @Test
+    void allocateCannotReplaceSessionSectionsOutsideCallerScope() {
+        candidateScopedTo(s1.getId());
+        prepareCandidateMutation(session1);
+
+        assertThatThrownBy(() -> candidateService.allocate(a1.getId(), session1.getId(),
+                new com.empuci.school_mgt_system.modules.academic.assessment.dto.request
+                        .CandidateAllocationRequest(List.of(s2.getId()), null, null, null)))
+                .isInstanceOf(ResourceNotFoundException.class);
+
+        verify(sessionRepository, never()).save(any());
+    }
+
+    @Test
+    void allocateCannotRecreateCandidatesForMixedScopeSession() {
+        candidateScopedTo(s1.getId());
+        prepareCandidateMutation(mixedSession);
+
+        assertThatThrownBy(() -> candidateService.allocate(a1.getId(), mixedSession.getId(),
+                new com.empuci.school_mgt_system.modules.academic.assessment.dto.request
+                        .CandidateAllocationRequest(null, null, null, true)))
+                .isInstanceOf(ResourceNotFoundException.class);
+
+        verify(candidateRepository, never()).save(any());
+    }
+
+    @Test
+    void updateCannotRemoveAnotherSectionsFromMixedSession() {
+        scoped("ASSESSMENT_UPDATE", s1.getId());
+        prepareCandidateMutation(mixedSession);
+
+        assertThatThrownBy(() -> sessionService.update(a1.getId(), mixedSession.getId(),
+                new com.empuci.school_mgt_system.modules.academic.assessment.dto.request
+                        .AssessmentSessionRequest(UUID.randomUUID(), LocalDate.of(2026, 11, 21),
+                        LocalTime.of(9, 0), LocalTime.of(11, 0), null, List.of(s1.getId()), null)))
+                .isInstanceOf(ResourceNotFoundException.class);
+
+        verify(sessionRepository, never()).save(any());
+    }
+
+    @Test
+    void deleteCannotDeleteMixedSessionWithAnUnscopedSection() {
+        scoped("ASSESSMENT_UPDATE", s1.getId());
+        prepareCandidateMutation(mixedSession);
+
+        assertThatThrownBy(() -> sessionService.delete(a1.getId(), mixedSession.getId()))
+                .isInstanceOf(ResourceNotFoundException.class);
+
+        verify(sessionRepository, never()).delete(any());
+    }
+
+    @Test
+    void updateCannotModifyAssessmentOutsideFullSectionScope() {
+        scoped("ASSESSMENT_UPDATE", s1.getId());
+        Assessment mixedAssessment = assessment("Mixed", a1.getOrganization(), a1.getBranch(),
+                a1.getAcademicSession(), a1.getTerm(), s1);
+        mixedAssessment.getClassSections().add(AssessmentClassSection.builder()
+                .id(UUID.randomUUID()).assessment(mixedAssessment).classSection(s2).build());
+        when(assessmentRepository.findForUpdate(mixedAssessment.getId()))
+                .thenReturn(Optional.of(mixedAssessment));
+
+        assertThatThrownBy(() -> assessmentService.update(mixedAssessment.getId(),
+                new com.empuci.school_mgt_system.modules.academic.assessment.dto.request
+                        .UpdateAssessmentRequest(null, null, null, null, null, null, null)))
+                .isInstanceOf(ResourceNotFoundException.class);
+
+        verify(assessmentRepository, never()).save(any());
+    }
+
+    @Test
+    void scopedTeacherCannotListInvigilatorsForMixedScopeSession() {
+        scoped(AssessmentAccessService.VIEW_PERMISSION, s1.getId());
+        scoped(AssessmentAccessService.INVIGILATOR_PERMISSION, s1.getId());
+        when(versionRepository.findFirstByAssessmentIdOrderByVersionNumberDesc(a1.getId()))
+                .thenReturn(Optional.of(v1));
+        when(sessionRepository.findByIdAndVersionId(mixedSession.getId(), v1.getId()))
+                .thenReturn(Optional.of(mixedSession));
+
+        assertThatThrownBy(() -> invigilatorService.list(a1.getId(), mixedSession.getId()))
+                .isInstanceOf(ResourceNotFoundException.class);
+
+        verify(invigilatorRepository, never()).findBySessionId(mixedSession.getId());
+    }
+
+    private AssessmentVersion prepareCandidateMutation(AssessmentSession session) {
+        AssessmentVersion draft = AssessmentVersion.builder().id(UUID.randomUUID())
+                .assessment(a1).versionNumber(2).status(AssessmentVersionStatus.DRAFT).build();
+        when(assessmentRepository.findForUpdate(a1.getId())).thenReturn(Optional.of(a1));
+        when(versionRepository.findFirstByAssessmentIdOrderByVersionNumberDesc(a1.getId()))
+                .thenReturn(Optional.of(draft));
+        when(sessionRepository.findByIdAndVersionId(session.getId(), draft.getId()))
+                .thenReturn(Optional.of(session));
+        return draft;
+    }
+
+    private void candidateScopedTo(UUID sectionId) {
+        scoped(AssessmentAccessService.CANDIDATE_PERMISSION, sectionId);
+        for (String permission : List.of(
+                AssessmentAccessService.VIEW_PERMISSION,
+                "ASSESSMENT_UPDATE",
+                "ASSESSMENT_PUBLISH",
+                AssessmentAccessService.INVIGILATOR_PERMISSION)) {
+            when(authorizationService.hasOrganizationPermission(
+                    teacherId, orgId, branchId, permission)).thenReturn(false);
+            when(authorizationService.getAccessibleResourceIds(
+                    teacherId, orgId, branchId, permission, ResourceType.CLASS_SECTION))
+                    .thenReturn(new ResourceAccess(false, Set.of()));
+        }
     }
 
     private void scoped(String permission, UUID sectionId) {

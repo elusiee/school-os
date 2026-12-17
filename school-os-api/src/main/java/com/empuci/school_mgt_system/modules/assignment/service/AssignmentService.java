@@ -15,9 +15,12 @@ import com.empuci.school_mgt_system.modules.assignment.dto.response.AssignmentSu
 import com.empuci.school_mgt_system.modules.assignment.dto.response.AssignmentTargetResponse;
 import com.empuci.school_mgt_system.modules.assignment.entity.Assignment;
 import com.empuci.school_mgt_system.modules.assignment.entity.AssignmentAttachment;
+import com.empuci.school_mgt_system.modules.assignment.entity.AssignmentTracking;
 import com.empuci.school_mgt_system.modules.assignment.enums.AssignmentAudience;
 import com.empuci.school_mgt_system.modules.assignment.enums.AssignmentStatus;
 import com.empuci.school_mgt_system.modules.assignment.enums.AssignmentType;
+import com.empuci.school_mgt_system.modules.assignment.enums.AssignmentTargetType;
+import com.empuci.school_mgt_system.modules.assignment.enums.TrackingStatus;
 import com.empuci.school_mgt_system.modules.assignment.repository.AssignmentRecipientRepository;
 import com.empuci.school_mgt_system.modules.assignment.repository.AssignmentRepository;
 import com.empuci.school_mgt_system.modules.assignment.repository.AssignmentSpecification;
@@ -30,7 +33,9 @@ import com.empuci.school_mgt_system.modules.identity.repository.UserRepository;
 import com.empuci.school_mgt_system.modules.media.entity.Asset;
 import com.empuci.school_mgt_system.modules.media.repository.AssetRepository;
 import com.empuci.school_mgt_system.modules.student.entity.ParentStudentMapping;
+import com.empuci.school_mgt_system.modules.student.entity.StudentProfile;
 import com.empuci.school_mgt_system.modules.student.repository.ParentStudentMappingRepository;
+import com.empuci.school_mgt_system.modules.student.repository.StudentProfileRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -71,6 +76,7 @@ public class AssignmentService {
     private final PortalUrlBuilder portalUrlBuilder;
     private final AuditService audit;
     private final ClassSectionRepository sections;
+    private final StudentProfileRepository students;
 
     @Transactional
     public AssignmentDetailResponse create(CreateAssignmentRequest request) {
@@ -96,7 +102,7 @@ public class AssignmentService {
         replaceAttachments(assignment, request.attachmentAssetIds());
         audit.record(access.actor(), "CREATE_ASSIGNMENT", "ASSIGNMENT", assignment.getId(),
                 "Created draft assignment '" + assignment.getTitle() + "'.");
-        return detail(assignment);
+        return detail(assignment, "ASSIGNMENT_CREATE");
     }
 
     @Transactional(readOnly = true)
@@ -108,12 +114,12 @@ public class AssignmentService {
         return assignments.findAll(AssignmentSpecification.search(access.orgId(), access.branchId(),
                 status, type, audience, academicSessionId, search, includeArchived,
                 access.visibleAssignmentIds("ASSIGNMENT_VIEW")), pageable)
-                .map(this::summary);
+                .map(assignment -> summary(assignment, "ASSIGNMENT_VIEW"));
     }
 
     @Transactional(readOnly = true)
     public AssignmentDetailResponse get(UUID id) {
-        return detail(access.requireAssignment(id, "ASSIGNMENT_VIEW"));
+        return detail(access.requireAssignment(id, "ASSIGNMENT_VIEW"), "ASSIGNMENT_VIEW");
     }
 
     @Transactional
@@ -139,7 +145,7 @@ public class AssignmentService {
         replaceAttachments(assignment, request.attachmentAssetIds());
         audit.record(access.actor(), "UPDATE_ASSIGNMENT", "ASSIGNMENT", assignment.getId(),
                 "Updated draft assignment '" + assignment.getTitle() + "'.");
-        return detail(assignment);
+        return detail(assignment, "ASSIGNMENT_UPDATE");
     }
 
     @Transactional
@@ -159,7 +165,7 @@ public class AssignmentService {
         audit.record(access.actor(), "PUBLISH_ASSIGNMENT", "ASSIGNMENT", assignment.getId(),
                 count + " students became eligible for '" + assignment.getTitle() + "'.");
         notifyParents(assignment);
-        return detail(assignment);
+        return detail(assignment, "ASSIGNMENT_PUBLISH");
     }
 
     @Transactional
@@ -185,9 +191,9 @@ public class AssignmentService {
         long recipientCount = 0;
         long submitted = 0;
         for (Assignment assignment : all) {
-            recipientCount += recipients.countByAssignmentIdAndIncludedTrue(assignment.getId());
-            submitted += tracking.countByAssignmentIdAndStatus(assignment.getId(),
-                    com.empuci.school_mgt_system.modules.assignment.enums.TrackingStatus.SUBMITTED);
+            VisibleCounts counts = visibleCounts(assignment, "ASSIGNMENT_VIEW_REPORTS");
+            recipientCount += counts.recipients();
+            submitted += counts.submitted();
         }
         return new AssignmentOverviewResponse(all.size(), drafts, published, archived,
                 recipientCount, submitted, recipientCount - submitted);
@@ -214,35 +220,40 @@ public class AssignmentService {
         }
     }
 
-    private AssignmentSummaryResponse summary(Assignment assignment) {
-        long submitted = tracking.countByAssignmentIdAndStatus(assignment.getId(),
-                com.empuci.school_mgt_system.modules.assignment.enums.TrackingStatus.SUBMITTED);
-        long total = recipients.countByAssignmentIdAndIncludedTrue(assignment.getId());
+    private AssignmentSummaryResponse summary(Assignment assignment, String permission) {
+        VisibleCounts counts = visibleCounts(assignment, permission);
+        String subjectName = assignment.getSubject() != null
+                && access.canAccessTarget(AssignmentTargetType.SUBJECT,
+                assignment.getSubject().getId(), permission)
+                ? assignment.getSubject().getName() : null;
         return new AssignmentSummaryResponse(
                 assignment.getId(),
                 assignment.getTitle(),
                 assignment.getAssignmentType().name(),
                 assignment.getAudience().name(),
                 assignment.getStatus().name(),
-                assignment.getSubject() == null ? null : assignment.getSubject().getName(),
+                subjectName,
                 assignment.getBranch() == null ? null : assignment.getBranch().getName(),
                 assignment.getCreatedBy() == null ? null : assignment.getCreatedBy().getFirstName() + " "
                         + assignment.getCreatedBy().getLastName(),
                 assignment.getAssignedDate(),
                 assignment.getDueDate(),
                 assignment.getAllottedMarks(),
-                (int) total,
-                (int) submitted,
+                (int) counts.recipients(),
+                (int) counts.submitted(),
                 assignment.getPublishedAt(),
                 assignment.getCreatedAt());
     }
 
-    private AssignmentDetailResponse detail(Assignment assignment) {
+    private AssignmentDetailResponse detail(Assignment assignment, String permission) {
         List<AssignmentTargetResponse> targetResponses = new ArrayList<>();
         for (var target : assignment.getTargets()) {
+            if (!access.canAccessTarget(target.getTargetType(), target.getTargetId(), permission)) continue;
             targetResponses.add(new AssignmentTargetResponse(target.getId(), target.getTargetType().name(),
                     target.getTargetId(), targetLabel(target.getTargetType().name(), target.getTargetId())));
         }
+        boolean subjectVisible = assignment.getSubject() == null
+                || access.canAccessTarget(AssignmentTargetType.SUBJECT, assignment.getSubject().getId(), permission);
         List<AssignmentAttachmentResponse> attachmentResponses = new ArrayList<>();
         for (var attachment : assignment.getAttachments()) {
             assets.findByIdAndOrganizationId(attachment.getAssetId(), access.orgId()).ifPresent(asset ->
@@ -254,17 +265,47 @@ public class AssignmentService {
                 assignment.getAssignmentType().name(), assignment.getAudience().name(),
                 assignment.getStatus().name(),
                 assignment.getAcademicSession().getId(), assignment.getAcademicSession().getName(),
-                assignment.getSubject() == null ? null : assignment.getSubject().getId(),
-                assignment.getSubject() == null ? null : assignment.getSubject().getName(),
+                !subjectVisible || assignment.getSubject() == null ? null : assignment.getSubject().getId(),
+                !subjectVisible || assignment.getSubject() == null ? null : assignment.getSubject().getName(),
                 assignment.getBranch() == null ? null : assignment.getBranch().getId(),
                 assignment.getBranch() == null ? null : assignment.getBranch().getName(),
                 assignment.getCreatedBy() == null ? null : assignment.getCreatedBy().getFirstName() + " "
                         + assignment.getCreatedBy().getLastName(),
                 assignment.getAssignedDate(), assignment.getDueDate(), assignment.getAllottedMarks(),
                 assignment.getPublishedAt(),
-                (int) recipients.countByAssignmentIdAndIncludedTrue(assignment.getId()),
+                (int) visibleCounts(assignment, permission).recipients(),
                 targetResponses, attachmentResponses);
     }
+
+    private VisibleCounts visibleCounts(Assignment assignment, String permission) {
+        if (access.isUnrestricted(permission)) {
+            return new VisibleCounts(
+                    recipients.countByAssignmentIdAndIncludedTrue(assignment.getId()),
+                    tracking.countByAssignmentIdAndStatus(assignment.getId(), TrackingStatus.SUBMITTED));
+        }
+
+        Map<UUID, AssignmentTracking> trackingByStudent = new HashMap<>();
+        for (AssignmentTracking row : tracking.findByAssignmentId(assignment.getId())) {
+            trackingByStudent.putIfAbsent(row.getStudentProfile().getId(), row);
+        }
+
+        long total = 0;
+        long submitted = 0;
+        for (var recipient : recipients.findByAssignmentIdAndIncludedTrue(assignment.getId())) {
+            UUID studentId = recipient.getStudentProfile().getId();
+            StudentProfile student = students.findById(studentId).orElse(null);
+            if (student == null) continue;
+            UUID sectionId = student.getCurrentClassSection() == null
+                    ? null : student.getCurrentClassSection().getId();
+            if (!access.canAccessStudent(permission, studentId, sectionId)) continue;
+            total++;
+            AssignmentTracking row = trackingByStudent.get(studentId);
+            if (row != null && row.getStatus() == TrackingStatus.SUBMITTED) submitted++;
+        }
+        return new VisibleCounts(total, submitted);
+    }
+
+    private record VisibleCounts(long recipients, long submitted) {}
 
     private String targetLabel(String type, UUID id) {
         try {

@@ -195,7 +195,9 @@ public class CommunicationService {
 
     /** A user may hold several roles; all of them count for group announcements/messages. */
     private Set<String> viewerRoles(User actor) {
-        Set<String> roles = authorization.getUserRoles(actor.getId(), orgId()).stream()
+        Set<String> roles = authorization.getUserRoles(
+                        actor.getId(), orgId(), BranchContext.getBranchId())
+                .stream()
                 .filter(Objects::nonNull)
                 .map(String::trim)
                 .filter(role -> !role.isEmpty())

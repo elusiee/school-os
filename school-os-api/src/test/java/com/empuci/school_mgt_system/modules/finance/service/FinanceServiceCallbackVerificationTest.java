@@ -11,6 +11,8 @@ import com.empuci.school_mgt_system.modules.finance.dto.response.TransactionResp
 import com.empuci.school_mgt_system.modules.finance.entity.*;
 import com.empuci.school_mgt_system.modules.finance.model.PaymentGatewayStrategy;
 import com.empuci.school_mgt_system.modules.finance.repository.*;
+import com.empuci.school_mgt_system.modules.identity.entity.ResourceAccess;
+import com.empuci.school_mgt_system.modules.identity.entity.ResourceType;
 import com.empuci.school_mgt_system.modules.identity.entity.User;
 import com.empuci.school_mgt_system.modules.identity.repository.UserRepository;
 import com.empuci.school_mgt_system.modules.organization.entity.Branch;
@@ -29,14 +31,18 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -140,5 +146,140 @@ class FinanceServiceCallbackVerificationTest {
         assertEquals(TransactionStatus.SUCCESSFUL, second.status());
         assertEquals(new BigDecimal("100000"), bill.getAmountPaid());
         verify(billRepository, times(1)).save(bill);
+    }
+
+    @Test
+    void manualReceiptPathRequiresTenantOwnership() {
+        UUID foreignOrgId = UUID.randomUUID();
+        Organization foreignOrg = Organization.builder().id(foreignOrgId).build();
+        Transaction foreignTransaction = Transaction.builder()
+                .id(UUID.randomUUID())
+                .organization(foreignOrg)
+                .branch(Branch.builder().id(UUID.randomUUID()).organization(foreignOrg).build())
+                .studentProfile(StudentProfile.builder().id(UUID.randomUUID()).organization(foreignOrg).build())
+                .receiptUrl(foreignOrgId + "/" + UUID.randomUUID() + ".pdf")
+                .build();
+        when(transactionRepository.findById(foreignTransaction.getId())).thenReturn(Optional.of(foreignTransaction));
+
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class,
+                () -> financeService.getTransactionReceiptPath(foreignTransaction.getId()));
+
+        assertEquals(HttpStatus.NOT_FOUND, exception.getStatusCode());
+        verify(parentPortalAccess, never()).isParentPortalUser(any(), any());
+    }
+
+    @Test
+    void manualReceiptPathRequiresParentLinkedChild() {
+        UUID receiptId = UUID.randomUUID();
+        pendingTx.setReceiptUrl(ORG_ID + "/" + UUID.randomUUID() + ".pdf");
+        when(transactionRepository.findById(receiptId)).thenReturn(Optional.of(pendingTx));
+        doThrow(new ResponseStatusException(HttpStatus.FORBIDDEN, "Not linked"))
+                .when(parentPortalAccess).requireChildAccess(PARENT_ID, ORG_ID, STUDENT_ID);
+
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class,
+                () -> financeService.getTransactionReceiptPath(receiptId));
+
+        assertEquals(HttpStatus.FORBIDDEN, exception.getStatusCode());
+        verify(parentPortalAccess).requireChildAccess(PARENT_ID, ORG_ID, STUDENT_ID);
+    }
+
+    @Test
+    void manualReceiptPathRequiresStaffPaymentResourceAccess() {
+        UUID staffId = UUID.randomUUID();
+        UUID receiptId = UUID.randomUUID();
+        when(transactionRepository.findById(receiptId)).thenReturn(Optional.of(pendingTx));
+        when(securityContextHelper.getAuthenticatedUserId()).thenReturn(staffId);
+        when(parentPortalAccess.isParentPortalUser(staffId, ORG_ID)).thenReturn(false);
+        when(authorizationService.getAccessibleResourceIds(
+                staffId, ORG_ID, null, "PAYMENT_VIEW", ResourceType.CLASS_SECTION))
+                .thenReturn(new ResourceAccess(false, Set.of()));
+        when(authorizationService.getAccessibleResourceIds(
+                staffId, ORG_ID, null, "PAYMENT_VIEW", ResourceType.STUDENT))
+                .thenReturn(new ResourceAccess(false, Set.of()));
+
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class,
+                () -> financeService.getTransactionReceiptPath(receiptId));
+
+        assertEquals(HttpStatus.NOT_FOUND, exception.getStatusCode());
+    }
+
+    @Test
+    void manualReceiptPathAllowsLinkedParentAndUnrestrictedStaff() {
+        UUID receiptId = UUID.randomUUID();
+        String path = ORG_ID + "/" + UUID.randomUUID() + ".pdf";
+        pendingTx.setReceiptUrl(path);
+        when(transactionRepository.findById(receiptId)).thenReturn(Optional.of(pendingTx));
+
+        assertEquals(path, financeService.getTransactionReceiptPath(receiptId));
+        verify(parentPortalAccess).requireChildAccess(PARENT_ID, ORG_ID, STUDENT_ID);
+
+        UUID staffId = UUID.randomUUID();
+        when(securityContextHelper.getAuthenticatedUserId()).thenReturn(staffId);
+        when(parentPortalAccess.isParentPortalUser(staffId, ORG_ID)).thenReturn(false);
+        when(authorizationService.getAccessibleResourceIds(
+                staffId, ORG_ID, null, "PAYMENT_VIEW", ResourceType.CLASS_SECTION))
+                .thenReturn(new ResourceAccess(true, Set.of()));
+        when(authorizationService.getAccessibleResourceIds(
+                staffId, ORG_ID, null, "PAYMENT_VIEW", ResourceType.STUDENT))
+                .thenReturn(new ResourceAccess(true, Set.of()));
+
+        assertEquals(path, financeService.getTransactionReceiptPath(receiptId));
+    }
+
+    @Test
+    void manualPaymentRejectionRequiresTenantOwnership() {
+        UUID foreignOrgId = UUID.randomUUID();
+        Organization foreignOrg = Organization.builder().id(foreignOrgId).build();
+        Transaction foreignTransaction = Transaction.builder()
+                .id(UUID.randomUUID())
+                .organization(foreignOrg)
+                .branch(Branch.builder().id(UUID.randomUUID()).organization(foreignOrg).build())
+                .studentProfile(StudentProfile.builder().id(UUID.randomUUID()).organization(foreignOrg).build())
+                .status(TransactionStatus.PENDING)
+                .build();
+        when(transactionRepository.findByIdForUpdate(foreignTransaction.getId()))
+                .thenReturn(Optional.of(foreignTransaction));
+
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class,
+                () -> financeService.rejectManualTransaction(foreignTransaction.getId(), "Duplicate", PARENT_ID));
+
+        assertEquals(HttpStatus.NOT_FOUND, exception.getStatusCode());
+        verify(transactionRepository, never()).save(foreignTransaction);
+        verify(manualAuditRepository, never()).save(any());
+    }
+
+    @Test
+    void manualPaymentRejectionRequiresPaymentUpdateResourceAccess() {
+        when(transactionRepository.findByIdForUpdate(pendingTx.getId())).thenReturn(Optional.of(pendingTx));
+        when(authorizationService.getAccessibleResourceIds(
+                PARENT_ID, ORG_ID, null, "PAYMENT_UPDATE", ResourceType.CLASS_SECTION))
+                .thenReturn(new ResourceAccess(false, Set.of()));
+        when(authorizationService.getAccessibleResourceIds(
+                PARENT_ID, ORG_ID, null, "PAYMENT_UPDATE", ResourceType.STUDENT))
+                .thenReturn(new ResourceAccess(false, Set.of()));
+
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class,
+                () -> financeService.rejectManualTransaction(pendingTx.getId(), "Duplicate", PARENT_ID));
+
+        assertEquals(HttpStatus.NOT_FOUND, exception.getStatusCode());
+        verify(transactionRepository, never()).save(pendingTx);
+        verify(manualAuditRepository, never()).save(any());
+    }
+
+    @Test
+    void manualPaymentRejectionAllowsAuthorizedAccountant() {
+        when(transactionRepository.findByIdForUpdate(pendingTx.getId())).thenReturn(Optional.of(pendingTx));
+        when(authorizationService.getAccessibleResourceIds(
+                PARENT_ID, ORG_ID, null, "PAYMENT_UPDATE", ResourceType.CLASS_SECTION))
+                .thenReturn(new ResourceAccess(true, Set.of()));
+        when(authorizationService.getAccessibleResourceIds(
+                PARENT_ID, ORG_ID, null, "PAYMENT_UPDATE", ResourceType.STUDENT))
+                .thenReturn(new ResourceAccess(true, Set.of()));
+
+        financeService.rejectManualTransaction(pendingTx.getId(), "Duplicate", PARENT_ID);
+
+        assertEquals(TransactionStatus.FAILED, pendingTx.getStatus());
+        verify(transactionRepository).save(pendingTx);
+        verify(manualAuditRepository).save(any());
     }
 }

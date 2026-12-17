@@ -27,8 +27,10 @@ import { Modal, ConfirmDialog } from '@/components/ui/dialog'
 import { PageHeader, EmptyState, ErrorState } from '@/components/ui/states'
 import { useToasts } from '@/stores/toast'
 import { queryClient } from '@/lib/api/query-client'
+import { useAdminPermissions } from '@/lib/permissions/use-admin-permissions'
 
 export function FeaturesPage() {
+  const canManage = useAdminPermissions().has('FEATURE_FLAG_MANAGE')
   const [search, setSearch] = useState('')
   const [modalMode, setModalMode] = useState<'create' | 'edit' | null>(null)
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
@@ -173,11 +175,13 @@ export function FeaturesPage() {
       header: 'Quick Toggle',
       cell: (row) => (
         <div onClick={(e) => e.stopPropagation()}>
-          <Switch
-            label={`Toggle ${row.featureKey}`}
-            checked={row.enabled ?? false}
-            onCheckedChange={() => handleQuickToggle(row)}
-          />
+          {canManage && (
+            <Switch
+              label={`Toggle ${row.featureKey}`}
+              checked={row.enabled ?? false}
+              onCheckedChange={() => handleQuickToggle(row)}
+            />
+          )}
         </div>
       ),
     },
@@ -186,24 +190,28 @@ export function FeaturesPage() {
       className: 'text-right',
       cell: (row) => (
         <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => handleOpenEdit(row)}
-            title="Edit Flag"
-          >
-            <Edit2 className="h-4 w-4" />
-          </Button>
+          {canManage && (
+            <>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => handleOpenEdit(row)}
+                title="Edit Flag"
+              >
+                <Edit2 className="h-4 w-4" />
+              </Button>
 
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setDeleteTarget(row)}
-            title="Delete Flag"
-            className="text-danger hover:text-danger"
-          >
-            <Trash2 className="h-4 w-4" />
-          </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setDeleteTarget(row)}
+                title="Delete Flag"
+                className="text-danger hover:text-danger"
+              >
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            </>
+          )}
         </div>
       ),
     },
@@ -214,12 +222,12 @@ export function FeaturesPage() {
       <PageHeader
         title="Feature Flags & Progressive Rollouts"
         description="Gate platform capabilities, control canary deployments, and toggle global feature rollouts across school tenants."
-        actions={
+        actions={canManage ? (
           <Button onClick={handleOpenCreate}>
             <Plus className="h-4 w-4 mr-1.5" />
             New Feature Flag
           </Button>
-        }
+        ) : undefined}
       />
 
       {error && <ErrorState error={error} onRetry={() => refetch()} />}
@@ -240,12 +248,12 @@ export function FeaturesPage() {
         <EmptyState
           title="No feature flags defined"
           description="Create your first feature flag to control system capabilities."
-          action={
+          action={canManage ? (
             <Button onClick={handleOpenCreate} size="sm">
               <Plus className="h-4 w-4 mr-1.5" />
               New Feature Flag
             </Button>
-          }
+          ) : undefined}
         />
       ) : (
         <DataTable

@@ -37,7 +37,7 @@ public class OrganizationController {
 
     @PatchMapping("/me")
     @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "organization_settings", displayName = "organization settings")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'SCHOOL_UPDATE')")
+    @PreAuthorize("@authorizationEvaluator.hasOrganizationPermission(authentication, 'SCHOOL_UPDATE')")
     public ResponseEntity<OrganizationResponse> updateMyOrganization(@RequestBody @Valid OrganizationUpdateRequest request) {
         return ResponseEntity.ok(organizationService.updateOrganization(request));
     }
@@ -50,7 +50,7 @@ public class OrganizationController {
 
     @PatchMapping("/settings")
     @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "organization_settings", displayName = "organization settings")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'SCHOOL_SETTINGS_UPDATE')")
+    @PreAuthorize("@authorizationEvaluator.hasOrganizationPermission(authentication, 'SCHOOL_SETTINGS_UPDATE')")
     public ResponseEntity<OrganizationResponse> updateSettings(@Valid @RequestBody OrganizationUpdateRequest request) {
         return ResponseEntity.ok(organizationService.updateOrganization(request));
     }
@@ -63,7 +63,7 @@ public class OrganizationController {
 
     @PutMapping("/recaptcha")
     @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "organization_settings", displayName = "organization settings")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'SCHOOL_SETTINGS_UPDATE')")
+    @PreAuthorize("@authorizationEvaluator.hasOrganizationPermission(authentication, 'SCHOOL_SETTINGS_UPDATE')")
     public ResponseEntity<SchoolRecaptchaResponse> updateRecaptchaSettings(
             @Valid @RequestBody SchoolRecaptchaUpdateRequest request) {
         return ResponseEntity.ok(schoolRecaptchaService.update(request));

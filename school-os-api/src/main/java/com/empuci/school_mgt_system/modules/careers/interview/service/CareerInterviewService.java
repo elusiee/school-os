@@ -30,6 +30,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.*;
 import java.util.*;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -109,21 +110,45 @@ public class CareerInterviewService {
         return interviewerRepository.existsByInterviewIdAndUserId(interviewId, userId);
     }
 
+    private boolean hasPermissionInActiveOrOrganizationScope(UUID userId, UUID orgId, String permission) {
+        return authorizationService.hasPermission(userId, orgId, BranchContext.getBranchId(), permission)
+                || authorizationService.hasPermission(userId, orgId, null, permission);
+    }
+
+    private boolean hasUnrestrictedInterviewView(UUID userId, UUID orgId) {
+        return hasPermissionInActiveOrOrganizationScope(userId, orgId, INTERVIEW_MANAGE)
+                || hasPermissionInActiveOrOrganizationScope(userId, orgId, INTERVIEW_VIEW);
+    }
+
+    private boolean hasAssignedInterviewView(UUID userId, UUID orgId) {
+        return hasPermissionInActiveOrOrganizationScope(userId, orgId, INTERVIEW_ASSIGNED_VIEW);
+    }
+
+    private List<CareerInterview> filterVisibleInterviews(List<CareerInterview> interviews) {
+        UUID userId = securityContextHelper.getAuthenticatedUserId();
+        UUID orgId = requireOrg();
+        if (hasUnrestrictedInterviewView(userId, orgId)) return interviews;
+        if (!hasAssignedInterviewView(userId, orgId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "No permission to view interviews");
+        }
+        if (interviews.isEmpty()) return interviews;
+        Set<UUID> interviewIds = interviews.stream().map(CareerInterview::getId).collect(Collectors.toSet());
+        Set<UUID> assignedInterviewIds = interviewerRepository
+                .findByUserIdAndInterview_IdIn(userId, interviewIds)
+                .stream()
+                .map(assignment -> assignment.getInterview().getId())
+                .collect(Collectors.toSet());
+        return interviews.stream().filter(interview -> assignedInterviewIds.contains(interview.getId())).toList();
+    }
+
     private void assertCanViewInterview(CareerInterview i) {
         UUID userId = securityContextHelper.getAuthenticatedUserId();
         UUID orgId = requireOrg();
-        boolean canManage = authorizationService.hasPermission(userId, orgId, BranchContext.getBranchId(), INTERVIEW_MANAGE)
-                || authorizationService.hasPermission(userId, orgId, null, INTERVIEW_MANAGE);
-        if (canManage) return;
-        boolean canView = authorizationService.hasPermission(userId, orgId, BranchContext.getBranchId(), INTERVIEW_VIEW)
-                || authorizationService.hasPermission(userId, orgId, null, INTERVIEW_VIEW);
-        if (canView) {
+        if (hasUnrestrictedInterviewView(userId, orgId)) {
             // Explicit scope: recruiters with VIEW must still pass branch/all-campuses rules (already enforced by requireInterview/enforceAppBranchAccess).
             return;
         }
-        boolean canAssigned = authorizationService.hasPermission(userId, orgId, BranchContext.getBranchId(), INTERVIEW_ASSIGNED_VIEW)
-                || authorizationService.hasPermission(userId, orgId, null, INTERVIEW_ASSIGNED_VIEW);
-        if (!canAssigned) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "No permission to view interviews");
+        if (!hasAssignedInterviewView(userId, orgId)) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "No permission to view interviews");
         if (!isAssigned(i.getId(), userId)) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Not assigned to this interview");
     }
 
@@ -230,7 +255,8 @@ public class CareerInterviewService {
     @Transactional(readOnly = true)
     public List<CareerInterview> listForApplication(UUID applicationId) {
         CareerApplication app = requireApp(applicationId);
-        return interviewRepository.findByApplicationIdOrderByScheduledStartAtDesc(app.getId());
+        return filterVisibleInterviews(
+                interviewRepository.findByApplicationIdOrderByScheduledStartAtDesc(app.getId()));
     }
 
     @Transactional(readOnly = true)
@@ -414,6 +440,6 @@ public class CareerInterviewService {
             requireAllCampusesScope();
             requireSchoolWide();
         }
-        return interviewRepository.findSchoolWindow(orgId, activeBranch, from, to);
+        return filterVisibleInterviews(interviewRepository.findSchoolWindow(orgId, activeBranch, from, to));
     }
 }

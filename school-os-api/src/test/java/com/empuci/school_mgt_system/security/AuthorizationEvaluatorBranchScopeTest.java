@@ -64,4 +64,28 @@ class AuthorizationEvaluatorBranchScopeTest {
         assertThat(evaluator.hasPermission(authentication, "GATE_HISTORY_VIEW", requestedBranchId)).isTrue();
         verify(authorizationService).hasPermission(userId, organizationId, requestedBranchId, "GATE_HISTORY_VIEW");
     }
+
+    @Test
+    void organizationPermissionDoesNotAcceptBranchOnlyGrant() {
+        UUID userId = UUID.randomUUID();
+        UUID organizationId = UUID.randomUUID();
+        Authentication authentication = mock(Authentication.class);
+        AuthorizationService authorizationService = mock(AuthorizationService.class);
+        SecurityContextHelper securityContextHelper = mock(SecurityContextHelper.class);
+        AuthorizationEvaluator evaluator = new AuthorizationEvaluator(
+                mock(ParentStudentMappingRepository.class),
+                authorizationService,
+                securityContextHelper,
+                mock(BranchRepository.class));
+        when(authentication.isAuthenticated()).thenReturn(true);
+        when(securityContextHelper.getAuthenticatedUser())
+                .thenReturn(new AuthenticatedUser(userId, organizationId, "user@example.test"));
+        when(authorizationService.hasOrganizationPermission(
+                userId, organizationId, null, "ACADEMIC_SESSION_UPDATE")).thenReturn(false);
+
+        assertThat(evaluator.hasOrganizationPermission(authentication, "ACADEMIC_SESSION_UPDATE")).isFalse();
+        verify(authorizationService).hasOrganizationPermission(
+                userId, organizationId, null, "ACADEMIC_SESSION_UPDATE");
+        verify(authorizationService, never()).hasPermission(any(), any(), any(), any());
+    }
 }

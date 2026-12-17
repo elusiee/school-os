@@ -23,6 +23,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -45,6 +46,7 @@ class AssetServiceTest {
 
     private AssetRepository assets;
     private OrganizationBrandingRepository branding;
+    private BranchRepository branches;
     private AuthorizationService authorization;
     private AssetStorage storage;
     private AssetService service;
@@ -54,6 +56,7 @@ class AssetServiceTest {
     void setUp() {
         assets = mock(AssetRepository.class);
         branding = mock(OrganizationBrandingRepository.class);
+        branches = mock(BranchRepository.class);
         authorization = mock(AuthorizationService.class);
         storage = mock(AssetStorage.class);
         scanner = mock(VirusScanner.class);
@@ -61,7 +64,7 @@ class AssetServiceTest {
         when(security.getAuthenticatedUser()).thenReturn(new AuthenticatedUser(userId, orgId, "u@school.test"));
 
         service = new AssetService(assets, mock(AssetQueryRepository.class), branding,
-                mock(UserRepository.class), mock(BranchRepository.class), authorization, security,
+                mock(UserRepository.class), branches, authorization, security,
                 storage, new AssetValidator(), scanner, mock(PlanEntitlementService.class));
         ReflectionTestUtils.setField(service, "maxFileBytes", 10L * 1024 * 1024);
         ReflectionTestUtils.setField(service, "maxLogoBytes", 2L * 1024 * 1024);
@@ -136,8 +139,29 @@ class AssetServiceTest {
     }
 
     @Test
+    void branchScopedStorageUsageIncludesOnlySchoolWideAndActiveBranchAssets() {
+        UUID branchId = UUID.randomUUID();
+        BranchContext.setBranchId(branchId);
+        when(assets.totalBytesForOrganizationAndVisibleBranch(orgId, branchId)).thenReturn(123L);
+
+        assertEquals(123L, service.usage().usedBytes());
+        verify(assets).totalBytesForOrganizationAndVisibleBranch(orgId, branchId);
+        verify(assets, never()).totalBytesForOrganization(orgId);
+    }
+
+    @Test
+    void organizationScopedStorageUsageIncludesEveryBranch() {
+        when(authorization.hasOrganizationPermission(userId, orgId, null, "ASSET_VIEW")).thenReturn(true);
+        when(assets.totalBytesForOrganization(orgId)).thenReturn(456L);
+
+        assertEquals(456L, service.usage().usedBytes());
+        verify(assets).totalBytesForOrganization(orgId);
+        verify(assets, never()).totalBytesForOrganizationAndVisibleBranch(any(), any());
+    }
+
+    @Test
     void uploadUsesTheSessionSchoolAndASchoolPrefixedStorageKey() {
-        when(authorization.hasOrganizationScope(userId, orgId)).thenReturn(true);
+        when(authorization.hasUnrestrictedOrganizationPermission(userId, orgId, "ASSET_UPLOAD")).thenReturn(true);
 
         service.upload(new MockMultipartFile("file", "logo.png", "image/png", PNG), AssetCategory.LOGO, "Our logo", null);
 
@@ -166,7 +190,7 @@ class AssetServiceTest {
 
     @Test
     void uploadIsRejectedWhenTheSchoolQuotaWouldBeExceeded() {
-        when(authorization.hasOrganizationScope(userId, orgId)).thenReturn(true);
+        when(authorization.hasUnrestrictedOrganizationPermission(userId, orgId, "ASSET_UPLOAD")).thenReturn(true);
         when(assets.totalBytesForOrganization(orgId)).thenReturn(1024L * 1024 * 1024);
 
         assertThrows(ConflictException.class, () -> service.upload(
@@ -205,7 +229,7 @@ class AssetServiceTest {
 
     @Test
     void anInfectedUploadIsRejectedAndNothingIsStored() {
-        when(authorization.hasOrganizationScope(userId, orgId)).thenReturn(true);
+        when(authorization.hasUnrestrictedOrganizationPermission(userId, orgId, "ASSET_UPLOAD")).thenReturn(true);
         doThrow(new IllegalArgumentException("The file was rejected because it contains malware (Eicar)"))
                 .when(scanner).assertClean(any());
 
@@ -213,6 +237,39 @@ class AssetServiceTest {
                 new MockMultipartFile("file", "logo.png", "image/png", PNG), AssetCategory.LOGO, null, null));
         verify(storage, never()).store(anyString(), any());
         verify(assets, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void unrelatedOrganizationScopeDoesNotMakeAnAssetUploadSchoolWide() {
+        UUID branchId = UUID.randomUUID();
+        BranchContext.setBranchId(branchId);
+        when(authorization.hasOrganizationScope(userId, orgId)).thenReturn(true);
+        when(authorization.hasUnrestrictedOrganizationPermission(userId, orgId, "ASSET_UPLOAD"))
+                .thenReturn(false);
+        when(authorization.hasPermission(userId, orgId, branchId, "ASSET_UPLOAD")).thenReturn(true);
+
+        service.upload(new MockMultipartFile("file", "document.png", "image/png", PNG),
+                AssetCategory.DOCUMENT, null, null);
+
+        ArgumentCaptor<Asset> saved = ArgumentCaptor.forClass(Asset.class);
+        verify(assets).saveAndFlush(saved.capture());
+        assertEquals(branchId, saved.getValue().getBranchId());
+    }
+
+    @Test
+    void unrelatedOrganizationScopeCannotAuthorizeUploadsToAnotherBranch() {
+        UUID requestedBranch = UUID.randomUUID();
+        when(branches.findByIdAndOrganizationId(requestedBranch, orgId))
+                .thenReturn(Optional.of(mock(com.empuci.school_mgt_system.modules.organization.entity.Branch.class)));
+        when(authorization.hasOrganizationScope(userId, orgId)).thenReturn(true);
+        when(authorization.hasUnrestrictedOrganizationPermission(userId, orgId, "ASSET_UPLOAD"))
+                .thenReturn(false);
+        when(authorization.hasPermission(userId, orgId, requestedBranch, "ASSET_UPLOAD")).thenReturn(false);
+
+        assertThrows(AccessDeniedException.class, () -> service.upload(
+                new MockMultipartFile("file", "document.png", "image/png", PNG),
+                AssetCategory.DOCUMENT, null, requestedBranch));
+        verify(storage, never()).store(anyString(), any());
     }
 
     @Test

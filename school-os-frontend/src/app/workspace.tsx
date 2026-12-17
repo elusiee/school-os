@@ -125,7 +125,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const scopeKey = status === 'authenticated' && slug && user ? `${slug}|${user.id}|${resolvedId ?? 'none'}` : `blocked|${slug ?? 'none'}`
   const [appliedKey, setAppliedKey] = useState<string | null>(null)
   const preloader = usePreloaderOptional()
-  const waitingWorkspace = status === 'idle' || status === 'restoring' || !slug || !user
+  const waitingForOrganizationBranches = status === 'authenticated' && orgWide && campuses.isPending
+  const waitingWorkspace = status === 'idle' || status === 'restoring' || !slug || !user || waitingForOrganizationBranches
   const switchingBranch = !waitingWorkspace && status !== 'anonymous' && appliedKey !== scopeKey
 
   usePreloaderHold('workspace', waitingWorkspace || switchingBranch)

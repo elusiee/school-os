@@ -24,6 +24,7 @@ import com.empuci.school_mgt_system.modules.student.repository.StudentProfileRep
 import com.empuci.school_mgt_system.modules.organization.repository.BranchRepository;
 import com.empuci.school_mgt_system.modules.organization.repository.OrganizationRepository;
 import com.empuci.school_mgt_system.modules.identity.repository.UserRepository;
+import com.empuci.school_mgt_system.modules.identity.entity.ResourceAccess;
 import com.empuci.school_mgt_system.modules.identity.entity.ResourceType;
 import com.empuci.school_mgt_system.common.service.AuthorizationService;
 import com.empuci.school_mgt_system.security.BranchContext;
@@ -147,10 +148,17 @@ public class GradingService {
         }
 
         // 3. Term, class and subjects must exist and be available
-        var term = termRepository.findById(request.termId())
+        var term = termRepository.findByIdAndOrganizationId(request.termId(), orgId)
                 .orElseThrow(() -> new ResourceNotFoundException("Term not found"));
-        var classLevel = classesRepository.findById(request.classId())
+        if (term.getAcademicSession() == null
+                || !currentSession.getId().equals(term.getAcademicSession().getId())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Term must belong to the current academic session");
+        }
+        var classLevel = classesRepository.findByIdAndOrganizationId(request.classId(), orgId)
                 .orElseThrow(() -> new ResourceNotFoundException("Class not found"));
+        var branch = branchRepository.findByIdAndOrganizationId(branchId, orgId)
+                .orElseThrow(() -> new ResourceNotFoundException("Branch not found"));
 
         Map<UUID, Subject> subjects = subjectRepository.findAllById(subjectIds).stream()
                 .filter(s -> s.getOrganization() != null && orgId.equals(s.getOrganization().getId()))
@@ -169,8 +177,6 @@ public class GradingService {
         }
 
         var organization = organizationRepository.findById(orgId).orElseThrow();
-        var branch = branchRepository.findById(branchId).orElseThrow();
-
         // 4. Plan: create or update per subject, collecting every problem before saving anything
         List<String> conflicts = new ArrayList<>();
         List<AssessmentConfig> toSave = new ArrayList<>();
@@ -751,23 +757,20 @@ public class GradingService {
                 orgId
         );
 
+        ResourceAccess configAccess = authorizationService.getAccessibleResourceIds(
+                loggedInUserId, orgId, activeBranchId, "ASSESSMENT_VIEW", ResourceType.ASSESSMENT_CONFIG);
+        if (!configAccess.unrestricted()) {
+            Set<UUID> accessibleConfigIds = configAccess.resourceIds();
+            specification = specification.and((root, query, cb) -> accessibleConfigIds.isEmpty()
+                    ? cb.disjunction()
+                    : root.get("id").in(accessibleConfigIds));
+        }
+
         var page = configRepository.findAll(specification, pageable);
-
-        List<AssessmentConfig> visible = page.getContent().stream()
-                .filter(config -> hasCatalogAccess(
-                        "ASSESSMENT_VIEW",
-                        ResourceType.ASSESSMENT_CONFIG,
-                        config.getId()
-                ))
+        List<AssessmentConfigResponse> content = page.getContent().stream()
+                .map(this::toAssessmentConfigResponse)
                 .toList();
-
-        return new PageImpl<>(
-                visible.stream()
-                        .map(this::toAssessmentConfigResponse)
-                        .toList(),
-                pageable,
-                visible.size()
-        );
+        return new PageImpl<>(content, page.getPageable(), page.getTotalElements());
     }
 
     private boolean hasResourceAccess(String permissionCode, ResourceType resourceType, UUID resourceId) {

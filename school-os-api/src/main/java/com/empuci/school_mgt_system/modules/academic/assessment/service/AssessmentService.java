@@ -113,7 +113,7 @@ public class AssessmentService {
                 .filter(assessment -> accessControl.isVisible(assessment, scope))
                 .map(assessment -> toSummary(assessment,
                         versionRepository.findByAssessmentIdOrderByVersionNumberDesc(assessment.getId()),
-                        classSectionRepository.findByAssessmentId(assessment.getId())))
+                        classSectionRepository.findByAssessmentId(assessment.getId()), scope))
                 .toList();
     }
 
@@ -146,7 +146,7 @@ public class AssessmentService {
                 .build();
         assessment = assessmentRepository.save(assessment);
 
-        replaceClassSections(assessment, request.classSectionIds());
+        replaceClassSections(assessment, request.classSectionIds(), "ASSESSMENT_CREATE");
         AssessmentVersion version = AssessmentVersion.builder()
                 .assessment(assessment)
                 .versionNumber(1)
@@ -159,7 +159,8 @@ public class AssessmentService {
         audit.record(access.currentActor(), "CREATE", "ASSESSMENT", assessment.getId(),
                 "Assessment created: " + assessment.getName());
         return toSummary(assessment, List.of(version),
-                classSectionRepository.findByAssessmentId(assessment.getId()));
+                classSectionRepository.findByAssessmentId(assessment.getId()),
+                accessControl.scope("ASSESSMENT_CREATE"));
     }
 
     @Transactional(readOnly = true)
@@ -169,13 +170,15 @@ public class AssessmentService {
                 versionRepository.findByAssessmentIdOrderByVersionNumberDesc(assessmentId);
         return new AssessmentDetailResponse(
                 toSummary(assessment, versions,
-                        classSectionRepository.findByAssessmentId(assessmentId)),
+                        classSectionRepository.findByAssessmentId(assessmentId),
+                        accessControl.scope(AssessmentAccessService.VIEW_PERMISSION)),
                 versions.stream().map(this::toVersionResponse).toList());
     }
 
     @Transactional
     public AssessmentSummaryResponse update(UUID assessmentId, UpdateAssessmentRequest request) {
-        Assessment assessment = lockAssessment(assessmentId);
+        Assessment assessment = lockAssessment(assessmentId, "ASSESSMENT_UPDATE");
+        accessControl.requireAllVisibleAssessmentSections(assessment, "ASSESSMENT_UPDATE");
         if (request.name() != null && !request.name().isBlank()) {
             String name = request.name().trim();
             if (assessmentRepository.existsByBranchIdAndTermIdAndNameAndIdNot(
@@ -206,19 +209,21 @@ public class AssessmentService {
 
         Assessment saved = assessmentRepository.save(assessment);
         if (request.classSectionIds() != null) {
-            replaceClassSections(saved, request.classSectionIds());
+            replaceClassSections(saved, request.classSectionIds(), "ASSESSMENT_UPDATE");
         }
         recordChange(saved, null, "UPDATED", "Assessment details updated.");
         audit.record(access.currentActor(), "UPDATE", "ASSESSMENT", saved.getId(),
                 "Assessment updated: " + saved.getName());
         List<AssessmentVersion> versions =
                 versionRepository.findByAssessmentIdOrderByVersionNumberDesc(saved.getId());
-        return toSummary(saved, versions, classSectionRepository.findByAssessmentId(saved.getId()));
+        return toSummary(saved, versions, classSectionRepository.findByAssessmentId(saved.getId()),
+                accessControl.scope("ASSESSMENT_UPDATE"));
     }
 
     @Transactional
     public void delete(UUID assessmentId) {
-        Assessment assessment = requireAssessment(assessmentId);
+        Assessment assessment = accessControl.requireVisibleAssessment(assessmentId, "ASSESSMENT_DELETE");
+        accessControl.requireAllVisibleAssessmentSections(assessment, "ASSESSMENT_DELETE");
         if (versionRepository.countHistoricallyPublished(assessmentId) > 0) {
             throw new ConflictException("This assessment has published versions and cannot be deleted. "
                     + "Keep it for historical reference.");
@@ -237,7 +242,8 @@ public class AssessmentService {
 
     @Transactional
     public AssessmentVersionDetailResponse createVersion(UUID assessmentId) {
-        Assessment assessment = lockAssessment(assessmentId);
+        Assessment assessment = lockAssessment(assessmentId, "ASSESSMENT_UPDATE");
+        accessControl.requireAllVisibleAssessmentSections(assessment, "ASSESSMENT_UPDATE");
         AssessmentVersion latest = versionRepository
                 .findFirstByAssessmentIdOrderByVersionNumberDesc(assessmentId).orElse(null);
         if (latest != null && latest.getStatus() == AssessmentVersionStatus.DRAFT) {
@@ -266,7 +272,8 @@ public class AssessmentService {
 
     @Transactional
     public ScheduleValidationResponse validateVersion(UUID assessmentId, UUID versionId) {
-        Assessment assessment = lockAssessment(assessmentId);
+        Assessment assessment = lockAssessment(assessmentId, "ASSESSMENT_UPDATE");
+        accessControl.requireAllVisibleAssessmentSections(assessment, "ASSESSMENT_UPDATE");
         AssessmentVersion version = versionRepository.findByIdAndAssessmentId(versionId, assessmentId)
                 .orElseThrow(() -> new ResourceNotFoundException("Assessment version not found."));
         requireEditable(version);
@@ -285,7 +292,8 @@ public class AssessmentService {
 
     @Transactional
     public AssessmentVersionDetailResponse publish(UUID assessmentId, UUID versionId) {
-        Assessment assessment = lockAssessment(assessmentId);
+        Assessment assessment = lockAssessment(assessmentId, "ASSESSMENT_PUBLISH");
+        accessControl.requireAllVisibleAssessmentSections(assessment, "ASSESSMENT_PUBLISH");
         AssessmentVersion version = versionRepository.findForUpdate(versionId)
                 .filter(v -> v.getAssessment().getId().equals(assessmentId))
                 .orElseThrow(() -> new ResourceNotFoundException("Assessment version not found."));
@@ -337,17 +345,12 @@ public class AssessmentService {
                 .orElseThrow(() -> new ResourceNotFoundException("This assessment has no versions."));
     }
 
-    Assessment lockAssessment(UUID assessmentId) {
+    Assessment lockAssessment(UUID assessmentId, String permissionCode) {
         Assessment assessment = assessmentRepository.findForUpdate(assessmentId)
                 .filter(value -> value.getOrganization().getId().equals(access.organizationId())
                         && value.getBranch().getId().equals(access.branchId()))
                 .orElseThrow(() -> new ResourceNotFoundException("Assessment not found on this branch."));
-        // Mutating endpoints (update, versions, publish, sessions, candidates, invigilators)
-        // all go through this lock, so apply the section fence here as well as on reads.
-        accessControl.requireVisibleAssessment(assessment, accessControl.scopeAny(
-                AssessmentAccessService.VIEW_PERMISSION, "ASSESSMENT_UPDATE", "ASSESSMENT_PUBLISH",
-                AssessmentAccessService.CANDIDATE_PERMISSION,
-                AssessmentAccessService.INVIGILATOR_PERMISSION));
+        accessControl.requireVisibleAssessment(assessment, permissionCode);
         return assessment;
     }
 
@@ -428,12 +431,17 @@ public class AssessmentService {
         }
     }
 
-    private void replaceClassSections(Assessment assessment, List<UUID> classSectionIds) {
+    private void replaceClassSections(Assessment assessment, List<UUID> classSectionIds,
+                                     String permissionCode) {
         if (classSectionIds == null || classSectionIds.isEmpty()) {
             throw new IllegalArgumentException("At least one class section is required for an assessment.");
         }
         List<ClassSection> sections = new ArrayList<>();
+        AssessmentAccessService.SectionScope scope = accessControl.scope(permissionCode);
         for (UUID id : classSectionIds.stream().distinct().toList()) {
+            if (!scope.allows(id)) {
+                throw new ResourceNotFoundException("Class section not found on this branch.");
+            }
             ClassSection section = access.classSection(id);
             if (section.getAcademicSession() != null
                     && !assessment.getAcademicSession().getId()
@@ -499,7 +507,8 @@ public class AssessmentService {
     }
 
     AssessmentSummaryResponse toSummary(Assessment assessment, List<AssessmentVersion> versions,
-                                        List<AssessmentClassSection> classSections) {
+                                        List<AssessmentClassSection> classSections,
+                                        AssessmentAccessService.SectionScope scope) {
         UUID active = versions.stream()
                 .filter(v -> v.getStatus() == AssessmentVersionStatus.PUBLISHED)
                 .map(AssessmentVersion::getId).findFirst().orElse(null);
@@ -524,6 +533,7 @@ public class AssessmentService {
                 draft,
                 versions.size(),
                 classSections.stream()
+                        .filter(link -> scope == null || scope.allows(link.getClassSection().getId()))
                         .map(link -> new ClassSectionRefResponse(
                                 link.getClassSection().getId(), link.getClassSection().getName()))
                         .toList(),

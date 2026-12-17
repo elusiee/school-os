@@ -50,7 +50,7 @@ public class ReportCardCustomSectionController {
     }
 
     @GetMapping("/students/{studentId}/terms/{termId}/values")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'REPORT_CARD_CUSTOM_DATA_ENTRY') || @authorizationEvaluator.hasPermission(authentication, 'RESULT_VIEW') || @authorizationEvaluator.canAccessStudentData(#studentId)")
+    @PreAuthorize("@reportCardDataEntryGuard.hasAccess(#studentId, #termId, 'REPORT_CARD_CUSTOM_DATA_ENTRY') || @reportCardDataEntryGuard.hasAccess(#studentId, #termId, 'RESULT_VIEW') || @authorizationEvaluator.canAccessStudentData(#studentId)")
     public List<RcDtos.CustomValue> studentValues(@PathVariable UUID studentId, @PathVariable UUID termId) {
         feeGuard.assertParentAllowedForStudentAndTerm(studentId, termId);
         return service.valuesForStudent(org(), studentId, termId);

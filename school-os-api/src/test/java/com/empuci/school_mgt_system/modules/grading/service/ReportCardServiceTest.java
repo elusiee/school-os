@@ -288,7 +288,7 @@ class ReportCardServiceTest {
         termResult.setStatus(TermResultStatus.DRAFT);
         when(termResultRepository.findById(RESULT_ID)).thenReturn(Optional.of(termResult));
         when(securityHelper.getAuthenticatedUserId()).thenReturn(USER_ID);
-        when(authorizationService.hasResourceAccess(
+        when(authorizationService.hasAssignmentResourceAccess(
                 eq(USER_ID), eq(ORG_ID), eq(BRANCH_ID), eq("RESULT_OVERRIDE"),
                 eq(ResourceType.CLASS_SECTION), eq(SECTION_ID)))
                 .thenReturn(true);
@@ -309,7 +309,7 @@ class ReportCardServiceTest {
     void overrideOfAlreadyFinalizedLegacyResultDoesNotCreateRetroactiveSnapshot() {
         when(termResultRepository.findById(RESULT_ID)).thenReturn(Optional.of(termResult));
         when(securityHelper.getAuthenticatedUserId()).thenReturn(USER_ID);
-        when(authorizationService.hasResourceAccess(
+        when(authorizationService.hasAssignmentResourceAccess(
                 eq(USER_ID), eq(ORG_ID), eq(BRANCH_ID), eq("RESULT_OVERRIDE"),
                 eq(ResourceType.CLASS_SECTION), eq(SECTION_ID)))
                 .thenReturn(true);
@@ -351,6 +351,61 @@ class ReportCardServiceTest {
         assertNotNull(response);
         assertEquals(RESULT_ID, response.id());
         assertEquals("Chioma Okoro", response.studentName());
+    }
+
+    @Test
+    void appointedSectionScopeCannotReadAStudentWhoHasMovedToAnotherSection() {
+        stubStudentAndTerm();
+        UUID newSectionId = UUID.randomUUID();
+        student.setCurrentClassSection(ClassSection.builder()
+                .id(newSectionId).organization(organization).branch(branch).isActive(true).build());
+        when(termResultRepository.findByStudentProfileIdAndTermId(STUDENT_ID, TERM_ID))
+                .thenReturn(Optional.of(termResult));
+        when(securityHelper.getAuthenticatedUserId()).thenReturn(USER_ID);
+        when(securityHelper.hasAuthority("PARENT_PORTAL_VIEW")).thenReturn(false);
+        when(securityHelper.hasAuthority("PARENT_VIEW")).thenReturn(false);
+        when(authorizationService.hasAssignmentResourceAccess(
+                USER_ID, ORG_ID, BRANCH_ID, "RESULT_VIEW", ResourceType.STUDENT, STUDENT_ID))
+                .thenReturn(false);
+        when(authorizationService.hasResourceAccess(
+                USER_ID, ORG_ID, BRANCH_ID, "RESULT_VIEW", ResourceType.CLASS_SECTION, SECTION_ID))
+                .thenReturn(false);
+        when(authorizationService.hasAssignmentResourceAccess(
+                USER_ID, ORG_ID, BRANCH_ID, "RESULT_VIEW", ResourceType.RESULT, RESULT_ID))
+                .thenReturn(false);
+
+        assertStatus(HttpStatus.NOT_FOUND, () -> service.loadReportCard(STUDENT_ID, TERM_ID));
+
+        verifyNoInteractions(scoreRepository);
+    }
+
+    @Test
+    void currentAppointmentCannotReadPriorResultFromAnUnappointedSection() {
+        stubStudentAndTerm();
+        UUID currentAppointedSectionId = UUID.randomUUID();
+        student.setCurrentClassSection(ClassSection.builder()
+                .id(currentAppointedSectionId).organization(organization).branch(branch).isActive(true).build());
+        when(termResultRepository.findByStudentProfileIdAndTermId(STUDENT_ID, TERM_ID))
+                .thenReturn(Optional.of(termResult));
+        when(securityHelper.getAuthenticatedUserId()).thenReturn(USER_ID);
+        when(securityHelper.hasAuthority("PARENT_PORTAL_VIEW")).thenReturn(false);
+        when(securityHelper.hasAuthority("PARENT_VIEW")).thenReturn(false);
+        org.mockito.Mockito.lenient().when(authorizationService.hasResourceAccess(
+                USER_ID, ORG_ID, BRANCH_ID, "RESULT_VIEW", ResourceType.STUDENT, STUDENT_ID))
+                .thenReturn(true);
+        when(authorizationService.hasAssignmentResourceAccess(
+                USER_ID, ORG_ID, BRANCH_ID, "RESULT_VIEW", ResourceType.STUDENT, STUDENT_ID))
+                .thenReturn(false);
+        when(authorizationService.hasResourceAccess(
+                USER_ID, ORG_ID, BRANCH_ID, "RESULT_VIEW", ResourceType.CLASS_SECTION, SECTION_ID))
+                .thenReturn(false);
+        when(authorizationService.hasAssignmentResourceAccess(
+                USER_ID, ORG_ID, BRANCH_ID, "RESULT_VIEW", ResourceType.RESULT, RESULT_ID))
+                .thenReturn(false);
+
+        assertStatus(HttpStatus.NOT_FOUND, () -> service.loadReportCard(STUDENT_ID, TERM_ID));
+
+        verifyNoInteractions(scoreRepository);
     }
 
     @Test

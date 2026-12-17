@@ -2,6 +2,7 @@ package com.empuci.school_mgt_system.modules.academic.controller;
 import com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement;
 
 import com.empuci.school_mgt_system.modules.academic.dto.response.MissedAttendanceResponse;
+import com.empuci.school_mgt_system.modules.academic.dto.response.AttendanceSubjectAllocationResponse;
 import com.empuci.school_mgt_system.security.AuthenticatedUser;
 import com.empuci.school_mgt_system.modules.academic.dto.request.*;
 import com.empuci.school_mgt_system.modules.academic.dto.response.AttendanceSummaryResponse;
@@ -31,6 +32,12 @@ import java.util.UUID;
 public class AttendanceController {
 
     private final AttendanceService attendanceService;
+
+    @GetMapping("/subject-allocations")
+    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ATTENDANCE_VIEW') or @authorizationEvaluator.hasPermission(authentication, 'ATTENDANCE_MARK') or @authorizationEvaluator.hasPermission(authentication, 'ATTENDANCE_REPORT')")
+    public ResponseEntity<List<AttendanceSubjectAllocationResponse>> subjectAllocations() {
+        return ResponseEntity.ok(attendanceService.subjectAllocationsForCurrentUser());
+    }
 
     @PostMapping("/daily")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ATTENDANCE_MARK')")
@@ -94,7 +101,7 @@ public class AttendanceController {
     }
 
     @GetMapping("/report")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ATTENDANCE_REPORT')")
+    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ATTENDANCE_REPORT') or @authorizationEvaluator.hasPermission(authentication, 'ATTENDANCE_VIEW')")
     public ResponseEntity<AttendanceReportResponse> report(
             @RequestParam(required = false) LocalDate from,
             @RequestParam(required = false) LocalDate to) {
@@ -107,7 +114,7 @@ public class AttendanceController {
     public ResponseEntity<String> export(
             @RequestParam(required = false) LocalDate from,
             @RequestParam(required = false) LocalDate to) {
-        AttendanceReportResponse report = attendanceService.report(from, to);
+        AttendanceReportResponse report = attendanceService.reportForExport(from, to);
         StringBuilder csv = new StringBuilder("id,studentId,date,status,subjectId\n");
         report.records().forEach(r -> csv.append(r.id()).append(',')
                 .append(r.studentId()).append(',').append(r.date()).append(',')

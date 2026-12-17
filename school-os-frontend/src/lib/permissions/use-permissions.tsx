@@ -12,6 +12,10 @@ export interface Rule {
   all?: readonly string[]
   /** needs at least one permission that starts with one of these (module-level) */
   prefix?: readonly string[]
+  /** needs this permission from an organization-scoped assignment */
+  schoolWide?: string
+  /** needs at least one of these permissions from an organization-scoped assignment */
+  schoolWideAny?: readonly string[]
 }
 
 export function usePermissions() {
@@ -35,7 +39,7 @@ export function usePermissions() {
       /** true when the permission comes from a school-wide role (the backend ignores campus-only roles for a few operations) */
       hasSchoolWide: (code: string) => hasSchoolWidePermission(access, code),
       /** Based on real assignments, not the UI-only role focus. */
-      isSchoolOwner: assignments.some((a) => a.role?.name === 'SCHOOL_OWNER'),
+      isSchoolOwner: assignments.some((a) => a.role?.systemRole === true && a.role.name === 'SCHOOL_OWNER'),
       /** A rule with no conditions is open to any signed-in user. An empty rule never hides anything by accident. */
       allows: (rule?: Rule) => {
         if (!rule) return true
@@ -43,10 +47,12 @@ export function usePermissions() {
         if (rule.any && !hasAny(rule.any)) return false
         if (rule.all && !hasAll(rule.all)) return false
         if (rule.prefix && !hasPrefix(rule.prefix)) return false
+        if (rule.schoolWide && !hasSchoolWidePermission(access, rule.schoolWide)) return false
+        if (rule.schoolWideAny && !rule.schoolWideAny.some((code) => hasSchoolWidePermission(access, code))) return false
         return true
       },
     }
-  }, [access])
+  }, [access, assignments])
 }
 
 /** Show children only when the rule passes. UX only: the backend still enforces every request. */

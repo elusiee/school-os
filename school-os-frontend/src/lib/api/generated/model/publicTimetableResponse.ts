@@ -4,16 +4,20 @@
  * School Management System API
  * OpenAPI spec version: 1.0.0
  */
+import type { PublicScheduleOption } from './publicScheduleOption';
 import type { PublicTimetableEntry } from './publicTimetableEntry';
 import type { PublicTimetablePeriod } from './publicTimetablePeriod';
 
 export interface PublicTimetableResponse {
   schoolName?: string;
   branchName?: string;
+  academicSessionId?: string;
   academicSessionName?: string;
+  termId?: string;
   termName?: string;
   generatedAt?: string;
   searchEngineIndexing?: boolean;
   periods?: PublicTimetablePeriod[];
   entries?: PublicTimetableEntry[];
+  availableOptions?: PublicScheduleOption[];
 }

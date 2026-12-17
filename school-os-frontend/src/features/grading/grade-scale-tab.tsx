@@ -53,8 +53,8 @@ function Dialog({ item, bands, open, onOpenChange }: { item: GradeScale | null; 
 }
 
 export function GradeScaleTab() {
-  const { has } = usePermissions()
-  const canManage = has('GRADE_SCALE_MANAGE')
+  const { hasSchoolWide } = usePermissions()
+  const canManage = hasSchoolWide('GRADE_SCALE_MANAGE')
   const q = useFindAll({ query: { retry: false } })
   const del = useDeleteGradeScale(), run = useRun(), refresh = useRefresh()
   const [dialog, setDialog] = useState<{ item: GradeScale | null } | null>(null)

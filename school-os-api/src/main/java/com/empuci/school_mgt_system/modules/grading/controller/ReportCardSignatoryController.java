@@ -95,19 +95,19 @@ public class ReportCardSignatoryController {
     }
 
     @PutMapping("/stamp")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'SCHOOL_SETTINGS_UPDATE')")
+    @PreAuthorize("@authorizationEvaluator.hasOrganizationPermission(authentication, 'SCHOOL_SETTINGS_UPDATE')")
     public ResponseEntity<ReportCardStampResponse> updateStamp(@Valid @RequestBody ReportCardStampUpdateRequest request) {
         return ResponseEntity.ok(new ReportCardStampResponse(signatories.updateSchoolStamp(request.assetId())));
     }
 
     @PostMapping(value = "/stamp/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'SCHOOL_SETTINGS_UPDATE')")
+    @PreAuthorize("@authorizationEvaluator.hasOrganizationPermission(authentication, 'SCHOOL_SETTINGS_UPDATE')")
     public ResponseEntity<AssetResponse> uploadStamp(@RequestParam("file") MultipartFile file) {
         return ResponseEntity.ok(signatories.uploadSchoolStamp(file));
     }
 
     @GetMapping("/students/{studentId}/terms/{termId}/assets/{assetId}")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'RESULT_VIEW') || @authorizationEvaluator.canAccessStudentData(#studentId)")
+    @PreAuthorize("@authorizationEvaluator.hasResourcePermission(authentication, 'RESULT_VIEW', T(com.empuci.school_mgt_system.modules.identity.entity.ResourceType).STUDENT, #studentId) || @authorizationEvaluator.canAccessStudentData(#studentId)")
     public ResponseEntity<byte[]> signatoryAsset(
             @PathVariable UUID studentId, @PathVariable UUID termId, @PathVariable UUID assetId) {
         ReportCardResponse card = reportCards.loadReportCard(studentId, termId);

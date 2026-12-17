@@ -230,7 +230,6 @@ class ReportCardSignatoryServiceTest {
         when(authorization.getUserRoles(ownerId, ORG)).thenReturn(Set.of("SCHOOL_OWNER"));
         when(branches.findFirstByOrganizationIdAndIsDefaultTrue(ORG)).thenReturn(Optional.of(defaultBranch));
         when(branches.findByIdAndOrganizationId(branchId, ORG)).thenReturn(Optional.of(defaultBranch));
-        when(authorization.hasOrganizationScope(ownerId, ORG)).thenReturn(true);
         when(users.findByOrganizationIdAndId(ORG, ownerId)).thenReturn(Optional.of(User.builder().id(ownerId).firstName("School").lastName("Owner").build()));
 
         Asset customAsset = new Asset();
@@ -256,5 +255,53 @@ class ReportCardSignatoryServiceTest {
         when(authorization.getUserRoles(nonOwnerId, ORG)).thenReturn(Set.of("STAFF"));
         assertThrows(AccessDeniedException.class, () -> service.updateHeadTeacherSignature(
                 branchId, new ReportCardSignatureUpdateRequest("DEFAULT", null, null)));
+    }
+
+    @Test
+    void branchSettingsRequireSettingsPermissionOrDelegatedHeadTeacher() {
+        UUID staffId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        AuthenticatedUser staff = new AuthenticatedUser(staffId, ORG, "staff@school.test");
+        Branch branch = Branch.builder().id(branchId).organization(Organization.builder().id(ORG).build()).build();
+        ReportCardBranchSignatory config = new ReportCardBranchSignatory();
+        config.setOrganizationId(ORG);
+        config.setBranchId(branchId);
+        config.setHeadTeacherUserId(UUID.randomUUID());
+
+        when(security.getAuthenticatedUser()).thenReturn(staff);
+        when(branches.findByIdAndOrganizationId(branchId, ORG)).thenReturn(Optional.of(branch));
+        when(branchSignatories.findByBranchIdAndOrganizationId(branchId, ORG)).thenReturn(Optional.of(config));
+        when(authorization.getUserRoles(staffId, ORG)).thenReturn(Set.of("STAFF"));
+        when(authorization.hasPermission(staffId, ORG, branchId, "SCHOOL_SETTINGS_VIEW")).thenReturn(false);
+
+        assertThrows(AccessDeniedException.class, () -> service.getBranchSettings(branchId));
+        org.mockito.Mockito.verify(authorization, org.mockito.Mockito.never())
+                .hasBranchAccess(staffId, ORG, branchId);
+        org.mockito.Mockito.verify(authorization, org.mockito.Mockito.never())
+                .hasOrganizationScope(staffId, ORG);
+
+        config.setHeadTeacherUserId(staffId);
+        assertDoesNotThrow(() -> service.getBranchSettings(branchId));
+    }
+
+    @Test
+    void inactiveClassTeacherAppointmentCannotManageTeacherSignature() {
+        UUID staffId = UUID.randomUUID();
+        AuthenticatedUser staff = new AuthenticatedUser(staffId, ORG, "staff@school.test");
+        ClassSection inactiveSection = ClassSection.builder()
+                .organization(Organization.builder().id(ORG).build())
+                .classTeacher(User.builder().id(staffId).build())
+                .isActive(false)
+                .build();
+        when(security.getAuthenticatedUser()).thenReturn(staff);
+        when(authorization.getUserRoles(staffId, ORG)).thenReturn(Set.of("STAFF"));
+        org.mockito.Mockito.lenient().when(sections.findByClassTeacherId(staffId))
+                .thenReturn(java.util.List.of(inactiveSection));
+        when(sections.findActiveByClassTeacherIdAndOrganizationId(staffId, ORG)).thenReturn(java.util.List.of());
+
+        assertThrows(AccessDeniedException.class, () -> service.updateTeacherSignature(
+                new ReportCardSignatureUpdateRequest("DEFAULT", null, null)));
+
+        org.mockito.Mockito.verify(userSignatures, org.mockito.Mockito.never()).save(any());
     }
 }

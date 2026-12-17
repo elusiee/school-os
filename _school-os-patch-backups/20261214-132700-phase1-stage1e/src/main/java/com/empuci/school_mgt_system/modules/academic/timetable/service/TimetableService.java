@@ -1,0 +1,586 @@
+package com.empuci.school_mgt_system.modules.academic.timetable.service;
+
+import com.empuci.school_mgt_system.common.exception.ConflictException;
+import com.empuci.school_mgt_system.common.exception.ResourceNotFoundException;
+import com.empuci.school_mgt_system.modules.academic.scheduling.dto.response.ScheduleValidationResponse;
+import com.empuci.school_mgt_system.modules.academic.scheduling.service.ScheduleAccessService;
+import com.empuci.school_mgt_system.modules.academic.timetable.dto.request.BulkTimetableEntriesRequest;
+import com.empuci.school_mgt_system.modules.academic.timetable.dto.request.CreateTimetableRequest;
+import com.empuci.school_mgt_system.modules.academic.timetable.dto.request.TimetableEntryRequest;
+import com.empuci.school_mgt_system.modules.academic.timetable.dto.request.UpdateTimetableRequest;
+import com.empuci.school_mgt_system.modules.academic.timetable.dto.response.TimetableDetailResponse;
+import com.empuci.school_mgt_system.modules.academic.timetable.dto.response.TimetableEntryResponse;
+import com.empuci.school_mgt_system.modules.academic.timetable.dto.response.TimetableSummaryResponse;
+import com.empuci.school_mgt_system.modules.academic.timetable.dto.response.TimetableVersionDetailResponse;
+import com.empuci.school_mgt_system.modules.academic.timetable.dto.response.TimetableVersionResponse;
+import com.empuci.school_mgt_system.modules.academic.timetable.entity.Timetable;
+import com.empuci.school_mgt_system.modules.academic.timetable.entity.TimetableEntry;
+import com.empuci.school_mgt_system.modules.academic.timetable.entity.TimetablePeriod;
+import com.empuci.school_mgt_system.modules.academic.timetable.entity.TimetableVersion;
+import com.empuci.school_mgt_system.modules.academic.timetable.entity.TimetableVersionStatus;
+import com.empuci.school_mgt_system.modules.academic.timetable.repository.TimetableEntryRepository;
+import com.empuci.school_mgt_system.modules.academic.timetable.repository.TimetablePeriodRepository;
+import com.empuci.school_mgt_system.modules.academic.timetable.repository.TimetableRepository;
+import com.empuci.school_mgt_system.modules.academic.timetable.repository.TimetableVersionRepository;
+import com.empuci.school_mgt_system.modules.audit.service.AuditService;
+import com.empuci.school_mgt_system.common.service.AuthorizationService;
+import com.empuci.school_mgt_system.modules.identity.entity.ResourceType;
+import com.empuci.school_mgt_system.security.SecurityContextHelper;
+import com.empuci.school_mgt_system.security.TenantContext;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+
+@Service
+@RequiredArgsConstructor
+public class TimetableService {
+
+    private final TimetableRepository timetableRepository;
+    private final TimetableVersionRepository versionRepository;
+    private final TimetableEntryRepository entryRepository;
+    private final TimetablePeriodRepository periodRepository;
+    private final TimetableValidationService validationService;
+    private final ScheduleAccessService access;
+    private final AuditService audit;
+    private final AuthorizationService authorizationService;
+    private final SecurityContextHelper securityContextHelper;
+
+    @Transactional(readOnly = true)
+    public List<TimetableSummaryResponse> list(UUID academicSessionId, UUID termId) {
+        return timetableRepository.searchByBranch(access.branchId(), academicSessionId, termId)
+                .stream()
+                .map(timetable -> toSummary(timetable,
+                        versionRepository.findByTimetableIdOrderByVersionNumberDesc(timetable.getId())))
+                .filter(this::canViewTimetable)
+                .toList();
+    }
+
+    @Transactional
+    public TimetableSummaryResponse create(CreateTimetableRequest request) {
+        UUID branchId = access.branchId();
+        var academicSession = access.academicSession(request.academicSessionId());
+        var term = access.term(request.termId());
+        requireTermInSession(academicSession.getId(), term);
+
+        if (timetableRepository.existsByBranchIdAndAcademicSessionIdAndTermId(
+                branchId, academicSession.getId(), term.getId())) {
+            throw new ConflictException("A timetable already exists for this branch, academic session "
+                    + "and term.");
+        }
+
+        Timetable timetable = Timetable.builder()
+                .organization(access.organization())
+                .branch(access.branch())
+                .academicSession(academicSession)
+                .term(term)
+                .name(request.name().trim())
+                .createdBy(access.currentActor())
+                .build();
+        timetable = timetableRepository.save(timetable);
+
+        TimetableVersion version = TimetableVersion.builder()
+                .timetable(timetable)
+                .versionNumber(1)
+                .status(TimetableVersionStatus.DRAFT)
+                .periodSnapshot(periodSnapshot())
+                .createdBy(access.currentActor())
+                .build();
+        versionRepository.save(version);
+
+        audit.record(access.currentActor(), "CREATE", "TIMETABLE", timetable.getId(),
+                "Timetable created: " + timetable.getName());
+        return toSummary(timetable, List.of(version));
+    }
+
+    @Transactional(readOnly = true)
+    public TimetableDetailResponse get(UUID timetableId) {
+        Timetable timetable = requireTimetable(timetableId);
+        List<TimetableVersion> versions =
+                versionRepository.findByTimetableIdOrderByVersionNumberDesc(timetableId);
+        if (!canViewTimetable(timetable, versions)) {
+            throw new ResourceNotFoundException("Timetable not found on this branch.");
+        }
+        return new TimetableDetailResponse(toSummary(timetable, versions),
+                versions.stream().map(this::toVersionResponse).toList());
+    }
+
+    @Transactional
+    public TimetableSummaryResponse update(UUID timetableId, UpdateTimetableRequest request) {
+        Timetable timetable = requireTimetable(timetableId);
+        if (request.name() != null && !request.name().isBlank()) {
+            timetable.setName(request.name().trim());
+        }
+        Timetable saved = timetableRepository.save(timetable);
+        audit.record(access.currentActor(), "UPDATE", "TIMETABLE", saved.getId(),
+                "Timetable renamed: " + saved.getName());
+        return toSummary(saved,
+                versionRepository.findByTimetableIdOrderByVersionNumberDesc(saved.getId()));
+    }
+
+    @Transactional
+    public void delete(UUID timetableId) {
+        Timetable timetable = requireTimetable(timetableId);
+        if (versionRepository.countHistoricallyPublished(timetableId) > 0) {
+            throw new ConflictException("This timetable has published versions and cannot be deleted. "
+                    + "Keep it for historical reference or archive the draft.");
+        }
+        audit.record(access.currentActor(), "DELETE", "TIMETABLE", timetable.getId(),
+                "Timetable deleted: " + timetable.getName());
+        timetableRepository.delete(timetable);
+    }
+
+    @Transactional(readOnly = true)
+    public List<TimetableVersionResponse> listVersions(UUID timetableId) {
+        requireTimetable(timetableId);
+        return versionRepository.findByTimetableIdOrderByVersionNumberDesc(timetableId)
+                .stream().map(this::toVersionResponse).toList();
+    }
+
+    @Transactional
+    public TimetableVersionDetailResponse createVersion(UUID timetableId) {
+        Timetable timetable = lockTimetable(timetableId);
+        TimetableVersion latest = versionRepository
+                .findFirstByTimetableIdOrderByVersionNumberDesc(timetableId).orElse(null);
+        if (latest != null && latest.getStatus() == TimetableVersionStatus.DRAFT) {
+            throw new ConflictException("A draft version already exists. Edit that draft instead.");
+        }
+        TimetableVersion source = latest != null && latest.getStatus() == TimetableVersionStatus.PUBLISHED
+                ? latest
+                : versionRepository
+                .findFirstByTimetableIdAndStatusOrderByVersionNumberDesc(
+                        timetableId, TimetableVersionStatus.PUBLISHED)
+                .orElse(latest);
+        TimetableVersion version = newDraft(timetable, source);
+        audit.record(access.currentActor(), "CREATE_VERSION", "TIMETABLE", timetableId,
+                "Draft version " + version.getVersionNumber() + " created.");
+        return versionDetail(version);
+    }
+
+    @Transactional(readOnly = true)
+    public TimetableVersionDetailResponse getVersion(UUID timetableId, UUID versionId) {
+        Timetable timetable = requireTimetable(timetableId);
+        TimetableVersion version = versionRepository.findByIdAndTimetableId(versionId, timetableId)
+                .orElseThrow(() -> new ResourceNotFoundException("Timetable version not found."));
+        TimetableVersionDetailResponse detail = versionDetail(timetable, version);
+        requireVisibleEntriesIfRestricted(timetable, detail);
+        return detail;
+    }
+
+    @Transactional(readOnly = true)
+    public TimetableVersionDetailResponse entries(UUID timetableId, UUID versionId) {
+        Timetable timetable = requireTimetable(timetableId);
+        TimetableVersion version = versionId != null
+                ? versionRepository.findByIdAndTimetableId(versionId, timetableId)
+                .orElseThrow(() -> new ResourceNotFoundException("Timetable version not found."))
+                : defaultVersion(timetableId);
+        TimetableVersionDetailResponse detail = versionDetail(timetable, version);
+        requireVisibleEntriesIfRestricted(timetable, detail);
+        return detail;
+    }
+
+    @Transactional
+    public ScheduleValidationResponse validateVersion(UUID timetableId, UUID versionId) {
+        Timetable timetable = lockTimetable(timetableId);
+        TimetableVersion version = versionRepository.findByIdAndTimetableId(versionId, timetableId)
+                .orElseThrow(() -> new ResourceNotFoundException("Timetable version not found."));
+        requireEditable(version);
+        List<TimetableEntry> entries = entryRepository.findDetailedByVersionId(versionId);
+        ScheduleValidationResponse result = validationService.validate(timetable, version, entries);
+        if (result.valid()) {
+            version.setStatus(TimetableVersionStatus.VALIDATED);
+            version.setValidatedAt(OffsetDateTime.now());
+            version.setPeriodSnapshot(periodSnapshot());
+            versionRepository.save(version);
+            audit.record(access.currentActor(), "VALIDATE", "TIMETABLE_VERSION", version.getId(),
+                    "Timetable version " + version.getVersionNumber() + " validated.");
+        }
+        return result;
+    }
+
+    @Transactional
+    public TimetableVersionDetailResponse publish(UUID timetableId, UUID versionId) {
+        // Lock the logical timetable first so concurrent publications serialise on one row.
+        Timetable timetable = lockTimetable(timetableId);
+        TimetableVersion version = versionRepository.findForUpdate(versionId)
+                .filter(v -> v.getTimetable().getId().equals(timetableId))
+                .orElseThrow(() -> new ResourceNotFoundException("Timetable version not found."));
+        requireEditable(version, "Only draft or validated versions can be published.");
+
+        List<TimetableEntry> entries = entryRepository.findDetailedByVersionId(versionId);
+        validationService.assertValid(timetable, version, entries);
+
+        versionRepository.findFirstByTimetableIdAndStatusOrderByVersionNumberDesc(
+                        timetableId, TimetableVersionStatus.PUBLISHED)
+                .filter(previous -> !previous.getId().equals(version.getId()))
+                .ifPresent(previous -> {
+                    previous.setStatus(TimetableVersionStatus.SUPERSEDED);
+                    previous.setSupersededAt(OffsetDateTime.now());
+                    versionRepository.saveAndFlush(previous);
+                });
+
+        version.setStatus(TimetableVersionStatus.PUBLISHED);
+        version.setPublishedAt(OffsetDateTime.now());
+        version.setPublishedBy(access.currentActor());
+        version.setPeriodSnapshot(periodSnapshot());
+        TimetableVersion saved = versionRepository.save(version);
+        audit.record(access.currentActor(), "PUBLISH", "TIMETABLE_VERSION", saved.getId(),
+                "Timetable version " + saved.getVersionNumber() + " published.");
+        return versionDetail(timetable, saved);
+    }
+
+    @Transactional
+    public TimetableEntryResponse createEntry(UUID timetableId, TimetableEntryRequest request) {
+        Timetable timetable = lockTimetable(timetableId);
+        TimetableVersion version = workingVersion(timetable);
+        TimetableEntry entry = buildEntry(version, request, UUID.randomUUID());
+        List<TimetableEntry> entries = new ArrayList<>(
+                entryRepository.findDetailedByVersionId(version.getId()));
+        entries.add(entry);
+        validationService.assertValid(timetable, version, entries);
+        TimetableEntry saved = entryRepository.save(entry);
+        audit.record(access.currentActor(), "CREATE", "TIMETABLE_ENTRY", saved.getId(),
+                "Lesson added to timetable " + timetable.getName() + ".");
+        return toEntryResponse(saved);
+    }
+
+    @Transactional
+    public List<TimetableEntryResponse> bulkCreateEntries(UUID timetableId,
+                                                          BulkTimetableEntriesRequest request) {
+        Timetable timetable = lockTimetable(timetableId);
+        TimetableVersion version = workingVersion(timetable);
+        List<TimetableEntry> entries = new ArrayList<>(
+                entryRepository.findDetailedByVersionId(version.getId()));
+        List<TimetableEntry> created = new ArrayList<>();
+        for (TimetableEntryRequest entryRequest : request.entries()) {
+            TimetableEntry entry = buildEntry(version, entryRequest,
+                    entryRequest.groupId() == null ? UUID.randomUUID() : entryRequest.groupId());
+            entries.add(entry);
+            created.add(entry);
+        }
+        validationService.assertValid(timetable, version, entries);
+        List<TimetableEntry> saved = entryRepository.saveAll(created);
+        audit.record(access.currentActor(), "BULK_CREATE", "TIMETABLE_ENTRY", null,
+                created.size() + " lessons added to timetable " + timetable.getName() + ".");
+        return saved.stream().map(TimetableService::toEntryResponse).toList();
+    }
+
+    @Transactional
+    public TimetableEntryResponse updateEntry(UUID timetableId, UUID entryId,
+                                              TimetableEntryRequest request) {
+        Timetable timetable = lockTimetable(timetableId);
+        TimetableVersion version = workingVersion(timetable);
+        TimetableEntry entry = entryRepository.findByIdAndVersionId(entryId, version.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Lesson not found in the current draft."));
+
+        TimetableEntry candidate = buildEntry(version, request,
+                request.groupId() != null ? request.groupId() : entry.getGroupId());
+        List<TimetableEntry> entries = new ArrayList<>();
+        for (TimetableEntry existing : entryRepository.findDetailedByVersionId(version.getId())) {
+            entries.add(existing.getId().equals(entryId) ? candidate : existing);
+        }
+        validationService.assertValid(timetable, version, entries);
+
+        entry.setClassSection(candidate.getClassSection());
+        entry.setSubject(candidate.getSubject());
+        entry.setTeacher(candidate.getTeacher());
+        entry.setVenue(candidate.getVenue());
+        entry.setDayOfWeek(candidate.getDayOfWeek());
+        entry.setStartPeriod(candidate.getStartPeriod());
+        entry.setEndPeriod(candidate.getEndPeriod());
+        entry.setGroupId(candidate.getGroupId());
+        TimetableEntry saved = entryRepository.save(entry);
+        audit.record(access.currentActor(), "UPDATE", "TIMETABLE_ENTRY", saved.getId(),
+                "Lesson updated in timetable " + timetable.getName() + ".");
+        return toEntryResponse(saved);
+    }
+
+    @Transactional
+    public void deleteEntry(UUID timetableId, UUID entryId) {
+        Timetable timetable = lockTimetable(timetableId);
+        TimetableVersion version = workingVersion(timetable);
+        TimetableEntry entry = entryRepository.findByIdAndVersionId(entryId, version.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Lesson not found in the current draft."));
+        entryRepository.delete(entry);
+        audit.record(access.currentActor(), "DELETE", "TIMETABLE_ENTRY", entryId,
+                "Lesson removed from timetable " + timetable.getName() + ".");
+    }
+
+    private TimetableEntry buildEntry(TimetableVersion version, TimetableEntryRequest request,
+                                      UUID groupId) {
+        return TimetableEntry.builder()
+                .version(version)
+                .classSection(access.classSection(request.classSectionId()))
+                .subject(access.subject(request.subjectId()))
+                .teacher(access.staff(request.teacherId()))
+                .venue(request.venueId() == null ? null : access.venue(request.venueId()))
+                .dayOfWeek(request.dayOfWeek())
+                .startPeriod(requirePeriod(request.startPeriodId()))
+                .endPeriod(requirePeriod(request.endPeriodId()))
+                .groupId(groupId)
+                .build();
+    }
+
+    private TimetablePeriod requirePeriod(UUID periodId) {
+        return periodRepository.findByIdAndBranchId(periodId, access.branchId())
+                .orElseThrow(() -> new ResourceNotFoundException("Period not found on this branch."));
+    }
+
+    private TimetableVersion workingVersion(Timetable timetable) {
+        TimetableVersion latest = versionRepository
+                .findFirstByTimetableIdOrderByVersionNumberDesc(timetable.getId()).orElse(null);
+        if (latest == null) {
+            return newDraft(timetable, null);
+        }
+        if (latest.getStatus() == TimetableVersionStatus.DRAFT) {
+            return latest;
+        }
+        if (latest.getStatus() == TimetableVersionStatus.VALIDATED) {
+            // Editing a validated draft invalidates the validation checkpoint.
+            latest.setStatus(TimetableVersionStatus.DRAFT);
+            latest.setValidatedAt(null);
+            return versionRepository.save(latest);
+        }
+        TimetableVersion published = versionRepository
+                .findFirstByTimetableIdAndStatusOrderByVersionNumberDesc(
+                        timetable.getId(), TimetableVersionStatus.PUBLISHED)
+                .orElse(latest);
+        return newDraft(timetable, published);
+    }
+
+    private TimetableVersion newDraft(Timetable timetable, TimetableVersion source) {
+        int next = versionRepository.findMaxVersionNumber(timetable.getId()) + 1;
+        TimetableVersion version = TimetableVersion.builder()
+                .timetable(timetable)
+                .versionNumber(next)
+                .status(TimetableVersionStatus.DRAFT)
+                .periodSnapshot(periodSnapshot())
+                .createdBy(access.currentActor())
+                .build();
+        version = versionRepository.save(version);
+        if (source != null) {
+            List<TimetableEntry> copies = new ArrayList<>();
+            for (TimetableEntry origin : entryRepository.findDetailedByVersionId(source.getId())) {
+                copies.add(TimetableEntry.builder()
+                        .version(version)
+                        .classSection(origin.getClassSection())
+                        .subject(origin.getSubject())
+                        .teacher(origin.getTeacher())
+                        .venue(origin.getVenue())
+                        .dayOfWeek(origin.getDayOfWeek())
+                        .startPeriod(origin.getStartPeriod())
+                        .endPeriod(origin.getEndPeriod())
+                        .groupId(origin.getGroupId())
+                        .build());
+            }
+            entryRepository.saveAll(copies);
+        }
+        return version;
+    }
+
+    private TimetableVersion defaultVersion(UUID timetableId) {
+        return versionRepository.findFirstByTimetableIdOrderByVersionNumberDesc(timetableId)
+                .orElseThrow(() -> new ResourceNotFoundException("This timetable has no versions."));
+    }
+
+    private Timetable requireTimetable(UUID timetableId) {
+        return timetableRepository.findByIdAndBranchId(timetableId, access.branchId())
+                .orElseThrow(() -> new ResourceNotFoundException("Timetable not found on this branch."));
+    }
+
+    private Timetable lockTimetable(UUID timetableId) {
+        return timetableRepository.findForUpdate(timetableId)
+                .filter(timetable -> timetable.getOrganization().getId().equals(access.organizationId())
+                        && timetable.getBranch().getId().equals(access.branchId()))
+                .orElseThrow(() -> new ResourceNotFoundException("Timetable not found on this branch."));
+    }
+
+    private void requireTermInSession(UUID academicSessionId,
+                                      com.empuci.school_mgt_system.modules.academic.entity.Term term) {
+        if (term.getAcademicSession() == null
+                || !academicSessionId.equals(term.getAcademicSession().getId())) {
+            throw new IllegalArgumentException("The selected term does not belong to the academic session.");
+        }
+    }
+
+    private void requireEditable(TimetableVersion version) {
+        requireEditable(version, "Only draft or validated versions can be changed.");
+    }
+
+    private void requireEditable(TimetableVersion version, String message) {
+        if (version.getStatus() != TimetableVersionStatus.DRAFT
+                && version.getStatus() != TimetableVersionStatus.VALIDATED) {
+            throw new ConflictException(message);
+        }
+    }
+
+    private List<java.util.Map<String, Object>> periodSnapshot() {
+        return periodRepository
+                .findByBranchIdAndIsActiveTrueOrderBySequenceAsc(access.branchId())
+                .stream()
+                .sorted(Comparator.comparing(TimetablePeriod::getSequence))
+                .map(TimetableVersion::periodSnapshotOf)
+                .toList();
+    }
+
+    private TimetableSummaryResponse toSummary(Timetable timetable, List<TimetableVersion> versions) {
+        UUID active = versions.stream()
+                .filter(v -> v.getStatus() == TimetableVersionStatus.PUBLISHED)
+                .map(TimetableVersion::getId).findFirst().orElse(null);
+        UUID draft = versions.stream()
+                .filter(v -> v.getStatus() == TimetableVersionStatus.DRAFT)
+                .map(TimetableVersion::getId).findFirst().orElse(null);
+        return new TimetableSummaryResponse(
+                timetable.getId(),
+                timetable.getName(),
+                timetable.getOrganization().getId(),
+                timetable.getBranch().getId(),
+                timetable.getAcademicSession().getId(),
+                timetable.getAcademicSession().getName(),
+                timetable.getTerm().getId(),
+                timetable.getTerm().getName(),
+                active,
+                draft,
+                versions.size(),
+                timetable.getCreatedAt());
+    }
+
+    private TimetableVersionResponse toVersionResponse(TimetableVersion version) {
+        return new TimetableVersionResponse(
+                version.getId(),
+                version.getVersionNumber(),
+                version.getStatus().name(),
+                version.getPeriodSnapshot(),
+                version.getValidatedAt(),
+                version.getPublishedAt(),
+                version.getPublishedBy() == null ? null : version.getPublishedBy().getId(),
+                ScheduleAccessService.displayName(version.getPublishedBy()),
+                version.getSupersededAt(),
+                version.getCreatedAt(),
+                (int) entryRepository.countByVersionId(version.getId()));
+    }
+
+    private TimetableVersionDetailResponse versionDetail(TimetableVersion version) {
+        return versionDetail(version.getTimetable(), version);
+    }
+
+    private TimetableVersionDetailResponse versionDetail(Timetable timetable, TimetableVersion version) {
+        List<TimetableEntry> entries = entryRepository.findDetailedByVersionId(version.getId());
+        entries = filterEntriesByAccessibleSection(entries);
+        return new TimetableVersionDetailResponse(
+                new TimetableVersionResponse(
+                        version.getId(),
+                        version.getVersionNumber(),
+                        version.getStatus().name(),
+                        version.getPeriodSnapshot(),
+                        version.getValidatedAt(),
+                        version.getPublishedAt(),
+                        version.getPublishedBy() == null ? null : version.getPublishedBy().getId(),
+                        ScheduleAccessService.displayName(version.getPublishedBy()),
+                        version.getSupersededAt(),
+                        version.getCreatedAt(),
+                        entries.size()),
+                entries.stream().map(TimetableService::toEntryResponse).toList());
+    }
+
+    private boolean canViewTimetable(TimetableSummaryResponse summary) {
+        com.empuci.school_mgt_system.modules.identity.entity.ResourceAccess resourceAccess =
+                authorizationService.getAccessibleResourceIds(
+                        securityContextHelper.getAuthenticatedUserId(),
+                        TenantContext.getOrganizationId(),
+                        access.branchId(),
+                        "TIMETABLE_VIEW",
+                        ResourceType.CLASS_SECTION);
+        if (resourceAccess.unrestricted()) return true;
+        // Restricted users: only timetables that contain at least one accessible section entry.
+        UUID timetableId = summary.id();
+        List<TimetableVersion> versions = versionRepository.findByTimetableIdOrderByVersionNumberDesc(timetableId);
+        return canViewTimetableVersions(versions, resourceAccess.resourceIds());
+    }
+
+    private boolean canViewTimetable(Timetable timetable, List<TimetableVersion> versions) {
+        com.empuci.school_mgt_system.modules.identity.entity.ResourceAccess resourceAccess =
+                authorizationService.getAccessibleResourceIds(
+                        securityContextHelper.getAuthenticatedUserId(),
+                        TenantContext.getOrganizationId(),
+                        access.branchId(),
+                        "TIMETABLE_VIEW",
+                        ResourceType.CLASS_SECTION);
+        if (resourceAccess.unrestricted()) return true;
+        return canViewTimetableVersions(versions, resourceAccess.resourceIds());
+    }
+
+    private boolean canViewTimetableVersions(List<TimetableVersion> versions, Set<UUID> accessibleSectionIds) {
+        if (accessibleSectionIds == null || accessibleSectionIds.isEmpty()) return false;
+        for (TimetableVersion version : versions) {
+            List<TimetableEntry> entries = entryRepository.findDetailedByVersionId(version.getId());
+            for (TimetableEntry entry : entries) {
+                if (entry.getClassSection() != null && accessibleSectionIds.contains(entry.getClassSection().getId())) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private List<TimetableEntry> filterEntriesByAccessibleSection(List<TimetableEntry> entries) {
+        com.empuci.school_mgt_system.modules.identity.entity.ResourceAccess resourceAccess =
+                authorizationService.getAccessibleResourceIds(
+                        securityContextHelper.getAuthenticatedUserId(),
+                        TenantContext.getOrganizationId(),
+                        access.branchId(),
+                        "TIMETABLE_VIEW",
+                        ResourceType.CLASS_SECTION);
+        if (resourceAccess.unrestricted()) return entries;
+        Set<UUID> allowed = resourceAccess.resourceIds();
+        if (allowed == null || allowed.isEmpty()) return List.of();
+        return entries.stream()
+                .filter(e -> e.getClassSection() != null && allowed.contains(e.getClassSection().getId()))
+                .toList();
+    }
+
+    private void requireVisibleEntriesIfRestricted(Timetable timetable, TimetableVersionDetailResponse detail) {
+        com.empuci.school_mgt_system.modules.identity.entity.ResourceAccess resourceAccess =
+                authorizationService.getAccessibleResourceIds(
+                        securityContextHelper.getAuthenticatedUserId(),
+                        TenantContext.getOrganizationId(),
+                        access.branchId(),
+                        "TIMETABLE_VIEW",
+                        ResourceType.CLASS_SECTION);
+        if (resourceAccess.unrestricted()) return;
+        if (detail.entries() == null || detail.entries().isEmpty()) {
+            // No visible section entries for this restricted user.
+            throw new ResourceNotFoundException("Timetable not found on this branch.");
+        }
+    }
+
+    public static TimetableEntryResponse toEntryResponse(TimetableEntry entry) {
+        return new TimetableEntryResponse(
+                entry.getId(),
+                entry.getGroupId(),
+                entry.getClassSection().getId(),
+                entry.getClassSection().getName(),
+                entry.getSubject().getId(),
+                entry.getSubject().getName(),
+                entry.getSubject().getCode(),
+                entry.getTeacher().getId(),
+                ScheduleAccessService.displayName(entry.getTeacher()),
+                entry.getVenue() == null ? null : entry.getVenue().getId(),
+                entry.getVenue() == null ? null : entry.getVenue().getName(),
+                entry.getDayOfWeek().name(),
+                entry.getStartPeriod().getId(),
+                entry.getStartPeriod().getName(),
+                entry.getStartPeriod().getSequence(),
+                entry.getStartPeriod().getStartTime(),
+                entry.getEndPeriod().getId(),
+                entry.getEndPeriod().getName(),
+                entry.getEndPeriod().getSequence(),
+                entry.getEndPeriod().getEndTime());
+    }
+}

@@ -13,6 +13,7 @@ import java.util.UUID;
 public interface ClassSectionSubjectRepository extends JpaRepository<ClassSectionSubject, UUID> {
     java.util.List<ClassSectionSubject> findByClassSectionId(UUID classSectionId);
     java.util.List<ClassSectionSubject> findByClassSectionIdIn(Collection<UUID> classSectionIds);
+    java.util.List<ClassSectionSubject> findBySubjectId(UUID subjectId);
     java.util.List<ClassSectionSubject> findByTeacherId(UUID teacherId);
     java.util.Optional<ClassSectionSubject> findByClassSectionIdAndSubjectId(UUID classSectionId, UUID subjectId);
     boolean existsByClassSectionIdAndSubjectId(UUID classSectionId, UUID subjectId);

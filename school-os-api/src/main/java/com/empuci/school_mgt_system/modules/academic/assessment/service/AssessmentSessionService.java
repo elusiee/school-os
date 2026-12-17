@@ -54,7 +54,7 @@ public class AssessmentSessionService {
 
     @Transactional
     public AssessmentSessionResponse create(UUID assessmentId, AssessmentSessionRequest request) {
-        Assessment assessment = assessmentService.lockAssessment(assessmentId);
+        Assessment assessment = assessmentService.lockAssessment(assessmentId, "ASSESSMENT_UPDATE");
         requireTargetSections(request.classSectionIds());
         AssessmentVersion version = assessmentService.workingVersion(assessment);
         AssessmentSession session = build(version, request);
@@ -68,7 +68,7 @@ public class AssessmentSessionService {
     @Transactional
     public List<AssessmentSessionResponse> bulkCreate(UUID assessmentId,
                                                       BulkAssessmentSessionsRequest request) {
-        Assessment assessment = assessmentService.lockAssessment(assessmentId);
+        Assessment assessment = assessmentService.lockAssessment(assessmentId, "ASSESSMENT_UPDATE");
         for (AssessmentSessionRequest sessionRequest : request.sessions()) {
             requireTargetSections(sessionRequest.classSectionIds());
         }
@@ -88,12 +88,14 @@ public class AssessmentSessionService {
     @Transactional
     public AssessmentSessionResponse update(UUID assessmentId, UUID sessionId,
                                             AssessmentSessionRequest request) {
-        Assessment assessment = assessmentService.lockAssessment(assessmentId);
+        Assessment assessment = assessmentService.lockAssessment(assessmentId, "ASSESSMENT_UPDATE");
         AssessmentVersion version = assessmentService.workingVersion(assessment);
         AssessmentSession session = sessionRepository.findByIdAndVersionId(sessionId, version.getId())
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Assessment session not found in the current draft."));
 
+        accessControl.requireAllVisibleSessionSections(
+                session, accessControl.scope("ASSESSMENT_UPDATE"));
         requireTargetSections(request.classSectionIds());
         session.setSubject(access.subject(request.subjectId()));
         session.setAssessmentDate(request.assessmentDate());
@@ -112,11 +114,13 @@ public class AssessmentSessionService {
 
     @Transactional
     public void delete(UUID assessmentId, UUID sessionId) {
-        Assessment assessment = assessmentService.lockAssessment(assessmentId);
+        Assessment assessment = assessmentService.lockAssessment(assessmentId, "ASSESSMENT_UPDATE");
         AssessmentVersion version = assessmentService.workingVersion(assessment);
         AssessmentSession session = sessionRepository.findByIdAndVersionId(sessionId, version.getId())
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Assessment session not found in the current draft."));
+        accessControl.requireAllVisibleSessionSections(
+                session, accessControl.scope("ASSESSMENT_UPDATE"));
         sessionRepository.delete(session);
         audit.record(access.currentActor(), "DELETE", "ASSESSMENT_SESSION", sessionId,
                 "Assessment session removed: " + assessment.getName());

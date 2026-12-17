@@ -17,6 +17,7 @@ import com.empuci.school_mgt_system.modules.organization.entity.OrganizationLife
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -25,6 +26,7 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -62,13 +64,63 @@ class CareerApplicationServiceTest {
         CareerVacancy vacancy = CareerVacancy.builder().id(vacancyId).organization(org).title("Teacher").description("d").employmentType("FULL_TIME").status(CareerVacancyStatus.PUBLISHED).publishedAt(Instant.now().minusSeconds(60)).build();
         when(candidateRepository.findById(candidateId)).thenReturn(Optional.of(candidate));
         when(vacancyRepository.findById(vacancyId)).thenReturn(Optional.of(vacancy));
-        when(applicationRepository.existsActiveByCandidateAndVacancy(eq(candidateId), eq(vacancyId), anyCollection())).thenReturn(false);
+        ArgumentCaptor<Collection<CareerApplicationStatus>> statusesCaptor = ArgumentCaptor.forClass(Collection.class);
+        when(applicationRepository.existsActiveByCandidateAndVacancy(eq(candidateId), eq(vacancyId), statusesCaptor.capture())).thenReturn(false);
         when(applicationRepository.saveAndFlush(any(CareerApplication.class))).thenThrow(new DataIntegrityViolationException("uq_career_application_active_candidate_vacancy"));
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
                 () -> service.submit(candidateId, new CareerApplicationSubmitRequest(vacancyId, "hi", "080", null)));
 
         assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
+        Collection<CareerApplicationStatus> statuses = statusesCaptor.getValue();
+        assertTrue(statuses.contains(CareerApplicationStatus.HIRED));
+        assertFalse(statuses.contains(CareerApplicationStatus.WITHDRAWN));
+        assertFalse(statuses.contains(CareerApplicationStatus.REJECTED));
+    }
+
+    @Test
+    void submitRejectsWhenExistingApplicationIsHired() {
+        UUID candidateId = UUID.randomUUID();
+        UUID vacancyId = UUID.randomUUID();
+        CareerCandidateAccount candidate = CareerCandidateAccount.builder().id(candidateId).emailNormalized("a@b.com").firstName("A").lastName("B").passwordHash("h").active(true).build();
+        Organization org = Organization.builder().id(UUID.randomUUID()).name("School").lifecycleStatus(OrganizationLifecycleStatus.ACTIVE).build();
+        CareerVacancy vacancy = CareerVacancy.builder().id(vacancyId).organization(org).title("Teacher").description("d").employmentType("FULL_TIME").status(CareerVacancyStatus.PUBLISHED).publishedAt(Instant.now().minusSeconds(60)).build();
+        when(candidateRepository.findById(candidateId)).thenReturn(Optional.of(candidate));
+        when(vacancyRepository.findById(vacancyId)).thenReturn(Optional.of(vacancy));
+        when(applicationRepository.existsActiveByCandidateAndVacancy(eq(candidateId), eq(vacancyId), anyCollection())).thenReturn(true);
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> service.submit(candidateId, new CareerApplicationSubmitRequest(vacancyId, "hi", "080", null)));
+
+        assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
+        verify(applicationRepository, never()).saveAndFlush(any(CareerApplication.class));
+    }
+
+    @Test
+    void withdrawnStatusDoesNotBlockNewApplication() {
+        assertDuplicateStatusIsExcluded(CareerApplicationStatus.WITHDRAWN);
+    }
+
+    @Test
+    void rejectedStatusDoesNotBlockNewApplication() {
+        assertDuplicateStatusIsExcluded(CareerApplicationStatus.REJECTED);
+    }
+
+    private void assertDuplicateStatusIsExcluded(CareerApplicationStatus excludedStatus) {
+        UUID candidateId = UUID.randomUUID();
+        UUID vacancyId = UUID.randomUUID();
+        CareerCandidateAccount candidate = CareerCandidateAccount.builder().id(candidateId).emailNormalized("a@b.com").firstName("A").lastName("B").passwordHash("h").active(true).build();
+        Organization org = Organization.builder().id(UUID.randomUUID()).name("School").lifecycleStatus(OrganizationLifecycleStatus.ACTIVE).build();
+        CareerVacancy vacancy = CareerVacancy.builder().id(vacancyId).organization(org).title("Teacher").description("d").employmentType("FULL_TIME").status(CareerVacancyStatus.PUBLISHED).publishedAt(Instant.now().minusSeconds(60)).build();
+        when(candidateRepository.findById(candidateId)).thenReturn(Optional.of(candidate));
+        when(vacancyRepository.findById(vacancyId)).thenReturn(Optional.of(vacancy));
+
+        ArgumentCaptor<Collection<CareerApplicationStatus>> statusesCaptor = ArgumentCaptor.forClass(Collection.class);
+        when(applicationRepository.existsActiveByCandidateAndVacancy(eq(candidateId), eq(vacancyId), statusesCaptor.capture())).thenReturn(false);
+        when(applicationRepository.saveAndFlush(any(CareerApplication.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        assertDoesNotThrow(() -> service.submit(candidateId, new CareerApplicationSubmitRequest(vacancyId, "hi", "080", null)));
+        assertFalse(statusesCaptor.getValue().contains(excludedStatus));
     }
 
     @Test

@@ -52,6 +52,7 @@ public class TenantSubscriptionController {
     }
 
     @GetMapping("/payments")
+    @PreAuthorize("@authorizationEvaluator.hasOrganizationPermission(authentication, 'SCHOOL_SETTINGS_VIEW')")
     public ResponseEntity<List<TenantPaymentResponse>> payments() {
         return ResponseEntity.ok(service.payments(securityContext.getAuthenticatedOrganizationId()));
     }
@@ -66,13 +67,14 @@ public class TenantSubscriptionController {
      * the JWT; a reference belonging to another school is never settled here.
      */
     @PostMapping("/payments/{reference}/verify")
+    @PreAuthorize("@authorizationEvaluator.hasOrganizationPermission(authentication, 'SCHOOL_SETTINGS_UPDATE')")
     public ResponseEntity<Void> verifyPayment(@PathVariable String reference) {
         callbackVerification.verify(securityContext.getAuthenticatedOrganizationId(), reference);
         return ResponseEntity.ok().build();
     }
 
     @PostMapping("/checkout")
-    @PreAuthorize("hasAuthority('SCHOOL_SETTINGS_UPDATE')")
+    @PreAuthorize("@authorizationEvaluator.hasOrganizationPermission(authentication, 'SCHOOL_SETTINGS_UPDATE')")
     public ResponseEntity<SubscriptionCheckoutResponse> checkout(@Valid @RequestBody TenantCheckoutRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(
                 service.checkout(securityContext.getAuthenticatedOrganizationId(), request));

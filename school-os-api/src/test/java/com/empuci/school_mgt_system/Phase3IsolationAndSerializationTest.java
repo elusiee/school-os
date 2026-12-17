@@ -132,7 +132,8 @@ class Phase3IsolationAndSerializationTest {
                 mock(BranchRepository.class),
                 mock(SecurityContextHelper.class),
                 mock(AuditService.class),
-                mock(com.empuci.school_mgt_system.modules.subscriptionbilling.service.PlanEntitlementService.class)
+                mock(com.empuci.school_mgt_system.modules.subscriptionbilling.service.PlanEntitlementService.class),
+                mock(AuthorizationService.class)
         );
 
         assertThatThrownBy(() -> service.get(jobId))

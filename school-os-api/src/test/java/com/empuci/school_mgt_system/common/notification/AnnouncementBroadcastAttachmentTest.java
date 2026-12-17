@@ -7,6 +7,7 @@ import com.empuci.school_mgt_system.common.notification.dto.GlobalDispatchReques
 import com.empuci.school_mgt_system.common.notification.dto.MessageChannel;
 import com.empuci.school_mgt_system.common.notification.model.AnnouncementAttachment;
 import com.empuci.school_mgt_system.common.notification.model.AnnouncementBroadcast;
+import com.empuci.school_mgt_system.common.service.AuthorizationService;
 import com.empuci.school_mgt_system.modules.identity.entity.User;
 import com.empuci.school_mgt_system.modules.identity.repository.UserRepository;
 import com.empuci.school_mgt_system.modules.organization.entity.Organization;
@@ -49,6 +50,7 @@ class AnnouncementBroadcastAttachmentTest {
     private final TemplateVariableRenderer renderer = mock(TemplateVariableRenderer.class);
     private final TemplateVariableCatalog catalog = mock(TemplateVariableCatalog.class);
     private final VirusScanner virusScanner = mock(VirusScanner.class);
+    private final AuthorizationService authorizationService = mock(AuthorizationService.class);
 
     private AnnouncementBroadcastService service;
     private AnnouncementBroadcast saved;
@@ -65,11 +67,13 @@ class AnnouncementBroadcastAttachmentTest {
         when(renderer.buildSystemVariables(any(), any(), any(), any())).thenReturn(Map.of());
         when(renderer.mergeVariables(any(), any())).thenReturn(Map.of());
         when(renderer.renderText(any(), any())).thenAnswer(i -> i.getArgument(0));
+        when(authorizationService.hasOrganizationPermission(
+                userId, orgId, null, "ANNOUNCEMENT_PUBLISH")).thenReturn(true);
 
         service = new AnnouncementBroadcastService(
                 broadcastRepository, deliveryRepository, attachmentRepository,
                 organizationRepository, branchRepository, userRepository,
-                renderer, catalog, new AnnouncementAttachmentValidator(), virusScanner);
+                renderer, catalog, new AnnouncementAttachmentValidator(), virusScanner, authorizationService);
 
         when(broadcastRepository.save(any(AnnouncementBroadcast.class))).thenAnswer(invocation -> {
             saved = invocation.getArgument(0);
@@ -116,6 +120,36 @@ class AnnouncementBroadcastAttachmentTest {
         assertEquals("notice.pdf", captor.getValue().getFileName());
         assertEquals("application/pdf", captor.getValue().getContentType());
         assertArrayEquals(pdf, captor.getValue().getContent());
+    }
+
+    @Test
+    void branchScopedPublisherCannotTargetAllOrganizationRecipients() {
+        UUID branchId = UUID.randomUUID();
+        when(authorizationService.hasOrganizationPermission(
+                userId, orgId, null, "ANNOUNCEMENT_PUBLISH")).thenReturn(false);
+
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> service.create(orgId, userId, branchId, request()));
+
+        assertEquals(HttpStatus.FORBIDDEN, error.getStatusCode());
+        verify(broadcastRepository, never()).save(any(AnnouncementBroadcast.class));
+    }
+
+    @Test
+    void branchScopedPublisherCannotSendAnExistingAllOrganizationDraft() {
+        UUID branchId = UUID.randomUUID();
+        AnnouncementBroadcast broadcast = mock(AnnouncementBroadcast.class);
+        when(broadcastRepository.findVisibleBroadcast(broadcastId, orgId, branchId))
+                .thenReturn(Optional.of(broadcast));
+        when(broadcast.getRecipientTokens()).thenReturn(List.of("ROLE:ALL_EMAIL"));
+        when(broadcast.getDispatchStatus()).thenReturn(AnnouncementBroadcast.BroadcastStatus.DRAFT);
+        when(authorizationService.hasOrganizationPermission(
+                userId, orgId, null, "ANNOUNCEMENT_PUBLISH")).thenReturn(false);
+
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> service.send(orgId, userId, branchId, broadcastId));
+
+        assertEquals(HttpStatus.FORBIDDEN, error.getStatusCode());
     }
 
     @Test

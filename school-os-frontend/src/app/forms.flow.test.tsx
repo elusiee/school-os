@@ -65,6 +65,8 @@ function backend() {
     seen.push({ method, url, body: cfg.data && typeof cfg.data === 'string' ? JSON.parse(cfg.data) : undefined })
     const ok = (data: unknown = {}) => ({ data, status: 200, statusText: 'OK', headers: {}, config: cfg })
     switch (`${method} ${url}`) {
+      case 'get /public/schools/resolve': return ok({ id: 'o1', name: 'Greenfield Academy', slug: SLUG })
+      case 'get /public/config': return ok({ recaptchaEnabled: false })
       case 'post /auth/login': return ok({ accessToken: 'A1', refreshToken: 'R1', user: { id: 'me', email: 'ada@school.edu', firstName: 'Ada', lastName: 'Obi', organizationId: 'o1', assignments: [{ assignmentId: 'x', role: { id: 'rr', name: 'Anything' }, scope: { type: 'ORGANIZATION' }, permissions: perms }] } })
       case 'get /branches': return ok([{ id: 'b1', name: 'Main Campus', isDefault: true }])
       case 'get /organizations/me': return ok({ id: 'o1', name: 'Greenfield Academy', slug: SLUG, brandingConfig: {} })

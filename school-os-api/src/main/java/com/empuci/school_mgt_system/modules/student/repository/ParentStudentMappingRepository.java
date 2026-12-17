@@ -52,6 +52,11 @@ public interface ParentStudentMappingRepository extends org.springframework.data
     boolean existsByParentAndOrganization(@org.springframework.data.repository.query.Param("parentId") UUID parentId,
                                           @org.springframework.data.repository.query.Param("organizationId") UUID organizationId);
 
+    @Query("SELECT COUNT(m) > 0 FROM ParentStudentMapping m WHERE m.parent.id = :parentId AND m.parent.organization.id = :organizationId AND m.studentProfile.organization.id = :organizationId AND m.studentProfile.branch.id = :branchId")
+    boolean existsByParentOrganizationAndBranch(@org.springframework.data.repository.query.Param("parentId") UUID parentId,
+                                                @org.springframework.data.repository.query.Param("organizationId") UUID organizationId,
+                                                @org.springframework.data.repository.query.Param("branchId") UUID branchId);
+
     @Query("""
     SELECT m
     FROM ParentStudentMapping m

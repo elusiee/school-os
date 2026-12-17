@@ -3,6 +3,7 @@ package com.empuci.schoolmgt.feature.onboarding
 import com.empuci.schoolmgt.core.security.EndpointAccess
 import com.empuci.schoolmgt.core.security.ModuleAccess
 import com.empuci.schoolmgt.core.security.PERMISSION_CATALOG
+import com.empuci.schoolmgt.core.security.PERMISSION_MODULE_TITLES
 import com.empuci.schoolmgt.core.security.decide
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -42,10 +43,41 @@ class OnboardingGuideTest {
     }
 
     @Test
-    fun theTeacherRoleGetsUrlLevelPrerequisitesAutomatically() {
+    fun teacherStarterMatchesTheApprovedThirtyPermissionProfile() {
         val teacher = STARTER_ROLES.first { it.name == "Teacher" }.permissionCodes().toSet()
-        assertTrue("ATTENDANCE_VIEW" in teacher && "ATTENDANCE_MARK" in teacher, "marking attendance also needs viewing it")
+        val approved = setOf(
+            "DASHBOARD_VIEW", "ACADEMIC_SESSION_VIEW", "TERM_VIEW", "CLASS_VIEW", "CLASS_SECTION_VIEW",
+            "SUBJECT_VIEW", "STUDENT_VIEW", "ATTENDANCE_VIEW", "ATTENDANCE_MARK", "ATTENDANCE_UPDATE",
+            "ASSESSMENT_VIEW", "ASSESSMENT_SCHEDULE_VIEW", "SCORE_VIEW", "SCORE_CREATE", "SCORE_UPDATE",
+            "SCORE_SUBMIT", "ASSIGNMENT_VIEW", "ASSIGNMENT_CREATE", "ASSIGNMENT_UPDATE", "ASSIGNMENT_PUBLISH",
+            "ASSIGNMENT_TRACK", "ASSIGNMENT_SCORE", "TIMETABLE_VIEW", "ANNOUNCEMENT_VIEW", "MESSAGE_VIEW",
+            "MESSAGE_SEND", "NOTIFICATION_VIEW", "RESULT_VIEW", "ASSET_UPLOAD", "ASSET_VIEW"
+        )
+        assertEquals(30, teacher.size)
+        assertEquals(approved, teacher)
         assertFalse("STUDENT_CREATE" in teacher)
+        assertFalse("SCORE_DELETE" in teacher)
+        assertFalse("ASSESSMENT_CONFIG_MANAGE" in teacher)
+    }
+
+    @Test
+    fun permissionCatalogueIncludesTheLatestBackendSeedCodes() {
+        val codes = PERMISSION_CATALOG.map { it.code }
+        val expected = setOf(
+            "ASSESSMENT_MANAGE_VENUES", "ASSESSMENT_VIEW_ALL",
+            "CAREER_APPLICATION_MANAGE", "CAREER_APPLICATION_VIEW", "CAREER_EVALUATION_SUBMIT",
+            "CAREER_EVALUATION_TEMPLATE_MANAGE", "CAREER_EVALUATION_VIEW", "CAREER_INTERVIEW_ASSIGNED_VIEW",
+            "CAREER_INTERVIEW_MANAGE", "CAREER_INTERVIEW_VIEW", "CAREER_OFFER_MANAGE", "CAREER_OFFER_VIEW",
+            "CAREER_ONBOARDING_APPROVE", "CAREER_ONBOARDING_MANAGE", "CAREER_ONBOARDING_TEMPLATE_MANAGE",
+            "CAREER_ONBOARDING_VIEW", "CAREER_VACANCY_MANAGE", "CAREER_VACANCY_VIEW", "FORM_SENSITIVE_VIEW",
+            "REPORT_CARD_ASSESSMENT_MANAGE", "REPORT_CARD_CUSTOM_DATA_ENTRY", "REPORT_CARD_TEMPLATE_ACTIVATE",
+            "REPORT_CARD_TEMPLATE_ASSIGN", "REPORT_CARD_TEMPLATE_CREATE", "REPORT_CARD_TEMPLATE_UPDATE",
+            "REPORT_CARD_TEMPLATE_VIEW", "TIMETABLE_VIEW_ALL"
+        )
+        assertEquals(codes.size, codes.toSet().size)
+        assertTrue(expected.all { it in codes })
+        assertTrue("CAREERS" in PERMISSION_MODULE_TITLES)
+        assertTrue("TIMETABLE" in PERMISSION_MODULE_TITLES)
     }
 
     @Test

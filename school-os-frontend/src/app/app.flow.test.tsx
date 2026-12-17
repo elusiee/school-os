@@ -38,6 +38,8 @@ function backend() {
     const url = cfg.url ?? ''
     seen.push({ url, uri: api.getUri(cfg), base: cfg.baseURL, branch: cfg.headers.get('X-Active-Branch') as string | undefined, auth: cfg.headers.get('Authorization') as string | undefined, body: cfg.data ? JSON.parse(cfg.data) : undefined })
     const ok = (data: unknown) => ({ data, status: 200, statusText: 'OK', headers: {}, config: cfg })
+    if (url === '/public/schools/resolve') return ok({ id: 'o1', name: 'Greenfield Academy', slug: SLUG })
+    if (url === '/public/config') return ok({ recaptchaEnabled: false })
     if (url === '/auth/login') {
       const body = JSON.parse(cfg.data)
       if (body.password !== 'correct-horse') throw new AxiosError('bad', undefined, cfg, null, { data: {}, status: 401, statusText: '', headers: {}, config: cfg })
@@ -224,8 +226,8 @@ describe('subscription-aware navigation', () => {
 describe('session', () => {
   it('sends signed-out visitors to the login landing page', async () => {
     await boot(`/${SLUG}/students`)
-    expect(await screen.findByRole('heading', { name: 'Sign in to School OS' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Find your school/i })).toHaveAttribute('href', '/school-finder')
+    expect(await screen.findByRole('heading', { name: 'Welcome back' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Change school' })).toHaveAttribute('href', '/school-finder')
   })
 })
 
@@ -489,7 +491,7 @@ describe('front door (no school is assumed)', () => {
   it('shows the login landing page with a find-your-school link (no discovery code)', async () => {
     scope.setSlug(null)
     await boot('/login')
-    expect(await screen.findByRole('heading', { name: 'Sign in to School OS' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Find your school/i })).toHaveAttribute('href', '/school-finder')
     expect(screen.queryByLabelText(/verification code/i)).toBeNull()
     expect(seen.some((r) => r.url.includes('/school-discovery/'))).toBe(false)
@@ -500,11 +502,11 @@ describe('front door (no school is assumed)', () => {
     const user = userEvent.setup()
     scope.setSlug(null)
     await boot('/school-finder')
-    await user.type(await screen.findByLabelText(/^School address/), 'Greenwich Academy')
+    await user.type(await screen.findByLabelText(/^School Name/), 'Greenwich Academy')
     await user.click(screen.getByRole('button', { name: 'Continue' }))
     expect(await screen.findByRole('heading', { name: 'Welcome back' })).toBeInTheDocument()
     expect(window.location.pathname).toBe('/greenwich-academy/login')
-    expect(String(get.mock.calls[0]?.[0])).toMatch(/\/greenwich-academy\/api\/v1\/public\/config$/)
+    expect(String(get.mock.calls[0]?.[0])).toMatch(/\/api\/v1\/public\/schools\/resolve$/)
   })
 
   it('school finder says so when there is no such school, and stays', async () => {
@@ -512,7 +514,7 @@ describe('front door (no school is assumed)', () => {
     const user = userEvent.setup()
     scope.setSlug(null)
     await boot('/school-finder')
-    await user.type(await screen.findByLabelText(/^School address/), 'nowhere-school')
+    await user.type(await screen.findByLabelText(/^School Name/), 'nowhere-school')
     await user.click(screen.getByRole('button', { name: 'Continue' }))
     expect(await screen.findByText(/couldn't find a school at "nowhere-school"/)).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Welcome back' })).toBeNull()
@@ -524,7 +526,7 @@ describe('front door (no school is assumed)', () => {
     scope.setSlug(null)
     await boot('/school-finder')
     await user.click(await screen.findByRole('button', { name: 'Continue' }))
-    expect(await screen.findByText("Enter your school's address.")).toBeInTheDocument()
+    expect(await screen.findByText("Enter your school's name.")).toBeInTheDocument()
     expect(get).not.toHaveBeenCalled()
   })
 

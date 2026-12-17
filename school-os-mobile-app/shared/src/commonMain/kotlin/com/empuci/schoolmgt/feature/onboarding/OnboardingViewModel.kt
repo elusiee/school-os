@@ -50,7 +50,12 @@ class OnboardingViewModel(
                     job?.cancel()
                     if (user == null) { mutable.value = GuideState(); return@collect }
                     val granted = PermissionEvaluator.visiblePermissionCodes(user, branch).toSet()
-                    val owner = user.user.assignments.any { it.role.name.equals("SCHOOL_OWNER", ignoreCase = true) }
+                    val owner = user.user.assignments.any {
+                        it.role.systemRole &&
+                            it.role.name.equals("SCHOOL_OWNER", ignoreCase = true) &&
+                            it.scope.type == "ORGANIZATION" &&
+                            it.scope.organization?.id == user.user.organizationId
+                    }
                     val eligible = owner || ("ROLE_CREATE" in granted && "USER_CREATE" in granted)
                     val slug = user.schoolSlug
                     val previous = mutable.value

@@ -147,6 +147,48 @@ class SchoolCareerVacancyServiceTest {
         assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
     }
 
+    @Test
+    void branchVacancyCannotBeCreatedWithoutActiveBranchOrAllCampusesScope() {
+        UUID orgId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        TenantContext.setOrganizationId(orgId);
+        BranchContext.clear();
+        RecruitmentScopeContext.set(RecruitmentScopeContext.CURRENT_BRANCH);
+        Organization org = Organization.builder().id(orgId).name("School").build();
+        Branch branch = Branch.builder().id(branchId).organization(org).name("B").build();
+        when(organizationRepository.findById(orgId)).thenReturn(Optional.of(org));
+        when(branchRepository.findById(branchId)).thenReturn(Optional.of(branch));
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> service.create(request(branchId)));
+
+        assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
+        verify(vacancyRepository, never()).save(any(CareerVacancy.class));
+        verifyNoInteractions(authorizationService);
+    }
+
+    @Test
+    void allCampusesPermissionAllowsExplicitBranchVacancyWithoutActiveBranch() {
+        UUID orgId = UUID.randomUUID();
+        UUID userId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        TenantContext.setOrganizationId(orgId);
+        BranchContext.clear();
+        RecruitmentScopeContext.set(RecruitmentScopeContext.ALL_CAMPUSES);
+        Organization org = Organization.builder().id(orgId).name("School").build();
+        Branch branch = Branch.builder().id(branchId).organization(org).name("B").build();
+        when(organizationRepository.findById(orgId)).thenReturn(Optional.of(org));
+        when(branchRepository.findById(branchId)).thenReturn(Optional.of(branch));
+        when(securityContextHelper.getAuthenticatedUserId()).thenReturn(userId);
+        when(authorizationService.hasPermission(userId, orgId, null,
+                SchoolCareerVacancyService.SCHOOL_WIDE_RECRUITMENT_PERMISSION)).thenReturn(true);
+        when(vacancyRepository.save(any(CareerVacancy.class))).thenAnswer(i -> i.getArgument(0));
+
+        var created = service.create(request(branchId));
+
+        assertEquals(branchId, created.branchId());
+    }
+
     private CareerVacancyRequest request(UUID branchId) {
         return new CareerVacancyRequest("Teacher", "Arts", "Teaching", "FULL_TIME", "ON_SITE", "Main campus",
                 "Summary", "Description", "Requirements", "Responsibilities", branchId, Instant.now().plusSeconds(86400));

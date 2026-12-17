@@ -9,8 +9,10 @@ import com.empuci.school_mgt_system.modules.organization.repository.Organization
 import com.empuci.school_mgt_system.security.TenantContext;
 import com.empuci.school_mgt_system.security.BranchContext;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -50,12 +52,17 @@ public class CalendarEventService {
         if (request.startDate().isAfter(request.endDate())) {
             throw new IllegalArgumentException("Calendar Violation: The start date cannot be placed after the event end date timeline parameters.");
         }
+        UUID activeBranchId = BranchContext.getBranchId();
+        if (activeBranchId != null && request.branchId() != null && !activeBranchId.equals(request.branchId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Calendar events must be created in the active branch");
+        }
+        UUID eventBranchId = activeBranchId != null ? activeBranchId : request.branchId();
 
         com.empuci.school_mgt_system.modules.organization.entity.Organization organization =
                 organizationRepository.findById(TenantContext.getOrganizationId())
                         .orElseThrow(() -> new RuntimeException("Organization not found"));
-        com.empuci.school_mgt_system.modules.organization.entity.Branch branch = request.branchId() == null
-                ? null : organization.getBranches().stream().filter(b -> request.branchId().equals(b.getId()))
+        com.empuci.school_mgt_system.modules.organization.entity.Branch branch = eventBranchId == null
+                ? null : organization.getBranches().stream().filter(b -> eventBranchId.equals(b.getId()))
                 .findFirst().orElseThrow(() -> new IllegalArgumentException("Branch does not belong to this organization"));
         CalendarEvent event = CalendarEvent.builder()
                 .organization(organization)
@@ -77,6 +84,7 @@ public class CalendarEventService {
     public CalendarEventResponse updateEvent(UUID eventId, CalendarEventUpdateRequest request) {
         CalendarEvent event = repository.findByIdAndOrganizationId(eventId, TenantContext.getOrganizationId())
                 .orElseThrow(() -> new RuntimeException("Calendar event not found"));
+        enforceActiveBranchScope(event);
         if (request.name() != null) event.setName(request.name());
         if (request.startDate() != null) event.setStartDate(request.startDate());
         if (request.endDate() != null) event.setEndDate(request.endDate());
@@ -85,6 +93,10 @@ public class CalendarEventService {
         }
         if (request.isSchoolClosed() != null) event.setIsSchoolClosed(request.isSchoolClosed());
         if (request.branchId() != null) {
+            UUID activeBranchId = BranchContext.getBranchId();
+            if (activeBranchId != null && !activeBranchId.equals(request.branchId())) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Calendar events must remain in the active branch");
+            }
             event.setBranch(organizationRepository.findById(TenantContext.getOrganizationId())
                     .orElseThrow(() -> new RuntimeException("Organization not found")).getBranches().stream()
                     .filter(b -> request.branchId().equals(b.getId())).findFirst()
@@ -97,6 +109,15 @@ public class CalendarEventService {
     public void deleteEvent(UUID eventId) {
         CalendarEvent event = repository.findByIdAndOrganizationId(eventId, TenantContext.getOrganizationId())
                 .orElseThrow(() -> new RuntimeException("Calendar event not found"));
+        enforceActiveBranchScope(event);
         repository.delete(event);
+    }
+
+    private void enforceActiveBranchScope(CalendarEvent event) {
+        UUID activeBranchId = BranchContext.getBranchId();
+        if (activeBranchId != null
+                && (event.getBranch() == null || !activeBranchId.equals(event.getBranch().getId()))) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Calendar event not found");
+        }
     }
 }

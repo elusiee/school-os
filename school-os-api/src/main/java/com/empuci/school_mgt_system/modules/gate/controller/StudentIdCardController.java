@@ -32,7 +32,7 @@ public class StudentIdCardController {
     }
 
     @PutMapping("/settings")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'SCHOOL_SETTINGS_UPDATE')")
+    @PreAuthorize("@authorizationEvaluator.hasOrganizationPermission(authentication, 'SCHOOL_SETTINGS_UPDATE')")
     public ResponseEntity<StudentIdCardConfigResponse> updateConfig(
             @Valid @RequestBody StudentIdCardConfigRequest request) {
         return ResponseEntity.ok(cards.updateConfig(request));

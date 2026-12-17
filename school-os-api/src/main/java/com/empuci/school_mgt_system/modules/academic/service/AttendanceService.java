@@ -5,6 +5,7 @@ import com.empuci.school_mgt_system.common.service.AuthorizationService;
 import com.empuci.school_mgt_system.common.service.ParentPortalAccessService;
 import com.empuci.school_mgt_system.modules.academic.dto.response.AttendanceRecordResponse;
 import com.empuci.school_mgt_system.modules.academic.dto.response.MissedAttendanceResponse;
+import com.empuci.school_mgt_system.modules.academic.dto.response.AttendanceSubjectAllocationResponse;
 import com.empuci.school_mgt_system.modules.identity.entity.ResourceAccess;
 import com.empuci.school_mgt_system.modules.identity.entity.ResourceType;
 import com.empuci.school_mgt_system.common.notification.InternalNotificationRepository;
@@ -19,6 +20,7 @@ import com.empuci.school_mgt_system.modules.academic.entity.*;
 import com.empuci.school_mgt_system.modules.academic.repository.AttendanceRecordRepository;
 import com.empuci.school_mgt_system.modules.academic.repository.CalendarEventRepository;
 import com.empuci.school_mgt_system.modules.academic.repository.ClassSectionRepository;
+import com.empuci.school_mgt_system.modules.academic.repository.ClassSectionSubjectRepository;
 import com.empuci.school_mgt_system.modules.academic.repository.SubjectRepository;
 import com.empuci.school_mgt_system.modules.identity.entity.User;
 import com.empuci.school_mgt_system.modules.identity.repository.UserRepository;
@@ -28,6 +30,7 @@ import com.empuci.school_mgt_system.modules.student.entity.ParentStudentMapping;
 import com.empuci.school_mgt_system.modules.student.entity.StudentProfile;
 import com.empuci.school_mgt_system.modules.student.repository.ParentStudentMappingRepository;
 import com.empuci.school_mgt_system.modules.student.repository.StudentProfileRepository;
+import com.empuci.school_mgt_system.modules.student.repository.StudentSpecification;
 import com.empuci.school_mgt_system.security.BranchContext;
 import com.empuci.school_mgt_system.security.SecurityContextHelper;
 import com.empuci.school_mgt_system.security.TenantContext;
@@ -35,7 +38,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -62,6 +64,7 @@ public class AttendanceService {
     private final OrganizationRepository organizationRepository;
     private final ParentStudentMappingRepository parentStudentMappingRepository;
     private final SubjectRepository subjectRepository;
+    private final ClassSectionSubjectRepository classSectionSubjectRepository;
     private final AuthorizationService authorizationService;
     private final SecurityContextHelper securityHelper;
     private final PortalUrlBuilder portalUrlBuilder;
@@ -183,7 +186,7 @@ public class AttendanceService {
         UUID branchId = BranchContext.getBranchId();
         UUID orgId = TenantContext.getOrganizationId();
 
-        requireResourceAccess("ATTENDANCE_MARK", request.classSectionId());
+        requireSectionAttendanceAccess("ATTENDANCE_MARK", request.classSectionId());
 
         Organization organization = organizationRepository.findById(orgId)
                 .orElseThrow(() -> new RuntimeException(
@@ -259,6 +262,7 @@ public class AttendanceService {
             StudentProfile student = studentsById.get(entry.studentProfileId());
 
             AttendanceRecord record = recordsByStudentId.get(student.getId());
+            requireExistingRecordSection(record, request.classSectionId());
 
             if (record == null) {
                 record = AttendanceRecord.builder()
@@ -440,8 +444,6 @@ public class AttendanceService {
         UUID branchId = BranchContext.getBranchId();
         UUID orgId = TenantContext.getOrganizationId();
 
-        requireResourceAccess("ATTENDANCE_MARK", request.classSectionId());
-
         if (calendarEventRepository.isSchoolClosedOnDate(
                 orgId, branchId, attendanceDate
         )) {
@@ -463,6 +465,7 @@ public class AttendanceService {
                 .orElseThrow(() -> new RuntimeException(
                         "Subject record not found for ID: " + request.subjectId()
                 ));
+        requireSubjectAttendanceAccess("ATTENDANCE_MARK", request.classSectionId(), subject.getId());
 
         User staffUser = userRepository.findById(staffUserId)
                 .orElseThrow(() -> new RuntimeException(
@@ -520,6 +523,7 @@ public class AttendanceService {
             StudentProfile student = studentsById.get(entry.studentProfileId());
 
             AttendanceRecord record = recordsByStudentId.get(student.getId());
+            requireExistingRecordSection(record, request.classSectionId());
 
             if (record == null) {
                 record = AttendanceRecord.builder()
@@ -589,45 +593,17 @@ public class AttendanceService {
 
         UUID sectionId = student.getCurrentClassSection() == null
                 ? null : student.getCurrentClassSection().getId();
-        Predicate<AttendanceRecord> historyFilter = record -> true;
+        Predicate<AttendanceRecord> historyFilter = record -> parentPortalUser;
 
-        if (!parentPortalUser && userId != null && organizationId != null) {
-            UUID branchId = BranchContext.getBranchId();
-            ResourceAccess sectionAccess = access(authorizationService.getAccessibleResourceIds(
-                    userId, organizationId, branchId, "ATTENDANCE_VIEW", ResourceType.CLASS_SECTION));
-            ResourceAccess studentAccess = access(authorizationService.getAccessibleResourceIds(
-                    userId, organizationId, branchId, "ATTENDANCE_VIEW", ResourceType.STUDENT));
-
-            boolean unrestricted = sectionAccess.unrestricted() || studentAccess.unrestricted();
-            // Keep the legacy behaviour for callers with no ATTENDANCE_VIEW grant at all; callers
-            // with any VIEW grant (restricted or unrestricted) are checked below.
-            boolean hasViewGrant = unrestricted
-                    || !sectionAccess.resourceIds().isEmpty()
-                    || !studentAccess.resourceIds().isEmpty()
-                    || authorizationService.hasPermission(userId, organizationId, branchId, "ATTENDANCE_VIEW");
-            boolean studentGranted = studentAccess.resourceIds().contains(studentId);
-            boolean sectionGranted = sectionId != null && (sectionAccess.resourceIds().contains(sectionId)
-                    || authorizationService.hasResourceAccess(userId, organizationId, branchId,
-                            "ATTENDANCE_VIEW", ResourceType.CLASS_SECTION, sectionId));
-
-            if (hasViewGrant && !unrestricted && !studentGranted && !sectionGranted) {
-                // A student without a current section must not be readable by a resource-scoped caller.
+        if (!parentPortalUser) {
+            AttendanceScope attendanceScope = attendanceScope("ATTENDANCE_VIEW");
+            if (!attendanceScope.allowsSection(sectionId)) {
                 throw new org.springframework.web.server.ResponseStatusException(
                         org.springframework.http.HttpStatus.NOT_FOUND,
                         "Student record profile not found on this branch campus");
             }
 
-            // Section-scoped callers only see historical rows belonging to one of their sections;
-            // their current-section students remain readable, including their own history.
-            if (!unrestricted && !studentGranted) {
-                historyFilter = record -> {
-                    UUID recordSectionId = record.getClassSection() == null
-                            ? null : record.getClassSection().getId();
-                    return recordSectionId != null && (sectionAccess.resourceIds().contains(recordSectionId)
-                            || authorizationService.hasResourceAccess(userId, organizationId, branchId,
-                                    "ATTENDANCE_VIEW", ResourceType.CLASS_SECTION, recordSectionId));
-                };
-            }
+            historyFilter = attendanceScope::allows;
         }
 
         LocalDate startDate = from != null
@@ -690,46 +666,45 @@ public class AttendanceService {
             Pageable pageable
     ) {
         UUID branchId = BranchContext.getBranchId();
+        UUID organizationId = TenantContext.getOrganizationId();
+        UUID userId = securityHelper.getAuthenticatedUserId();
+        if (branchId == null) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST,
+                    "The X-Active-Branch header is required for this operation.");
+        }
+        if (organizationId == null || userId == null) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.UNAUTHORIZED,
+                    "Tenant and authenticated user context are required.");
+        }
+
         LocalDate today = LocalDate.now();
 
-        Page<StudentProfile> missedStudentsPage =
-                studentRepository.findStudentsWithMissedAttendance(
-                        branchId,
-                        today,
-                        AttendanceStatus.PRESENT,
-                        pageable
-                );
+        AttendanceScope attendanceScope = attendanceScope("ATTENDANCE_VIEW");
+        boolean unrestricted = attendanceScope.unrestricted();
+        Set<UUID> allowedSections = attendanceScope.appointedSectionIds();
+        if (!unrestricted && allowedSections.isEmpty()) {
+            return Page.empty(pageable);
+        }
 
-        List<MissedAttendanceResponse> visible = missedStudentsPage
-                .getContent()
-                .stream()
-                .filter(student ->
-                        student.getCurrentClassSection() != null
-                                && isResourceAccessible(
-                                "ATTENDANCE_VIEW",
-                                student.getCurrentClassSection().getId()
-                        )
-                )
-                .map(student -> {
-                    ClassSection section = student.getCurrentClassSection();
+        Page<StudentProfile> missedStudentsPage = studentRepository.findAll(
+                StudentSpecification.buildMissedAttendanceQuery(
+                        branchId, organizationId, today, AttendanceStatus.PRESENT,
+                        allowedSections, Set.of(), unrestricted),
+                pageable);
 
-                    return new MissedAttendanceResponse(
-                            student.getId(),
-                            student.getAdmissionNumber(),
-                            student.getFirstName() + " " + student.getLastName(),
-                            section.getId(),
-                            section.getName(),
-                            today,
-                            AttendanceStatus.ABSENT.name()
-                    );
-                })
-                .toList();
-
-        return new PageImpl<>(
-                visible,
-                pageable,
-                missedStudentsPage.getTotalElements()
-        );
+        return missedStudentsPage.map(student -> {
+            ClassSection section = student.getCurrentClassSection();
+            return new MissedAttendanceResponse(
+                    student.getId(),
+                    student.getAdmissionNumber(),
+                    student.getFirstName() + " " + student.getLastName(),
+                    section == null ? null : section.getId(),
+                    section == null ? null : section.getName(),
+                    today,
+                    AttendanceStatus.ABSENT.name());
+        });
     }
 
     @Transactional
@@ -737,7 +712,7 @@ public class AttendanceService {
         AttendanceRecord record = attendanceRepository.findById(recordId)
                 .orElseThrow(() -> new RuntimeException("Attendance record not found"));
         verifyRecordBranch(record);
-        requireResourceAccess("ATTENDANCE_UPDATE", record.getClassSection().getId());
+        requireRecordAttendanceAccess("ATTENDANCE_UPDATE", record);
         if (request.date() != null) record.setDate(request.date());
         record.setStatus(request.status());
         return toRecordResponse(attendanceRepository.save(record));
@@ -748,20 +723,29 @@ public class AttendanceService {
         AttendanceRecord record = attendanceRepository.findById(recordId)
                 .orElseThrow(() -> new RuntimeException("Attendance record not found"));
         verifyRecordBranch(record);
-        requireResourceAccess("ATTENDANCE_DELETE", record.getClassSection().getId());
+        requireRecordAttendanceAccess("ATTENDANCE_DELETE", record);
         attendanceRepository.delete(record);
     }
 
     @Transactional(readOnly = true)
     public AttendanceReportResponse report(LocalDate from, LocalDate to) {
+        return report(from, to, "ATTENDANCE_REPORT", "ATTENDANCE_VIEW");
+    }
+
+    @Transactional(readOnly = true)
+    public AttendanceReportResponse reportForExport(LocalDate from, LocalDate to) {
+        return report(from, to, "ATTENDANCE_EXPORT", null);
+    }
+
+    private AttendanceReportResponse report(
+            LocalDate from, LocalDate to, String permissionCode, String fallbackPermissionCode) {
         LocalDate start = from == null ? LocalDate.now().minusMonths(1) : from;
         LocalDate end = to == null ? LocalDate.now() : to;
         if (start.isAfter(end)) throw new IllegalArgumentException("from must not be after to");
+        AttendanceScope attendanceScope = attendanceScope(permissionCode, fallbackPermissionCode);
         List<AttendanceRecord> records = attendanceRepository.findByClassSectionBranchIdAndDateBetween(
                 BranchContext.getBranchId(), start, end);
-        records = records.stream().filter(record -> record.getClassSection() != null
-                && (isResourceAccessible("ATTENDANCE_REPORT", record.getClassSection().getId())
-                || isResourceAccessible("ATTENDANCE_EXPORT", record.getClassSection().getId()))).toList();
+        records = records.stream().filter(attendanceScope::allows).toList();
         return new AttendanceReportResponse(start, end,
                 records.stream().filter(r -> r.getStatus() == AttendanceStatus.PRESENT).count(),
                 records.stream().filter(r -> r.getStatus() == AttendanceStatus.ABSENT).count(),
@@ -777,16 +761,179 @@ public class AttendanceService {
         return access == null ? new ResourceAccess(false, Set.of()) : access;
     }
 
-    private boolean isResourceAccessible(String permissionCode, UUID sectionId) {
+    @Transactional(readOnly = true)
+    public List<AttendanceSubjectAllocationResponse> subjectAllocationsForCurrentUser() {
         UUID userId = securityHelper.getAuthenticatedUserId();
         UUID organizationId = TenantContext.getOrganizationId();
-        return userId != null && organizationId != null && authorizationService.hasResourceAccess(
-                userId, organizationId, BranchContext.getBranchId(), permissionCode,
-                ResourceType.CLASS_SECTION, sectionId);
+        UUID branchId = BranchContext.getBranchId();
+        if (userId == null || organizationId == null || branchId == null) {
+            return List.of();
+        }
+
+        boolean organizationWide = isOrganizationWide("ATTENDANCE_VIEW")
+                || isOrganizationWide("ATTENDANCE_MARK")
+                || isOrganizationWide("ATTENDANCE_REPORT");
+        List<ClassSectionSubject> allocations;
+        if (organizationWide) {
+            List<UUID> sectionIds = classSectionRepository.findByBranchId(branchId).stream()
+                    .filter(section -> isCurrentActiveSection(section, organizationId, branchId))
+                    .map(ClassSection::getId)
+                    .filter(Objects::nonNull)
+                    .toList();
+            allocations = sectionIds.isEmpty()
+                    ? List.of()
+                    : classSectionSubjectRepository.findByClassSectionIdIn(sectionIds);
+        } else {
+            allocations = classSectionSubjectRepository.findByTeacherId(userId);
+        }
+
+        return allocations.stream()
+                .filter(allocation -> allocation != null && allocation.getTeacher() != null
+                        && (organizationWide || userId.equals(allocation.getTeacher().getId())))
+                .filter(allocation -> isCurrentActiveSection(
+                        allocation.getClassSection(), organizationId, branchId))
+                .filter(allocation -> allocation.getSubject() != null
+                        && allocation.getSubject().getId() != null)
+                .map(allocation -> new AttendanceSubjectAllocationResponse(
+                        allocation.getClassSection().getId(),
+                        allocation.getClassSection().getName(),
+                        allocation.getSubject().getId(),
+                        allocation.getSubject().getName(),
+                        allocation.getTeacher().getId()))
+                .sorted(Comparator.comparing(AttendanceSubjectAllocationResponse::classSectionName,
+                                Comparator.nullsLast(String::compareToIgnoreCase))
+                        .thenComparing(AttendanceSubjectAllocationResponse::subjectName,
+                                Comparator.nullsLast(String::compareToIgnoreCase)))
+                .toList();
     }
 
-    private void requireResourceAccess(String permissionCode, UUID sectionId) {
-        if (!isResourceAccessible(permissionCode, sectionId)) {
+    private void requireSectionAttendanceAccess(String permissionCode, UUID sectionId) {
+        if (!attendanceScope(permissionCode).allowsDailySection(sectionId)) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.NOT_FOUND, "Attendance record not found");
+        }
+    }
+
+    private void requireSubjectAttendanceAccess(String permissionCode, UUID sectionId, UUID subjectId) {
+        if (!attendanceScope(permissionCode).allowsSubject(sectionId, subjectId)) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.NOT_FOUND, "Attendance record not found");
+        }
+    }
+
+    private void requireRecordAttendanceAccess(String permissionCode, AttendanceRecord record) {
+        AttendanceScope scope = attendanceScope(permissionCode);
+        boolean allowed = record.getSubject() == null
+                ? scope.allowsDailySection(record.getClassSection().getId())
+                : scope.allowsSubject(record.getClassSection().getId(), record.getSubject().getId());
+        if (!allowed) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.NOT_FOUND, "Attendance record not found");
+        }
+    }
+
+    private AttendanceScope attendanceScope(String permissionCode) {
+        return attendanceScope(permissionCode, null);
+    }
+
+    private AttendanceScope attendanceScope(String permissionCode, String fallbackPermissionCode) {
+        UUID userId = securityHelper.getAuthenticatedUserId();
+        UUID organizationId = TenantContext.getOrganizationId();
+        UUID branchId = BranchContext.getBranchId();
+        if (userId == null || organizationId == null || branchId == null) {
+            return AttendanceScope.empty(branchId);
+        }
+
+        boolean organizationWide = isOrganizationWide(permissionCode)
+                || (fallbackPermissionCode != null && isOrganizationWide(fallbackPermissionCode));
+        if (organizationWide) {
+            return new AttendanceScope(true, branchId, Set.of(), Set.of());
+        }
+
+        List<UUID> appointments = classSectionRepository
+                .findActiveIdsByClassTeacherIdAndOrganizationIdAndBranchId(userId, organizationId, branchId);
+        Set<UUID> appointedSectionIds = appointments == null ? Set.of() : Set.copyOf(appointments);
+        List<ClassSectionSubject> allocations = classSectionSubjectRepository.findByTeacherId(userId);
+        Set<SubjectSection> subjectSections = allocations == null ? Set.of() : allocations.stream()
+                .filter(Objects::nonNull)
+                .filter(allocation -> allocation.getTeacher() != null
+                        && userId.equals(allocation.getTeacher().getId()))
+                .filter(allocation -> isCurrentActiveSection(
+                        allocation.getClassSection(), organizationId, branchId))
+                .filter(allocation -> allocation.getSubject() != null
+                        && allocation.getSubject().getId() != null)
+                .map(allocation -> new SubjectSection(
+                        allocation.getClassSection().getId(), allocation.getSubject().getId()))
+                .collect(Collectors.toUnmodifiableSet());
+        return new AttendanceScope(false, branchId, appointedSectionIds, subjectSections);
+    }
+
+    private boolean isOrganizationWide(String permissionCode) {
+        UUID userId = securityHelper.getAuthenticatedUserId();
+        UUID organizationId = TenantContext.getOrganizationId();
+        if (userId == null || organizationId == null || permissionCode == null) {
+            return false;
+        }
+        return access(authorizationService.getAccessibleResourceIds(
+                userId, organizationId, BranchContext.getBranchId(),
+                permissionCode, ResourceType.CLASS_SECTION)).unrestricted();
+    }
+
+    private static boolean isCurrentActiveSection(ClassSection section, UUID organizationId, UUID branchId) {
+        return section != null
+                && section.getId() != null
+                && section.getOrganization() != null
+                && organizationId.equals(section.getOrganization().getId())
+                && section.getBranch() != null
+                && branchId.equals(section.getBranch().getId())
+                && Boolean.TRUE.equals(section.getIsActive());
+    }
+
+    private record SubjectSection(UUID sectionId, UUID subjectId) {}
+
+    private record AttendanceScope(
+            boolean unrestricted,
+            UUID branchId,
+            Set<UUID> appointedSectionIds,
+            Set<SubjectSection> subjectSections
+    ) {
+        private static AttendanceScope empty(UUID branchId) {
+            return new AttendanceScope(false, branchId, Set.of(), Set.of());
+        }
+
+        private boolean allowsSection(UUID sectionId) {
+            return unrestricted || (sectionId != null
+                    && (appointedSectionIds.contains(sectionId)
+                    || subjectSections.stream().anyMatch(allocation -> allocation.sectionId().equals(sectionId))));
+        }
+
+        private boolean allowsDailySection(UUID sectionId) {
+            return unrestricted || (sectionId != null && appointedSectionIds.contains(sectionId));
+        }
+
+        private boolean allowsSubject(UUID sectionId, UUID subjectId) {
+            return unrestricted || (sectionId != null && subjectId != null
+                    && subjectSections.contains(new SubjectSection(sectionId, subjectId)));
+        }
+
+        private boolean allows(AttendanceRecord record) {
+            ClassSection section = record == null ? null : record.getClassSection();
+            if (section == null || section.getBranch() == null || branchId == null
+                    || !branchId.equals(section.getBranch().getId())) {
+                return false;
+            }
+            if (unrestricted) {
+                return true;
+            }
+            return record.getSubject() == null
+                    ? allowsDailySection(section.getId())
+                    : allowsSubject(section.getId(), record.getSubject().getId());
+        }
+    }
+
+    private void requireExistingRecordSection(AttendanceRecord record, UUID requestedSectionId) {
+        if (record != null && (record.getClassSection() == null
+                || !Objects.equals(record.getClassSection().getId(), requestedSectionId))) {
             throw new org.springframework.web.server.ResponseStatusException(
                     org.springframework.http.HttpStatus.NOT_FOUND, "Attendance record not found");
         }

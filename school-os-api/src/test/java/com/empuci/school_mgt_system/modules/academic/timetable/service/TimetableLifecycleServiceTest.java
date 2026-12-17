@@ -9,6 +9,7 @@ import com.empuci.school_mgt_system.modules.academic.scheduling.service.Schedule
 import com.empuci.school_mgt_system.modules.academic.scheduling.dto.response.ValidationIssueResponse;
 import com.empuci.school_mgt_system.modules.academic.scheduling.validation.ScheduleValidationException;
 import com.empuci.school_mgt_system.modules.academic.timetable.dto.request.TimetableEntryRequest;
+import com.empuci.school_mgt_system.modules.academic.timetable.dto.response.TimetableVersionDetailResponse;
 import com.empuci.school_mgt_system.modules.academic.timetable.entity.Timetable;
 import com.empuci.school_mgt_system.modules.academic.timetable.entity.TimetableEntry;
 import com.empuci.school_mgt_system.modules.academic.timetable.entity.TimetablePeriod;
@@ -31,6 +32,7 @@ import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -77,6 +79,9 @@ class TimetableLifecycleServiceTest {
         branch = Branch.builder().id(UUID.randomUUID()).name("Main").organization(organization).build();
         admin = User.builder().id(UUID.randomUUID()).organization(organization)
                 .firstName("Admin").lastName("User").email("admin@school.test").build();
+        com.empuci.school_mgt_system.security.TenantContext.setOrganizationId(organization.getId());
+        com.empuci.school_mgt_system.security.TenantContext.setUserId(admin.getId());
+        when(securityContextHelper.getAuthenticatedUserId()).thenReturn(admin.getId());
         AcademicSession academicSession = AcademicSession.builder().id(UUID.randomUUID())
                 .name("2026/2027").build();
         Term term = Term.builder().id(UUID.randomUUID()).name("First Term")
@@ -100,6 +105,12 @@ class TimetableLifecycleServiceTest {
         when(access.organization()).thenReturn(organization);
         when(access.branch()).thenReturn(branch);
         when(access.currentActor()).thenReturn(admin);
+        when(authorizationService.hasPermission(eq(admin.getId()), eq(organization.getId()),
+                eq(branch.getId()), any())).thenReturn(true);
+        when(authorizationService.hasResourceAccess(eq(admin.getId()), eq(organization.getId()),
+                eq(branch.getId()), eq("TIMETABLE_UPDATE"),
+                eq(com.empuci.school_mgt_system.modules.identity.entity.ResourceType.CLASS_SECTION),
+                any())).thenReturn(true);
         when(access.classSection(any())).thenReturn(section);
         when(access.subject(any())).thenReturn(subject);
         when(access.staff(any())).thenReturn(admin);
@@ -187,6 +198,87 @@ class TimetableLifecycleServiceTest {
 
         assertThat(draft.getStatus()).isEqualTo(TimetableVersionStatus.DRAFT);
         assertThat(published.getStatus()).isEqualTo(TimetableVersionStatus.PUBLISHED);
+        verify(versionRepository, never()).save(any(TimetableVersion.class));
+    }
+
+    @Test
+    void restrictedAppointmentViewReturnsOnlyEntriesInAccessibleSections() {
+        ClassSection otherSection = ClassSection.builder().id(UUID.randomUUID()).branch(branch)
+                .organization(organization).name("B").isActive(true).build();
+        TimetableEntry allowedEntry = TimetableEntry.builder().id(UUID.randomUUID())
+                .version(draft).classSection(section).subject(subject).teacher(admin)
+                .dayOfWeek(DayOfWeek.MONDAY).startPeriod(period).endPeriod(period).build();
+        TimetableEntry deniedEntry = TimetableEntry.builder().id(UUID.randomUUID())
+                .version(draft).classSection(otherSection).subject(subject).teacher(admin)
+                .dayOfWeek(DayOfWeek.MONDAY).startPeriod(period).endPeriod(period).build();
+        when(securityContextHelper.getAuthenticatedUserId()).thenReturn(admin.getId());
+        when(authorizationService.getAccessibleResourceIds(
+                admin.getId(), organization.getId(), branch.getId(),
+                "TIMETABLE_VIEW", com.empuci.school_mgt_system.modules.identity.entity.ResourceType.CLASS_SECTION))
+                .thenReturn(new com.empuci.school_mgt_system.modules.identity.entity.ResourceAccess(
+                        false, Set.of(section.getId())));
+        when(timetableRepository.findByIdAndBranchId(timetable.getId(), branch.getId()))
+                .thenReturn(Optional.of(timetable));
+        when(versionRepository.findByTimetableIdOrderByVersionNumberDesc(timetable.getId()))
+                .thenReturn(List.of(draft));
+        when(versionRepository.findByIdAndTimetableId(draft.getId(), timetable.getId()))
+                .thenReturn(Optional.of(draft));
+        when(entryRepository.findDetailedByVersionId(draft.getId()))
+                .thenReturn(List.of(allowedEntry, deniedEntry));
+
+        TimetableVersionDetailResponse detail = service.entries(timetable.getId(), draft.getId());
+
+        assertThat(detail.entries()).extracting(com.empuci.school_mgt_system.modules.academic.timetable.dto.response.TimetableEntryResponse::classSectionId)
+                .containsExactly(section.getId());
+    }
+
+    @Test
+    void timetableMutationRejectsAnEntryForAnInaccessibleSection() {
+        ClassSection deniedSection = ClassSection.builder().id(UUID.randomUUID()).branch(branch)
+                .organization(organization).name("B").isActive(true).build();
+        when(securityContextHelper.getAuthenticatedUserId()).thenReturn(admin.getId());
+        when(authorizationService.hasPermission(admin.getId(), organization.getId(), branch.getId(),
+                "TIMETABLE_UPDATE")).thenReturn(true);
+        when(access.classSection(deniedSection.getId())).thenReturn(deniedSection);
+        when(authorizationService.hasResourceAccess(
+                admin.getId(), organization.getId(), branch.getId(),
+                "TIMETABLE_UPDATE",
+                com.empuci.school_mgt_system.modules.identity.entity.ResourceType.CLASS_SECTION,
+                deniedSection.getId())).thenReturn(false);
+        when(versionRepository.findFirstByTimetableIdOrderByVersionNumberDesc(timetable.getId()))
+                .thenReturn(Optional.of(draft));
+
+        assertThatThrownBy(() -> service.createEntry(timetable.getId(), new TimetableEntryRequest(
+                deniedSection.getId(), subject.getId(), admin.getId(), null,
+                DayOfWeek.MONDAY, period.getId(), period.getId(), null)))
+                .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
+
+        verify(entryRepository, never()).save(any(TimetableEntry.class));
+    }
+
+    @Test
+    void publishingVersionWithEntriesOutsideAccessibleSectionsIsRejected() {
+        ClassSection deniedSection = ClassSection.builder().id(UUID.randomUUID()).branch(branch)
+                .organization(organization).name("B").isActive(true).build();
+        TimetableEntry allowedEntry = TimetableEntry.builder().id(UUID.randomUUID())
+                .version(draft).classSection(section).subject(subject).teacher(admin)
+                .dayOfWeek(DayOfWeek.MONDAY).startPeriod(period).endPeriod(period).build();
+        TimetableEntry deniedEntry = TimetableEntry.builder().id(UUID.randomUUID())
+                .version(draft).classSection(deniedSection).subject(subject).teacher(admin)
+                .dayOfWeek(DayOfWeek.TUESDAY).startPeriod(period).endPeriod(period).build();
+        when(authorizationService.getAccessibleResourceIds(
+                admin.getId(), organization.getId(), branch.getId(), "TIMETABLE_PUBLISH",
+                com.empuci.school_mgt_system.modules.identity.entity.ResourceType.CLASS_SECTION))
+                .thenReturn(new com.empuci.school_mgt_system.modules.identity.entity.ResourceAccess(
+                        false, Set.of(section.getId())));
+        when(versionRepository.findForUpdate(draft.getId())).thenReturn(Optional.of(draft));
+        when(entryRepository.findDetailedByVersionId(draft.getId()))
+                .thenReturn(List.of(allowedEntry, deniedEntry));
+
+        assertThatThrownBy(() -> service.publish(timetable.getId(), draft.getId()))
+                .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
+
+        verify(validationService, never()).assertValid(eq(timetable), eq(draft), any());
         verify(versionRepository, never()).save(any(TimetableVersion.class));
     }
 }

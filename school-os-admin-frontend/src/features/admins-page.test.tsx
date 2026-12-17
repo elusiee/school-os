@@ -62,6 +62,9 @@ describe('platform admin 2FA recovery', () => {
     render(<AdminsPage />, { wrapper })
     await screen.findAllByText('super@example.test')
     expect(screen.queryByTitle('Reset Admin 2FA')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'New Administrator' })).toBeNull()
+    expect(screen.queryByTitle('Suspend Admin')).toBeNull()
+    expect(screen.queryByTitle('Activate Admin')).toBeNull()
   })
 
   it('sends the admin 2FA reset request after confirmation', async () => {

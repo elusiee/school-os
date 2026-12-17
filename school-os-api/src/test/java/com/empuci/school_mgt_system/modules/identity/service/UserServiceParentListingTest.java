@@ -22,8 +22,10 @@ import com.empuci.school_mgt_system.modules.organization.repository.BranchReposi
 import com.empuci.school_mgt_system.modules.organization.repository.OrganizationRepository;
 import com.empuci.school_mgt_system.modules.student.repository.ParentStudentMappingRepository;
 import com.empuci.school_mgt_system.modules.student.repository.StudentProfileRepository;
+import com.empuci.school_mgt_system.security.BranchContext;
 import com.empuci.school_mgt_system.modules.subscriptionbilling.service.PlanEntitlementService;
 import com.empuci.school_mgt_system.security.SecurityContextHelper;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -84,6 +86,7 @@ class UserServiceParentListingTest {
     private UserService userService;
 
     private UUID orgId;
+    private UUID currentUserId;
     private Organization organization;
 
     @BeforeEach
@@ -91,10 +94,20 @@ class UserServiceParentListingTest {
         orgId = UUID.randomUUID();
         organization = Organization.builder().id(orgId).name("Test School").slug("test-school").build();
         when(securityContextHelper.getAuthenticatedOrganizationId()).thenReturn(orgId);
+        currentUserId = UUID.randomUUID();
+        when(securityContextHelper.getAuthenticatedUserId()).thenReturn(currentUserId);
+        when(authorizationService.hasOrganizationPermission(currentUserId, orgId, null, "PARENT_VIEW"))
+                .thenReturn(true);
+    }
+
+    @AfterEach
+    void clearBranchContext() {
+        BranchContext.clear();
     }
 
     @Test
-    void allBranchesUsesOrganizationParentQueryWithDeterministicDefaultSort() {
+    void allBranchesUsesOrganizationParentQueryEvenWhenActiveBranchIsSet() {
+        BranchContext.setBranchId(UUID.randomUUID());
         User unlinkedParent = User.builder()
                 .id(UUID.randomUUID())
                 .organization(organization)
@@ -124,6 +137,39 @@ class UserServiceParentListingTest {
                 Sort.by(Sort.Order.desc("createdAt"), Sort.Order.asc("id"))
         );
         verifyNoInteractions(parentStudentMappingRepository, branchRepository);
+    }
+
+    @Test
+    void branchScopedAllBranchesRequestDefaultsToActiveBranch() {
+        UUID activeBranchId = UUID.randomUUID();
+        BranchContext.setBranchId(activeBranchId);
+        when(authorizationService.hasOrganizationPermission(currentUserId, orgId, null, "PARENT_VIEW"))
+                .thenReturn(false);
+        when(branchRepository.existsByIdAndOrganizationId(activeBranchId, orgId)).thenReturn(true);
+        PageRequest request = PageRequest.of(0, 20);
+        when(parentStudentMappingRepository.findDistinctParentsByOrganizationAndBranch(
+                eq(orgId), eq(activeBranchId), any(Pageable.class)))
+                .thenReturn(Page.empty(request));
+
+        Page<UserResponse> result = userService.getParents(null, request);
+
+        assertThat(result.getContent()).isEmpty();
+        verify(parentStudentMappingRepository).findDistinctParentsByOrganizationAndBranch(
+                eq(orgId), eq(activeBranchId), any(Pageable.class));
+        verify(userRepository, never()).findParentsByOrganization(any(), any());
+    }
+
+    @Test
+    void branchScopedAllBranchesRequestWithoutActiveBranchIsRejected() {
+        when(authorizationService.hasOrganizationPermission(currentUserId, orgId, null, "PARENT_VIEW"))
+                .thenReturn(false);
+
+        assertThatThrownBy(() -> userService.getParents(null, PageRequest.of(0, 20)))
+                .isInstanceOf(ResponseStatusException.class)
+                .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
+
+        verifyNoInteractions(parentStudentMappingRepository);
+        verify(userRepository, never()).findParentsByOrganization(any(), any());
     }
 
     @Test

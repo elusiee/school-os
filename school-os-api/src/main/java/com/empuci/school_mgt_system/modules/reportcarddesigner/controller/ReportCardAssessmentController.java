@@ -88,7 +88,7 @@ public class ReportCardAssessmentController {
     }
 
     @GetMapping("/students/{studentId}/terms/{termId}/scores")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'REPORT_CARD_CUSTOM_DATA_ENTRY') || @authorizationEvaluator.hasPermission(authentication, 'RESULT_VIEW') || @authorizationEvaluator.canAccessStudentData(#studentId)")
+    @PreAuthorize("@reportCardDataEntryGuard.hasAccess(#studentId, #termId, 'REPORT_CARD_CUSTOM_DATA_ENTRY') || @reportCardDataEntryGuard.hasAccess(#studentId, #termId, 'RESULT_VIEW') || @authorizationEvaluator.canAccessStudentData(#studentId)")
     public List<RcDtos.TraitScore> scores(@PathVariable UUID studentId, @PathVariable UUID termId) {
         feeGuard.assertParentAllowedForStudentAndTerm(studentId, termId);
         return service.scores(org(), studentId, termId);

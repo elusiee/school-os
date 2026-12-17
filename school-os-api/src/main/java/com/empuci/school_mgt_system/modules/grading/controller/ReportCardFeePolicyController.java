@@ -23,7 +23,7 @@ public class ReportCardFeePolicyController {
     private final SecurityContextHelper securityContext;
 
     @GetMapping
-    @PreAuthorize("@authorizationEvaluator.hasSchoolOwnerRole(authentication) || @authorizationEvaluator.hasPermission(authentication, 'SCHOOL_SETTINGS_VIEW')")
+    @PreAuthorize("@authorizationEvaluator.hasSchoolOwnerRole(authentication) || @authorizationEvaluator.hasOrganizationPermission(authentication, 'SCHOOL_SETTINGS_VIEW')")
     public ResponseEntity<ReportCardFeePolicyResponse> getPolicy() {
         return ResponseEntity.ok(policyService.getPolicy(TenantContext.getOrganizationId()));
     }

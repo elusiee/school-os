@@ -16,8 +16,12 @@ import { Select } from '@/components/ui/controls'
 import { Button } from '@/components/ui/button'
 import { PageHeader, ErrorState } from '@/components/ui/states'
 import { useToasts } from '@/stores/toast'
+import { usePermissions } from '@/lib/permissions/use-permissions'
 
 export function SubscriptionPage() {
+  const { hasSchoolWide } = usePermissions()
+  const canUpdateSubscription = hasSchoolWide('SCHOOL_SETTINGS_UPDATE')
+  const canViewPaymentHistory = hasSchoolWide('SCHOOL_SETTINGS_VIEW')
   const queryClient = useQueryClient()
   const { push: toast } = useToasts()
   const [planId, setPlanId] = useState('')
@@ -26,10 +30,14 @@ export function SubscriptionPage() {
   const [billingEmail, setBillingEmail] = useState('')
 
   const currentQuery = useSubscription()
-  const plansQuery = useQuery({ queryKey: subscriptionKeys.plans, queryFn: listSubscriptionPlans })
+  const plansQuery = useQuery({ queryKey: subscriptionKeys.plans, queryFn: listSubscriptionPlans, enabled: canUpdateSubscription })
   const resourcesQuery = usePlan()
-  const paymentsQuery = useQuery({ queryKey: subscriptionKeys.payments, queryFn: listSubscriptionPayments })
-  const providersQuery = useQuery({ queryKey: subscriptionKeys.providers, queryFn: listSubscriptionProviders })
+  const paymentsQuery = useQuery({
+    queryKey: subscriptionKeys.payments,
+    queryFn: listSubscriptionPayments,
+    enabled: canViewPaymentHistory,
+  })
+  const providersQuery = useQuery({ queryKey: subscriptionKeys.providers, queryFn: listSubscriptionProviders, enabled: canUpdateSubscription })
 
   const checkoutMutation = useMutation({
     mutationFn: () => startTenantCheckout({
@@ -74,7 +82,11 @@ export function SubscriptionPage() {
       {noSubscription && (
         <Card className="mb-4 p-5">
           <h2 className="text-base font-semibold text-ink">No active subscription yet</h2>
-          <p className="mt-1 text-sm text-ink-2">Choose a plan below to unlock the full workspace.</p>
+          <p className="mt-1 text-sm text-ink-2">
+            {canUpdateSubscription
+              ? 'Choose a plan below to unlock the full workspace.'
+              : 'An organization admin with School Settings Update permission can choose a plan.'}
+          </p>
         </Card>
       )}
       {subscription && currentQuery.isTrial && currentQuery.trialExpired && (
@@ -88,8 +100,10 @@ export function SubscriptionPage() {
           <div className="flex items-center gap-2 font-semibold"><Lock className="h-4 w-4" /> This subscription is {currentQuery.statusLabel.toLowerCase()}</div>
           <p className="mt-1">
             {currentQuery.isExpired
-              ? 'Your subscription has expired. Existing records remain available, but new or changed operational work is restricted until you renew or change plan.'
-              : 'Some features are limited while the subscription is not active. You can review plans and payment options below.'}
+              ? `Your subscription has expired. Existing records remain available, but new or changed operational work is restricted until you ${canUpdateSubscription ? 'renew or change plan' : 'ask an organization admin to renew or change plan'}.`
+              : canUpdateSubscription
+                ? 'Some features are limited while the subscription is not active. You can review plans and payment options below.'
+                : 'Some features are limited while the subscription is not active. Ask an organization admin about plan options.'}
           </p>
         </Card>
       )}
@@ -132,8 +146,8 @@ export function SubscriptionPage() {
         </Card>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card className="space-y-4 p-5">
+      <div className={`grid gap-4 ${canUpdateSubscription ? 'lg:grid-cols-2' : ''}`}>
+        {canUpdateSubscription && <Card className="space-y-4 p-5">
           <div className="flex items-center gap-2">
             <CreditCard className="h-5 w-5 text-brand" />
             <h2 className="text-base font-semibold text-ink">Choose a plan</h2>
@@ -173,7 +187,7 @@ export function SubscriptionPage() {
           <Button className="w-full" loading={checkoutMutation.isPending} disabled={!planId} onClick={() => checkoutMutation.mutate()}>
             <Sparkles className="h-4 w-4" /> {subscription ? 'Change plan' : 'Subscribe now'}
           </Button>
-        </Card>
+        </Card>}
 
         <Card className="p-5">
           <h2 className="mb-3 text-base font-semibold text-ink">Your limits</h2>
@@ -206,28 +220,34 @@ export function SubscriptionPage() {
         </Card>
       </div>
 
-      <Card className="mt-4 p-5">
-        <h2 className="mb-3 text-base font-semibold text-ink">Payment history</h2>
-        {(paymentsQuery.data ?? []).length === 0 && <p className="text-sm text-ink-2">No payments yet.</p>}
-        <div className="space-y-2">
-          {(paymentsQuery.data ?? []).map((payment) => (
-            <div key={payment.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line px-3 py-2 text-sm">
-              <div>
-                <div className="font-mono text-xs text-ink-2">{payment.reference}</div>
-                <div className="text-ink">{payment.currency} {payment.amount} · {new Date(payment.createdAt ?? '').toLocaleDateString()}</div>
+      {canViewPaymentHistory && (
+        <Card className="mt-4 p-5">
+          <h2 className="mb-3 text-base font-semibold text-ink">Payment history</h2>
+          {paymentsQuery.isError ? <ErrorState error={paymentsQuery.error} onRetry={() => paymentsQuery.refetch()} /> : (
+            <>
+              {(paymentsQuery.data ?? []).length === 0 && !paymentsQuery.isPending && <p className="text-sm text-ink-2">No payments yet.</p>}
+              <div className="space-y-2">
+                {(paymentsQuery.data ?? []).map((payment) => (
+                  <div key={payment.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line px-3 py-2 text-sm">
+                    <div>
+                      <div className="font-mono text-xs text-ink-2">{payment.reference}</div>
+                      <div className="text-ink">{payment.currency} {payment.amount} · {new Date(payment.createdAt ?? '').toLocaleDateString()}</div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Badge tone={payment.status === 'SUCCESS' ? 'ok' : payment.status === 'FAILED' ? 'danger' : 'warn'}>{payment.status}</Badge>
+                      {payment.checkoutUrl && (
+                        <a href={payment.checkoutUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-brand hover:underline">
+                          Continue <ExternalLink className="h-3 w-3" />
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                ))}
               </div>
-              <div className="flex items-center gap-2">
-                <Badge tone={payment.status === 'SUCCESS' ? 'ok' : payment.status === 'FAILED' ? 'danger' : 'warn'}>{payment.status}</Badge>
-                {payment.checkoutUrl && (
-                  <a href={payment.checkoutUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-brand hover:underline">
-                    Continue <ExternalLink className="h-3 w-3" />
-                  </a>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
-      </Card>
+            </>
+          )}
+        </Card>
+      )}
     </div>
   )
 }

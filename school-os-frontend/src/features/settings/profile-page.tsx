@@ -98,8 +98,8 @@ export function ProfilePage() {
   }, [refreshAssignments])
 
   const branchId = active?.id ?? null
-  const isSchoolOwner = assignments.some((a) => a.role?.name === 'SCHOOL_OWNER')
-  const hasParent = assignments.some((a) => (a.role?.name ?? '').toUpperCase() === 'PARENT')
+  const isSchoolOwner = assignments.some((a) => a.role?.systemRole === true && a.role.name === 'SCHOOL_OWNER')
+  const hasParent = assignments.some((a) => a.permissions?.includes('PARENT_PORTAL_VIEW'))
   const canAddParent = isSchoolOwner && !hasParent
   const applicable = useMemo(
     () => assignments.filter((assignment) => assignmentAppliesToBranch(assignment, branchId)),

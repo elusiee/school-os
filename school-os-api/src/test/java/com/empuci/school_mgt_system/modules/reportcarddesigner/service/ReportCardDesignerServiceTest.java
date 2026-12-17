@@ -183,7 +183,9 @@ class ReportCardDesignerServiceTest {
         ReportCardCustomSectionService custom = new ReportCardCustomSectionService(
                 mock(RcCustomSectionRepository.class), mock(RcCustomValueRepository.class),
                 mock(RcRatingScaleRepository.class), mock(RcTemplateVersionRepository.class),
-                mock(ReportCardDataEntryGuard.class), users, audit);
+                mock(ReportCardDataEntryGuard.class), users, audit,
+                mock(com.empuci.school_mgt_system.common.service.AuthorizationService.class),
+                mock(com.empuci.school_mgt_system.security.SecurityContextHelper.class));
         RcDtos.CustomSectionRequest request = new RcDtos.CustomSectionRequest(
                 "Observations", "Observations", null, "STUDENT",
                 List.of(Map.of("key", "note", "label", "<script>note</script>", "type", "LONG_TEXT", "required", true)),

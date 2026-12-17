@@ -103,7 +103,7 @@ type ConfirmState =
   | { kind: 'restoreTerm'; term: Term }
 
 export function SessionsPage() {
-  const { has } = usePermissions()
+  const { hasSchoolWide } = usePermissions()
   const { date } = useLocale()
   const run = useRun(), refresh = useRefresh()
   const [includeArchived, setIncludeArchived] = useState(false)
@@ -146,10 +146,10 @@ export function SessionsPage() {
   return (
     <>
       <PageHeader title="Sessions & terms" description="Your school years and the terms inside them. The current session and the single Active term decide where new records go."
-        actions={has('ACADEMIC_SESSION_CREATE') ? <Button onClick={() => { setEditingSession(null); setSessionOpen(true) }}><Plus className="h-4 w-4" aria-hidden />New session</Button> : undefined} />
+        actions={hasSchoolWide('ACADEMIC_SESSION_CREATE') ? <Button onClick={() => { setEditingSession(null); setSessionOpen(true) }}><Plus className="h-4 w-4" aria-hidden />New session</Button> : undefined} />
       <div className="flex justify-end mb-4"><ArchivedToggle checked={includeArchived} onChange={setIncludeArchived} id="sessions-show-archived" /></div>
       {sessions.isError ? <ErrorState error={sessions.error} onRetry={() => sessions.refetch()} />
-        : !sessions.isPending && list.length === 0 ? <EmptyState title="No sessions yet" description="Create your first academic session, then add its terms." action={has('ACADEMIC_SESSION_CREATE') ? <Button onClick={() => { setEditingSession(null); setSessionOpen(true) }}><Plus className="h-4 w-4" aria-hidden />New session</Button> : undefined} />
+        : !sessions.isPending && list.length === 0 ? <EmptyState title="No sessions yet" description="Create your first academic session, then add its terms." action={hasSchoolWide('ACADEMIC_SESSION_CREATE') ? <Button onClick={() => { setEditingSession(null); setSessionOpen(true) }}><Plus className="h-4 w-4" aria-hidden />New session</Button> : undefined} />
         : (
           <div className="grid gap-6 lg:grid-cols-[320px_1fr]">
             <section aria-label="Sessions" className="space-y-2">
@@ -161,10 +161,10 @@ export function SessionsPage() {
                     <p className="mt-1 text-xs text-ink-3">{date(s.startDate)} to {date(s.endDate)}</p>
                   </button>
                   <div className="pt-3"><RowMenu label={s.name ?? 'session'} actions={[
-                    { label: 'Edit session', hidden: !has('ACADEMIC_SESSION_UPDATE') || !!s.isArchived, onSelect: () => { setEditingSession(s); setSessionOpen(true) } },
-                    { label: 'Make current', hidden: !has('ACADEMIC_SESSION_UPDATE') || !!s.isCurrent || !!s.isArchived, onSelect: () => setConfirm({ kind: 'activate', session: s }) },
-                    { label: 'Reactivate session', hidden: !has('ACADEMIC_SESSION_UPDATE') || !s.isArchived, onSelect: () => setConfirm({ kind: 'reactivateSession', session: s }) },
-                    { label: 'Archive session', danger: true, hidden: !has('ACADEMIC_SESSION_DELETE') || !!s.isCurrent || !!s.isArchived, separatorBefore: true, onSelect: () => setConfirm({ kind: 'archiveSession', session: s }) },
+                    { label: 'Edit session', hidden: !hasSchoolWide('ACADEMIC_SESSION_UPDATE') || !!s.isArchived, onSelect: () => { setEditingSession(s); setSessionOpen(true) } },
+                    { label: 'Make current', hidden: !hasSchoolWide('ACADEMIC_SESSION_UPDATE') || !!s.isCurrent || !!s.isArchived, onSelect: () => setConfirm({ kind: 'activate', session: s }) },
+                    { label: 'Reactivate session', hidden: !hasSchoolWide('ACADEMIC_SESSION_UPDATE') || !s.isArchived, onSelect: () => setConfirm({ kind: 'reactivateSession', session: s }) },
+                    { label: 'Archive session', danger: true, hidden: !hasSchoolWide('ACADEMIC_SESSION_DELETE') || !!s.isCurrent || !!s.isArchived, separatorBefore: true, onSelect: () => setConfirm({ kind: 'archiveSession', session: s }) },
                   ]} /></div>
                 </div>
               ))}
@@ -172,7 +172,7 @@ export function SessionsPage() {
             <section aria-label={`Terms in ${selected?.name ?? 'the session'}`}>
               <div className="mb-3 flex items-center justify-between gap-3">
                 <h2 className="flex items-center gap-2 text-sm font-semibold text-ink"><CalendarDays className="h-4 w-4 text-brand" aria-hidden />Terms in {selected?.name}</h2>
-                {has('TERM_CREATE') && selected && <Button size="sm" onClick={() => { setEditingTerm(null); setTermOpen(true) }}><Plus className="h-4 w-4" aria-hidden />Add term</Button>}
+                {hasSchoolWide('TERM_CREATE') && selected && <Button size="sm" onClick={() => { setEditingTerm(null); setTermOpen(true) }}><Plus className="h-4 w-4" aria-hidden />Add term</Button>}
               </div>
               {terms.isError ? <ErrorState error={terms.error} onRetry={() => terms.refetch()} />
                 : terms.isPending ? <Skeleton className="h-32 w-full" />
@@ -186,11 +186,11 @@ export function SessionsPage() {
                         <div className="min-w-0 flex-1"><p className="font-medium text-ink">{t.name}</p><p className="text-xs text-ink-3">{date(t.startDate)} to {date(t.endDate)}</p></div>
                         <Badge tone={TERM_TONE[status]}>{TERM_LABEL[status]}</Badge>
                         <RowMenu label={t.name ?? 'term'} actions={[
-                          { label: 'Edit term', hidden: !has('TERM_UPDATE') || status === 'ARCHIVED', onSelect: () => { setEditingTerm(t); setTermOpen(true) } },
-                          { label: 'Make active', hidden: !has('TERM_UPDATE') || status === 'ACTIVE' || status === 'ARCHIVED', onSelect: () => setConfirm({ kind: 'activateTerm', term: t }) },
-                          { label: 'Restore term', hidden: !has('TERM_UPDATE') || status !== 'ARCHIVED', onSelect: () => setConfirm({ kind: 'restoreTerm', term: t }) },
-                          { label: next === 'SOFT_LOCKED' ? 'Lock term' : 'Archive term', hidden: !next || !has('TERM_UPDATE'), separatorBefore: true, onSelect: () => next && setConfirm({ kind: 'status', term: t, status: next }) },
-                          { label: 'Delete term', danger: true, hidden: !has('TERM_DELETE'), onSelect: () => setConfirm({ kind: 'deleteTerm', term: t }) },
+                          { label: 'Edit term', hidden: !hasSchoolWide('TERM_UPDATE') || status === 'ARCHIVED', onSelect: () => { setEditingTerm(t); setTermOpen(true) } },
+                          { label: 'Make active', hidden: !hasSchoolWide('TERM_UPDATE') || status === 'ACTIVE' || status === 'ARCHIVED', onSelect: () => setConfirm({ kind: 'activateTerm', term: t }) },
+                          { label: 'Restore term', hidden: !hasSchoolWide('TERM_UPDATE') || status !== 'ARCHIVED', onSelect: () => setConfirm({ kind: 'restoreTerm', term: t }) },
+                          { label: next === 'SOFT_LOCKED' ? 'Lock term' : 'Archive term', hidden: !next || !hasSchoolWide('TERM_UPDATE'), separatorBefore: true, onSelect: () => next && setConfirm({ kind: 'status', term: t, status: next }) },
+                          { label: 'Delete term', danger: true, hidden: !hasSchoolWide('TERM_DELETE'), onSelect: () => setConfirm({ kind: 'deleteTerm', term: t }) },
                         ]} />
                       </div>
                     )

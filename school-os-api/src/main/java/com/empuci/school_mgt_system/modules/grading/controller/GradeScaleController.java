@@ -25,7 +25,7 @@ public class GradeScaleController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize(
-            "@authorizationEvaluator.hasPermission(authentication, 'GRADE_SCALE_MANAGE')"
+            "@authorizationEvaluator.hasOrganizationPermission(authentication, 'GRADE_SCALE_MANAGE')"
     )
     public GradeScaleResponse create(
             @Valid @RequestBody GradeScaleRequest request
@@ -51,7 +51,7 @@ public class GradeScaleController {
 
     @PutMapping("/{id}")
     @PreAuthorize(
-            "@authorizationEvaluator.hasPermission(authentication, 'GRADE_SCALE_MANAGE')"
+            "@authorizationEvaluator.hasOrganizationPermission(authentication, 'GRADE_SCALE_MANAGE')"
     )
     public GradeScaleResponse update(
             @PathVariable UUID id,
@@ -63,7 +63,7 @@ public class GradeScaleController {
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PreAuthorize(
-            "@authorizationEvaluator.hasPermission(authentication, 'GRADE_SCALE_MANAGE')"
+            "@authorizationEvaluator.hasOrganizationPermission(authentication, 'GRADE_SCALE_MANAGE')"
     )
     public void delete(@PathVariable UUID id) {
         gradeScaleService.delete(id);

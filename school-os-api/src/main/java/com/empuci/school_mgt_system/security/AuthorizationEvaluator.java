@@ -155,14 +155,14 @@ public class AuthorizationEvaluator {
         AuthenticatedUser user =
                 securityContextHelper.getAuthenticatedUser();
 
-        if (user == null) {
+        if (user == null || user.userId() == null || user.organizationId() == null) {
             return false;
         }
 
         return authorizationService.hasOrganizationPermission(
                 user.userId(),
                 user.organizationId(),
-                BranchContext.getBranchId(),
+                null,
                 permission
         );
     }
@@ -188,4 +188,5 @@ public class AuthorizationEvaluator {
                 resourceId
         );
     }
+
 }

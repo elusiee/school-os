@@ -153,6 +153,24 @@ class CareerEvaluationServiceTest {
     }
 
     @Test
+    void branchScopedTemplatePermissionCannotManageOrganizationTemplates() {
+        UUID orgId = UUID.randomUUID();
+        UUID userId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        TenantContext.setOrganizationId(orgId);
+        BranchContext.setBranchId(branchId);
+        when(securityContextHelper.getAuthenticatedUserId()).thenReturn(userId);
+        lenient().when(authorizationService.hasPermission(
+                userId, orgId, branchId, CareerEvaluationService.EVAL_TEMPLATE_MANAGE)).thenReturn(true);
+        when(authorizationService.hasOrganizationPermission(
+                userId, orgId, null, CareerEvaluationService.EVAL_TEMPLATE_MANAGE)).thenReturn(false);
+
+        assertThrows(ResponseStatusException.class, () -> service.listTemplates());
+
+        verifyNoInteractions(templateRepository);
+    }
+
+    @Test
     void assignTemplateVersionSucceedsWhenNoEvaluationsExistAndLocksVersion() {
         UUID orgId = UUID.randomUUID();
         UUID userId = UUID.randomUUID();
@@ -163,7 +181,6 @@ class CareerEvaluationServiceTest {
         i.setEvaluationTemplateVersionId(null);
         when(interviewRepository.findByIdAndOrganizationIdForUpdate(i.getId(), orgId)).thenReturn(Optional.of(i));
         when(securityContextHelper.getAuthenticatedUserId()).thenReturn(userId);
-        when(authorizationService.hasPermission(userId, orgId, null, CareerEvaluationService.EVAL_TEMPLATE_MANAGE)).thenReturn(true);
         when(authorizationService.hasPermission(userId, orgId, null, CareerEvaluationService.SCHOOL_WIDE_PERMISSION)).thenReturn(true);
         lenient().when(authorizationService.hasPermission(userId, orgId, BranchContext.getBranchId(), CareerEvaluationService.EVAL_TEMPLATE_MANAGE)).thenReturn(true);
         lenient().when(authorizationService.hasPermission(userId, orgId, BranchContext.getBranchId(), CareerEvaluationService.SCHOOL_WIDE_PERMISSION)).thenReturn(true);
@@ -197,7 +214,6 @@ class CareerEvaluationServiceTest {
         i.setEvaluationTemplateVersionId(oldVersionId);
         when(interviewRepository.findByIdAndOrganizationIdForUpdate(i.getId(), orgId)).thenReturn(Optional.of(i));
         when(securityContextHelper.getAuthenticatedUserId()).thenReturn(userId);
-        when(authorizationService.hasPermission(userId, orgId, null, CareerEvaluationService.EVAL_TEMPLATE_MANAGE)).thenReturn(true);
         when(authorizationService.hasPermission(userId, orgId, null, CareerEvaluationService.SCHOOL_WIDE_PERMISSION)).thenReturn(true);
         lenient().when(authorizationService.hasPermission(userId, orgId, BranchContext.getBranchId(), CareerEvaluationService.EVAL_TEMPLATE_MANAGE)).thenReturn(true);
         lenient().when(authorizationService.hasPermission(userId, orgId, BranchContext.getBranchId(), CareerEvaluationService.SCHOOL_WIDE_PERMISSION)).thenReturn(true);
@@ -221,7 +237,6 @@ class CareerEvaluationServiceTest {
         i.setEvaluationTemplateVersionId(oldVersionId);
         when(interviewRepository.findByIdAndOrganizationIdForUpdate(i.getId(), orgId)).thenReturn(Optional.of(i));
         when(securityContextHelper.getAuthenticatedUserId()).thenReturn(userId);
-        when(authorizationService.hasPermission(userId, orgId, null, CareerEvaluationService.EVAL_TEMPLATE_MANAGE)).thenReturn(true);
         when(authorizationService.hasPermission(userId, orgId, null, CareerEvaluationService.SCHOOL_WIDE_PERMISSION)).thenReturn(true);
         lenient().when(authorizationService.hasPermission(userId, orgId, BranchContext.getBranchId(), CareerEvaluationService.EVAL_TEMPLATE_MANAGE)).thenReturn(true);
         lenient().when(authorizationService.hasPermission(userId, orgId, BranchContext.getBranchId(), CareerEvaluationService.SCHOOL_WIDE_PERMISSION)).thenReturn(true);

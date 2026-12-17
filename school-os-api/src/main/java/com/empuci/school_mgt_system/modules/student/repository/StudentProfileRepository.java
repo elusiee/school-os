@@ -2,7 +2,6 @@ package com.empuci.school_mgt_system.modules.student.repository;
 
 
 import com.empuci.school_mgt_system.common.repository.BranchScopedRepository;
-import com.empuci.school_mgt_system.modules.academic.entity.AttendanceStatus;
 import com.empuci.school_mgt_system.modules.student.entity.EnrollmentStatus;
 import com.empuci.school_mgt_system.modules.student.entity.StudentProfile;
 import jakarta.persistence.LockModeType;
@@ -108,20 +107,6 @@ public interface StudentProfileRepository extends BranchScopedRepository<Student
     // Custom global search across all branches
     @Query("SELECT s FROM StudentProfile s WHERE LOWER(s.firstName) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(s.lastName) LIKE LOWER(CONCAT('%', :search, '%'))")
     Page<StudentProfile> searchGlobalAllBranches(String search, Pageable pageable);
-
-    @Query("SELECT s FROM StudentProfile s WHERE s.branch.id = :branchId " +
-            "AND NOT EXISTS (" +
-            "  SELECT a FROM AttendanceRecord a " +
-            "  WHERE a.studentProfile.id = s.id " +
-            "  AND a.date = :today " +
-            "  AND a.status = :status" +
-            ")")
-    Page<StudentProfile> findStudentsWithMissedAttendance(
-            @Param("branchId") UUID branchId,
-            @Param("today") LocalDate today,
-            @Param("status") AttendanceStatus status,
-            Pageable pageable
-    );
 
     // 1. Used to locate duplicates when an admission number is supplied explicitly
     Optional<StudentProfile> findByBranchIdAndAdmissionNumber(UUID branchId, String admissionNumber);

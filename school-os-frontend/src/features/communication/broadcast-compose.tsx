@@ -48,7 +48,7 @@ async function existingAsBase64(broadcastId: string, a: AttachmentInfo): Promise
 export type ComposeResult = { to: 'list' } | { to: 'detail'; id: string }
 
 export function BroadcastCompose({ draftId, onDone, onCancel }: { draftId?: string; onDone: (r: ComposeResult) => void; onCancel: () => void }) {
-  const { has } = usePermissions()
+  const { has, hasSchoolWide } = usePermissions()
   const { dateTime } = useLocale()
   const run = useRun(), qc = useQueryClient()
   const create = useBroadcastSystemAlert(), update = useUpdateDraft(), delAttachment = useDeleteAttachment()
@@ -163,10 +163,12 @@ export function BroadcastCompose({ draftId, onDone, onCancel }: { draftId?: stri
 
           <Card className="space-y-4 p-5">
             <h2 className="font-medium text-ink">2. Who is it for?</h2>
-            <label className="flex items-center justify-between gap-3 rounded-lg border border-line p-3 text-sm">
-              <span><span className="font-medium text-ink">Everyone in the school</span><span className="block text-xs text-ink-3">Every group, including parents, staff and students.</span></span>
-              <Switch label="Everyone in the school" checked={form.everyone} onCheckedChange={(v) => set('everyone', v)} />
-            </label>
+            {hasSchoolWide('ANNOUNCEMENT_PUBLISH') && (
+              <label className="flex items-center justify-between gap-3 rounded-lg border border-line p-3 text-sm">
+                <span><span className="font-medium text-ink">Everyone in the school</span><span className="block text-xs text-ink-3">Every group, including parents, staff and students.</span></span>
+                <Switch label="Everyone in the school" checked={form.everyone} onCheckedChange={(v) => set('everyone', v)} />
+              </label>
+            )}
             {!form.everyone && (
               <fieldset>
                 <legend className="mb-2 text-sm font-medium text-ink">Groups</legend>

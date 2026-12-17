@@ -1,16 +1,16 @@
 import { useEffect, useMemo, useState } from 'react'
-import { keepPreviousData } from '@tanstack/react-query'
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Download } from 'lucide-react'
 import { useSectionOptions } from '@/features/academics/options'
 import { RowMenu, useRun } from '@/features/shared/actions'
-import { useQueryClient } from '@tanstack/react-query'
 import { StudentPicker } from '@/features/shared/student-picker'
 import { useLocale } from '@/features/settings/brand-context'
 import { usePermissions } from '@/lib/permissions/use-permissions'
 import { useIsParentPortal } from '@/lib/permissions/use-parent-portal'
+import { useAuth } from '@/stores/auth'
+import { listAttendanceSubjectAllocations } from '@/lib/api/attendance'
 import { downloadFile } from '@/lib/download'
 import { fullName } from '@/lib/format'
-import { useListAssignedSubjects } from '@/lib/api/generated/endpoints/classroom-structure-controller/classroom-structure-controller'
 import { useLoadDirectory } from '@/lib/api/generated/endpoints/student-lifecycle-controller/student-lifecycle-controller'
 import { useGetMyChildrenCrossBranch } from '@/lib/api/generated/endpoints/parent-lifecycle-controller/parent-lifecycle-controller'
 import { useDeleteAttendance, useGetMissedAttendanceRecords, useGetStudentSummary, useRecordDailyBatch, useRecordSubjectBatch, useReportAttendance, useUpdateAttendance } from '@/lib/api/generated/endpoints/attendance-controller/attendance-controller'
@@ -22,6 +22,7 @@ import { Badge, Card, Field, Input, Skeleton } from '@/components/ui/primitives'
 import { Combobox, Segmented, Select, Tabs } from '@/components/ui/controls'
 import { EmptyState, ErrorState, PageHeader } from '@/components/ui/states'
 import { cn } from '@/lib/utils'
+import { dailyAttendanceSections, visibleSubjectAllocations } from './attendance-access'
 
 type Status = 'PRESENT' | 'ABSENT' | 'LATE' | 'EXCUSED'
 const STATUSES: { value: Status; label: string; tone: 'ok' | 'danger' | 'warn' | 'neutral'; on: string }[] = [
@@ -43,35 +44,77 @@ const daysAgo = (n: number) => { const d = new Date(); d.setDate(d.getDate() - n
 /* ------------------------------------------------------------------ Mark */
 function MarkTab() {
   const run = useRun(), refresh = useRefreshAttendance()
-  const { has } = usePermissions()
+  const { has, hasAny, hasSchoolWide } = usePermissions()
+  const userId = useAuth((state) => state.user?.id)
   const sections = useSectionOptions()
+  const subjectAllocationsQuery = useQuery({
+    queryKey: ['/attendance/subject-allocations'],
+    queryFn: listAttendanceSubjectAllocations,
+    enabled: has('ATTENDANCE_MARK'),
+  })
+  const organizationWideAttendance = hasSchoolWide('ATTENDANCE_MARK')
+  const appointedSections = dailyAttendanceSections(sections.sections, userId, organizationWideAttendance)
+  const subjectAllocations = visibleSubjectAllocations(
+    subjectAllocationsQuery.data ?? [], userId, organizationWideAttendance,
+  )
+  const dailySectionIds = useMemo(() => new Set(appointedSections.map((section) => section.id)), [appointedSections])
+  const dailyOptions = sections.options.filter((option) => dailySectionIds.has(option.value))
+  const subjectSectionOptions = useMemo(() => [...new Map(subjectAllocations.map((allocation) => [
+    allocation.classSectionId,
+    { value: allocation.classSectionId, label: allocation.classSectionName },
+  ])).values()], [subjectAllocations])
   const [sectionId, setSectionId] = useState('')
   const [date, setDate] = useState(today())
   const [mode, setMode] = useState<'daily' | 'subject'>('daily')
   const [subjectId, setSubjectId] = useState('')
-  const subjects = useListAssignedSubjects(sectionId, { query: { enabled: !!sectionId && mode === 'subject' } })
-  const roster = useLoadDirectory({ criteria: { classSectionId: sectionId, enrollmentStatus: 'ACTIVE' }, page: 0, size: 300 }, { query: { enabled: !!sectionId } })
+  const modeOptions = useMemo(() => [
+    ...(sections.loading || sections.error || dailyOptions.length > 0
+      ? [{ value: 'daily' as const, label: 'Daily' }] : []),
+    ...(subjectAllocationsQuery.isPending || subjectAllocationsQuery.isError || subjectSectionOptions.length > 0
+      ? [{ value: 'subject' as const, label: 'By subject' }] : []),
+  ], [sections.error, sections.loading, dailyOptions.length, subjectAllocationsQuery.isError,
+    subjectAllocationsQuery.isPending, subjectSectionOptions.length])
+  const currentSectionOptions = mode === 'daily' ? dailyOptions : subjectSectionOptions
+  const sectionAllowed = currentSectionOptions.some((option) => option.value === sectionId)
+  const subjects = subjectAllocations.filter((allocation) => allocation.classSectionId === sectionId)
+  const canViewAttendance = hasAny(['ATTENDANCE_VIEW', 'ATTENDANCE_REPORT'])
+  const roster = useLoadDirectory(
+    { criteria: { classSectionId: sectionId, enrollmentStatus: 'ACTIVE' }, page: 0, size: 300 },
+    { query: { enabled: !!sectionId && sectionAllowed && has('ATTENDANCE_MARK') } },
+  )
   const students = useMemo(() => [...(roster.data?.content ?? [])].filter((s) => s.id).sort((a, b) => (a.lastName ?? '').localeCompare(b.lastName ?? '')), [roster.data])
   // What is already recorded for that day, so reopening a register shows what was saved.
-  const existing = useReportAttendance({ from: date, to: date }, { query: { enabled: !!sectionId && has('ATTENDANCE_REPORT'), retry: false } })
+  const existing = useReportAttendance({ from: date, to: date }, { query: { enabled: !!sectionId && sectionAllowed && canViewAttendance, retry: false } })
   const [marks, setMarks] = useState<Record<string, Status>>({})
   const [savedKey, setSavedKey] = useState('')
   const daily = useRecordDailyBatch(), bySubject = useRecordSubjectBatch()
 
-  useEffect(() => { setSubjectId('') }, [sectionId])
-  const ready = !!sectionId && !roster.isPending && (!has('ATTENDANCE_REPORT') || !existing.isPending)
+  useEffect(() => { setSubjectId('') }, [sectionId, mode])
+  useEffect(() => {
+    if (sectionId && !sectionAllowed) setSectionId('')
+  }, [sectionAllowed, sectionId])
+  useEffect(() => {
+    if (!modeOptions.some((option) => option.value === mode) && modeOptions[0]) setMode(modeOptions[0].value)
+  }, [mode, modeOptions])
+  const ready = !!sectionId && sectionAllowed && !roster.isPending
+    && (!canViewAttendance || !existing.isPending)
   const key = `${sectionId}|${date}|${mode}|${subjectId}`
   useEffect(() => {
     if (!ready) return
     const prior = new Map<string, Status>()
-    for (const r of existing.data?.records ?? []) if (r.studentId && (mode === 'daily' ? !r.subjectId : r.subjectId === subjectId) && r.date === date) prior.set(r.studentId, r.status as Status)
+    for (const r of existing.data?.records ?? []) {
+      if (r.studentId && (mode === 'daily' ? !r.subjectId : r.subjectId === subjectId) && r.date === date) {
+        prior.set(r.studentId, r.status as Status)
+      }
+    }
     setMarks(Object.fromEntries(students.map((s) => [s.id!, prior.get(s.id!) ?? 'PRESENT'])))
     setSavedKey(prior.size ? key : '')
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, key, students, existing.data])
 
   const counts = STATUSES.map((s) => ({ ...s, n: Object.values(marks).filter((m) => m === s.value).length }))
-  const canSave = students.length > 0 && !!date && (mode === 'daily' || !!subjectId)
+  const canSave = students.length > 0 && !!date && sectionAllowed
+    && (mode === 'daily' || subjects.some((subject) => subject.subjectId === subjectId))
   const save = async () => {
     const records = students.map((s) => ({ studentProfileId: s.id!, status: marks[s.id!] as AttendanceEntryStatus }))
     const ok = await run(async () => {
@@ -82,15 +125,22 @@ function MarkTab() {
     if (ok) setSavedKey(key)
   }
 
+  if (modeOptions.length === 0) {
+    return <EmptyState title="No attendance classes assigned" description="Daily registers require an active Class Teacher appointment; subject registers require a subject allocation." />
+  }
+  const accessError = mode === 'daily' ? sections.error : subjectAllocationsQuery.error
+
   return (
     <>
       <Card className="mb-5 grid gap-4 p-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Field id="at-section" label="Class section" required>{(a) => <Combobox id={a.id} value={sectionId} onChange={setSectionId} options={sections.options} loading={sections.loading} placeholder="Choose a section" emptyText={sections.loading ? 'Loading…' : 'No class sections in this branch'} />}</Field>
+        <Field id="at-section" label="Class section" required>{(a) => <Combobox id={a.id} value={sectionId} onChange={setSectionId} options={currentSectionOptions} loading={mode === 'daily' ? sections.loading : subjectAllocationsQuery.isPending} placeholder="Choose a section" emptyText="No authorized class sections" />}</Field>
         <Field id="at-date" label="Date" required>{(a) => <Input {...a} type="date" max={today()} value={date} onChange={(e) => setDate(e.target.value)} />}</Field>
-        <Field id="at-mode" label="Register">{() => <Segmented label="Register type" value={mode} onChange={setMode} options={[{ value: 'daily', label: 'Daily' }, { value: 'subject', label: 'By subject' }]} />}</Field>
-        {mode === 'subject' && <Field id="at-subject" label="Subject" required>{(a) => <Combobox id={a.id} value={subjectId} onChange={setSubjectId} options={(subjects.data ?? []).filter((x) => x.subjectId).map((x) => ({ value: x.subjectId!, label: x.subjectName ?? 'Subject', hint: x.teacherName }))} loading={subjects.isPending} placeholder="Choose a subject" emptyText="No subjects assigned to this section" />}</Field>}
+        {modeOptions.length > 1 && <Field id="at-mode" label="Register">{() => <Segmented label="Register type" value={mode} onChange={setMode} options={modeOptions} />}</Field>}
+        {mode === 'subject' && <Field id="at-subject" label="Subject" required>{(a) => <Combobox id={a.id} value={subjectId} onChange={setSubjectId} options={subjects.map((x) => ({ value: x.subjectId, label: x.subjectName }))} loading={subjectAllocationsQuery.isPending} placeholder="Choose an assigned subject" emptyText="No subjects assigned to you in this section" />}</Field>}
       </Card>
-      {!sectionId ? <EmptyState title="Choose a class section" description="The register for that class opens here." />
+      {accessError ? <ErrorState error={accessError} onRetry={() => mode === 'daily' ? sections.refetch() : subjectAllocationsQuery.refetch()} />
+        : !sectionId ? <EmptyState title="Choose a class section" description="The register for that class opens here." />
+        : mode === 'subject' && subjects.length === 0 ? <EmptyState title="No subject allocation in this section" description="Subject attendance is available only for subjects assigned to you." />
         : roster.isError ? <ErrorState error={roster.error} onRetry={() => roster.refetch()} />
         : roster.isPending ? <Skeleton className="h-48 w-full" />
         : students.length === 0 ? <EmptyState title="No active students in this section" description="Enrol students into the section first." />
@@ -100,7 +150,7 @@ function MarkTab() {
               {counts.map((c) => <Badge key={c.value} tone={c.tone}>{c.label} {c.n}</Badge>)}
               <span className="flex-1" />
               {savedKey === key && <span className="text-xs text-ink-3">Saved for this date</span>}
-              <Button variant="secondary" onClick={() => setMarks(Object.fromEntries(students.map((s) => [s.id!, 'PRESENT'])))}>Mark everyone present</Button>
+              <Button variant="secondary" onClick={() => setMarks(Object.fromEntries(students.map((s) => [s.id!, 'PRESENT'])))} disabled={!canSave}>Mark everyone present</Button>
               <Button onClick={save} disabled={!canSave || !has('ATTENDANCE_MARK')} loading={daily.isPending || bySubject.isPending}>Save register</Button>
             </div>
             <Card className="divide-y divide-line">
@@ -232,21 +282,63 @@ function StudentTab() {
 
 type Tab = 'mark' | 'report' | 'missed' | 'student'
 export function AttendancePage() {
-  const { has, hasAny } = usePermissions()
+  const { has, hasAny, hasSchoolWide } = usePermissions()
   const isParentPortal = useIsParentPortal()
+  const userId = useAuth((state) => state.user?.id)
+  const attendanceSections = useSectionOptions(!isParentPortal && hasAny([
+    'ATTENDANCE_VIEW', 'ATTENDANCE_MARK', 'ATTENDANCE_REPORT',
+  ]))
+  const attendanceAllocationsQuery = useQuery({
+    queryKey: ['/attendance/subject-allocations'],
+    queryFn: listAttendanceSubjectAllocations,
+    enabled: !isParentPortal && hasAny(['ATTENDANCE_VIEW', 'ATTENDANCE_MARK', 'ATTENDANCE_REPORT']),
+  })
+  const organizationWideView = hasSchoolWide('ATTENDANCE_VIEW')
+    || hasSchoolWide('ATTENDANCE_REPORT')
+  const organizationWideMark = hasSchoolWide('ATTENDANCE_MARK')
+  const hasAppointment = dailyAttendanceSections(attendanceSections.sections, userId, false).length > 0
+  const hasDailyAttendance = organizationWideView || hasAppointment
+  const hasDailyMark = organizationWideMark || hasAppointment
+  const hasSubjectAttendance = visibleSubjectAllocations(
+    attendanceAllocationsQuery.data ?? [], userId, organizationWideView,
+  ).length > 0
+  const hasSubjectMark = visibleSubjectAllocations(
+    attendanceAllocationsQuery.data ?? [], userId, organizationWideMark,
+  ).length > 0
+  const hasDailyMissedAccess = hasSchoolWide('ATTENDANCE_VIEW') || hasAppointment
+  const attendanceAccessPending = !isParentPortal && hasAny([
+    'ATTENDANCE_VIEW', 'ATTENDANCE_MARK', 'ATTENDANCE_REPORT',
+  ]) && (attendanceSections.loading || attendanceAllocationsQuery.isPending)
+  const attendanceAccessError = attendanceSections.error ?? attendanceAllocationsQuery.error
   const tabs = ([
-    !isParentPortal && has('ATTENDANCE_MARK') && { value: 'mark' as Tab, label: 'Mark register' },
-    !isParentPortal && has('ATTENDANCE_REPORT') && { value: 'report' as Tab, label: 'Report' },
-    !isParentPortal && has('ATTENDANCE_VIEW') && { value: 'missed' as Tab, label: 'Missed' },
-    hasAny(['ATTENDANCE_VIEW']) && { value: 'student' as Tab, label: isParentPortal ? 'My children' : 'By student' },
+    !isParentPortal && has('ATTENDANCE_MARK') && (hasDailyMark || hasSubjectMark)
+      && { value: 'mark' as Tab, label: 'Mark register' },
+    !isParentPortal && hasAny(['ATTENDANCE_REPORT', 'ATTENDANCE_VIEW'])
+      && (hasDailyAttendance || hasSubjectAttendance)
+      && { value: 'report' as Tab, label: 'Report' },
+    !isParentPortal && has('ATTENDANCE_VIEW') && hasDailyMissedAccess
+      && { value: 'missed' as Tab, label: 'Missed' },
+    isParentPortal && hasAny(['ATTENDANCE_VIEW'])
+      ? { value: 'student' as Tab, label: 'My children' }
+      : !isParentPortal && has('ATTENDANCE_VIEW') && (hasDailyAttendance || hasSubjectAttendance)
+        && { value: 'student' as Tab, label: 'By student' },
   ].filter(Boolean)) as { value: Tab; label: string }[]
   const [tab, setTab] = useState<Tab>(tabs[0]?.value ?? 'student')
   const current = tabs.some((t) => t.value === tab) ? tab : tabs[0]?.value
   return (
     <>
       <PageHeader title="Attendance" description={isParentPortal ? 'Attendance for the children linked to your account.' : 'Mark registers, review who was in class, and fix mistakes.'} />
-      <Tabs label="Attendance sections" value={current ?? 'student'} onChange={setTab} tabs={tabs} />
-      {current === 'mark' && <MarkTab />}{current === 'report' && <ReportTab />}{current === 'missed' && <MissedTab />}{current === 'student' && <StudentTab />}
+      {tabs.length === 0
+        ? attendanceAccessPending ? <Skeleton className="h-40 w-full" />
+          : attendanceAccessError ? <ErrorState error={attendanceAccessError} onRetry={() => {
+            void attendanceSections.refetch()
+            void attendanceAllocationsQuery.refetch()
+          }} />
+            : <EmptyState title="No assigned attendance responsibilities" description="Daily attendance requires an active Class Teacher appointment; subject attendance requires an assigned subject." />
+        : <>
+          <Tabs label="Attendance sections" value={current ?? 'student'} onChange={setTab} tabs={tabs} />
+          {current === 'mark' && <MarkTab />}{current === 'report' && <ReportTab />}{current === 'missed' && <MissedTab />}{current === 'student' && <StudentTab />}
+        </>}
     </>
   )
 }

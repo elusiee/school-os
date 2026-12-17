@@ -95,7 +95,7 @@ class CommunicationServiceAnnouncementSecurityTest {
 
     @Test
     void listPassesViewerRolesAndDoesNotGrantManagerVisibility() {
-        when(authorization.getUserRoles(userId, orgId)).thenReturn(Set.of("SCHOOL_OWNER"));
+        when(authorization.getUserRoles(userId, orgId, null)).thenReturn(Set.of("SCHOOL_OWNER"));
         when(authorization.hasPermission(any(), any(), any(), anyString())).thenReturn(false);
         PageRequest pageable = PageRequest.of(0, 20);
         when(announcements.findVisible(any(), any(), any(), any(), anyBoolean(), any(), eq(pageable)))

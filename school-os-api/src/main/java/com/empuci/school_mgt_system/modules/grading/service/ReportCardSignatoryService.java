@@ -62,8 +62,7 @@ public class ReportCardSignatoryService {
                 .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(HttpStatus.NOT_FOUND, "Branch not found"));
         ReportCardBranchSignatory branch = branchSignatories
                 .findByBranchIdAndOrganizationId(branchId, actor.organizationId()).orElse(null);
-        if (!canManageBranch(actor, branchId)
-                && (branch == null || !actor.userId().equals(branch.getHeadTeacherUserId()))) {
+        if (!canViewBranch(actor, branchId, branch)) {
             throw new AccessDeniedException("You do not have access to this branch's report-card signatory settings.");
         }
         return mapSettings(actor, branchId, branch);
@@ -187,6 +186,7 @@ public class ReportCardSignatoryService {
     @Transactional
     public UUID updateSchoolStamp(UUID assetId) {
         AuthenticatedUser actor = authenticated();
+        requireOrganizationSettingsUpdate(actor);
         Asset asset = assetId == null ? null : requireImage(assetId, actor.organizationId(), "CUSTOM");
         OrganizationBranding row = branding.findById(actor.organizationId()).orElseGet(() -> {
             OrganizationBranding created = new OrganizationBranding();
@@ -234,7 +234,15 @@ public class ReportCardSignatoryService {
 
     @Transactional
     public AssetResponse uploadSchoolStamp(MultipartFile file) {
+        requireOrganizationSettingsUpdate(authenticated());
         return assetService.uploadReportCardImage(file, "School report-card stamp");
+    }
+
+    private void requireOrganizationSettingsUpdate(AuthenticatedUser actor) {
+        if (!authorization.hasOrganizationPermission(
+                actor.userId(), actor.organizationId(), null, "SCHOOL_SETTINGS_UPDATE")) {
+            throw new AccessDeniedException("Organization-scoped school settings permission is required.");
+        }
     }
 
     public Map<String, Object> snapshotFor(TermResult result) {
@@ -388,9 +396,19 @@ public class ReportCardSignatoryService {
                 .anyMatch(role -> "SCHOOL_OWNER".equalsIgnoreCase(role));
     }
 
+    private boolean canViewBranch(AuthenticatedUser actor, UUID branchId, ReportCardBranchSignatory branch) {
+        return isSchoolOwner(actor)
+                || authorization.hasPermission(actor.userId(), actor.organizationId(), branchId, "SCHOOL_SETTINGS_VIEW")
+                || (branch != null && actor.userId().equals(branch.getHeadTeacherUserId()));
+    }
+
     private boolean isAssignedTeacher(AuthenticatedUser actor) {
-        return sections.findByClassTeacherId(actor.userId()).stream().anyMatch(section ->
-                section.getOrganization() != null && actor.organizationId().equals(section.getOrganization().getId()));
+        return sections.findActiveByClassTeacherIdAndOrganizationId(actor.userId(), actor.organizationId())
+                .stream().anyMatch(section -> section.getOrganization() != null
+                        && actor.organizationId().equals(section.getOrganization().getId())
+                        && section.getClassTeacher() != null
+                        && actor.userId().equals(section.getClassTeacher().getId())
+                        && Boolean.TRUE.equals(section.getIsActive()));
     }
 
     private void assertBranchAccess(AuthenticatedUser actor, UUID branchId) {

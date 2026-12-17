@@ -28,13 +28,13 @@ public class SchoolPaymentSettingsController {
     private final SecurityContextHelper securityContext;
 
     @GetMapping("/finance/payment-settings")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'SCHOOL_SETTINGS_UPDATE')")
+    @PreAuthorize("@authorizationEvaluator.hasOrganizationPermission(authentication, 'SCHOOL_SETTINGS_UPDATE')")
     public ResponseEntity<SchoolPaymentSettingsResponse> get() {
         return ResponseEntity.ok(service.get(organizationId()));
     }
 
     @PutMapping("/finance/payment-settings")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'SCHOOL_SETTINGS_UPDATE')")
+    @PreAuthorize("@authorizationEvaluator.hasOrganizationPermission(authentication, 'SCHOOL_SETTINGS_UPDATE')")
     public ResponseEntity<SchoolPaymentSettingsResponse> save(
             @Valid @RequestBody SchoolPaymentSettingsRequest request) {
         return ResponseEntity.ok(service.save(organizationId(), request));
@@ -48,14 +48,14 @@ public class SchoolPaymentSettingsController {
     }
 
     @GetMapping("/finance/school-currency")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'SCHOOL_SETTINGS_UPDATE')")
+    @PreAuthorize("@authorizationEvaluator.hasOrganizationPermission(authentication, 'SCHOOL_SETTINGS_UPDATE')")
     public ResponseEntity<SchoolCurrencyResponse> currency() {
         SchoolCurrencyService.Currency c = currencyService.get(organizationId());
         return ResponseEntity.ok(new SchoolCurrencyResponse(c.code(), c.symbol(), c.locale()));
     }
 
     @PutMapping("/finance/school-currency")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'SCHOOL_SETTINGS_UPDATE')")
+    @PreAuthorize("@authorizationEvaluator.hasOrganizationPermission(authentication, 'SCHOOL_SETTINGS_UPDATE')")
     public ResponseEntity<SchoolCurrencyResponse> saveCurrency(
             @Valid @RequestBody SchoolCurrencyRequest request) {
         SchoolCurrencyService.Currency c = currencyService.save(organizationId(), request.currency());

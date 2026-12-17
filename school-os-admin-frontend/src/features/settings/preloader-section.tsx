@@ -16,6 +16,7 @@ import {
 } from '@/lib/platform-preloader'
 import { normalizeHexColor } from '@/lib/platform-theme'
 import { useToasts } from '@/stores/toast'
+import { useAdminPermissions } from '@/lib/permissions/use-admin-permissions'
 import { Button } from '@/components/ui/button'
 import { Select, Switch } from '@/components/ui/controls'
 import { Badge, Card, Field, Input } from '@/components/ui/primitives'
@@ -159,6 +160,7 @@ function PreloaderLivePreview({
 }
 
 export function PreloaderSection() {
+  const canManage = useAdminPermissions().has('SYSTEM_MANAGE')
   const { push: toast } = useToasts()
   const query = useGetPreloader({ query: { staleTime: 60_000 } })
   const updateMutation = useUpdatePreloader()
@@ -217,7 +219,7 @@ export function PreloaderSection() {
 
   const handleSave = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (hasErrors) return
+    if (!canManage || hasErrors) return
 
     const normalizedAccent = accentInput.trim() ? (normalizeHexColor(accentInput) ?? '') : ''
     try {
@@ -278,6 +280,7 @@ export function PreloaderSection() {
                 label="Enable platform pre-loader"
                 checked={form.enabled}
                 onCheckedChange={(checked) => setForm((c) => ({ ...c, enabled: checked }))}
+                disabled={!canManage}
               />
             </div>
 
@@ -294,6 +297,7 @@ export function PreloaderSection() {
                   value={form.name}
                   onChange={(e) => setForm((c) => ({ ...c, name: e.target.value }))}
                   placeholder="School OS"
+                  disabled={!canManage}
                 />
               )}
             </Field>
@@ -310,6 +314,7 @@ export function PreloaderSection() {
                   value={form.tagline}
                   onChange={(e) => setForm((c) => ({ ...c, tagline: e.target.value }))}
                   placeholder="Preparing your workspace..."
+                  disabled={!canManage}
                 />
               )}
             </Field>
@@ -321,6 +326,7 @@ export function PreloaderSection() {
                     {...aria}
                     value={form.variant}
                     onChange={(e) => setForm((c) => ({ ...c, variant: e.target.value as PreloaderVariant }))}
+                    disabled={!canManage}
                   >
                     {PRELOADER_VARIANTS.map((variant) => (
                       <option key={variant} value={variant}>
@@ -344,6 +350,7 @@ export function PreloaderSection() {
                       aria-label="Pre-loader accent color picker"
                       value={normalizeHexColor(accentInput)?.toLowerCase() ?? '#039c88'}
                       onChange={(e) => setAccentInput(e.target.value)}
+                      disabled={!canManage}
                       className="h-10 w-12 shrink-0 cursor-pointer rounded-lg border border-line bg-surface p-1"
                     />
                     <Input
@@ -352,6 +359,7 @@ export function PreloaderSection() {
                       onChange={(e) => setAccentInput(e.target.value)}
                       placeholder="Theme default"
                       className="font-mono uppercase"
+                      disabled={!canManage}
                     />
                   </div>
                 )}
@@ -369,6 +377,7 @@ export function PreloaderSection() {
                   label="Show progress indicator bar"
                   checked={form.showProgressBar}
                   onCheckedChange={(checked) => setForm((c) => ({ ...c, showProgressBar: checked }))}
+                  disabled={!canManage}
                 />
               </div>
 
@@ -382,6 +391,7 @@ export function PreloaderSection() {
                   label="Hold route changes until pages settle"
                   checked={form.transitionOnRouteChange}
                   onCheckedChange={(checked) => setForm((c) => ({ ...c, transitionOnRouteChange: checked }))}
+                  disabled={!canManage}
                 />
               </div>
             </div>
@@ -412,7 +422,7 @@ export function PreloaderSection() {
           </div>
         </div>
 
-        <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-4">
+        {canManage && <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-4">
           <Button type="button" variant="ghost" onClick={handleRestoreDefaults} disabled={updateMutation.isPending}>
             <RotateCcw className="h-4 w-4" />
             Restore defaults
@@ -424,7 +434,7 @@ export function PreloaderSection() {
             <Save className="h-4 w-4" />
             Save pre-loader settings
           </Button>
-        </div>
+        </div>}
       </form>
     </Card>
   )

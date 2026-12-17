@@ -37,21 +37,19 @@ public class RoleController {
     public ResponseEntity<List<PermissionResponse>> permissions() { return ResponseEntity.ok(roleService.listPermissions()); }
 
     @PostMapping
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ROLE_CREATE')")
+    @PreAuthorize("@authorizationEvaluator.hasOrganizationPermission(authentication, 'ROLE_CREATE')")
     public ResponseEntity<RoleResponse> create(@Valid @RequestBody RoleUpsertRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(roleService.create(request));
     }
 
     @PatchMapping("/{roleId}")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ROLE_UPDATE') "
-         + "&& (!@roleService.isSystemRole(#roleId) "
-         + "|| @authorizationEvaluator.hasOrganizationPermission(authentication, 'ROLE_UPDATE'))")
+    @PreAuthorize("@authorizationEvaluator.hasOrganizationPermission(authentication, 'ROLE_UPDATE')")
     public ResponseEntity<RoleResponse> update(@PathVariable UUID roleId, @Valid @RequestBody RoleUpsertRequest request) {
         return ResponseEntity.ok(roleService.update(roleId, request));
     }
 
     @DeleteMapping("/{roleId}")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ROLE_DELETE')")
+    @PreAuthorize("@authorizationEvaluator.hasOrganizationPermission(authentication, 'ROLE_DELETE')")
     public ResponseEntity<Void> delete(@PathVariable UUID roleId) {
         roleService.archive(roleId);
         return ResponseEntity.noContent().build();

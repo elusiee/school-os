@@ -86,16 +86,22 @@ public class ParentReportCardFeeGuard {
 
         UUID sectionId = student.getCurrentClassSection() != null ? student.getCurrentClassSection().getId() : null;
         TermResult result = termResultRepository.findByStudentProfileIdAndTermId(student.getId(), termId).orElse(null);
-        if (result != null && result.getClassSection() != null) {
-            sectionId = result.getClassSection().getId();
-        }
 
         for (String perm : Set.of("RESULT_VIEW", "REPORT_CARD_CUSTOM_DATA_ENTRY")) {
-            if (sectionId != null && authorizationService.hasResourceAccess(
+            if (authorizationService.hasResourceAccess(
+                    userId, orgId, branchId, perm, ResourceType.STUDENT, student.getId())) {
+                return true;
+            }
+            if (sectionId != null && authorizationService.hasAssignmentResourceAccess(
                     userId, orgId, branchId, perm, ResourceType.CLASS_SECTION, sectionId)) {
                 return true;
             }
-            if (result != null && authorizationService.hasResourceAccess(
+            if (result != null && result.getClassSection() != null
+                    && authorizationService.hasAssignmentResourceAccess(
+                    userId, orgId, branchId, perm, ResourceType.CLASS_SECTION, result.getClassSection().getId())) {
+                return true;
+            }
+            if (result != null && authorizationService.hasAssignmentResourceAccess(
                     userId, orgId, branchId, perm, ResourceType.RESULT, result.getId())) {
                 return true;
             }

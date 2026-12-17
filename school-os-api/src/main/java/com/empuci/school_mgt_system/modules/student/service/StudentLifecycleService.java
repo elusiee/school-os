@@ -1127,11 +1127,16 @@ public class StudentLifecycleService {
             throw new com.empuci.school_mgt_system.common.exception.ResourceNotFoundException("Parent not found");
         }
         UUID activeBranchId = BranchContext.getBranchId();
+        UUID userId = securityHelper.getAuthenticatedUserId();
 
         List<LinkedChildResponse> children = new ArrayList<>();
         for (ParentStudentMapping mapping : parentMappingRepository.findByParentAndOrganization(parentId, organizationId)) {
             StudentProfile student = mapping.getStudentProfile();
-            if (student.getBranch() == null || !student.getBranch().getId().equals(activeBranchId)) {
+            if (activeBranchId == null || student.getBranch() == null
+                    || !student.getBranch().getId().equals(activeBranchId)
+                    || userId == null
+                    || !hasStudentResourceAccess(
+                            userId, organizationId, activeBranchId, "PARENT_VIEW", student)) {
                 continue;
             }
             children.add(new LinkedChildResponse(
@@ -1155,7 +1160,24 @@ public class StudentLifecycleService {
         if (organizationId == null || !userRepository.existsByIdAndOrganizationId(parentId, organizationId)) {
             throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "Parent not found");
         }
-        return parentMappingRepository.existsByParentAndOrganization(parentId, organizationId);
+        UUID branchId = BranchContext.getBranchId();
+        UUID userId = securityHelper.getAuthenticatedUserId();
+        if (userId == null) {
+            return false;
+        }
+        for (ParentStudentMapping mapping : parentMappingRepository.findByParentAndOrganization(parentId, organizationId)) {
+            StudentProfile student = mapping.getStudentProfile();
+            if (student.getBranch() == null) {
+                continue;
+            }
+            UUID studentBranchId = student.getBranch().getId();
+            if ((branchId == null || branchId.equals(studentBranchId))
+                    && hasStudentResourceAccess(
+                            userId, organizationId, studentBranchId, "PARENT_VIEW", student)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // Admission Number Genration Logic
@@ -1449,6 +1471,7 @@ public class StudentLifecycleService {
         UUID branchId = BranchContext.getBranchId();
         requireResourceAccess("STUDENT_CREATE", ResourceType.CLASS_SECTION, classSectionId);
         UUID organizationId = TenantContext.getOrganizationId();
+        UUID userId = securityHelper.getAuthenticatedUserId();
         planEntitlementService.assertFeatureAllowed(
                 organizationId,
                 PlanEntitlementService.STUDENT_BULK_IMPORT,
@@ -1607,6 +1630,13 @@ public class StudentLifecycleService {
                     if (existingStudentOpt.isPresent()) {
                         // 🔄 EXECUTE RECORD OVERWRITE/UPDATE LIFECYCLE
                         student = existingStudentOpt.get();
+                        if (userId == null
+                                || !authorizationService.hasPermission(
+                                        userId, organizationId, branchId, "STUDENT_UPDATE")
+                                || !hasStudentResourceAccess(
+                                        userId, organizationId, branchId, "STUDENT_UPDATE", student)) {
+                            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Student not found");
+                        }
                         isUpdate = true;
 
                         log.info("Bulk Import: Matching record found for student profile [{}]. Executing properties synchronization.", student.getAdmissionNumber());

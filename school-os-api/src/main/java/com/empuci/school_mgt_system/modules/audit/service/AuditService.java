@@ -124,10 +124,8 @@ public class AuditService {
                 cb.equal(root.get("organization").get("id"), orgId);
 
         if (branchId != null) {
-            // Branch view: see logs from this branch AND org-wide (null-branch) logs
-            spec = spec.and((root, query, cb) -> cb.or(
-                    cb.equal(root.get("branch").get("id"), branchId),
-                    cb.isNull(root.get("branch"))));
+            spec = spec.and((root, query, cb) ->
+                    cb.equal(root.get("branch").get("id"), branchId));
         }
         // When branchId is null (org-wide viewer), no branch filter — same behavior as before
 

@@ -7,6 +7,7 @@ import {
 } from '@/lib/api/generated/endpoints/role-controller/role-controller'
 import type { PermissionResponse, RoleResponse } from '@/lib/api/generated/model'
 import { ROLE_PRESETS, type RolePreset } from './role-presets'
+import { presetImportAction } from './role-preset-import'
 import { useRefresh, useRun } from '@/features/shared/actions'
 import { useToasts } from '@/stores/toast'
 import { humanizeKey } from '@/features/report-cards/model'
@@ -19,20 +20,14 @@ type ImportResult = {
   created: string[]
   updated: string[]
   skipped: string[]
+  builtInUnchanged: string[]
   failed: string[]
 }
 
 type ImportAction = {
   preset: RolePreset
   existing?: RoleResponse
-  action: 'create' | 'update' | 'skip'
-}
-
-function samePermissions(current: string[] | undefined, recommended: string[]) {
-  const normalize = (codes: string[]) => new Set(codes.map((code) => code.trim().toUpperCase()))
-  const a = normalize(current ?? [])
-  const b = normalize(recommended)
-  return a.size === b.size && [...a].every((code) => b.has(code))
+  action: 'create' | 'update' | 'skip' | 'protected'
 }
 
 function groupedCodes(codes: string[], catalogue: PermissionResponse[]) {
@@ -75,13 +70,13 @@ export function ImportRolesDialog({ open, onOpenChange, roles }: { open: boolean
 
   const actions: ImportAction[] = ROLE_PRESETS.filter((preset) => selected.has(preset.name)).map((preset) => {
     const existing = existingByName.get(preset.name.trim().toLowerCase())
-    if (!existing) return { preset, action: 'create' }
-    return { preset, existing, action: samePermissions(existing.permissionCodes, preset.permissionCodes) ? 'skip' : 'update' }
+    return { preset, existing, action: presetImportAction(existing, preset.permissionCodes) }
   })
 
   const importable = actions.filter((a) => a.action === 'create')
   const updatable = actions.filter((a) => a.action === 'update')
   const skipped = actions.filter((a) => a.action === 'skip')
+  const protectedRoles = actions.filter((a) => a.action === 'protected')
   const actionable = importable.length + updatable.length
 
   const toggle = (name: string) => setSelected((prev) => {
@@ -96,6 +91,7 @@ export function ImportRolesDialog({ open, onOpenChange, roles }: { open: boolean
       created: [],
       updated: [],
       skipped: skipped.map((a) => a.preset.name),
+      builtInUnchanged: protectedRoles.map((a) => a.preset.name),
       failed: [],
     }
     const ok = await run(async () => {
@@ -124,24 +120,26 @@ export function ImportRolesDialog({ open, onOpenChange, roles }: { open: boolean
     setBusy(false)
     const parts = [`Created ${next.created.length}`, `updated ${next.updated.length}`]
     if (next.skipped.length) parts.push(`skipped ${next.skipped.length} that were already up to date`)
+    if (next.builtInUnchanged.length) parts.push(`left ${next.builtInUnchanged.length} built-in roles unchanged`)
     if (next.failed.length) parts.push(`failed ${next.failed.length}`)
     const summary = parts.join('; ') + '.'
     if (ok) toast(summary, next.failed.length ? 'danger' : 'ok')
-    if (ok && next.failed.length === 0 && next.skipped.length === actions.length) onOpenChange(false)
+    if (ok && next.failed.length === 0
+      && next.skipped.length + next.builtInUnchanged.length === actions.length) onOpenChange(false)
   }
 
   return (
     <Modal open={open} onOpenChange={(o) => !busy && onOpenChange(o)} size="lg" title="Import recommended roles"
       description="Create missing roles and refresh the permissions of existing roles that no longer match the recommendation. Role assignments are never changed."
       footer={<>
-        {result && <span role="status" className="mr-auto text-xs text-ink-2">Created {result.created.length}; updated {result.updated.length}; skipped {result.skipped.length}; failed {result.failed.length}.</span>}
+        {result && <span role="status" className="mr-auto text-xs text-ink-2">Created {result.created.length}; updated {result.updated.length}; skipped {result.skipped.length}; built-in unchanged {result.builtInUnchanged.length}; failed {result.failed.length}.</span>}
         <Button variant="secondary" onClick={() => onOpenChange(false)} disabled={busy}>Cancel</Button>
         <Button onClick={submit} loading={busy} disabled={!actionable}>Import / update {actionable} role{actionable === 1 ? '' : 's'}</Button>
       </>}>
       <div className="space-y-3">
         <div className="rounded-xl bg-surface-2 p-3 text-xs text-ink-2">
-          All {ROLE_PRESETS.length} presets are selected by default. Roles that already have the recommended permissions are skipped.
-          {' '}Existing roles whose permissions differ can be refreshed if you select them. SCHOOL_OWNER is never imported.
+          All {ROLE_PRESETS.length} presets are selected by default. Built-in roles are never changed by this import. Existing custom roles with differing permissions can be refreshed.
+          {' '}SCHOOL_OWNER is never imported; Class Teacher is an appointment, not a role preset.
         </div>
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <button type="button" className="font-medium text-brand hover:underline" onClick={() => setSelected(new Set(ROLE_PRESETS.map((p) => p.name)))} disabled={busy}>Select all</button>
@@ -155,8 +153,9 @@ export function ImportRolesDialog({ open, onOpenChange, roles }: { open: boolean
         <div className="space-y-2">
           {ROLE_PRESETS.map((preset) => {
             const existing = existingByName.get(preset.name.trim().toLowerCase())
-            const stale = !!existing && !samePermissions(existing.permissionCodes, preset.permissionCodes)
-            const upToDate = !!existing && !stale
+            const protectedRole = existing?.systemRole === true
+            const stale = !!existing && !protectedRole && presetImportAction(existing, preset.permissionCodes) === 'update'
+            const upToDate = !!existing && !protectedRole && !stale
             const isSelected = selected.has(preset.name)
             const missing = preset.permissionCodes.filter((code) => !knownCodes.has(code))
             const groups = groupedCodes(preset.permissionCodes, catalogue.data ?? [])
@@ -167,7 +166,7 @@ export function ImportRolesDialog({ open, onOpenChange, roles }: { open: boolean
                     type="checkbox"
                     aria-label={`Import ${preset.name}`}
                     checked={isSelected}
-                    disabled={busy || upToDate}
+                    disabled={busy || upToDate || protectedRole}
                     onChange={() => toggle(preset.name)}
                     onClick={(e) => e.stopPropagation()}
                     className="mt-0.5 h-4 w-4 accent-[color:var(--brand)]"
@@ -178,6 +177,7 @@ export function ImportRolesDialog({ open, onOpenChange, roles }: { open: boolean
                       {!existing && isSelected && <Badge tone="brand">New</Badge>}
                       {stale && <Badge tone="warn">Needs permission update</Badge>}
                       {upToDate && <Badge tone="neutral">Already up to date — skipped</Badge>}
+                      {protectedRole && <Badge tone="neutral">Built-in — unchanged</Badge>}
                       {missing.length > 0 && <Badge tone="warn">{missing.length} unknown permission{missing.length === 1 ? '' : 's'}</Badge>}
                     </span>
                     <span className="mt-0.5 block text-xs text-ink-3">

@@ -89,6 +89,10 @@ class SubscriptionEnforcementIntegrationTest {
                 .thenReturn(true);
         when(authorizationService.hasPermission(userId, organization.getId(), branchId, "SCHOOL_DELETE"))
                 .thenReturn(true);
+        when(authorizationService.hasOrganizationPermission(userId, organization.getId(), null, "SCHOOL_EXPORT"))
+                .thenReturn(true);
+        when(authorizationService.hasOrganizationPermission(userId, organization.getId(), null, "SCHOOL_DELETE"))
+                .thenReturn(true);
         when(lifecycleService.listExports(organization.getId())).thenReturn(List.of());
         when(auditService.search(any(), any(), any(), any(), any()))
                 .thenReturn(Page.empty());

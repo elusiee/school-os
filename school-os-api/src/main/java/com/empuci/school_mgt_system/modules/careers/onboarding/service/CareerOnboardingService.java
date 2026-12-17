@@ -197,6 +197,11 @@ public class CareerOnboardingService {
     public List<CareerOnboardingHandoff> listHandoffs() {
         requireHasPerm(PERM_VIEW);
         UUID orgId = requireOrg();
+        UUID branchId = BranchContext.getBranchId();
+        if (branchId != null) {
+            return handoffRepository.findByOrganizationIdAndBranchIdOrderByCreatedAtDesc(orgId, branchId);
+        }
+        requireAllCampusesAccess();
         return handoffRepository.findByOrganizationIdOrderByCreatedAtDesc(orgId);
     }
 
@@ -648,18 +653,31 @@ public class CareerOnboardingService {
     private void enforceRecordAccess(UUID recordBranchId) {
         UUID activeBranch = BranchContext.getBranchId();
         if (recordBranchId == null) {
-            if (!RecruitmentScopeContext.isAllCampuses()) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "All Campuses scope required");
-            boolean allowed = authorizationService.hasPermission(securityContextHelper.getAuthenticatedUserId(), requireOrg(), BranchContext.getBranchId(), SCHOOL_WIDE_RECRUITMENT_PERMISSION);
-            if (!allowed) allowed = authorizationService.hasPermission(securityContextHelper.getAuthenticatedUserId(), requireOrg(), null, SCHOOL_WIDE_RECRUITMENT_PERMISSION);
-            if (!allowed) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "School-wide recruitment permission required");
             if (activeBranch != null) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Branch-restricted users cannot access whole-school records");
+            requireAllCampusesAccess();
             return;
         }
         if (activeBranch != null && !activeBranch.equals(recordBranchId)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You do not have access to this branch record");
         }
         if (activeBranch == null) {
-            if (!RecruitmentScopeContext.isAllCampuses()) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "All Campuses scope required");
+            requireAllCampusesAccess();
+        }
+    }
+
+    private void requireAllCampusesAccess() {
+        if (!RecruitmentScopeContext.isAllCampuses()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "All Campuses scope required");
+        }
+        UUID userId = securityContextHelper.getAuthenticatedUserId();
+        UUID orgId = requireOrg();
+        boolean allowed = authorizationService.hasPermission(
+                userId, orgId, BranchContext.getBranchId(), SCHOOL_WIDE_RECRUITMENT_PERMISSION);
+        if (!allowed) {
+            allowed = authorizationService.hasPermission(userId, orgId, null, SCHOOL_WIDE_RECRUITMENT_PERMISSION);
+        }
+        if (!allowed) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "School-wide recruitment permission required");
         }
     }
 

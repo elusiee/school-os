@@ -381,11 +381,11 @@ function BrandingEditor({ tab, canEdit }: { tab: Exclude<Tab, 'details'>; canEdi
 }
 
 export function OrganizationPage() {
-  const { has } = usePermissions()
+  const { has, hasSchoolWide } = usePermissions()
   const { loading, organization } = useBrand()
   const slug = useAuth((s) => s.tenantSlug)!
-  const canExport = has('SCHOOL_EXPORT')
-  const canDelete = has('SCHOOL_DELETE')
+  const canExport = hasSchoolWide('SCHOOL_EXPORT')
+  const canDelete = hasSchoolWide('SCHOOL_DELETE')
   const showDetails = has('SCHOOL_VIEW')
   const showBranding = has('SCHOOL_SETTINGS_VIEW')
   const entitlements = useSchoolEntitlements()

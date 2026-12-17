@@ -1,6 +1,8 @@
 package com.empuci.school_mgt_system.modules.reportcarddesigner.service;
 
+import com.empuci.school_mgt_system.common.service.AuthorizationService;
 import com.empuci.school_mgt_system.modules.audit.service.AuditService;
+import com.empuci.school_mgt_system.modules.identity.entity.ResourceType;
 import com.empuci.school_mgt_system.modules.identity.entity.User;
 import com.empuci.school_mgt_system.modules.identity.repository.UserRepository;
 import com.empuci.school_mgt_system.modules.reportcarddesigner.dto.RcDtos;
@@ -11,6 +13,8 @@ import com.empuci.school_mgt_system.modules.reportcarddesigner.repository.RcCust
 import com.empuci.school_mgt_system.modules.reportcarddesigner.repository.RcCustomValueRepository;
 import com.empuci.school_mgt_system.modules.reportcarddesigner.repository.RcRatingScaleRepository;
 import com.empuci.school_mgt_system.modules.reportcarddesigner.repository.RcTemplateVersionRepository;
+import com.empuci.school_mgt_system.security.BranchContext;
+import com.empuci.school_mgt_system.security.SecurityContextHelper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -34,6 +38,8 @@ public class ReportCardCustomSectionService {
     private final ReportCardDataEntryGuard entryGuard;
     private final UserRepository users;
     private final AuditService audit;
+    private final AuthorizationService authorization;
+    private final SecurityContextHelper security;
 
     @Transactional(readOnly = true)
     public List<RcDtos.CustomSection> sections(UUID orgId) {
@@ -89,10 +95,27 @@ public class ReportCardCustomSectionService {
 
     @Transactional(readOnly = true)
     public List<RcDtos.CustomValue> valuesForTerm(UUID orgId, UUID termId) {
+        entryGuard.requireOrganizationWidePermission(orgId, termId, "REPORT_CARD_TEMPLATE_VIEW", "RESULT_VIEW");
         Map<UUID, String> names = new HashMap<>();
         sections.findByOrganizationIdAndActiveTrueOrderBySequenceAscNameAsc(orgId).forEach(s -> names.put(s.getId(), s.getName()));
         return values.findByOrganizationIdAndTermId(orgId, termId).stream()
+                .filter(value -> value.getStudentProfileId() == null
+                        ? canViewTermValue(orgId)
+                        : canViewStudentValue(orgId, value.getStudentProfileId()))
                 .map(v -> value(v, names.get(v.getSectionId()))).toList();
+    }
+
+    private boolean canViewStudentValue(UUID orgId, UUID studentId) {
+        UUID userId = security.getAuthenticatedUserId();
+        return userId != null && orgId != null && authorization.hasResourceAccess(
+                userId, orgId, BranchContext.getBranchId(), "RESULT_VIEW",
+                ResourceType.STUDENT, studentId);
+    }
+
+    private boolean canViewTermValue(UUID orgId) {
+        UUID userId = security.getAuthenticatedUserId();
+        return userId != null && orgId != null && authorization.hasOrganizationPermission(
+                userId, orgId, BranchContext.getBranchId(), "RESULT_VIEW");
     }
 
     @Transactional
@@ -113,7 +136,8 @@ public class ReportCardCustomSectionService {
                     .stream().filter(v -> v.getSectionId().equals(sectionId)).findFirst().orElse(null);
         } else if ("TERM".equals(scope)) {
             if (request.termId() == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Term is required.");
-            entryGuard.requireTerm(orgId, request.termId());
+            entryGuard.requireOrganizationWidePermission(
+                    orgId, request.termId(), "REPORT_CARD_CUSTOM_DATA_ENTRY");
             current = values.findByOrganizationIdAndTermId(orgId, request.termId()).stream()
                     .filter(v -> v.getSectionId().equals(sectionId) && "TERM".equals(v.getScopeType()))
                     .findFirst().orElse(null);

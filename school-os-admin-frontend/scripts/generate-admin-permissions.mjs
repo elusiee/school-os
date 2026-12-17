@@ -17,7 +17,7 @@ const files = readdirSync(migrationsDir)
 const seen = new Map()
 
 // Pattern matches: ('PERMISSION_CODE', 'Permission description text')
-const regex = /\('([A-Z0-9_]+)',\s*'([^']+)'\)/g
+const regex = /\('([A-Z0-9_]+)',\s*'((?:[^']|'')*)'\)/g
 
 for (const file of files) {
   const content = readFileSync(resolve(migrationsDir, file), 'utf8')
@@ -26,7 +26,7 @@ for (const file of files) {
   for (const block of insertBlocks) {
     for (const match of block.matchAll(regex)) {
       const code = match[1]
-      const description = match[2]
+      const description = match[2].replaceAll("''", "'")
       if (!seen.has(code)) {
         seen.set(code, { code, description, sourceFile: file })
       }

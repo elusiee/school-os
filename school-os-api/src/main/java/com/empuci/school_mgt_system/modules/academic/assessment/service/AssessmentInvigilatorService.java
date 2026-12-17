@@ -37,7 +37,8 @@ public class AssessmentInvigilatorService {
         Assessment assessment = assessmentService.requireAssessment(assessmentId);
         AssessmentVersion version = assessmentService.requireCurrentVersion(assessment);
         AssessmentSession session = requireSession(sessionId, version.getId());
-        accessControl.requireVisibleSession(session, AssessmentAccessService.INVIGILATOR_PERMISSION);
+        accessControl.requireAllVisibleSessionSections(
+                session, accessControl.scope(AssessmentAccessService.INVIGILATOR_PERMISSION));
         return invigilatorRepository.findBySessionId(session.getId()).stream()
                 .map(AssessmentSessionService::toInvigilatorResponse).toList();
     }
@@ -45,10 +46,12 @@ public class AssessmentInvigilatorService {
     @Transactional
     public List<AssessmentInvigilatorResponse> assign(UUID assessmentId, UUID sessionId,
                                                       AssessmentInvigilatorRequest request) {
-        Assessment assessment = assessmentService.lockAssessment(assessmentId);
+        Assessment assessment = assessmentService.lockAssessment(
+                assessmentId, AssessmentAccessService.INVIGILATOR_PERMISSION);
         AssessmentVersion version = assessmentService.workingVersion(assessment);
         AssessmentSession session = requireSession(sessionId, version.getId());
-        accessControl.requireVisibleSession(session, AssessmentAccessService.INVIGILATOR_PERMISSION);
+        accessControl.requireAllVisibleSessionSections(
+                session, accessControl.scope(AssessmentAccessService.INVIGILATOR_PERMISSION));
         var user = access.staff(request.userId());
         if (Boolean.FALSE.equals(user.getIsActive())) {
             throw new ConflictException("Inactive staff members cannot be assigned as invigilators.");
@@ -81,10 +84,12 @@ public class AssessmentInvigilatorService {
 
     @Transactional
     public void remove(UUID assessmentId, UUID sessionId, UUID invigilatorId) {
-        Assessment assessment = assessmentService.lockAssessment(assessmentId);
+        Assessment assessment = assessmentService.lockAssessment(
+                assessmentId, AssessmentAccessService.INVIGILATOR_PERMISSION);
         AssessmentVersion version = assessmentService.workingVersion(assessment);
         AssessmentSession session = requireSession(sessionId, version.getId());
-        accessControl.requireVisibleSession(session, AssessmentAccessService.INVIGILATOR_PERMISSION);
+        accessControl.requireAllVisibleSessionSections(
+                session, accessControl.scope(AssessmentAccessService.INVIGILATOR_PERMISSION));
         AssessmentInvigilator invigilator = invigilatorRepository
                 .findByIdAndSessionId(invigilatorId, session.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Invigilator assignment not found."));

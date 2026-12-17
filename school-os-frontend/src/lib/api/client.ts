@@ -22,7 +22,7 @@ const TENANTLESS_PATHS = ['/auth/register', '/auth/school-discovery']
  * Tenant-scoped public pages (timetable/assessments, etc.) still start with /public/ so they
  * count as PUBLIC_PATHS (no auth header), but they MUST keep the school slug in the base URL.
  */
-const TENANTLESS_PUBLIC_PREFIXES = ['/public/config', '/public/legal', '/public/billing']
+const TENANTLESS_PUBLIC_PREFIXES = ['/public/config', '/public/legal', '/public/billing', '/public/schools/resolve']
 const isTenantless = (url?: string) =>
   !!url && (TENANTLESS_PATHS.some((p) => url.startsWith(p)) || TENANTLESS_PUBLIC_PREFIXES.some((p) => url.startsWith(p)))
 

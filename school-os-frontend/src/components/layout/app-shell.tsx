@@ -358,7 +358,7 @@ export function AppShell({ children }: { children?: ReactNode }) {
   const { brand, organization } = useBrand()
   const [collapsed, setCollapsed] = useState(() => { try { return localStorage.getItem(COLLAPSE_KEY) === '1' } catch { return false } })
   const orgName = organization?.name ?? slug.split('-').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')
-  const { has } = usePermissions()
+  const { has, hasSchoolWide } = usePermissions()
   const isParentPortal = useIsParentPortal()
   const canViewNotifications = has('NOTIFICATION_VIEW')
   const unreadCount = useUnreadNotificationCount(canViewNotifications).data?.count ?? 0
@@ -370,7 +370,7 @@ export function AppShell({ children }: { children?: ReactNode }) {
   const { data: bannerExports, isPending: bannerExportLoading } = useQuery({
     queryKey: tenantLifecycleExportsKey,
     queryFn: listTenantExports,
-    enabled: organization?.lifecycleStatus === 'PENDING_DELETION' && has('SCHOOL_EXPORT'),
+    enabled: organization?.lifecycleStatus === 'PENDING_DELETION' && hasSchoolWide('SCHOOL_EXPORT'),
   })
   const readyExport = bannerExports?.find((e) => e.status === 'READY')
   const toast = useToasts((s) => s.push)

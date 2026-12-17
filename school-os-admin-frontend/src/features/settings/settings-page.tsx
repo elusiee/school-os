@@ -51,10 +51,14 @@ import { Modal } from '@/components/ui/dialog'
 import { PageHeader, EmptyState, ErrorState } from '@/components/ui/states'
 import { useToasts } from '@/stores/toast'
 import { queryClient } from '@/lib/api/query-client'
+import { useAdminPermissions } from '@/lib/permissions/use-admin-permissions'
 
 export function SettingsPage() {
+  const { has } = useAdminPermissions()
+  const canViewSystem = has('SYSTEM_VIEW')
+  const canManageSystem = has('SYSTEM_MANAGE')
   const searchParams = useSearch({ strict: false }) as { tab?: string }
-  const initialTab =
+  const requestedTab =
     searchParams.tab === 'security' ||
     searchParams.tab === 'preferences' ||
     searchParams.tab === 'recaptcha' ||
@@ -63,6 +67,10 @@ export function SettingsPage() {
     searchParams.tab === 'preloader'
       ? searchParams.tab
       : 'settings'
+  const globalTabs = ['settings', 'recaptcha', 'diagnostics', 'theme', 'preloader']
+  const initialTab = canViewSystem || !globalTabs.includes(requestedTab)
+    ? requestedTab
+    : 'security'
 
   const [activeTab, setActiveTab] = useState<'settings' | 'security' | 'preferences' | 'recaptcha' | 'diagnostics' | 'theme' | 'preloader'>(initialTab)
   const [search, setSearch] = useState('')
@@ -77,19 +85,19 @@ export function SettingsPage() {
 
   // Queries
   const settingsQuery = useGetAllSettings({
-    query: { enabled: activeTab === 'settings' },
+    query: { enabled: activeTab === 'settings' && canViewSystem },
   })
   const singleSettingQuery = useGetSettingByKey(selectedKey ?? '', {
-    query: { enabled: !!selectedKey },
+    query: { enabled: !!selectedKey && canViewSystem },
   })
   const recaptchaQuery = useRead({
-    query: { enabled: activeTab === 'recaptcha' },
+    query: { enabled: activeTab === 'recaptcha' && canViewSystem },
   })
   const healthQuery = useGetPlatformHealthDiagnostics({
-    query: { enabled: activeTab === 'diagnostics' },
+    query: { enabled: activeTab === 'diagnostics' && canViewSystem },
   })
   const infoQuery = useGetPlatformInfoDiagnostics({
-    query: { enabled: activeTab === 'diagnostics' },
+    query: { enabled: activeTab === 'diagnostics' && canViewSystem },
   })
 
   // Mutations
@@ -145,6 +153,7 @@ export function SettingsPage() {
 
   const handleRecaptchaSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (!canManageSystem) return
     try {
       await updateRecaptchaMutation.mutateAsync({ data: recaptchaForm })
       toast('reCAPTCHA security settings updated successfully.', 'ok')
@@ -154,6 +163,7 @@ export function SettingsPage() {
   }
 
   const handleEditSetting = (row: PlatformSettingResponse) => {
+    if (!canManageSystem) return
     setSelectedKey(row.settingKey ?? null)
     setSettingForm({
       settingKey: row.settingKey ?? '',
@@ -167,12 +177,13 @@ export function SettingsPage() {
   }
 
   const startInlineEdit = (row: PlatformSettingResponse) => {
+    if (!canManageSystem) return
     setEditingKey(row.settingKey ?? null)
     setEditingValue(row.isSensitive ? '' : (row.settingValue ?? ''))
   }
 
   const commitInlineEdit = async (row: PlatformSettingResponse) => {
-    if (!row.settingKey) return
+    if (!canManageSystem || !row.settingKey) return
     try {
       await saveSettingMutation.mutateAsync({
         data: {
@@ -248,7 +259,7 @@ export function SettingsPage() {
             <X className="h-4 w-4" />
           </Button>
         </div>
-      ) : (
+      ) : canManageSystem ? (
         <button
           type="button"
           onClick={() => startInlineEdit(row)}
@@ -258,6 +269,10 @@ export function SettingsPage() {
           <span className="truncate">{row.isSensitive ? '••••••••••••••••' : (row.settingValue || '(empty)')}</span>
           <Edit2 className="h-3.5 w-3.5 shrink-0 opacity-0 group-hover:opacity-100" aria-hidden />
         </button>
+      ) : (
+        <span className="block truncate font-mono text-xs text-ink-2">
+          {row.isSensitive ? '••••••••••••••••' : (row.settingValue || '(empty)')}
+        </span>
       ),
     },
     {
@@ -281,7 +296,7 @@ export function SettingsPage() {
     {
       header: 'Actions',
       className: 'w-[9%] whitespace-nowrap text-right',
-      cell: (row) => (
+      cell: (row) => canManageSystem ? (
         <Button
           variant="ghost"
           size="sm"
@@ -290,7 +305,7 @@ export function SettingsPage() {
         >
           <Edit2 className="h-4 w-4" />
         </Button>
-      ),
+      ) : null,
     },
   ]
 
@@ -307,14 +322,14 @@ export function SettingsPage() {
       {/* Tabs */}
       <div className="flex border-b border-line">
         {[
-          { id: 'settings', label: 'Platform Properties', icon: Settings },
+          { id: 'settings', label: 'Platform Properties', icon: Settings, requiresSystemView: true },
           { id: 'security', label: 'Security & 2FA', icon: Lock },
           { id: 'preferences', label: 'Currency & Display', icon: Coins },
-          { id: 'theme', label: 'Platform Theme', icon: Palette },
-          { id: 'preloader', label: 'Pre-loader', icon: Sparkles },
-          { id: 'recaptcha', label: 'Bot & reCAPTCHA v3', icon: Shield },
-          { id: 'diagnostics', label: 'System Diagnostics & Telemetry', icon: Server },
-        ].map((tab) => {
+          { id: 'theme', label: 'Platform Theme', icon: Palette, requiresSystemView: true },
+          { id: 'preloader', label: 'Pre-loader', icon: Sparkles, requiresSystemView: true },
+          { id: 'recaptcha', label: 'Bot & reCAPTCHA v3', icon: Shield, requiresSystemView: true },
+          { id: 'diagnostics', label: 'System Diagnostics & Telemetry', icon: Server, requiresSystemView: true },
+        ].filter((tab) => !tab.requiresSystemView || canViewSystem).map((tab) => {
           const Icon = tab.icon
           const active = activeTab === tab.id
           return (
@@ -352,10 +367,10 @@ export function SettingsPage() {
                 className="pl-9"
               />
             </div>
-            <Button onClick={() => { setSettingForm(initialSettingForm); setSettingModalOpen(true); }}>
+            {canManageSystem && <Button onClick={() => { setSettingForm(initialSettingForm); setSettingModalOpen(true); }}>
               <Plus className="h-4 w-4 mr-1.5" />
               Add Setting
-            </Button>
+            </Button>}
           </div>
 
           {filteredSettings.length === 0 && !settingsQuery.isLoading ? (
@@ -458,6 +473,7 @@ export function SettingsPage() {
                   {...a}
                   value={recaptchaForm.siteKey ?? ''}
                   onChange={(e) => setRecaptchaForm((p) => ({ ...p, siteKey: e.target.value }))}
+                  disabled={!canManageSystem}
                   placeholder="6Ld..."
                 />
               )}
@@ -470,6 +486,7 @@ export function SettingsPage() {
                   type="password"
                   value={recaptchaForm.secretKey ?? ''}
                   onChange={(e) => setRecaptchaForm((p) => ({ ...p, secretKey: e.target.value }))}
+                  disabled={!canManageSystem}
                   placeholder="6Ld..."
                 />
               )}
@@ -485,15 +502,16 @@ export function SettingsPage() {
                   step="0.05"
                   value={recaptchaForm.minScore ?? 0.5}
                   onChange={(e) => setRecaptchaForm((p) => ({ ...p, minScore: parseFloat(e.target.value) || 0.5 }))}
+                  disabled={!canManageSystem}
                 />
               )}
             </Field>
 
             <div className="border-t border-line pt-4 flex justify-end">
-              <Button type="submit" loading={updateRecaptchaMutation.isPending}>
+              {canManageSystem && <Button type="submit" loading={updateRecaptchaMutation.isPending}>
                 <Save className="h-4 w-4 mr-1.5" />
                 Save reCAPTCHA Policy
-              </Button>
+              </Button>}
             </div>
           </form>
         </Card>
@@ -565,7 +583,7 @@ export function SettingsPage() {
 
       {/* Setting Upsert Modal */}
       <Modal
-        open={settingModalOpen}
+        open={settingModalOpen && canManageSystem}
         onOpenChange={(open) => {
           setSettingModalOpen(open)
           if (!open) setSelectedKey(null)

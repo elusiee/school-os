@@ -50,9 +50,9 @@ import static org.mockito.Mockito.verifyNoInteractions;
 /**
  * Class Teacher appointment lifecycle on ClassroomStructureService.
  *
- * <p>An appointment lives only in class_sections.class_teacher_id. Creating, replacing or clearing
- * it must change that column and nothing else: no role-assignment scope synchronisation, no subject
- * allocation changes. Access follows live from AuthorizationService.
+ * <p>An appointment lives in class_sections.class_teacher_id. Creating, replacing, clearing, or
+ * archiving it reconciles legacy DERIVED scopes without changing subject allocations. Access follows
+ * live from AuthorizationService.
  *
  * <p>These are mock-based unit tests. They do NOT prove database transaction rollback; that needs a
  * database-backed integration test and is tracked as a known gap.
@@ -99,7 +99,7 @@ class ClassSectionAppointmentLifecycleTest {
     // ------------------------------------------------------------------ create
 
     @Test
-    void createSectionWithClassTeacherStoresAppointmentWithoutScopeSync() {
+    void createSectionWithClassTeacherStoresAppointmentAndReconcilesScopes() {
         User teacher = user("Ada");
         stubCreateDependencies(teacher);
 
@@ -110,7 +110,8 @@ class ClassSectionAppointmentLifecycleTest {
         verify(classSectionRepository).save(saved.capture());
         assertThat(saved.getValue().getClassTeacher()).isSameAs(teacher);
         assertThat(response.classTeacherId()).isEqualTo(teacher.getId());
-        verifyNoInteractions(teacherScopeService, cssRepository);
+        verify(teacherScopeService).syncScopes(teacher.getId(), orgId, branchId);
+        verifyNoInteractions(cssRepository);
     }
 
     @Test
@@ -131,7 +132,7 @@ class ClassSectionAppointmentLifecycleTest {
     // ------------------------------------------------------------------ patch
 
     @Test
-    void appointingATeacherToAnExistingSectionOnlyChangesTheAppointment() {
+    void appointingATeacherToAnExistingSectionReconcilesScopesWithoutChangingAllocations() {
         User teacher = user("Ada");
         ClassSection section = existingSection(null);
         stubPatchDependencies(section);
@@ -141,7 +142,8 @@ class ClassSectionAppointmentLifecycleTest {
         service.patchSection(sectionId, new ClassSectionPatchRequest(null, teacher.getId(), null, null, null));
 
         assertThat(section.getClassTeacher()).isSameAs(teacher);
-        verifyNoInteractions(teacherScopeService, cssRepository);
+        verify(teacherScopeService).syncScopes(teacher.getId(), orgId, branchId);
+        verifyNoInteractions(cssRepository);
     }
 
     @Test
@@ -156,18 +158,20 @@ class ClassSectionAppointmentLifecycleTest {
         ClassSectionResponse response = service.patchSection(sectionId,
                 new ClassSectionPatchRequest(null, replacement.getId(), null, null, null));
 
-        // class_sections.class_teacher_id is the single source of truth, so the former appointee
-        // is no longer appointed as soon as the row is saved; AuthorizationService derives access
-        // from that column on every call.
+        // Authorization follows the current appointment, while syncScopes removes any legacy
+        // DERIVED rows that were created from the former appointment.
         assertThat(section.getClassTeacher()).isSameAs(replacement);
         assertThat(section.getClassTeacher()).isNotSameAs(former);
         assertThat(response.classTeacherId()).isEqualTo(replacement.getId());
-        verifyNoInteractions(teacherScopeService, cssRepository);
+        verify(teacherScopeService).syncScopes(former.getId(), orgId, branchId);
+        verify(teacherScopeService).syncScopes(replacement.getId(), orgId, branchId);
+        verifyNoInteractions(cssRepository);
     }
 
     @Test
     void clearingTheAppointmentRemovesTheClassTeacher() {
-        ClassSection section = existingSection(user("Ada"));
+        User former = user("Ada");
+        ClassSection section = existingSection(former);
         stubPatchDependencies(section);
 
         ClassSectionResponse response = service.patchSection(sectionId,
@@ -175,7 +179,8 @@ class ClassSectionAppointmentLifecycleTest {
 
         assertThat(section.getClassTeacher()).isNull();
         assertThat(response.classTeacherId()).isNull();
-        verifyNoInteractions(teacherScopeService, cssRepository);
+        verify(teacherScopeService).syncScopes(former.getId(), orgId, branchId);
+        verifyNoInteractions(cssRepository);
     }
 
     @Test
@@ -248,6 +253,22 @@ class ClassSectionAppointmentLifecycleTest {
         verifyNoInteractions(teacherScopeService);
     }
 
+    @Test
+    void archivingASectionReconcilesTheFormerAppointeesDerivedScopes() {
+        User teacher = user("Ada");
+        ClassSection section = existingSection(teacher);
+        stubPatchDependencies(section);
+        User actor = User.builder().id(userId)
+                .organization(Organization.builder().id(orgId).build())
+                .build();
+        lenient().when(userRepository.findById(userId)).thenReturn(Optional.of(actor));
+
+        service.archiveSection(sectionId);
+
+        assertThat(section.getIsActive()).isFalse();
+        verify(teacherScopeService).syncScopes(teacher.getId(), orgId, branchId);
+    }
+
     // ------------------------------------------------------------------ helpers
 
     private User user(String firstName) {
@@ -269,6 +290,8 @@ class ClassSectionAppointmentLifecycleTest {
                 .thenReturn(Optional.of(section));
         lenient().when(authorizationService.hasResourceAccess(userId, orgId, branchId,
                 "CLASS_SECTION_UPDATE", ResourceType.CLASS_SECTION, sectionId)).thenReturn(true);
+        lenient().when(authorizationService.hasResourceAccess(userId, orgId, branchId,
+                "CLASS_SECTION_DELETE", ResourceType.CLASS_SECTION, sectionId)).thenReturn(true);
     }
 
     private void stubCreateDependencies(User teacher) {

@@ -11,16 +11,20 @@ import com.empuci.school_mgt_system.common.portal.PortalUrlBuilder;
 import com.empuci.school_mgt_system.modules.assignment.dto.request.CreateAssignmentRequest;
 import com.empuci.school_mgt_system.modules.assignment.dto.request.UpdateAssignmentRequest;
 import com.empuci.school_mgt_system.modules.assignment.dto.response.AssignmentDetailResponse;
+import com.empuci.school_mgt_system.modules.assignment.dto.response.AssignmentSummaryResponse;
 import com.empuci.school_mgt_system.modules.assignment.entity.Assignment;
 import com.empuci.school_mgt_system.modules.assignment.entity.AssignmentRecipient;
+import com.empuci.school_mgt_system.modules.assignment.entity.AssignmentTracking;
 import com.empuci.school_mgt_system.modules.assignment.enums.AssignmentAudience;
 import com.empuci.school_mgt_system.modules.assignment.enums.AssignmentStatus;
 import com.empuci.school_mgt_system.modules.assignment.enums.AssignmentTargetType;
 import com.empuci.school_mgt_system.modules.assignment.enums.AssignmentType;
+import com.empuci.school_mgt_system.modules.assignment.enums.TrackingStatus;
 import com.empuci.school_mgt_system.modules.assignment.repository.AssignmentRecipientRepository;
 import com.empuci.school_mgt_system.modules.assignment.repository.AssignmentRepository;
 import com.empuci.school_mgt_system.modules.assignment.repository.AssignmentTrackingRepository;
 import com.empuci.school_mgt_system.modules.academic.repository.ClassSectionRepository;
+import com.empuci.school_mgt_system.modules.academic.entity.Subject;
 import com.empuci.school_mgt_system.modules.audit.service.AuditService;
 import com.empuci.school_mgt_system.modules.identity.entity.User;
 import com.empuci.school_mgt_system.modules.identity.repository.UserRepository;
@@ -30,6 +34,7 @@ import com.empuci.school_mgt_system.modules.organization.entity.Organization;
 import com.empuci.school_mgt_system.modules.student.entity.ParentStudentMapping;
 import com.empuci.school_mgt_system.modules.student.entity.StudentProfile;
 import com.empuci.school_mgt_system.modules.student.repository.ParentStudentMappingRepository;
+import com.empuci.school_mgt_system.modules.student.repository.StudentProfileRepository;
 import com.empuci.school_mgt_system.security.AuthenticatedUser;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -40,6 +45,10 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.server.ResponseStatusException;
@@ -59,6 +68,7 @@ import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -75,6 +85,7 @@ class AssignmentServiceTest {
     @Mock private AssetRepository assets;
     @Mock private UserRepository users;
     @Mock private ParentStudentMappingRepository parentMappings;
+    @Mock private StudentProfileRepository students;
     @Mock private InternalNotificationRepository notifications;
     @Mock private NotificationService notificationService;
     @Mock private PortalUrlBuilder portalUrlBuilder;
@@ -350,6 +361,66 @@ class AssignmentServiceTest {
         when(assets.findByIdAndOrganizationId(unrelatedId, orgId)).thenReturn(Optional.of(otherSchool));
         assertThatThrownBy(() -> service.visibleAttachment(assignment, unrelatedId))
                 .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void resourceScopedDetailHidesOtherTargetsAndRecipientCounts() {
+        UUID visibleSectionId = UUID.randomUUID();
+        UUID hiddenSectionId = UUID.randomUUID();
+        UUID visibleStudentId = UUID.randomUUID();
+        UUID hiddenStudentId = UUID.randomUUID();
+        assignment.getTargets().add(AssignmentTestFixtures.target(
+                assignment, AssignmentTargetType.CLASS_SECTION, visibleSectionId));
+        assignment.getTargets().add(AssignmentTestFixtures.target(
+                assignment, AssignmentTargetType.CLASS_SECTION, hiddenSectionId));
+        Subject subject = AssignmentTestFixtures.subject(UUID.randomUUID(), organization, "Mathematics");
+        assignment.setSubject(subject);
+        when(access.requireAssignment(assignment.getId(), "ASSIGNMENT_VIEW")).thenReturn(assignment);
+        when(access.isUnrestricted("ASSIGNMENT_VIEW")).thenReturn(false);
+        when(access.canAccessTarget(AssignmentTargetType.CLASS_SECTION, visibleSectionId, "ASSIGNMENT_VIEW"))
+                .thenReturn(true);
+        when(access.canAccessTarget(AssignmentTargetType.CLASS_SECTION, hiddenSectionId, "ASSIGNMENT_VIEW"))
+                .thenReturn(false);
+        when(access.canAccessTarget(AssignmentTargetType.SUBJECT, subject.getId(), "ASSIGNMENT_VIEW"))
+                .thenReturn(false);
+
+        var visibleSection = AssignmentTestFixtures.section(
+                visibleSectionId, organization, null, "Visible");
+        var hiddenSection = AssignmentTestFixtures.section(
+                hiddenSectionId, organization, null, "Hidden");
+        StudentProfile visibleStudent = AssignmentTestFixtures.student(
+                visibleStudentId, organization, null, visibleSection, "A", "Student");
+        StudentProfile hiddenStudent = AssignmentTestFixtures.student(
+                hiddenStudentId, organization, null, hiddenSection, "B", "Student");
+        when(recipients.findByAssignmentIdAndIncludedTrue(assignment.getId())).thenReturn(List.of(
+                AssignmentRecipient.builder().assignment(assignment).studentProfile(visibleStudent).included(true).build(),
+                AssignmentRecipient.builder().assignment(assignment).studentProfile(hiddenStudent).included(true).build()));
+        when(students.findById(visibleStudentId)).thenReturn(Optional.of(visibleStudent));
+        when(students.findById(hiddenStudentId)).thenReturn(Optional.of(hiddenStudent));
+        when(access.canAccessStudent("ASSIGNMENT_VIEW", visibleStudentId, visibleSectionId)).thenReturn(true);
+        when(access.canAccessStudent("ASSIGNMENT_VIEW", hiddenStudentId, hiddenSectionId)).thenReturn(false);
+
+        AssignmentTracking visibleTracking = mock(AssignmentTracking.class);
+        when(visibleTracking.getStudentProfile()).thenReturn(visibleStudent);
+        when(visibleTracking.getStatus()).thenReturn(TrackingStatus.SUBMITTED);
+        when(tracking.findByAssignmentId(assignment.getId())).thenReturn(List.of(visibleTracking));
+
+        AssignmentDetailResponse response = service.get(assignment.getId());
+
+        assertThat(response.targets()).extracting("targetId").containsExactly(visibleSectionId);
+        assertThat(response.recipientCount()).isEqualTo(1);
+        assertThat(response.subjectId()).isNull();
+        assertThat(response.subjectName()).isNull();
+
+        Pageable pageable = PageRequest.of(0, 20);
+        when(assignments.findAll(
+                org.mockito.ArgumentMatchers.<Specification<Assignment>>any(), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(assignment), pageable, 1));
+        AssignmentSummaryResponse summary = service.list(
+                0, 20, null, null, null, null, null, false).getContent().get(0);
+        assertThat(summary.recipientCount()).isEqualTo(1);
+        assertThat(summary.submittedCount()).isEqualTo(1);
+        assertThat(summary.subjectName()).isNull();
     }
 
     private ParentStudentMapping mapping(User parent, StudentProfile child) {

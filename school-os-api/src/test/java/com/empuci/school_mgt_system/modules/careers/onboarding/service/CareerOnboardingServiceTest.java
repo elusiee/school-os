@@ -146,6 +146,61 @@ class CareerOnboardingServiceTest {
     }
 
     @Test
+    void listHandoffs_limitsResultsToActiveBranch() {
+        UUID orgId = UUID.randomUUID();
+        UUID userId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        TenantContext.setOrganizationId(orgId);
+        BranchContext.setBranchId(branchId);
+        when(securityContextHelper.getAuthenticatedUserId()).thenReturn(userId);
+        when(authorizationService.hasPermission(userId, orgId, branchId, CareerOnboardingService.PERM_VIEW)).thenReturn(true);
+        when(handoffRepository.findByOrganizationIdAndBranchIdOrderByCreatedAtDesc(orgId, branchId)).thenReturn(List.of());
+
+        assertTrue(service.listHandoffs().isEmpty());
+
+        verify(handoffRepository).findByOrganizationIdAndBranchIdOrderByCreatedAtDesc(orgId, branchId);
+        verify(handoffRepository, never()).findByOrganizationIdOrderByCreatedAtDesc(any());
+    }
+
+    @Test
+    void listHandoffs_requiresExplicitAllCampusesAndSchoolWidePermissionWithoutActiveBranch() {
+        UUID orgId = UUID.randomUUID();
+        UUID userId = UUID.randomUUID();
+        TenantContext.setOrganizationId(orgId);
+        when(securityContextHelper.getAuthenticatedUserId()).thenReturn(userId);
+        when(authorizationService.hasPermission(userId, orgId, null, CareerOnboardingService.PERM_VIEW)).thenReturn(true);
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class, service::listHandoffs);
+        assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
+
+        RecruitmentScopeContext.set(RecruitmentScopeContext.ALL_CAMPUSES);
+        when(authorizationService.hasPermission(userId, orgId, null, CareerOnboardingService.SCHOOL_WIDE_RECRUITMENT_PERMISSION)).thenReturn(false);
+        ex = assertThrows(ResponseStatusException.class, service::listHandoffs);
+        assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
+        verify(handoffRepository, never()).findByOrganizationIdOrderByCreatedAtDesc(any());
+    }
+
+    @Test
+    void getHandoff_deniesAllCampusesWithoutSchoolWidePermissionForBranchRecord() {
+        UUID orgId = UUID.randomUUID();
+        UUID userId = UUID.randomUUID();
+        UUID handoffId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        TenantContext.setOrganizationId(orgId);
+        RecruitmentScopeContext.set(RecruitmentScopeContext.ALL_CAMPUSES);
+        when(securityContextHelper.getAuthenticatedUserId()).thenReturn(userId);
+        when(authorizationService.hasPermission(userId, orgId, null, CareerOnboardingService.PERM_VIEW)).thenReturn(true);
+        when(authorizationService.hasPermission(userId, orgId, null, CareerOnboardingService.SCHOOL_WIDE_RECRUITMENT_PERMISSION)).thenReturn(false);
+        CareerOnboardingHandoff handoff = CareerOnboardingHandoff.builder()
+                .id(handoffId).organization(org(orgId)).branch(com.empuci.school_mgt_system.modules.organization.entity.Branch.builder().id(branchId).build()).build();
+        when(handoffRepository.findByIdAndOrganizationId(handoffId, orgId)).thenReturn(Optional.of(handoff));
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class, () -> service.getHandoff(handoffId));
+
+        assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
+    }
+
+    @Test
     void deleteEvidence_rejectsVerified() {
         UUID orgId = UUID.randomUUID();
         UUID userId = UUID.randomUUID();

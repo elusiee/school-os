@@ -22,7 +22,7 @@ public class ReportCardAssignmentController {
     private final SecurityContextHelper security;
 
     @GetMapping
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'REPORT_CARD_TEMPLATE_VIEW') || @authorizationEvaluator.hasPermission(authentication, 'RESULT_VIEW')")
+    @PreAuthorize("@authorizationEvaluator.hasOrganizationPermission(authentication, 'REPORT_CARD_TEMPLATE_VIEW') || @authorizationEvaluator.hasOrganizationPermission(authentication, 'RESULT_VIEW')")
     public List<RcDtos.Assignment> list() {
         return service.assignments(TenantContext.getOrganizationId());
     }

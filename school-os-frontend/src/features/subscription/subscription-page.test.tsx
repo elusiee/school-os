@@ -5,27 +5,42 @@ import { render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { api } from '@/lib/api/client'
 import { useWorkspace } from '@/stores/workspace'
+import { useAuth } from '@/stores/auth'
 import { scope } from '@/lib/tenant/scope'
 import { ENTITLEMENTS } from '@/lib/permissions/entitlements'
 import { activeSubscription, entitledResources, expiredTrialSubscription, inactiveSubscription, trialSubscription } from '@/testing/subscription-fixtures'
 import type { TenantSubscription } from '@/lib/api/subscription'
+import type { AuthorizationAssignment } from '@/lib/api/generated/model'
 import { SubscriptionPage } from './subscription-page'
 
 let subscription: TenantSubscription | null = activeSubscription
 let resourcesError = false
+let paymentRequests = 0
 
 let client: QueryClient
+
+function setOrganizationPermissions(permissions: string[]) {
+  const assignment: AuthorizationAssignment = {
+    assignmentId: 'org',
+    role: { name: 'SCHOOL_OWNER' },
+    scope: { type: 'ORGANIZATION' },
+    permissions,
+  }
+  useAuth.setState({ assignments: [assignment] })
+}
 
 function wrapper({ children }: { children: ReactNode }) {
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>
 }
 
 beforeEach(() => {
-  useWorkspace.setState({ activeBranchId: 'b1' })
+  useWorkspace.setState({ activeBranchId: 'b1', activeAssignmentId: null })
   scope.setSlug('test-school')
   client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
   subscription = activeSubscription
   resourcesError = false
+  paymentRequests = 0
+  setOrganizationPermissions(['SCHOOL_SETTINGS_UPDATE', 'SCHOOL_SETTINGS_VIEW'])
   api.defaults.adapter = async (cfg: InternalAxiosRequestConfig) => {
     const ok = (data: unknown) => ({ data, status: 200, statusText: 'OK', headers: {}, config: cfg })
     const fail = () => { throw new AxiosError('failed', undefined, cfg, null, { data: {}, status: 500, statusText: '', headers: {}, config: cfg }) }
@@ -37,7 +52,7 @@ beforeEach(() => {
         return ok(entitledResources([
           { code: ENTITLEMENTS.MAX_STUDENTS, name: 'Students', type: 'LIMIT', limit: 10, used: 7, remaining: 3, allowed: true },
         ]))
-      case '/subscription/payments': return ok([])
+      case '/subscription/payments': paymentRequests++; return ok([])
       case '/subscription/providers': return ok({})
       default: throw new Error(`unmocked ${cfg.url}`)
     }
@@ -98,5 +113,29 @@ describe('subscription presentation', () => {
     resourcesError = true
     render(<SubscriptionPage />, { wrapper })
     expect(await screen.findByText('No plan restrictions are configured.')).toBeInTheDocument()
+  })
+
+  it('keeps plan updates available without requesting restricted payment history', async () => {
+    setOrganizationPermissions(['SCHOOL_SETTINGS_UPDATE'])
+    render(<SubscriptionPage />, { wrapper })
+    expect(await screen.findByText('School Plan')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Change plan' })).toBeInTheDocument()
+    expect(screen.queryByText('Payment history')).toBeNull()
+    expect(paymentRequests).toBe(0)
+  })
+
+  it('loads payment history only for an organization-scoped viewer', async () => {
+    setOrganizationPermissions(['SCHOOL_SETTINGS_UPDATE', 'SCHOOL_SETTINGS_VIEW'])
+    render(<SubscriptionPage />, { wrapper })
+    expect(await screen.findByText('Payment history')).toBeInTheDocument()
+    expect(paymentRequests).toBeGreaterThan(0)
+  })
+
+  it('lets a view-only organization role read payment history without exposing checkout', async () => {
+    setOrganizationPermissions(['SCHOOL_SETTINGS_VIEW'])
+    render(<SubscriptionPage />, { wrapper })
+    expect(await screen.findByText('Payment history')).toBeInTheDocument()
+    expect(screen.queryByText('Choose a plan')).toBeNull()
+    expect(paymentRequests).toBeGreaterThan(0)
   })
 })

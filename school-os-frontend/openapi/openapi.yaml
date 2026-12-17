@@ -4123,6 +4123,27 @@ paths:
             '*/*':
               schema:
                 $ref: '#/components/schemas/ClassSectionSubjectResponse'
+  /{schoolSlug}/api/v1/academics/class-sections/{sectionId}/subjects/{subjectId}:
+    delete:
+      tags:
+        - classroom-structure-controller
+      operationId: unassignSubjectTeacher
+      parameters:
+        - name: sectionId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: subjectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: No Content
   /{schoolSlug}/api/v1/academics/class-sections/{sectionId}/reactivate:
     post:
       tags:
@@ -13809,8 +13830,14 @@ components:
           type: string
         branchName:
           type: string
+        academicSessionId:
+          type: string
+          format: uuid
         academicSessionName:
           type: string
+        termId:
+          type: string
+          format: uuid
         termName:
           type: string
         generatedAt:
@@ -13826,6 +13853,23 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PublicTimetableEntry'
+        availableOptions:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicScheduleOption'
+    PublicScheduleOption:
+      type: object
+      properties:
+        sessionId:
+          type: string
+          format: uuid
+        sessionName:
+          type: string
+        termId:
+          type: string
+          format: uuid
+        termName:
+          type: string
     PublicAssessmentEvent:
       type: object
       properties:
@@ -13850,8 +13894,14 @@ components:
           type: string
         branchName:
           type: string
+        academicSessionId:
+          type: string
+          format: uuid
         academicSessionName:
           type: string
+        termId:
+          type: string
+          format: uuid
         termName:
           type: string
         generatedAt:
@@ -13863,6 +13913,10 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PublicAssessmentEvent'
+        availableOptions:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicScheduleOption'
     PublicAssessmentSession:
       type: object
       properties:

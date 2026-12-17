@@ -3,7 +3,7 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { Plus, Share2 } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { useSessionTerm } from '../options'
 import { RowMenu, useRefresh, useRun } from '@/features/shared/actions'
 import { useToasts } from '@/stores/toast'
@@ -74,12 +74,6 @@ export function TimetablesPage() {
   const navigate = useNavigate()
   const toast = useToasts((s) => s.push)
   const branchId = useWorkspace((s) => s.activeBranchId)
-  const copyPublicLink = async () => {
-    const qs = branchId ? `?branchId=${encodeURIComponent(branchId)}` : ''
-    const url = `${window.location.origin}/${slug}/public/timetable${qs}`
-    try { await navigator.clipboard.writeText(url); toast('Public timetable link copied.', 'ok'); return } catch {}
-    window.prompt('Copy public link', url)
-  }
   const st = useSessionTerm()
   const [academicSessionId, setAcademicSessionId] = useState('')
   const [termId, setTermId] = useState('')
@@ -131,7 +125,7 @@ export function TimetablesPage() {
   return (
     <>
       <PageHeader title="Timetables" description="Weekly lessons for each class section, reviewed as a draft before publication."
-        actions={<div className="flex items-center gap-2"><Button variant="secondary" onClick={() => void copyPublicLink()}><Share2 className="h-4 w-4" aria-hidden />Copy public link</Button>{has('TIMETABLE_CREATE') ? <Button onClick={() => setCreateOpen(true)}><Plus className="h-4 w-4" aria-hidden />New timetable</Button> : null}</div>} />
+        actions={has('TIMETABLE_CREATE') ? <Button onClick={() => setCreateOpen(true)}><Plus className="h-4 w-4" aria-hidden />New timetable</Button> : null} />
 
       <div className="mb-5 flex flex-wrap items-end gap-3">
         <div className="w-52">

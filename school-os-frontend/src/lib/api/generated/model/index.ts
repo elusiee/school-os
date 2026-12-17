@@ -363,6 +363,7 @@ export * from './publicDocument';
 export * from './publicDocumentAcceptanceScope';
 export * from './publicDocumentSummary';
 export * from './publicDocumentSummaryAcceptanceScope';
+export * from './publicScheduleOption';
 export * from './publicSettingsResponse';
 export * from './publicTimetableEntry';
 export * from './publicTimetablePeriod';

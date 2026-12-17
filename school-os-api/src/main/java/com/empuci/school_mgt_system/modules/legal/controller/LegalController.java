@@ -46,7 +46,7 @@ public class LegalController {
 
     /** The school's acceptance history. */
     @GetMapping("/acceptances")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'LEGAL_VIEW')")
+    @PreAuthorize("@authorizationEvaluator.hasOrganizationPermission(authentication, 'LEGAL_VIEW')")
     public ResponseEntity<Page<AcceptanceResponse>> history(@PageableDefault(size = 20) Pageable pageable) {
         return ResponseEntity.ok(acceptanceService.history(
                 PageRequest.of(pageable.getPageNumber(), Math.min(pageable.getPageSize(), 100))));

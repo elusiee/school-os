@@ -16,7 +16,7 @@ const api = vi.hoisted(() => ({
 }))
 
 vi.mock('@/public-site/lib/api/articles', async () => {
-  const actual = await vi.importActual<any>('@/lib/api/articles')
+  const actual = await vi.importActual<any>('@/public-site/lib/api/articles')
   return {
     ...actual,
     getArticleBySlug: api.getArticleBySlug,

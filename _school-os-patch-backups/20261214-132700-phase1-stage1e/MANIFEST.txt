@@ -1,0 +1,8 @@
+Patch: D:\Projects\IntelliJ\school-os\school-os-phase1-stage1e-timetable-appointment-isolation.patch
+Created: 20261214-132700
+
+Backed up (restore by copying back into school-os-api):
+src/main/java/com/empuci/school_mgt_system/modules/academic/timetable/service/TimetableService.java
+
+New files added by the patch (delete these to undo):
+src/test/java/com/empuci/school_mgt_system/modules/academic/timetable/service/TimetableAppointmentIsolationTest.java

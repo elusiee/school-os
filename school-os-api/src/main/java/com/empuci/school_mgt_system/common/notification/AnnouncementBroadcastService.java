@@ -7,6 +7,7 @@ import com.empuci.school_mgt_system.common.notification.model.AnnouncementAttach
 import com.empuci.school_mgt_system.common.notification.model.AnnouncementBroadcast;
 import com.empuci.school_mgt_system.common.notification.model.AnnouncementBroadcast.BroadcastStatus;
 import com.empuci.school_mgt_system.common.notification.model.AnnouncementDelivery;
+import com.empuci.school_mgt_system.common.service.AuthorizationService;
 import com.empuci.school_mgt_system.modules.identity.repository.UserRepository;
 import com.empuci.school_mgt_system.modules.organization.entity.Branch;
 import com.empuci.school_mgt_system.modules.organization.entity.Organization;
@@ -47,6 +48,7 @@ public class AnnouncementBroadcastService {
     private final TemplateVariableCatalog templateVariableCatalog;
     private final AnnouncementAttachmentValidator attachmentValidator;
     private final VirusScanner virusScanner;
+    private final AuthorizationService authorizationService;
 
     // ------------------------------------------------------------------
     // Create / edit
@@ -74,6 +76,7 @@ public class AnnouncementBroadcastService {
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.BAD_REQUEST, "Broadcast sender does not belong to organization"));
 
+        requireOrganizationScopeForAllRecipients(organizationId, authUserId, request.recipients());
         Branch branch = resolveBranch(organizationId, activeBranchId);
 
         AnnouncementBroadcast broadcast = new AnnouncementBroadcast();
@@ -97,6 +100,7 @@ public class AnnouncementBroadcastService {
     @Transactional
     public AnnouncementBroadcastResponse updateDraft(
             UUID organizationId,
+            UUID authUserId,
             UUID activeBranchId,
             UUID broadcastId,
             GlobalDispatchRequest request
@@ -109,6 +113,7 @@ public class AnnouncementBroadcastService {
                     "Only DRAFT announcements can be edited (this one is "
                             + broadcast.getDispatchStatus() + ")");
         }
+        requireOrganizationScopeForAllRecipients(organizationId, authUserId, request.recipients());
 
         Organization organization = organizationRepository.findById(organizationId)
                 .orElseThrow(() -> new ResponseStatusException(
@@ -138,10 +143,13 @@ public class AnnouncementBroadcastService {
     @Transactional
     public AnnouncementBroadcastResponse send(
             UUID organizationId,
+            UUID authUserId,
             UUID activeBranchId,
             UUID broadcastId
     ) {
         AnnouncementBroadcast broadcast = findVisible(broadcastId, organizationId, activeBranchId);
+        requireOrganizationScopeForAllRecipients(
+                organizationId, authUserId, broadcast.getRecipientTokens());
         if (broadcast.getDispatchStatus() != BroadcastStatus.DRAFT) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Only DRAFT announcements can be sent (this one is "
@@ -158,10 +166,13 @@ public class AnnouncementBroadcastService {
     @Transactional
     public AnnouncementBroadcastResponse retry(
             UUID organizationId,
+            UUID authUserId,
             UUID activeBranchId,
             UUID broadcastId
     ) {
         AnnouncementBroadcast broadcast = findVisible(broadcastId, organizationId, activeBranchId);
+        requireOrganizationScopeForAllRecipients(
+                organizationId, authUserId, broadcast.getRecipientTokens());
         if (broadcast.getDispatchStatus() != BroadcastStatus.FAILED
                 && broadcast.getDispatchStatus() != BroadcastStatus.PARTIALLY_FAILED) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
@@ -377,6 +388,23 @@ public class AnnouncementBroadcastService {
                     "Broadcast branch is outside the authenticated organization");
         }
         return branch;
+    }
+
+    private void requireOrganizationScopeForAllRecipients(
+            UUID organizationId,
+            UUID authUserId,
+            List<String> recipients
+    ) {
+        boolean targetsAllBranches = recipients != null && recipients.stream()
+                .filter(Objects::nonNull)
+                .map(token -> token.trim().toUpperCase(Locale.ROOT))
+                .anyMatch(token -> token.startsWith("ROLE:ALL_"));
+        if (targetsAllBranches && (authUserId == null || organizationId == null
+                || !authorizationService.hasOrganizationPermission(
+                        authUserId, organizationId, null, "ANNOUNCEMENT_PUBLISH"))) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Organization-scoped announcement permission is required for all-organization recipients.");
+        }
     }
 
     /**

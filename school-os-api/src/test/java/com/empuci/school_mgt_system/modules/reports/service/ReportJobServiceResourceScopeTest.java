@@ -20,7 +20,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
-import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
@@ -42,7 +41,7 @@ class ReportJobServiceResourceScopeTest {
     private final AuditService audit = mock(AuditService.class);
     private final PlanEntitlementService entitlements = mock(PlanEntitlementService.class);
     private final AuthorizationService authorization = mock(AuthorizationService.class);
-    private final ReportJobService service = new ReportJobService(jobs, users, branches, security, audit, entitlements);
+    private final ReportJobService service = new ReportJobService(jobs, users, branches, security, audit, entitlements, authorization);
 
     private final UUID orgId = UUID.randomUUID();
     private final UUID branchId = UUID.randomUUID();
@@ -53,7 +52,6 @@ class ReportJobServiceResourceScopeTest {
     private final UUID jobId = UUID.randomUUID();
 
     @BeforeEach void setUp() {
-        ReflectionTestUtils.setField(service, "authorizationService", authorization);
         TenantContext.setOrganizationId(orgId);
         BranchContext.setBranchId(branchId);
         when(security.getAuthenticatedUserId()).thenReturn(userId);
@@ -96,7 +94,7 @@ class ReportJobServiceResourceScopeTest {
     void listHidesJobsOutsideScopedGrants() {
         ReportJob scopedOut = job("{\"studentId\":\"" + otherStudentId + "\"}");
         ReportJob metadataOnly = job("{\"term\":\"2026-W1\"}");
-        when(jobs.findByOrganizationIdAndBranchId(orgId, branchId, PageRequest.of(0, 20)))
+        when(jobs.findByOrganizationIdAndBranchId(orgId, branchId, PageRequest.of(0, 200)))
                 .thenReturn(new PageImpl<>(List.of(scopedOut, metadataOnly)));
         stubViewAccess(new ResourceAccess(false, Set.of(allowedSectionId)),
                 new ResourceAccess(false, Set.of()));
@@ -105,6 +103,28 @@ class ReportJobServiceResourceScopeTest {
 
         assertThat(page.getContent()).hasSize(1);
         assertThat(page.getContent().getFirst().reportType()).isEqualTo("STUDENTS");
+        assertThat(page.getTotalElements()).isEqualTo(1);
+    }
+
+    @Test
+    void listCountsAndPagesOnlyVisibleJobsAcrossRepositoryBatches() {
+        List<ReportJob> firstBatch = java.util.stream.IntStream.range(0, 200)
+                .mapToObj(index -> job("{\"studentId\":\"" + otherStudentId + "\"}"))
+                .toList();
+        ReportJob firstVisible = job("{\"term\":\"2026-W1\"}");
+        ReportJob secondVisible = job("{\"term\":\"2026-W2\"}");
+        when(jobs.findByOrganizationIdAndBranchId(orgId, branchId, PageRequest.of(0, 200)))
+                .thenReturn(new PageImpl<>(firstBatch, PageRequest.of(0, 200), 202));
+        when(jobs.findByOrganizationIdAndBranchId(orgId, branchId, PageRequest.of(1, 200)))
+                .thenReturn(new PageImpl<>(List.of(firstVisible, secondVisible), PageRequest.of(1, 200), 202));
+        stubViewAccess(new ResourceAccess(false, Set.of(allowedSectionId)),
+                new ResourceAccess(false, Set.of()));
+
+        var page = service.list(PageRequest.of(1, 1));
+
+        assertThat(page.getContent()).hasSize(1);
+        assertThat(page.getContent().getFirst().parameters()).isEqualTo("{\"term\":\"2026-W2\"}");
+        assertThat(page.getTotalElements()).isEqualTo(2);
     }
 
     @Test
@@ -114,5 +134,32 @@ class ReportJobServiceResourceScopeTest {
         stubViewAccess(new ResourceAccess(true, Set.of()), new ResourceAccess(true, Set.of()));
 
         assertThat(service.get(jobId).id()).isEqualTo(jobId);
+    }
+
+    @Test
+    void scopedCallerMustHaveAccessToEveryReferencedResource() {
+        when(jobs.findById(jobId)).thenReturn(Optional.of(job(
+                "{\"studentId\":\"" + otherStudentId + "\",\"classSectionId\":\"" + allowedSectionId + "\"}")));
+        stubViewAccess(new ResourceAccess(false, Set.of(allowedSectionId)),
+                new ResourceAccess(false, Set.of()));
+
+        ResponseStatusException thrown = catchThrowableOfType(ResponseStatusException.class,
+                () -> service.get(jobId));
+
+        assertThat(thrown).isNotNull();
+        assertThat(thrown.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    void scopedReportJobIsDeniedWhenActorContextIsMissing() {
+        when(jobs.findById(jobId)).thenReturn(Optional.of(job(
+                "{\"studentId\":\"" + otherStudentId + "\"}")));
+        when(security.getAuthenticatedUserId()).thenReturn(null);
+
+        ResponseStatusException thrown = catchThrowableOfType(ResponseStatusException.class,
+                () -> service.get(jobId));
+
+        assertThat(thrown).isNotNull();
+        assertThat(thrown.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
     }
 }

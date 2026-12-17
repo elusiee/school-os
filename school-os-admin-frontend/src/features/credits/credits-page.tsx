@@ -25,10 +25,14 @@ import { Modal } from '@/components/ui/dialog'
 import { PageHeader, EmptyState, ErrorState } from '@/components/ui/states'
 import { useToasts } from '@/stores/toast'
 import { queryClient } from '@/lib/api/query-client'
+import { useAdminPermissions } from '@/lib/permissions/use-admin-permissions'
 
 const nf = new Intl.NumberFormat('en-US')
 
 export function CreditsPage() {
+  const { has } = useAdminPermissions()
+  const canManage = has('PAYMENT_MANAGE')
+  const canViewOrganizations = has('ORGANIZATION_VIEW')
   const [search, setSearch] = useState('')
   const [allocateTarget, setAllocateTarget] = useState<PlatformCreditWalletResponse | null>(null)
   const [allocateForm, setAllocateForm] = useState<PlatformCreditTopUpRequest>({
@@ -43,7 +47,7 @@ export function CreditsPage() {
   // Queries
   const walletsQuery = useGetAllWallets()
   const transactionsQuery = useGetCreditTransactionsSummary()
-  const { data: orgs } = useGetAll()
+  const { data: orgs } = useGetAll({ query: { enabled: canViewOrganizations } })
 
   const allocateMutation = useAllocateCredits()
 
@@ -57,7 +61,7 @@ export function CreditsPage() {
 
   const handleAllocateSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!allocateTarget?.organizationId || allocateForm.credits <= 0 || !allocateForm.reason) {
+    if (!canManage || !allocateTarget?.organizationId || allocateForm.credits <= 0 || !allocateForm.reason) {
       setFormError('Please provide a valid school, credit count, and allocation rationale.')
       return
     }
@@ -120,7 +124,7 @@ export function CreditsPage() {
     {
       header: 'Actions',
       className: 'text-right',
-      cell: (row) => (
+      cell: (row) => canManage ? (
         <Button
           variant="secondary"
           size="sm"
@@ -129,7 +133,7 @@ export function CreditsPage() {
           <Plus className="h-4 w-4 mr-1" />
           Allocate Credits
         </Button>
-      ),
+      ) : null,
     },
   ]
 
@@ -188,7 +192,7 @@ export function CreditsPage() {
 
       {/* Allocate Credits Modal */}
       <Modal
-        open={!!allocateTarget}
+        open={!!allocateTarget && canManage}
         onOpenChange={(open) => !open && setAllocateTarget(null)}
         title="Allocate Credits to School"
         description={`Grant notification or compute credits to ${

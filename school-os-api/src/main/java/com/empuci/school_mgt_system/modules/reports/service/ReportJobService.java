@@ -13,7 +13,6 @@ import com.empuci.school_mgt_system.modules.organization.repository.BranchReposi
 import com.empuci.school_mgt_system.modules.subscriptionbilling.service.PlanEntitlementService;
 import com.empuci.school_mgt_system.security.*;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -21,7 +20,9 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -35,16 +36,13 @@ public class ReportJobService {
     private final SecurityContextHelper security;
     private final AuditService audit;
     private final PlanEntitlementService planEntitlementService;
-
-    // Injected by field (not constructor) so the legacy six-argument constructor used by existing
-    // tests stays source-compatible. When unavailable, resource filtering is skipped.
-    @Autowired(required = false)
-    private AuthorizationService authorizationService;
+    private final AuthorizationService authorizationService;
 
     private static final Pattern STUDENT_PARAM = Pattern.compile(
             "\"(?:studentId|studentProfileId)\"\\s*:\\s*\"?([0-9a-fA-F-]{36})\"?");
     private static final Pattern SECTION_PARAM = Pattern.compile(
             "\"(?:classSectionId|sectionId)\"\\s*:\\s*\"?([0-9a-fA-F-]{36})\"?");
+    private static final int LIST_SCAN_PAGE_SIZE = 200;
 
     @Transactional
     public ReportJobResponse create(ReportJobRequest request) {
@@ -63,13 +61,33 @@ public class ReportJobService {
     }
     @Transactional(readOnly = true)
     public Page<ReportJobResponse> list(Pageable pageable) {
-        Page<ReportJob> page = BranchContext.getBranchId() == null
-                ? jobs.findByOrganizationId(org(), pageable)
-                : jobs.findByOrganizationIdAndBranchId(org(), BranchContext.getBranchId(), pageable);
-        // Hide jobs whose parameters point at students/sections outside the caller's grants.
-        return new PageImpl<>(page.getContent().stream()
-                .filter(job -> jobResourceAllowed(job, "REPORT_VIEW"))
-                .map(this::response).toList(), pageable, page.getTotalElements());
+        UUID organizationId = org();
+        UUID branchId = BranchContext.getBranchId();
+        ReportResourceAccess resourceAccess = resourceAccess("REPORT_VIEW");
+        long offset = pageable.getOffset();
+        long end = offset + pageable.getPageSize();
+        long visibleCount = 0;
+        List<ReportJobResponse> visibleJobs = new ArrayList<>(pageable.getPageSize());
+
+        Pageable scanPageable = PageRequest.of(0, LIST_SCAN_PAGE_SIZE, pageable.getSort());
+        Page<ReportJob> batch;
+        do {
+            batch = branchId == null
+                    ? jobs.findByOrganizationId(organizationId, scanPageable)
+                    : jobs.findByOrganizationIdAndBranchId(organizationId, branchId, scanPageable);
+            for (ReportJob job : batch.getContent()) {
+                if (!jobResourceAllowed(job, resourceAccess)) {
+                    continue;
+                }
+                if (visibleCount >= offset && visibleCount < end) {
+                    visibleJobs.add(response(job));
+                }
+                visibleCount++;
+            }
+            scanPageable = batch.nextPageable();
+        } while (batch.hasNext());
+
+        return new PageImpl<>(visibleJobs, pageable, visibleCount);
     }
     @Transactional(readOnly = true)
     public ReportJobResponse get(UUID id) { return response(find(id, "REPORT_VIEW")); }
@@ -113,18 +131,37 @@ public class ReportJobService {
         Set<UUID> sections = extractIds(job.getParameters(), SECTION_PARAM);
         if (students.isEmpty() && sections.isEmpty()) return true;
 
+        return jobResourceAllowed(job, resourceAccess(permissionCode));
+    }
+
+    private ReportResourceAccess resourceAccess(String permissionCode) {
         UUID userId = security.getAuthenticatedUserId();
         UUID orgId = TenantContext.getOrganizationId();
-        if (authorizationService == null || userId == null || orgId == null) return true;
+        if (userId == null || orgId == null) {
+            ResourceAccess noAccess = new ResourceAccess(false, Set.of());
+            return new ReportResourceAccess(noAccess, noAccess);
+        }
 
         UUID branchId = BranchContext.getBranchId();
         ResourceAccess sectionAccess = access(authorizationService.getAccessibleResourceIds(
                 userId, orgId, branchId, permissionCode, ResourceType.CLASS_SECTION));
         ResourceAccess studentAccess = access(authorizationService.getAccessibleResourceIds(
                 userId, orgId, branchId, permissionCode, ResourceType.STUDENT));
-        if (sectionAccess.unrestricted() || studentAccess.unrestricted()) return true;
-        return students.stream().anyMatch(studentAccess.resourceIds()::contains)
-                || sections.stream().anyMatch(sectionAccess.resourceIds()::contains);
+        return new ReportResourceAccess(sectionAccess, studentAccess);
+    }
+
+    private boolean jobResourceAllowed(ReportJob job, ReportResourceAccess resourceAccess) {
+        Set<UUID> students = extractIds(job.getParameters(), STUDENT_PARAM);
+        Set<UUID> sections = extractIds(job.getParameters(), SECTION_PARAM);
+        if (students.isEmpty() && sections.isEmpty()) return true;
+
+        ResourceAccess sectionAccess = resourceAccess.sections();
+        ResourceAccess studentAccess = resourceAccess.students();
+        boolean studentsAllowed = students.isEmpty() || studentAccess.unrestricted()
+                || students.stream().allMatch(studentAccess.resourceIds()::contains);
+        boolean sectionsAllowed = sections.isEmpty() || sectionAccess.unrestricted()
+                || sections.stream().allMatch(sectionAccess.resourceIds()::contains);
+        return studentsAllowed && sectionsAllowed;
     }
 
     private static ResourceAccess access(ResourceAccess access) {
@@ -153,4 +190,6 @@ public class ReportJobService {
     }
     private UUID org() { UUID id = TenantContext.getOrganizationId(); if (id == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Tenant context is required"); return id; }
     private ReportJobResponse response(ReportJob j) { return new ReportJobResponse(j.getId(), j.getBranch() == null ? null : j.getBranch().getId(), j.getReportType(), j.getParameters(), j.getStatus(), j.getCreatedAt(), j.getCompletedAt()); }
+
+    private record ReportResourceAccess(ResourceAccess sections, ResourceAccess students) {}
 }

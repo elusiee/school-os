@@ -41,6 +41,7 @@ export function AdminsPage() {
 
   const { push: toast } = useToasts()
   const { has } = useAdminPermissions()
+  const canManage = has('ADMIN_MANAGE')
 
   // Queries
   const { data: admins, isLoading, error, refetch } = useGetAllAdmins()
@@ -197,26 +198,28 @@ export function AdminsPage() {
               <KeyRound className="h-4 w-4" />
             </Button>
           )}
-          {row.status === 'ACTIVE' ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setSuspendTarget(row)}
-              title="Suspend Admin"
-              className="text-danger hover:text-danger"
-            >
-              <XCircle className="h-4 w-4" />
-            </Button>
-          ) : (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setActivateTarget(row)}
-              title="Activate Admin"
-              className="text-ok hover:text-ok"
-            >
-              <CheckCircle2 className="h-4 w-4" />
-            </Button>
+          {canManage && (
+            row.status === 'ACTIVE' ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setSuspendTarget(row)}
+                title="Suspend Admin"
+                className="text-danger hover:text-danger"
+              >
+                <XCircle className="h-4 w-4" />
+              </Button>
+            ) : (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setActivateTarget(row)}
+                title="Activate Admin"
+                className="text-ok hover:text-ok"
+              >
+                <CheckCircle2 className="h-4 w-4" />
+              </Button>
+            )
           )}
         </div>
       ),
@@ -228,12 +231,12 @@ export function AdminsPage() {
       <PageHeader
         title="Platform Administrators"
         description="Global system administrators with platform-wide privileges, user management, and governance authority."
-        actions={
+        actions={canManage ? (
           <Button onClick={() => setCreateOpen(true)}>
             <Plus className="h-4 w-4 mr-1.5" />
             New Administrator
           </Button>
-        }
+        ) : undefined}
       />
 
       {error && <ErrorState error={error} onRetry={() => refetch()} />}
@@ -254,12 +257,12 @@ export function AdminsPage() {
         <EmptyState
           title="No administrators found"
           description={search ? 'No administrators matched your search.' : 'Invite your first platform administrator.'}
-          action={
+          action={canManage ? (
             <Button onClick={() => setCreateOpen(true)} size="sm">
               <Plus className="h-4 w-4 mr-1.5" />
               New Administrator
             </Button>
-          }
+          ) : undefined}
         />
       ) : (
         <DataTable

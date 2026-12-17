@@ -293,6 +293,19 @@ public class AssignmentAccessService {
         return authorizationService.hasResourceAccess(userId(), orgId(), branchId(), permission, type, id);
     }
 
+    public boolean canAccessTarget(AssignmentTargetType type, UUID targetId, String permission) {
+        if (isUnrestricted(permission)) return true;
+        return switch (type) {
+            case CLASS_SECTION -> hasResource(permission, ResourceType.CLASS_SECTION, targetId);
+            case CLASS -> hasResource(permission, ResourceType.CLASS, targetId)
+                    || sections.findByClassesId(targetId).stream()
+                    .anyMatch(section -> hasResource(permission, ResourceType.CLASS_SECTION, section.getId()));
+            case SUBJECT -> hasResource(permission, ResourceType.SUBJECT, targetId);
+            case STUDENT -> hasResource(permission, ResourceType.STUDENT, targetId);
+            case BRANCH -> false;
+        };
+    }
+
     public void requireSectionSubject(UUID sectionId, UUID subjectId, String permission) {
         ClassSection section = section(sectionId);
         Subject subject = subject(subjectId);

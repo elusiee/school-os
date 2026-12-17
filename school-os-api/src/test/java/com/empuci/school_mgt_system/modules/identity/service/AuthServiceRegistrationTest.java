@@ -151,6 +151,7 @@ class AuthServiceRegistrationTest {
         ArgumentCaptor<EmailVerificationToken> tokenCaptor =
                 ArgumentCaptor.forClass(EmailVerificationToken.class);
         verify(emailVerificationTokenRepository, times(1)).save(tokenCaptor.capture());
+        verify(roleProvisioningService).ensureTeacherRole(any(Organization.class));
         EmailVerificationToken savedToken = tokenCaptor.getValue();
         assertThat(savedToken.getTokenHash()).startsWith("hash:");
         assertThat(savedToken.getConsumedAt()).isNull();

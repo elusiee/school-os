@@ -29,6 +29,7 @@ import { Modal } from '@/components/ui/dialog'
 import { PageHeader, EmptyState, ErrorState } from '@/components/ui/states'
 import { useToasts } from '@/stores/toast'
 import { queryClient } from '@/lib/api/query-client'
+import { useAdminPermissions } from '@/lib/permissions/use-admin-permissions'
 
 export function RolesPage() {
   const [search, setSearch] = useState('')
@@ -37,6 +38,7 @@ export function RolesPage() {
   const [selectedPermIds, setSelectedPermIds] = useState<string[]>([])
 
   const { push: toast } = useToasts()
+  const canManage = useAdminPermissions().has('ADMIN_MANAGE')
 
   // Queries
   const { data: roles, isLoading, error, refetch } = useGetAllRoles()
@@ -166,16 +168,18 @@ export function RolesPage() {
       className: 'text-right',
       cell: (row) => (
         <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => {
-              setManageRole(row)
-            }}
-          >
-            <KeyRound className="h-4 w-4 mr-1.5" />
-            Manage Permissions
-          </Button>
+          {canManage && !row.isSystemRole && (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                setManageRole(row)
+              }}
+            >
+              <KeyRound className="h-4 w-4 mr-1.5" />
+              Manage Permissions
+            </Button>
+          )}
         </div>
       ),
     },
@@ -186,12 +190,12 @@ export function RolesPage() {
       <PageHeader
         title="Platform Roles & RBAC Matrix"
         description="Fine-grained Role-Based Access Control matrix for system operators, support representatives, and platform engineers."
-        actions={
+        actions={canManage ? (
           <Button onClick={() => setCreateOpen(true)}>
             <Plus className="h-4 w-4 mr-1.5" />
             Create Role
           </Button>
-        }
+        ) : undefined}
       />
 
       {error && <ErrorState error={error} onRetry={() => refetch()} />}
@@ -212,12 +216,12 @@ export function RolesPage() {
         <EmptyState
           title="No platform roles defined"
           description="Define platform administration roles to assign authorities to operators."
-          action={
+          action={canManage ? (
             <Button onClick={() => setCreateOpen(true)} size="sm">
               <Plus className="h-4 w-4 mr-1.5" />
               Create Role
             </Button>
-          }
+          ) : undefined}
         />
       ) : (
         <DataTable

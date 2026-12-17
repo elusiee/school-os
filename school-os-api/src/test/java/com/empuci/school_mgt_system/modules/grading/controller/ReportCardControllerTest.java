@@ -164,7 +164,8 @@ class ReportCardControllerTest {
                 .getAnnotation(PreAuthorize.class);
         assertNotNull(studentEndpoint);
         assertEquals(
-                "@authorizationEvaluator.hasPermission(authentication, 'RESULT_VIEW') "
+                "@authorizationEvaluator.hasResourcePermission(authentication, 'RESULT_VIEW', "
+                        + "T(com.empuci.school_mgt_system.modules.identity.entity.ResourceType).STUDENT, #studentId) "
                         + "|| @authorizationEvaluator.canAccessStudentData(#studentId)",
                 studentEndpoint.value());
 
@@ -173,8 +174,40 @@ class ReportCardControllerTest {
                 .getAnnotation(PreAuthorize.class);
         assertNotNull(staffEndpoint);
         assertEquals(
-                "@authorizationEvaluator.hasPermission(authentication, 'RESULT_VIEW')",
+                "@authorizationEvaluator.hasResourcePermission(authentication, 'RESULT_VIEW', "
+                        + "T(com.empuci.school_mgt_system.modules.identity.entity.ResourceType).STUDENT, #studentId)",
                 staffEndpoint.value());
+
+        PreAuthorize accessEndpoint = ReportCardController.class
+                .getMethod("getStudentReportCardAccess", UUID.class, UUID.class)
+                .getAnnotation(PreAuthorize.class);
+        assertNotNull(accessEndpoint);
+        assertEquals(
+                "@authorizationEvaluator.hasResourcePermission(authentication, 'RESULT_VIEW', "
+                        + "T(com.empuci.school_mgt_system.modules.identity.entity.ResourceType).STUDENT, #studentId) "
+                        + "|| @authorizationEvaluator.canAccessStudentData(#studentId)",
+                accessEndpoint.value());
+
+        PreAuthorize renderEndpoint = com.empuci.school_mgt_system.modules.reportcarddesigner.controller
+                .ReportCardRenderController.class
+                .getMethod("render", UUID.class, UUID.class)
+                .getAnnotation(PreAuthorize.class);
+        assertNotNull(renderEndpoint);
+        assertEquals(
+                "@authorizationEvaluator.hasResourcePermission(authentication, 'RESULT_VIEW', "
+                        + "T(com.empuci.school_mgt_system.modules.identity.entity.ResourceType).STUDENT, #studentId) "
+                        + "|| @authorizationEvaluator.canAccessStudentData(#studentId)",
+                renderEndpoint.value());
+
+        PreAuthorize signatoryAssetEndpoint = ReportCardSignatoryController.class
+                .getMethod("signatoryAsset", UUID.class, UUID.class, UUID.class)
+                .getAnnotation(PreAuthorize.class);
+        assertNotNull(signatoryAssetEndpoint);
+        assertEquals(
+                "@authorizationEvaluator.hasResourcePermission(authentication, 'RESULT_VIEW', "
+                        + "T(com.empuci.school_mgt_system.modules.identity.entity.ResourceType).STUDENT, #studentId) "
+                        + "|| @authorizationEvaluator.canAccessStudentData(#studentId)",
+                signatoryAssetEndpoint.value());
 
         java.lang.reflect.Method statusMethod = ReportCardController.class.getMethod(
                 "updateResultStatus", UUID.class,

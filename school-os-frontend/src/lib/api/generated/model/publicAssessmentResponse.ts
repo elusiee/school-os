@@ -5,13 +5,17 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { PublicAssessmentEvent } from './publicAssessmentEvent';
+import type { PublicScheduleOption } from './publicScheduleOption';
 
 export interface PublicAssessmentResponse {
   schoolName?: string;
   branchName?: string;
+  academicSessionId?: string;
   academicSessionName?: string;
+  termId?: string;
   termName?: string;
   generatedAt?: string;
   searchEngineIndexing?: boolean;
   assessments?: PublicAssessmentEvent[];
+  availableOptions?: PublicScheduleOption[];
 }

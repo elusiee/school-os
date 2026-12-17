@@ -117,7 +117,7 @@ export function ParentsPage() {
   ]
   return (
     <>
-      <PageHeader title="Parents & guardians" description={branchId ? 'Parents linked to students in the selected branch.' : 'Parents across the school (all branches), based on linked students.'} />
+      <PageHeader title="Parents & guardians" description={branchId ? 'Parents linked to students in the selected branch.' : 'Users with the parent role and parents linked to students across the school.'} />
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <div className="w-full max-w-xs">
           <Field id="parents-branch-filter" label="Branch">

@@ -924,10 +924,32 @@ public class ReportCardService {
         }
 
         return permissionCodes.stream().anyMatch(permissionCode ->
-                authorizationService.hasResourceAccess(userId, orgId, branchId, permissionCode,
-                        ResourceType.CLASS_SECTION, classSectionId)
-                        || authorizationService.hasResourceAccess(userId, orgId, branchId, permissionCode,
+                hasResultStudentAccess(userId, orgId, branchId, permissionCode,
+                        result.getStudentProfile().getId())
+                        || hasResultSectionAccess(userId, orgId, branchId, permissionCode,
+                        classSectionId)
+                        || authorizationService.hasAssignmentResourceAccess(userId, orgId, branchId, permissionCode,
                         ResourceType.RESULT, result.getId()));
+    }
+
+    private boolean hasResultStudentAccess(UUID userId, UUID organizationId, UUID branchId,
+                                           String permissionCode, UUID studentId) {
+        if ("RESULT_VIEW".equals(permissionCode)) {
+            return authorizationService.hasAssignmentResourceAccess(userId, organizationId, branchId, permissionCode,
+                    ResourceType.STUDENT, studentId);
+        }
+        return authorizationService.hasResourceAccess(userId, organizationId, branchId, permissionCode,
+                ResourceType.STUDENT, studentId);
+    }
+
+    private boolean hasResultSectionAccess(UUID userId, UUID organizationId, UUID branchId,
+                                           String permissionCode, UUID classSectionId) {
+        if ("RESULT_VIEW".equals(permissionCode)) {
+            return authorizationService.hasResourceAccess(userId, organizationId, branchId, permissionCode,
+                    ResourceType.CLASS_SECTION, classSectionId);
+        }
+        return authorizationService.hasAssignmentResourceAccess(userId, organizationId, branchId, permissionCode,
+                ResourceType.CLASS_SECTION, classSectionId);
     }
 
     /**

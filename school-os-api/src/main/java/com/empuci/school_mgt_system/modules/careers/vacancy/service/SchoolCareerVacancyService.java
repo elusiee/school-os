@@ -125,6 +125,10 @@ public class SchoolCareerVacancyService {
             if (activeBranch != null && !activeBranch.equals(branch.getId())) {
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You do not have access to this branch vacancy");
             }
+            if (activeBranch == null) {
+                requireAllCampusesScope();
+                requireSchoolWideRecruitmentPermission();
+            }
             vacancy.setBranch(branch);
         } else {
             // Whole-school vacancy: explicit All Campuses scope plus school-wide permission.

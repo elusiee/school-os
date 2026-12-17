@@ -15,6 +15,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -137,5 +138,49 @@ class RoleProvisioningServiceTest {
         assertSame(existing, result);
         // must not change/save
         verify(roleRepository, never()).save(any(Role.class));
+    }
+
+    @Test
+    void teacherRole_getsExactlyTheCanonicalThirtyPermissions() {
+        Organization org = org();
+        when(roleRepository.findByOrganizationIdAndName(orgId, "TEACHER")).thenReturn(Optional.empty());
+        when(roleRepository.save(any(Role.class))).thenAnswer(inv -> {
+            Role role = inv.getArgument(0);
+            if (role.getId() == null) role.setId(UUID.randomUUID());
+            return role;
+        });
+        List<Permission> catalog = new ArrayList<>();
+        for (String code : RoleProvisioningService.TEACHER_CANONICAL_PERMISSIONS) {
+            catalog.add(Permission.builder().id(UUID.randomUUID()).code(code).build());
+        }
+        catalog.add(Permission.builder().id(UUID.randomUUID()).code("PARENT_VIEW").build());
+        when(permissionRepository.findAll()).thenReturn(catalog);
+
+        Role created = service.ensureTeacherRole(org);
+
+        Set<String> codes = created.getRolePermissions().stream()
+                .map(rolePermission -> rolePermission.getPermission().getCode())
+                .collect(java.util.stream.Collectors.toSet());
+        assertTrue(created.isSystemRole());
+        assertEquals(30, codes.size());
+        assertEquals(RoleProvisioningService.TEACHER_CANONICAL_PERMISSIONS, codes);
+    }
+
+    @Test
+    void ensureTeacherRole_failsExplicitlyWhenThePermissionCatalogIsIncomplete() {
+        Organization org = org();
+        when(roleRepository.findByOrganizationIdAndName(orgId, "TEACHER")).thenReturn(Optional.empty());
+        when(roleRepository.save(any(Role.class))).thenAnswer(inv -> {
+            Role role = inv.getArgument(0);
+            if (role.getId() == null) role.setId(UUID.randomUUID());
+            return role;
+        });
+        when(permissionRepository.findAll()).thenReturn(List.of(
+                Permission.builder().id(UUID.randomUUID()).code("DASHBOARD_VIEW").build()));
+
+        IllegalStateException error = assertThrows(
+                IllegalStateException.class, () -> service.ensureTeacherRole(org));
+
+        assertTrue(error.getMessage().contains("permissions are missing"));
     }
 }

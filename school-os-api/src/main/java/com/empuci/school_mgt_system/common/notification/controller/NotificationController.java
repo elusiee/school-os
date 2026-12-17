@@ -82,6 +82,7 @@ public class NotificationController {
     ) {
         return ResponseEntity.ok(broadcastService.updateDraft(
                 TenantContext.getOrganizationId(),
+                securityHelper.getAuthenticatedUserId(),
                 BranchContext.getBranchId(),
                 broadcastId,
                 request
@@ -96,6 +97,7 @@ public class NotificationController {
     ) {
         return ResponseEntity.accepted().body(broadcastService.send(
                 TenantContext.getOrganizationId(),
+                securityHelper.getAuthenticatedUserId(),
                 BranchContext.getBranchId(),
                 broadcastId
         ));
@@ -109,6 +111,7 @@ public class NotificationController {
     ) {
         return ResponseEntity.accepted().body(broadcastService.retry(
                 TenantContext.getOrganizationId(),
+                securityHelper.getAuthenticatedUserId(),
                 BranchContext.getBranchId(),
                 broadcastId
         ));

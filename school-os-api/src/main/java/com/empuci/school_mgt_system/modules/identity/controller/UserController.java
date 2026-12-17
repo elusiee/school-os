@@ -63,7 +63,7 @@ public class UserController {
     // ============================================================
 
     @GetMapping
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'USER_VIEW')")
+    @PreAuthorize("@authorizationEvaluator.hasOrganizationPermission(authentication, 'USER_VIEW')")
     public ResponseEntity<Page<UserResponse>> listUsers(
             @RequestParam(required = false) String search,
             @RequestParam(defaultValue = "0") int page,
@@ -142,7 +142,7 @@ public class UserController {
     // ============================================================
 
     @GetMapping("/{userId}/roles")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ROLE_VIEW')")
+    @PreAuthorize("@authorizationEvaluator.hasOrganizationPermission(authentication, 'ROLE_VIEW')")
     @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "roles_permissions", displayName = "roles permissions")
     public ResponseEntity<List<UserRoleAssignmentResponse>> getUserRoles(
             @PathVariable UUID userId
@@ -167,7 +167,7 @@ public class UserController {
     // ============================================================
 
     @GetMapping("/{userId}")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'USER_VIEW')")
+    @PreAuthorize("@authorizationEvaluator.hasOrganizationPermission(authentication, 'USER_VIEW')")
     public ResponseEntity<UserResponse> getUserProfile(
             @PathVariable UUID userId
     ) {
@@ -183,7 +183,7 @@ public class UserController {
     // ============================================================
 
     @PutMapping("/{userId}")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'USER_UPDATE')")
+    @PreAuthorize("@authorizationEvaluator.hasOrganizationPermission(authentication, 'USER_UPDATE')")
     public ResponseEntity<UserResponse> updateUserProfile(
             @PathVariable UUID userId,
             @Valid @RequestBody UserUpdateRequest request
@@ -199,31 +199,31 @@ public class UserController {
     }
 
     @PostMapping("/{userId}/disable")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'USER_DISABLE')")
+    @PreAuthorize("@authorizationEvaluator.hasOrganizationPermission(authentication, 'USER_DISABLE')")
     public ResponseEntity<UserResponse> disable(@PathVariable UUID userId) {
         return ResponseEntity.ok(userService.setActive(userId, false));
     }
 
     @PostMapping("/{userId}/enable")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'USER_ENABLE')")
+    @PreAuthorize("@authorizationEvaluator.hasOrganizationPermission(authentication, 'USER_ENABLE')")
     public ResponseEntity<UserResponse> enable(@PathVariable UUID userId) {
         return ResponseEntity.ok(userService.setActive(userId, true));
     }
 
     @PostMapping("/{userId}/archive")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'USER_UPDATE')")
+    @PreAuthorize("@authorizationEvaluator.hasOrganizationPermission(authentication, 'USER_UPDATE')")
     public ResponseEntity<UserResponse> archive(@PathVariable UUID userId) {
         return ResponseEntity.ok(userService.archiveUser(userId));
     }
 
     @PostMapping("/{userId}/restore")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'USER_UPDATE')")
+    @PreAuthorize("@authorizationEvaluator.hasOrganizationPermission(authentication, 'USER_UPDATE')")
     public ResponseEntity<UserResponse> restore(@PathVariable UUID userId) {
         return ResponseEntity.ok(userService.restoreUser(userId));
     }
 
     @PostMapping("/{userId}/reset-password")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'USER_RESET_PASSWORD')")
+    @PreAuthorize("@authorizationEvaluator.hasOrganizationPermission(authentication, 'USER_RESET_PASSWORD')")
     public ResponseEntity<UserResponse> resetPassword(
             @PathVariable UUID userId) {
         return ResponseEntity.ok(userService.resetPassword(userId));

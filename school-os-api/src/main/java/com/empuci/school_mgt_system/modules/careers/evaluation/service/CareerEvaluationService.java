@@ -103,8 +103,15 @@ public class CareerEvaluationService {
     private void assertCanManageTemplates() {
         UUID userId = securityContextHelper.getAuthenticatedUserId();
         UUID orgId = requireOrg();
+        boolean ok = authorizationService.hasOrganizationPermission(userId, orgId, null, EVAL_TEMPLATE_MANAGE);
+        if (!ok) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "CAREER_EVALUATION_TEMPLATE_MANAGE required");
+    }
+
+    private void assertCanAssignTemplate() {
+        UUID userId = securityContextHelper.getAuthenticatedUserId();
+        UUID orgId = requireOrg();
         boolean ok = authorizationService.hasPermission(userId, orgId, BranchContext.getBranchId(), EVAL_TEMPLATE_MANAGE)
-                || authorizationService.hasPermission(userId, orgId, null, EVAL_TEMPLATE_MANAGE);
+                || authorizationService.hasOrganizationPermission(userId, orgId, null, EVAL_TEMPLATE_MANAGE);
         if (!ok) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "CAREER_EVALUATION_TEMPLATE_MANAGE required");
     }
 
@@ -233,7 +240,7 @@ public class CareerEvaluationService {
 
     @Transactional
     public void assignTemplateVersionToInterview(UUID interviewId, EvaluationAssignmentRequest req) {
-        assertCanManageTemplates();
+        assertCanAssignTemplate();
         UUID orgId = requireOrg();
         // Lock interview row first (serializes with draft creation) so all decisions use current DB state
         CareerInterview i = interviewRepository.findByIdAndOrganizationIdForUpdate(interviewId, orgId)

@@ -136,6 +136,7 @@ public class AuthService {
 
         // Provision PARENT role (idempotent, centralized) for new organizations.
         roleProvisioningService.ensureParentRole(organization);
+        roleProvisioningService.ensureTeacherRole(organization);
 
         // Snapshot the persisted entities for the after-commit callback: owner and organization
         // were reassigned above, so they are not effectively final for the anonymous class.

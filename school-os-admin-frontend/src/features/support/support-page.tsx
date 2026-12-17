@@ -39,8 +39,13 @@ import { Modal } from '@/components/ui/dialog'
 import { PageHeader, EmptyState, ErrorState } from '@/components/ui/states'
 import { useToasts } from '@/stores/toast'
 import { queryClient } from '@/lib/api/query-client'
+import { useAdminPermissions } from '@/lib/permissions/use-admin-permissions'
 
 export function SupportPage() {
+  const { has } = useAdminPermissions()
+  const canReply = has('PLATFORM_SUPPORT_REPLY')
+  const canManage = has('PLATFORM_SUPPORT_MANAGE')
+  const canAssign = has('PLATFORM_SUPPORT_ASSIGN') && has('ADMIN_VIEW')
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<string>('ALL')
   const [priorityFilter, setPriorityFilter] = useState<string>('ALL')
@@ -61,7 +66,7 @@ export function SupportPage() {
   const detailQuery = useGet10(activeTicketId ?? '', {
     query: { enabled: !!activeTicketId },
   })
-  const { data: admins } = useGetAllAdmins()
+  const { data: admins } = useGetAllAdmins({ query: { enabled: canAssign } })
 
   // Mutations
   const replyMutation = useReply1()
@@ -318,38 +323,44 @@ export function SupportPage() {
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface-2 p-3">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs font-medium text-ink-3">Status:</span>
-              <Select
-                value={activeTicket?.status ?? 'OPEN'}
-                onChange={(e) => handleChangeStatus(e.target.value as any)}
-                className="w-36 h-8 text-xs"
-              >
-                <option value="OPEN">Open</option>
-                <option value="IN_PROGRESS">In Progress</option>
-                <option value="RESOLVED">Resolved</option>
-                <option value="CLOSED">Closed</option>
-              </Select>
+              {canManage ? (
+                <Select
+                  value={activeTicket?.status ?? 'OPEN'}
+                  onChange={(e) => handleChangeStatus(e.target.value as any)}
+                  className="w-36 h-8 text-xs"
+                >
+                  <option value="OPEN">Open</option>
+                  <option value="IN_PROGRESS">In Progress</option>
+                  <option value="RESOLVED">Resolved</option>
+                  <option value="CLOSED">Closed</option>
+                </Select>
+              ) : <span className="text-xs text-ink-2">{activeTicket?.status ?? 'OPEN'}</span>}
 
               <span className="text-xs font-medium text-ink-3 ml-2">Priority:</span>
-              <Select
-                value={activeTicket?.priority ?? 'NORMAL'}
-                onChange={(e) => handleChangePriority(e.target.value as any)}
-                className="w-32 h-8 text-xs"
-              >
-                <option value="LOW">Low</option>
-                <option value="NORMAL">Normal</option>
-                <option value="HIGH">High</option>
-                <option value="URGENT">Urgent</option>
-              </Select>
+              {canManage ? (
+                <Select
+                  value={activeTicket?.priority ?? 'NORMAL'}
+                  onChange={(e) => handleChangePriority(e.target.value as any)}
+                  className="w-32 h-8 text-xs"
+                >
+                  <option value="LOW">Low</option>
+                  <option value="NORMAL">Normal</option>
+                  <option value="HIGH">High</option>
+                  <option value="URGENT">Urgent</option>
+                </Select>
+              ) : <span className="text-xs text-ink-2">{activeTicket?.priority ?? 'NORMAL'}</span>}
             </div>
 
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => setAssignModalOpen(true)}
-            >
-              <UserCheck className="h-4 w-4 mr-1.5" />
-              {activeTicket?.assignedTo?.name ? `Assigned: ${activeTicket.assignedTo.name}` : 'Assign Agent'}
-            </Button>
+            {canAssign && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setAssignModalOpen(true)}
+              >
+                <UserCheck className="h-4 w-4 mr-1.5" />
+                {activeTicket?.assignedTo?.name ? `Assigned: ${activeTicket.assignedTo.name}` : 'Assign Agent'}
+              </Button>
+            )}
           </div>
 
           {/* Description Card */}
@@ -413,7 +424,7 @@ export function SupportPage() {
           </div>
 
           {/* Reply Box */}
-          <form onSubmit={handleSendReply} className="space-y-3 border-t border-line pt-4">
+          {canReply && <form onSubmit={handleSendReply} className="space-y-3 border-t border-line pt-4">
             <Textarea
               value={replyMessage}
               onChange={(e) => setReplyMessage(e.target.value)}
@@ -437,13 +448,13 @@ export function SupportPage() {
                 Send Message
               </Button>
             </div>
-          </form>
+          </form>}
         </div>
       </Modal>
 
       {/* Assign Agent Modal */}
       <Modal
-        open={assignModalOpen}
+        open={assignModalOpen && canAssign}
         onOpenChange={setAssignModalOpen}
         title="Assign Support Ticket"
         description="Select a platform engineer or support specialist."
@@ -452,7 +463,7 @@ export function SupportPage() {
             <Button variant="secondary" onClick={() => setAssignModalOpen(false)}>
               Cancel
             </Button>
-            <Button onClick={handleAssignSubmit} loading={assignMutation.isPending}>
+            <Button onClick={handleAssignSubmit} loading={assignMutation.isPending} disabled={!canAssign}>
               Assign Agent
             </Button>
           </>

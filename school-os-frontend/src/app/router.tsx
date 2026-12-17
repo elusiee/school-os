@@ -1,7 +1,7 @@
 import { createRootRoute, createRoute, createRouter, Navigate, Outlet, notFound } from '@tanstack/react-router'
 import type { ComponentType } from 'react'
-import axios from 'axios'
-import { config } from '@/lib/config'
+import { api } from '@/lib/api/client'
+import { ApiError } from '@/lib/api/errors'
 import { ALL_ITEMS } from './navigation'
 import { WorkspaceProvider } from './workspace'
 import { AppShell } from '@/components/layout/app-shell'
@@ -139,15 +139,12 @@ const schoolRoute = createRoute({
   beforeLoad: async ({ params }) => {
     // Validate school existence via dedicated public resolve endpoint
     try {
-      await axios.get(`${config.apiBaseUrl}/api/v1/public/schools/resolve`, { params: { schoolSlug: params.schoolSlug }, timeout: 10_000 })
+      await api.get('/public/schools/resolve', { params: { schoolSlug: params.schoolSlug }, timeout: 10_000 })
     } catch (e) {
-      if (axios.isAxiosError(e) && e.response?.status === 404) {
+      if (e instanceof ApiError && (e.status === 400 || e.status === 404)) {
         throw notFound()
       }
-      if (axios.isAxiosError(e) && e.response?.status === 400) {
-        throw notFound()
-      }
-      if (axios.isAxiosError(e) && (e.response?.status === 401 || e.response?.status === 403)) {
+      if (e instanceof ApiError && (e.status === 401 || e.status === 403)) {
         throw new Error('Unable to verify school. Please try again.')
       }
       // Network/timeout/5xx: do not treat as missing school

@@ -30,7 +30,7 @@ public class AcademicController {
     }
 
     @PostMapping
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ACADEMIC_SESSION_CREATE')")
+    @PreAuthorize("@authorizationEvaluator.hasOrganizationPermission(authentication, 'ACADEMIC_SESSION_CREATE')")
     public ResponseEntity<AcademicSessionResponse> createSession(@Valid @RequestBody AcademicSessionCreateRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(academicService.createSession(request));
     }
@@ -42,7 +42,7 @@ public class AcademicController {
     }
 
     @PatchMapping("/{sessionId}")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ACADEMIC_SESSION_UPDATE')")
+    @PreAuthorize("@authorizationEvaluator.hasOrganizationPermission(authentication, 'ACADEMIC_SESSION_UPDATE')")
     public ResponseEntity<AcademicSessionResponse> updateSession(
             @PathVariable UUID sessionId,
             @Valid @RequestBody AcademicSessionUpdateRequest request) {
@@ -50,19 +50,19 @@ public class AcademicController {
     }
 
     @PostMapping("/{sessionId}/activate")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ACADEMIC_SESSION_UPDATE')")
+    @PreAuthorize("@authorizationEvaluator.hasOrganizationPermission(authentication, 'ACADEMIC_SESSION_UPDATE')")
     public ResponseEntity<AcademicSessionResponse> activateSession(@PathVariable UUID sessionId) {
         return ResponseEntity.ok(academicService.activateSession(sessionId));
     }
 
     @PostMapping("/{sessionId}/reactivate")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ACADEMIC_SESSION_UPDATE')")
+    @PreAuthorize("@authorizationEvaluator.hasOrganizationPermission(authentication, 'ACADEMIC_SESSION_UPDATE')")
     public ResponseEntity<AcademicSessionResponse> reactivateSession(@PathVariable UUID sessionId) {
         return ResponseEntity.ok(academicService.reactivateSession(sessionId));
     }
 
     @DeleteMapping("/{sessionId}")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ACADEMIC_SESSION_DELETE')")
+    @PreAuthorize("@authorizationEvaluator.hasOrganizationPermission(authentication, 'ACADEMIC_SESSION_DELETE')")
     public ResponseEntity<Void> deleteSession(@PathVariable UUID sessionId) {
         academicService.deleteSession(sessionId);
         return ResponseEntity.noContent().build();
@@ -75,7 +75,7 @@ public class AcademicController {
     }
 
     @PostMapping("/{sessionId}/terms")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'TERM_CREATE')")
+    @PreAuthorize("@authorizationEvaluator.hasOrganizationPermission(authentication, 'TERM_CREATE')")
     public ResponseEntity<TermResponse> createTerm(
             @PathVariable UUID sessionId,
             @Valid @RequestBody TermCreateRequest request) {
@@ -83,7 +83,7 @@ public class AcademicController {
     }
 
     @PatchMapping("/terms/{termId}")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'TERM_UPDATE')")
+    @PreAuthorize("@authorizationEvaluator.hasOrganizationPermission(authentication, 'TERM_UPDATE')")
     public ResponseEntity<TermResponse> updateTerm(
             @PathVariable UUID termId,
             @Valid @RequestBody TermUpdateRequest request) {
@@ -91,18 +91,18 @@ public class AcademicController {
     }
 
     @PostMapping("/terms/{termId}/activate")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'TERM_UPDATE')")
+    @PreAuthorize("@authorizationEvaluator.hasOrganizationPermission(authentication, 'TERM_UPDATE')")
     public ResponseEntity<TermResponse> activateTerm(@PathVariable UUID termId) {
         return ResponseEntity.ok(academicService.activateTerm(termId));
     }
 
     @PostMapping("/terms/{termId}/restore")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'TERM_UPDATE')")
+    @PreAuthorize("@authorizationEvaluator.hasOrganizationPermission(authentication, 'TERM_UPDATE')")
     public ResponseEntity<TermResponse> restoreTerm(@PathVariable UUID termId) {
         return ResponseEntity.ok(academicService.restoreTerm(termId));
     }
 
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'TERM_UPDATE')")
+    @PreAuthorize("@authorizationEvaluator.hasOrganizationPermission(authentication, 'TERM_UPDATE')")
     @PatchMapping("/terms/{termId}/status")
     public ResponseEntity<TermResponse> updateTermStatus(
             @PathVariable UUID termId,
@@ -111,7 +111,7 @@ public class AcademicController {
     }
 
     @DeleteMapping("/terms/{termId}")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'TERM_DELETE')")
+    @PreAuthorize("@authorizationEvaluator.hasOrganizationPermission(authentication, 'TERM_DELETE')")
     public ResponseEntity<Void> deleteTerm(@PathVariable UUID termId) {
         academicService.deleteTerm(termId);
         return ResponseEntity.noContent().build();

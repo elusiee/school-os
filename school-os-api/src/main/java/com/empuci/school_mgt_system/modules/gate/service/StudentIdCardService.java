@@ -3,6 +3,7 @@ package com.empuci.school_mgt_system.modules.gate.service;
 import com.empuci.school_mgt_system.modules.academic.entity.ClassSection;
 import com.empuci.school_mgt_system.modules.audit.service.AuditService;
 import com.empuci.school_mgt_system.common.twofactor.TwoFactorSecretCipher;
+import com.empuci.school_mgt_system.common.service.AuthorizationService;
 import com.empuci.school_mgt_system.modules.grading.entity.ReportCardBranchSignatory;
 import com.empuci.school_mgt_system.modules.grading.entity.ReportCardUserSignature;
 import com.empuci.school_mgt_system.modules.grading.repository.ReportCardBranchSignatoryRepository;
@@ -19,6 +20,7 @@ import com.empuci.school_mgt_system.modules.gate.repository.GateConfigurationRep
 import com.empuci.school_mgt_system.modules.gate.repository.GateEventRepository;
 import com.empuci.school_mgt_system.modules.gate.repository.StudentIdCardRepository;
 import com.empuci.school_mgt_system.modules.identity.entity.User;
+import com.empuci.school_mgt_system.modules.identity.entity.ResourceType;
 import com.empuci.school_mgt_system.modules.identity.repository.UserRepository;
 import com.empuci.school_mgt_system.modules.media.entity.OrganizationBranding;
 import com.empuci.school_mgt_system.modules.media.entity.Asset;
@@ -71,6 +73,7 @@ public class StudentIdCardService {
     private final ReportCardUserSignatureRepository userSignatures;
     private final AssetRepository assets;
     private final AssetService assetService;
+    private final AuthorizationService authorizationService;
 
     @Transactional
     public StudentIdCardIssueResponse issue(UUID studentId) {
@@ -79,6 +82,7 @@ public class StudentIdCardService {
         StudentProfile student = students.findForGateMovement(studentId, branchId, organizationId)
                 .filter(profile -> !Boolean.TRUE.equals(profile.getIsArchived()))
                 .orElseThrow(() -> notFound("Student not found"));
+        requireStudentResourceAccess(studentId, organizationId, branchId, "STUDENT_UPDATE");
         if (student.getEnrollmentStatus() != EnrollmentStatus.ACTIVE) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "An ID card can only be issued to an active student");
         }
@@ -126,6 +130,7 @@ public class StudentIdCardService {
         StudentProfile student = students.findForGateMovement(studentId, branchId, organizationId)
                 .filter(profile -> !Boolean.TRUE.equals(profile.getIsArchived()))
                 .orElseThrow(() -> notFound("Student not found"));
+        requireStudentResourceAccess(studentId, organizationId, branchId, "STUDENT_UPDATE");
         if (student.getEnrollmentStatus() != EnrollmentStatus.ACTIVE) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "An ID card can only be viewed for an active student");
         }
@@ -150,9 +155,10 @@ public class StudentIdCardService {
     public boolean revoke(UUID studentId) {
         UUID organizationId = requireOrganizationId();
         UUID branchId = requireBranchId(organizationId);
-        students.findByIdAndBranchIdAndOrganizationId(studentId, branchId, organizationId)
+        StudentProfile student = students.findByIdAndBranchIdAndOrganizationId(studentId, branchId, organizationId)
                 .filter(profile -> !Boolean.TRUE.equals(profile.getIsArchived()))
                 .orElseThrow(() -> notFound("Student not found"));
+        requireStudentResourceAccess(student.getId(), organizationId, branchId, "STUDENT_UPDATE");
         UUID actorId = requireActorId();
         var active = cards.findFirstByOrganizationIdAndBranchIdAndStudentProfileIdAndRevokedAtIsNull(
                 organizationId, branchId, studentId);
@@ -170,9 +176,10 @@ public class StudentIdCardService {
     public StudentIdCardStatusResponse status(UUID studentId) {
         UUID organizationId = requireOrganizationId();
         UUID branchId = requireBranchId(organizationId);
-        students.findByIdAndBranchIdAndOrganizationId(studentId, branchId, organizationId)
+        StudentProfile student = students.findByIdAndBranchIdAndOrganizationId(studentId, branchId, organizationId)
                 .filter(profile -> !Boolean.TRUE.equals(profile.getIsArchived()))
                 .orElseThrow(() -> notFound("Student not found"));
+        requireStudentResourceAccess(student.getId(), organizationId, branchId, "STUDENT_VIEW");
         return cards.findFirstByOrganizationIdAndBranchIdAndStudentProfileIdAndRevokedAtIsNull(
                         organizationId, branchId, studentId)
                 .map(card -> new StudentIdCardStatusResponse(true, card.getCardVersion(), card.getIssuedAt()))
@@ -214,6 +221,7 @@ public class StudentIdCardService {
         StudentProfile student = students.findByIdAndBranchIdAndOrganizationId(studentId, branchId, organizationId)
                 .filter(profile -> !Boolean.TRUE.equals(profile.getIsArchived()))
                 .orElseThrow(() -> notFound("Student not found"));
+        requireStudentResourceAccess(student.getId(), organizationId, branchId, "STUDENT_VIEW");
         if (!isCurrentSignatoryAsset(student, assetId, organizationId, branchId)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "ID card image not found");
         }
@@ -371,6 +379,16 @@ public class StudentIdCardService {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Branch not found");
         }
         return branchId;
+    }
+
+    private void requireStudentResourceAccess(
+            UUID studentId, UUID organizationId, UUID branchId, String permission) {
+        UUID userId = requireActorId();
+        if (!authorizationService.hasPermission(userId, organizationId, branchId, permission)
+                || !authorizationService.hasResourceAccess(
+                        userId, organizationId, branchId, permission, ResourceType.STUDENT, studentId)) {
+            throw notFound("Student not found");
+        }
     }
 
     private UUID requireActorId() {

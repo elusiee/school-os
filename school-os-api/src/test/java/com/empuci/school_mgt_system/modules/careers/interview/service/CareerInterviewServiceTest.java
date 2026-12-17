@@ -72,6 +72,23 @@ class CareerInterviewServiceTest {
         return CareerApplication.builder().id(UUID.randomUUID()).organization(org).branch(b).candidate(cand).build();
     }
 
+    private CareerInterview interview(CareerApplication app) {
+        return CareerInterview.builder().id(UUID.randomUUID()).application(app)
+                .organization(app.getOrganization()).branch(app.getBranch())
+                .mode(CareerInterviewMode.PHONE).status(CareerInterviewStatus.SCHEDULED)
+                .scheduledStartAt(Instant.now()).scheduledEndAt(Instant.now().plusSeconds(1800))
+                .timezone("UTC").build();
+    }
+
+    private void grantAssignedInterviewView(UUID userId, UUID orgId, UUID branchId) {
+        lenient().when(authorizationService.hasPermission(userId, orgId, branchId, CareerInterviewService.INTERVIEW_MANAGE)).thenReturn(false);
+        lenient().when(authorizationService.hasPermission(userId, orgId, null, CareerInterviewService.INTERVIEW_MANAGE)).thenReturn(false);
+        lenient().when(authorizationService.hasPermission(userId, orgId, branchId, CareerInterviewService.INTERVIEW_VIEW)).thenReturn(false);
+        lenient().when(authorizationService.hasPermission(userId, orgId, null, CareerInterviewService.INTERVIEW_VIEW)).thenReturn(false);
+        lenient().when(authorizationService.hasPermission(userId, orgId, branchId, CareerInterviewService.INTERVIEW_ASSIGNED_VIEW)).thenReturn(true);
+        lenient().when(authorizationService.hasPermission(userId, orgId, null, CareerInterviewService.INTERVIEW_ASSIGNED_VIEW)).thenReturn(false);
+    }
+
     @Test
     void candidateCannotAccessOtherCandidatesInterview() {
         UUID orgId = UUID.randomUUID();
@@ -125,6 +142,52 @@ class CareerInterviewServiceTest {
         lenient().when(authorizationService.hasPermission(userId, orgId, null, CareerInterviewService.INTERVIEW_ASSIGNED_VIEW)).thenReturn(false);
         when(interviewerRepository.existsByInterviewIdAndUserId(i.getId(), userId)).thenReturn(true);
         assertDoesNotThrow(() -> service.get(i.getId()));
+    }
+
+    @Test
+    void assignedInterviewerOnlySeesTheirInterviewsInApplicationList() {
+        UUID orgId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        UUID userId = UUID.randomUUID();
+        TenantContext.setOrganizationId(orgId);
+        BranchContext.setBranchId(branchId);
+        CareerApplication application = app(orgId, branchId);
+        CareerInterview assigned = interview(application);
+        CareerInterview unassigned = interview(application);
+
+        when(applicationRepository.findByIdAndOrganizationId(application.getId(), orgId))
+                .thenReturn(Optional.of(application));
+        when(interviewRepository.findByApplicationIdOrderByScheduledStartAtDesc(application.getId()))
+                .thenReturn(List.of(assigned, unassigned));
+        when(securityContextHelper.getAuthenticatedUserId()).thenReturn(userId);
+        grantAssignedInterviewView(userId, orgId, branchId);
+        when(interviewerRepository.findByUserIdAndInterview_IdIn(eq(userId), anyCollection()))
+                .thenReturn(List.of(CareerInterviewInterviewer.builder().interview(assigned).userId(userId).build()));
+
+        assertEquals(List.of(assigned), service.listForApplication(application.getId()));
+    }
+
+    @Test
+    void assignedInterviewerOnlySeesTheirInterviewsInSchoolList() {
+        UUID orgId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        UUID userId = UUID.randomUUID();
+        TenantContext.setOrganizationId(orgId);
+        BranchContext.setBranchId(branchId);
+        CareerApplication application = app(orgId, branchId);
+        CareerInterview assigned = interview(application);
+        CareerInterview unassigned = interview(application);
+        Instant from = Instant.now();
+        Instant to = from.plusSeconds(86400);
+
+        when(interviewRepository.findSchoolWindow(orgId, branchId, from, to))
+                .thenReturn(List.of(assigned, unassigned));
+        when(securityContextHelper.getAuthenticatedUserId()).thenReturn(userId);
+        grantAssignedInterviewView(userId, orgId, branchId);
+        when(interviewerRepository.findByUserIdAndInterview_IdIn(eq(userId), anyCollection()))
+                .thenReturn(List.of(CareerInterviewInterviewer.builder().interview(assigned).userId(userId).build()));
+
+        assertEquals(List.of(assigned), service.listSchoolInterviews(from, to));
     }
 
     @Test
@@ -190,7 +253,8 @@ class CareerInterviewServiceTest {
         RecruitmentScopeContext.set(RecruitmentScopeContext.ALL_CAMPUSES);
         UUID userId = UUID.randomUUID();
         lenient().when(securityContextHelper.getAuthenticatedUserId()).thenReturn(userId);
-        when(authorizationService.hasPermission(eq(userId), eq(orgId), isNull(), eq(CareerInterviewService.SCHOOL_WIDE_PERMISSION))).thenReturn(true);
+        lenient().when(authorizationService.hasPermission(eq(userId), eq(orgId), isNull(), eq(CareerInterviewService.SCHOOL_WIDE_PERMISSION))).thenReturn(true);
+        lenient().when(authorizationService.hasPermission(userId, orgId, null, CareerInterviewService.INTERVIEW_VIEW)).thenReturn(true);
         when(interviewRepository.findSchoolWindow(eq(orgId), isNull(), any(), any())).thenReturn(List.of());
         assertDoesNotThrow(() -> service.listSchoolInterviews(Instant.now(), Instant.now().plusSeconds(86400)));
     }

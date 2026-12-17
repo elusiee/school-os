@@ -39,13 +39,13 @@ public class BrandingController {
     }
 
     @PutMapping("/logo")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'BRANDING_MANAGE')")
+    @PreAuthorize("@authorizationEvaluator.hasOrganizationPermission(authentication, 'BRANDING_MANAGE')")
     public ResponseEntity<BrandingResponse> setLogo(@Valid @RequestBody SetLogoRequest request) {
         return ResponseEntity.ok(assetService.setLogo(request.assetId()));
     }
 
     @DeleteMapping("/logo")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'BRANDING_MANAGE')")
+    @PreAuthorize("@authorizationEvaluator.hasOrganizationPermission(authentication, 'BRANDING_MANAGE')")
     public ResponseEntity<Void> clearLogo() {
         assetService.clearLogo();
         return ResponseEntity.noContent().build();

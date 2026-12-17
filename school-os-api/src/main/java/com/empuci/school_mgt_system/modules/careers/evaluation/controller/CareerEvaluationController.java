@@ -19,19 +19,19 @@ public class CareerEvaluationController {
     private final CareerEvaluationService service;
 
     @GetMapping("/careers/recruitment/evaluation-templates")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'CAREER_EVALUATION_TEMPLATE_MANAGE')")
+    @PreAuthorize("@authorizationEvaluator.hasOrganizationPermission(authentication, 'CAREER_EVALUATION_TEMPLATE_MANAGE')")
     public ResponseEntity<List<EvaluationTemplateResponse>> listTemplates() {
         return ResponseEntity.ok(service.listTemplates());
     }
 
     @PostMapping("/careers/recruitment/evaluation-templates")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'CAREER_EVALUATION_TEMPLATE_MANAGE')")
+    @PreAuthorize("@authorizationEvaluator.hasOrganizationPermission(authentication, 'CAREER_EVALUATION_TEMPLATE_MANAGE')")
     public ResponseEntity<EvaluationTemplateResponse> createTemplate(@Valid @RequestBody EvaluationTemplateCreateRequest req) {
         return ResponseEntity.status(HttpStatus.CREATED).body(service.createTemplate(req));
     }
 
     @PostMapping("/careers/recruitment/evaluation-templates/{templateId}/versions")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'CAREER_EVALUATION_TEMPLATE_MANAGE')")
+    @PreAuthorize("@authorizationEvaluator.hasOrganizationPermission(authentication, 'CAREER_EVALUATION_TEMPLATE_MANAGE')")
     public ResponseEntity<EvaluationTemplateVersionResponse> createVersion(@PathVariable UUID templateId, @Valid @RequestBody EvaluationTemplateVersionCreateRequest req) {
         return ResponseEntity.status(HttpStatus.CREATED).body(service.createVersion(templateId, req));
     }

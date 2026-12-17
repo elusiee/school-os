@@ -29,4 +29,14 @@ public interface AssetRepository extends JpaRepository<Asset, UUID> {
 
     @Query("SELECT COALESCE(SUM(a.sizeBytes), 0) FROM Asset a WHERE a.organizationId = :organizationId")
     long totalBytesForOrganization(@Param("organizationId") UUID organizationId);
+
+    @Query("""
+        SELECT COALESCE(SUM(a.sizeBytes), 0)
+        FROM Asset a
+        WHERE a.organizationId = :organizationId
+          AND (a.branchId IS NULL OR a.branchId = :branchId)
+        """)
+    long totalBytesForOrganizationAndVisibleBranch(
+            @Param("organizationId") UUID organizationId,
+            @Param("branchId") UUID branchId);
 }

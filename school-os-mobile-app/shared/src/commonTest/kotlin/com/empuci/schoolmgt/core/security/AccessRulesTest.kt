@@ -1,5 +1,10 @@
 package com.empuci.schoolmgt.core.security
 
+import com.empuci.schoolmgt.feature.auth.data.model.RoleAssignmentDto
+import com.empuci.schoolmgt.feature.auth.data.model.RoleDto
+import com.empuci.schoolmgt.feature.auth.data.model.ScopeDto
+import com.empuci.schoolmgt.feature.auth.data.model.ScopedEntityDto
+import com.empuci.schoolmgt.feature.auth.data.model.UserDto
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -52,5 +57,37 @@ class AccessRulesTest {
         assertEquals("View Students", permissionName("STUDENT_VIEW"))
         assertEquals("Some new thing", permissionName("SOME_NEW_THING"))
         assertEquals("View Students or View Staff", describeMissing(listOf("STUDENT_VIEW or STAFF_VIEW")))
+    }
+
+    @Test
+    fun parentPortalModeRequiresTheExplicitPortalPermission() {
+        fun session(roleName: String, permissions: List<String>, systemRole: Boolean = true) = UserSession(
+            schoolSlug = "school",
+            accessToken = "access",
+            refreshToken = "refresh",
+            user = UserDto(
+                id = "user",
+                email = "parent@example.test",
+                firstName = "Parent",
+                lastName = "User",
+                organizationId = "org",
+                assignments = listOf(
+                    RoleAssignmentDto(
+                        assignmentId = "assignment",
+                        role = RoleDto(id = "role", name = roleName, systemRole = systemRole),
+                        scope = ScopeDto(
+                            type = "ORGANIZATION",
+                            organization = ScopedEntityDto(id = "org")
+                        ),
+                        permissions = permissions
+                    )
+                )
+            )
+        )
+
+        assertTrue(PermissionEvaluator.isParentPortal(session("PARENT", listOf("PARENT_PORTAL_VIEW")), null))
+        assertFalse(PermissionEvaluator.isParentPortal(session("PARENT", listOf("DASHBOARD_VIEW")), null))
+        assertTrue(hasSchoolOwnerOrganizationRole(session("SCHOOL_OWNER", emptyList())))
+        assertFalse(hasSchoolOwnerOrganizationRole(session("SCHOOL_OWNER", emptyList(), systemRole = false)))
     }
 }

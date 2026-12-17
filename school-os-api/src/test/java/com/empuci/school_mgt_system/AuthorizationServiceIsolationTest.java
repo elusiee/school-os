@@ -1,16 +1,20 @@
 package com.empuci.school_mgt_system;
 
 import com.empuci.school_mgt_system.common.service.AuthorizationService;
+import com.empuci.school_mgt_system.modules.academic.entity.ClassSection;
 import com.empuci.school_mgt_system.modules.identity.entity.AssignmentResourceScope;
 import com.empuci.school_mgt_system.modules.identity.entity.Permission;
 import com.empuci.school_mgt_system.modules.identity.entity.ResourceType;
 import com.empuci.school_mgt_system.modules.identity.entity.Role;
 import com.empuci.school_mgt_system.modules.identity.entity.RolePermission;
+import com.empuci.school_mgt_system.modules.identity.entity.User;
 import com.empuci.school_mgt_system.modules.identity.entity.UserRoleAssignment;
 import com.empuci.school_mgt_system.modules.academic.repository.ClassSectionRepository;
 import com.empuci.school_mgt_system.modules.identity.repository.AssignmentResourceScopeRepository;
 import com.empuci.school_mgt_system.modules.identity.repository.UserRoleAssignmentRepository;
 import com.empuci.school_mgt_system.modules.student.repository.StudentProfileRepository;
+import com.empuci.school_mgt_system.modules.organization.entity.Branch;
+import com.empuci.school_mgt_system.modules.organization.entity.Organization;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -195,6 +199,59 @@ class AuthorizationServiceIsolationTest {
     }
 
     @Test
+    void replacingAppointmentImmediatelyRevokesFormerTeacherSectionAccess() {
+        UUID formerTeacherId = UUID.randomUUID();
+        UUID replacementTeacherId = UUID.randomUUID();
+        UUID orgId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        UUID sectionId = UUID.randomUUID();
+
+        Organization organization = new Organization();
+        organization.setId(orgId);
+        Branch branch = new Branch();
+        branch.setId(branchId);
+        User formerTeacher = User.builder().id(formerTeacherId).build();
+        User replacementTeacher = User.builder().id(replacementTeacherId).build();
+        ClassSection section = ClassSection.builder()
+                .id(sectionId)
+                .name("JSS 1A")
+                .isActive(true)
+                .organization(organization)
+                .branch(branch)
+                .classTeacher(formerTeacher)
+                .build();
+
+        when(classSectionRepository.findActiveByClassTeacherIdAndOrganizationId(formerTeacherId, orgId))
+                .thenAnswer(invocation -> formerTeacherId.equals(section.getClassTeacher().getId())
+                        ? List.of(section) : List.of());
+        when(classSectionRepository.findActiveByClassTeacherIdAndOrganizationId(replacementTeacherId, orgId))
+                .thenAnswer(invocation -> replacementTeacherId.equals(section.getClassTeacher().getId())
+                        ? List.of(section) : List.of());
+        when(assignmentRepository.findEffectiveAssignments(formerTeacherId, orgId, branchId)).thenReturn(List.of());
+        when(assignmentRepository.findEffectiveAssignments(replacementTeacherId, orgId, branchId)).thenReturn(List.of());
+        when(assignmentRepository.hasUnrestrictedOrganizationAccess(
+                formerTeacherId, orgId, "CLASS_SECTION_VIEW")).thenReturn(false);
+        when(assignmentRepository.hasUnrestrictedOrganizationAccess(
+                replacementTeacherId, orgId, "CLASS_SECTION_VIEW")).thenReturn(false);
+        when(scopeRepository.findAccessibleResourceIds(
+                formerTeacherId, orgId, branchId, "CLASS_SECTION_VIEW", ResourceType.CLASS_SECTION))
+                .thenReturn(List.of());
+        when(scopeRepository.findAccessibleResourceIds(
+                replacementTeacherId, orgId, branchId, "CLASS_SECTION_VIEW", ResourceType.CLASS_SECTION))
+                .thenReturn(List.of());
+
+        assertThat(authorizationService.hasResourceAccess(formerTeacherId, orgId, branchId,
+                "CLASS_SECTION_VIEW", ResourceType.CLASS_SECTION, sectionId)).isTrue();
+
+        section.setClassTeacher(replacementTeacher);
+
+        assertThat(authorizationService.hasResourceAccess(formerTeacherId, orgId, branchId,
+                "CLASS_SECTION_VIEW", ResourceType.CLASS_SECTION, sectionId)).isFalse();
+        assertThat(authorizationService.hasResourceAccess(replacementTeacherId, orgId, branchId,
+                "CLASS_SECTION_VIEW", ResourceType.CLASS_SECTION, sectionId)).isTrue();
+    }
+
+    @Test
     void userWithoutAppointmentGetsNoAppointmentAccess() {
         UUID userId = UUID.randomUUID();
         UUID orgId = UUID.randomUUID();
@@ -312,5 +369,43 @@ class AuthorizationServiceIsolationTest {
 
         assertThat(authorizationService.hasResourceAccess(userId, orgId, branchId, "STUDENT_VIEW", ResourceType.STUDENT, studentId)).isTrue();
         assertThat(authorizationService.hasResourceAccess(userId, orgId, branchId, "STUDENT_VIEW", ResourceType.STUDENT, otherStudentId)).isFalse();
+    }
+
+    @Test
+    void assignmentResourceCheckDoesNotMergeAppointmentDerivedSectionAccess() {
+        UUID userId = UUID.randomUUID();
+        UUID orgId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        UUID sectionId = UUID.randomUUID();
+
+        com.empuci.school_mgt_system.modules.academic.entity.ClassSection section =
+                mock(com.empuci.school_mgt_system.modules.academic.entity.ClassSection.class);
+        com.empuci.school_mgt_system.modules.organization.entity.Organization org =
+                mock(com.empuci.school_mgt_system.modules.organization.entity.Organization.class);
+        com.empuci.school_mgt_system.modules.organization.entity.Branch branch =
+                mock(com.empuci.school_mgt_system.modules.organization.entity.Branch.class);
+        com.empuci.school_mgt_system.modules.identity.entity.User teacher =
+                mock(com.empuci.school_mgt_system.modules.identity.entity.User.class);
+        when(org.getId()).thenReturn(orgId);
+        when(branch.getId()).thenReturn(branchId);
+        when(teacher.getId()).thenReturn(userId);
+        when(section.getId()).thenReturn(sectionId);
+        when(section.getIsActive()).thenReturn(true);
+        when(section.getOrganization()).thenReturn(org);
+        when(section.getBranch()).thenReturn(branch);
+        when(section.getClassTeacher()).thenReturn(teacher);
+        when(classSectionRepository.findActiveByClassTeacherIdAndOrganizationId(userId, orgId))
+                .thenReturn(List.of(section));
+        when(assignmentRepository.hasUnrestrictedOrganizationAccess(
+                userId, orgId, "REPORT_CARD_CUSTOM_DATA_ENTRY")).thenReturn(false);
+        when(scopeRepository.findAccessibleResourceIds(userId, orgId, branchId,
+                "REPORT_CARD_CUSTOM_DATA_ENTRY", ResourceType.CLASS_SECTION)).thenReturn(List.of());
+
+        assertThat(authorizationService.hasResourceAccess(
+                userId, orgId, branchId, "REPORT_CARD_CUSTOM_DATA_ENTRY",
+                ResourceType.CLASS_SECTION, sectionId)).isTrue();
+        assertThat(authorizationService.hasAssignmentResourceAccess(
+                userId, orgId, branchId, "REPORT_CARD_CUSTOM_DATA_ENTRY",
+                ResourceType.CLASS_SECTION, sectionId)).isFalse();
     }
 }

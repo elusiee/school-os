@@ -27,9 +27,11 @@ import com.empuci.school_mgt_system.modules.identity.repository.UserRepository;
 import com.empuci.school_mgt_system.modules.identity.repository.UserRoleAssignmentRepository;
 import com.empuci.school_mgt_system.modules.identity.repository.AssignmentResourceScopeRepository;
 import com.empuci.school_mgt_system.modules.academic.entity.ClassSection;
+import com.empuci.school_mgt_system.modules.academic.entity.ClassSectionSubject;
 import com.empuci.school_mgt_system.modules.academic.entity.Classes;
 import com.empuci.school_mgt_system.modules.academic.entity.Subject;
 import com.empuci.school_mgt_system.modules.academic.repository.ClassSectionRepository;
+import com.empuci.school_mgt_system.modules.academic.repository.ClassSectionSubjectRepository;
 import com.empuci.school_mgt_system.modules.academic.repository.ClassesRepository;
 import com.empuci.school_mgt_system.modules.academic.repository.SubjectRepository;
 import com.empuci.school_mgt_system.modules.student.entity.StudentProfile;
@@ -45,6 +47,7 @@ import com.empuci.school_mgt_system.modules.organization.repository.Organization
 import com.empuci.school_mgt_system.modules.student.repository.ParentStudentMappingRepository;
 import com.empuci.school_mgt_system.modules.subscriptionbilling.service.PlanEntitlementService;
 import com.empuci.school_mgt_system.security.AuthenticatedUser;
+import com.empuci.school_mgt_system.security.BranchContext;
 import com.empuci.school_mgt_system.security.SecurityContextHelper;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -77,6 +80,7 @@ public class UserService {
     private final UserRoleAssignmentRepository userRoleAssignmentRepository;
     private final AssignmentResourceScopeRepository assignmentResourceScopeRepository;
     private final ClassSectionRepository classSectionRepository;
+    private final ClassSectionSubjectRepository classSectionSubjectRepository;
     private final ClassesRepository classesRepository;
     private final SubjectRepository subjectRepository;
     private final StudentProfileRepository studentProfileRepository;
@@ -244,6 +248,13 @@ public class UserService {
                         "Role not found or inactive"
                 ));
 
+        if (isDeprecatedClassTeacherRole(role)) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "The built-in CLASS_TEACHER role is deprecated; use class-teacher appointments instead"
+            );
+        }
+
         // A parent portal role is a school-wide relationship identity, never a campus role.
         // Coerce the request so a parent's children may live in different branches.
         boolean relationshipRole = role.getRolePermissions().stream()
@@ -331,6 +342,12 @@ public class UserService {
                             "You cannot assign roles outside your authorized branch"
                     );
                 }
+                if (!Objects.equals(BranchContext.getBranchId(), branch.getId())) {
+                    throw new ResponseStatusException(
+                            HttpStatus.FORBIDDEN,
+                            "Branch-scoped role assignment must target the active branch"
+                    );
+                }
             }
 
         } else {
@@ -402,6 +419,10 @@ public class UserService {
         }
 
         return savedAssignment;
+    }
+
+    static boolean isDeprecatedClassTeacherRole(Role role) {
+        return role.isSystemRole() && "CLASS_TEACHER".equals(role.getName());
     }
 
 //    @Transactional
@@ -979,6 +1000,24 @@ public class UserService {
                                 )
                         );
 
+        UUID actorId = securityContextHelper.getAuthenticatedUserId();
+        UUID activeBranchId = BranchContext.getBranchId();
+        boolean organizationScopedRevoke = actorId != null
+                && authorizationService.hasOrganizationPermission(
+                actorId, organizationId, null, "ROLE_REVOKE");
+        boolean sameBranchRevoke = actorId != null
+                && assignment.getScopeType() == ScopeType.BRANCH
+                && assignment.getBranch() != null
+                && Objects.equals(activeBranchId, assignment.getBranch().getId())
+                && authorizationService.hasPermission(
+                actorId, organizationId, activeBranchId, "ROLE_REVOKE");
+        if (!organizationScopedRevoke && !sameBranchRevoke) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "You cannot revoke a role assignment outside your authorized scope"
+            );
+        }
+
         userRoleAssignmentRepository.delete(
                 assignment
         );
@@ -1132,6 +1171,30 @@ public class UserService {
             Pageable pageable
     ) {
         UUID organizationId = getCurrentOrganizationId();
+        UUID activeBranchId = BranchContext.getBranchId();
+        UUID currentUserId = securityContextHelper.getAuthenticatedUserId();
+        boolean organizationScopedParentView = currentUserId != null
+                && authorizationService.hasOrganizationPermission(
+                currentUserId, organizationId, null, "PARENT_VIEW");
+        if (branchIdOrNull == null && !organizationScopedParentView) {
+            if (activeBranchId == null) {
+                throw new ResponseStatusException(
+                        HttpStatus.FORBIDDEN,
+                        "Organization scope is required to list parents across branches"
+                );
+            }
+            branchIdOrNull = activeBranchId;
+        }
+        if (branchIdOrNull != null) {
+            verifyBranchBelongsToOrganization(branchIdOrNull, organizationId);
+        }
+        if (branchIdOrNull != null && !Objects.equals(activeBranchId, branchIdOrNull)
+                && !organizationScopedParentView) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "You cannot list parents outside the active branch"
+            );
+        }
         Pageable effectivePageable = pageable.getSort().isSorted()
                 ? pageable
                 : PageRequest.of(
@@ -1141,7 +1204,6 @@ public class UserService {
                 );
 
         if (branchIdOrNull != null) {
-            verifyBranchBelongsToOrganization(branchIdOrNull, organizationId);
             return parentStudentMappingRepository
                     .findDistinctParentsByOrganizationAndBranch(organizationId, branchIdOrNull, effectivePageable)
                     .map(this::toUserResponse);
@@ -1256,11 +1318,30 @@ public class UserService {
                     Classes resource = classesRepository.findById(scope.resourceId())
                             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Scoped resource not found"));
                     resourceOrganizationId = resource.getOrganization().getId();
+                    if (assignmentBranch != null) {
+                        List<ClassSection> resourceSections = classSectionRepository.findByClassesId(resource.getId());
+                        if (resourceSections.isEmpty() || resourceSections.stream()
+                                .anyMatch(section -> section.getBranch() == null
+                                        || !assignmentBranch.getId().equals(section.getBranch().getId()))) {
+                            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Scoped resource not found");
+                        }
+                    }
                 }
                 case SUBJECT -> {
                     Subject resource = subjectRepository.findById(scope.resourceId())
                             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Scoped resource not found"));
                     resourceOrganizationId = resource.getOrganization().getId();
+                    if (assignmentBranch != null) {
+                        List<ClassSectionSubject> resourceSections =
+                                classSectionSubjectRepository.findBySubjectId(resource.getId());
+                        if (resourceSections.isEmpty() || resourceSections.stream()
+                                .anyMatch(link -> link.getClassSection() == null
+                                        || link.getClassSection().getBranch() == null
+                                        || !assignmentBranch.getId().equals(
+                                        link.getClassSection().getBranch().getId()))) {
+                            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Scoped resource not found");
+                        }
+                    }
                 }
                 case STUDENT -> {
                     StudentProfile resource = studentProfileRepository.findById(scope.resourceId())
@@ -1284,8 +1365,7 @@ public class UserService {
             }
 
             if (!organizationId.equals(resourceOrganizationId)
-                    || (assignmentBranch != null && resourceBranchId != null
-                    && !assignmentBranch.getId().equals(resourceBranchId))) {
+                    || (assignmentBranch != null && !assignmentBranch.getId().equals(resourceBranchId))) {
                 throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Scoped resource not found");
             }
 

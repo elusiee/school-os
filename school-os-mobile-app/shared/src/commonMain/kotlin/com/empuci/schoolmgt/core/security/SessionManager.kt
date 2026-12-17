@@ -20,7 +20,8 @@ class SignInRequiredException : IllegalStateException("Please sign in again.")
 /** SCHOOL_OWNER grants organization-scoped administration, not a reason to bypass API permissions. */
 internal fun hasSchoolOwnerOrganizationRole(session: UserSession): Boolean =
     session.user.assignments.any { assignment ->
-        assignment.role.name.equals("SCHOOL_OWNER", ignoreCase = true) &&
+        assignment.role.systemRole &&
+            assignment.role.name.equals("SCHOOL_OWNER", ignoreCase = true) &&
             assignment.scope.type == "ORGANIZATION" &&
             assignment.scope.organization?.id == session.user.organizationId
     }

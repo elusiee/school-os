@@ -20,6 +20,7 @@ import com.empuci.school_mgt_system.modules.grading.repository.GradeScaleReposit
 import com.empuci.school_mgt_system.modules.grading.repository.TermResultRepository;
 import com.empuci.school_mgt_system.modules.forms.service.CustomFieldService;
 import com.empuci.school_mgt_system.modules.identity.entity.ResourceAccess;
+import com.empuci.school_mgt_system.modules.identity.entity.ResourceType;
 import com.empuci.school_mgt_system.modules.identity.entity.User;
 import com.empuci.school_mgt_system.modules.identity.repository.UserRepository;
 import com.empuci.school_mgt_system.modules.organization.entity.Branch;
@@ -300,6 +301,37 @@ class StudentLifecycleServiceUpdateAndImportTest {
         verify(studentRepository).saveAndFlush(captor.capture());
         verify(organizationRepository, atLeastOnce()).findByIdWithLock(any());
         assertEquals(LocalDate.of(2024, 2, 29), captor.getValue().getDateOfBirth());
+    }
+
+    @Test
+    void bulkImportCannotUpdateAnExistingStudentOutsideTheCallersResourceScope() throws Exception {
+        ClassSection targetSection = classSection();
+        stubImport(targetSection);
+        StudentProfile existing = student(EnrollmentStatus.ACTIVE);
+        existing.setFirstName("Original");
+        ClassSection otherSection = ClassSection.builder()
+                .id(UUID.randomUUID())
+                .organization(organization())
+                .branch(targetSection.getBranch())
+                .build();
+        existing.setCurrentClassSection(otherSection);
+        when(studentRepository.findByBranchIdAndAdmissionNumber(branchId, "ADM-1"))
+                .thenReturn(Optional.of(existing));
+        when(authorizationService.hasPermission(userId, organizationId, branchId, "STUDENT_UPDATE"))
+                .thenReturn(true);
+        when(authorizationService.getAccessibleResourceIds(
+                userId, organizationId, branchId, "STUDENT_UPDATE", ResourceType.CLASS_SECTION))
+                .thenReturn(new ResourceAccess(false, Set.of()));
+        when(authorizationService.getAccessibleResourceIds(
+                userId, organizationId, branchId, "STUDENT_UPDATE", ResourceType.STUDENT))
+                .thenReturn(new ResourceAccess(false, Set.of()));
+
+        String summary = service.importBulkStudents(sectionId, null, spreadsheet("29/02/2024"));
+
+        assertTrue(summary.contains("0 processing passes successful, 1 failed"), summary);
+        assertEquals("Original", existing.getFirstName());
+        assertEquals(otherSection, existing.getCurrentClassSection());
+        verify(studentRepository, never()).saveAndFlush(any(StudentProfile.class));
     }
 
     @Test

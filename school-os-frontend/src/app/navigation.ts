@@ -9,6 +9,10 @@ import { ENTITLEMENTS, type EntitlementCode } from '@/lib/permissions/entitlemen
 
 /** Visible when the user holds at least one of these exact permission codes. */
 const any = (...codes: PermissionCode[]): Rule => ({ any: codes })
+/** Visible only when the permission comes from an organization-scoped assignment. */
+const schoolWide = (code: PermissionCode): Rule => ({ schoolWide: code })
+/** Visible when at least one permission comes from an organization-scoped assignment. */
+const schoolWideAny = (...codes: PermissionCode[]): Rule => ({ schoolWideAny: codes })
 /** Visible only when the user holds every one of these codes (the screen's main list call asks for all of them). */
 const all = (...codes: PermissionCode[]): Rule => ({ all: codes })
 /** All of `must`, plus at least one of `one`. */
@@ -76,7 +80,7 @@ export const NAV: NavGroup[] = [
     label: 'Teaching',
     items: [
       { label: 'My schedule', path: '/my-schedule', icon: CalendarClock, entitlement: ENTITLEMENTS.TIMETABLES, rule: any('TIMETABLE_VIEW', 'ASSESSMENT_SCHEDULE_VIEW'), audience: 'staff' },
-      { label: 'Attendance', path: '/attendance', icon: ClipboardCheck, entitlement: ENTITLEMENTS.ATTENDANCE, rule: any('ATTENDANCE_VIEW'), purpose: 'Record daily and subject attendance, review reports.' },
+      { label: 'Attendance', path: '/attendance', icon: ClipboardCheck, entitlement: ENTITLEMENTS.ATTENDANCE, rule: any('ATTENDANCE_VIEW', 'ATTENDANCE_MARK', 'ATTENDANCE_REPORT'), purpose: 'Record daily and subject attendance, review reports.' },
       { label: 'Gate', path: '/gate', icon: DoorOpen, entitlement: ENTITLEMENTS.GATE, rule: any('GATE_DASHBOARD_VIEW', 'GATE_ARRIVAL_RECORD', 'GATE_DEPARTURE_RECORD', 'PICKUP_VERIFY'), audience: 'staff', purpose: 'Record arrivals and departures, scan student ID cards and release verified pickups.' },
       { label: 'Student safety', path: '/student-safety', icon: ShieldCheck, entitlement: ENTITLEMENTS.GATE, rule: any('GATE_CAMPUS_VIEW', 'GATE_HISTORY_VIEW', 'GATE_REPORT_VIEW'), audience: 'staff', purpose: 'Read-only presence, late arrivals and movement history for the students in your care.' },
       { label: 'Scores & grading', path: '/grading', icon: Layers, entitlement: ENTITLEMENTS.GRADING, rule: any('ASSESSMENT_VIEW', 'SCORE_VIEW', 'GRADE_SCALE_VIEW'), purpose: 'Assessment weights, score entry and uploads.' },
@@ -132,7 +136,7 @@ export const NAV: NavGroup[] = [
       // Intentionally plan-independent: this page also hosts tenant data export and deletion, which are data-owner rights.
       { label: 'Organization settings', path: '/admin/organization', icon: Settings, rule: any('SCHOOL_VIEW', 'SCHOOL_SETTINGS_VIEW') },
       { label: 'Payment settings', path: '/admin/payment-settings', icon: Wallet, entitlement: ENTITLEMENTS.ORGANIZATION_SETTINGS, rule: any('SCHOOL_SETTINGS_UPDATE'), purpose: 'Bank details parents see and the school Paystack keys.' },
-      { label: 'Subscription & limits', path: '/subscription', icon: CreditCard, rule: any('SCHOOL_SETTINGS_UPDATE'), purpose: 'Manage the school plan, payment and resource limits.' },
+      { label: 'Subscription & limits', path: '/subscription', icon: CreditCard, rule: schoolWideAny('SCHOOL_SETTINGS_VIEW', 'SCHOOL_SETTINGS_UPDATE'), purpose: 'View payment history or manage the school plan and resource limits.' },
       { label: 'Custom fields', path: '/admin/custom-fields', icon: ListPlus, entitlement: ENTITLEMENTS.CUSTOM_FIELDS, rule: any('FORM_UPDATE'), purpose: 'Extra information collected when adding people and enrolling students.' },
       { label: 'Files', path: '/files', icon: FolderOpen, entitlement: ENTITLEMENTS.FILE_MANAGEMENT, rule: any('ASSET_VIEW') },
       { label: 'Legal agreements', path: '/legal', icon: ShieldCheck, rule: any('LEGAL_VIEW', 'LEGAL_ACCEPT') },

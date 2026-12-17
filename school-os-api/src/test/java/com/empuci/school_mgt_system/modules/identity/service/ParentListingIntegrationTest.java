@@ -3,9 +3,13 @@ package com.empuci.school_mgt_system.modules.identity.service;
 import com.empuci.school_mgt_system.common.notification.NotificationService;
 import com.empuci.school_mgt_system.modules.identity.dto.response.UserResponse;
 import com.empuci.school_mgt_system.modules.identity.entity.Role;
+import com.empuci.school_mgt_system.modules.identity.entity.Permission;
+import com.empuci.school_mgt_system.modules.identity.entity.RolePermission;
+import com.empuci.school_mgt_system.modules.identity.entity.RolePermissionId;
 import com.empuci.school_mgt_system.modules.identity.entity.ScopeType;
 import com.empuci.school_mgt_system.modules.identity.entity.User;
 import com.empuci.school_mgt_system.modules.identity.entity.UserRoleAssignment;
+import com.empuci.school_mgt_system.modules.identity.repository.PermissionRepository;
 import com.empuci.school_mgt_system.modules.identity.repository.RoleRepository;
 import com.empuci.school_mgt_system.modules.identity.repository.UserRepository;
 import com.empuci.school_mgt_system.modules.identity.repository.UserRoleAssignmentRepository;
@@ -80,6 +84,7 @@ class ParentListingIntegrationTest {
     @Autowired private OrganizationRepository organizationRepository;
     @Autowired private BranchRepository branchRepository;
     @Autowired private RoleRepository roleRepository;
+    @Autowired private PermissionRepository permissionRepository;
     @Autowired private UserRepository userRepository;
     @Autowired private UserRoleAssignmentRepository userRoleAssignmentRepository;
     @Autowired private StudentProfileRepository studentProfileRepository;
@@ -147,9 +152,25 @@ class ParentListingIntegrationTest {
         entityManager.flush();
         entityManager.clear();
 
-        authenticate(orgA.getId());
+        User parentListingViewer = createUser(orgA, "parent-list-viewer-" + suffix + "@test.local",
+                "Parent", "Listing Viewer", true, false);
+        Role parentListingRole = createParentRole(orgA, "PARENT_LISTING_VIEWER_" + suffix, true);
+        Permission parentView = permissionRepository.findAll().stream()
+                .filter(permission -> "PARENT_VIEW".equals(permission.getCode()))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("PARENT_VIEW permission must exist"));
+        parentListingRole.getRolePermissions().add(RolePermission.builder()
+                .id(new RolePermissionId(parentListingRole.getId(), parentView.getId()))
+                .role(parentListingRole)
+                .permission(parentView)
+                .build());
+        roleRepository.save(parentListingRole);
+        assignRole(orgA, parentListingViewer, parentListingRole);
+
+        authenticate(orgA.getId(), parentListingViewer.getId());
 
         // All Branches: unlinkedParent, inactiveUnlinkedParent, multiBranchParent (once), mappingOnlyParent (once) = 4 total
+        BranchContext.setBranchId(branchA1.getId());
         Page<UserResponse> allBranchesPage = userService.getParents(null, PageRequest.of(0, 20));
         assertThat(allBranchesPage.getTotalElements()).isEqualTo(4);
         assertThat(allBranchesPage.getContent())
@@ -202,10 +223,10 @@ class ParentListingIntegrationTest {
                 .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
     }
 
-    private void authenticate(UUID orgId) {
+    private void authenticate(UUID orgId, UUID userId) {
         TenantContext.setOrganizationId(orgId);
         BranchContext.setBranchId(null);
-        AuthenticatedUser principal = new AuthenticatedUser(UUID.randomUUID(), orgId, "admin@test.local");
+        AuthenticatedUser principal = new AuthenticatedUser(userId, orgId, "admin@test.local");
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken(principal, null, List.of())
         );

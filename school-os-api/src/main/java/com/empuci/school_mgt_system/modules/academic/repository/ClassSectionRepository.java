@@ -37,6 +37,18 @@ public interface ClassSectionRepository extends BranchScopedRepository<ClassSect
             @Param("organizationId") UUID organizationId);
 
     @Query("""
+            select c.id from ClassSection c
+            where c.classTeacher.id = :teacherId
+              and c.organization.id = :organizationId
+              and c.branch.id = :branchId
+              and c.isActive = true
+            """)
+    List<UUID> findActiveIdsByClassTeacherIdAndOrganizationIdAndBranchId(
+            @Param("teacherId") UUID teacherId,
+            @Param("organizationId") UUID organizationId,
+            @Param("branchId") UUID branchId);
+
+    @Query("""
             select (count(c) > 0) from ClassSection c
             where c.id = :sectionId
               and c.classTeacher.id = :teacherId

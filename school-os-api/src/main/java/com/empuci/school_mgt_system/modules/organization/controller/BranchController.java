@@ -30,7 +30,7 @@ public class BranchController {
 
     @PostMapping
     @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "branch_management", displayName = "branch management")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'BRANCH_CREATE')")
+    @PreAuthorize("@authorizationEvaluator.hasOrganizationPermission(authentication, 'BRANCH_CREATE')")
     public ResponseEntity<BranchResponse> provisionCampus(@Valid @RequestBody BranchCreateRequest request) {
 //        return ResponseEntity.status(HttpStatus.CREATED) // some logic;
         return ResponseEntity.status(HttpStatus.CREATED).body(organizationService.createBranch(request));
@@ -43,7 +43,7 @@ public class BranchController {
     }
 
     @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "branch_management", displayName = "branch management")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'BRANCH_UPDATE')")
+    @PreAuthorize("@branchManagementAuthorization.canManageBranch(authentication, 'BRANCH_UPDATE', #branchId)")
     @PutMapping("/{branchId}")
     public ResponseEntity<BranchResponse> updateCampusDetails(
             @PathVariable UUID branchId,
@@ -52,21 +52,22 @@ public class BranchController {
     }
 
     @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "branch_management", displayName = "branch management")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'BRANCH_UPDATE')")
+    @PreAuthorize("@authorizationEvaluator.hasOrganizationPermission(authentication, 'BRANCH_UPDATE')")
     @PostMapping("/{branchId}/set-default")
     public ResponseEntity<BranchResponse> setDefaultCampus(@PathVariable UUID branchId) {
         return ResponseEntity.ok(organizationService.setDefaultBranch(branchId));
     }
 
     @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "branch_management", displayName = "branch management")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'BRANCH_DELETE')")
+    @PreAuthorize("@authorizationEvaluator.hasOrganizationPermission(authentication, 'BRANCH_DELETE')")
     @DeleteMapping("/{branchId}")
     public ResponseEntity<Void> archiveCampus(@PathVariable UUID branchId) {
         organizationService.archiveBranch(branchId);
         return ResponseEntity.noContent().build();
     }
 
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'BRANCH_UPDATE')")
+    @com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement(code = "branch_management", displayName = "branch management")
+    @PreAuthorize("@authorizationEvaluator.hasOrganizationPermission(authentication, 'BRANCH_UPDATE')")
     @PostMapping("/{branchId}/restore")
     public ResponseEntity<BranchResponse> restoreCampus(@PathVariable UUID branchId) {
         return ResponseEntity.ok(organizationService.restoreBranch(branchId));

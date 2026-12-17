@@ -134,6 +134,18 @@ public class AssessmentAccessService {
         return scope.unrestricted() || scope.allowsAny(assessmentSectionIds(assessment));
     }
 
+    public void requireAllVisibleAssessmentSections(Assessment assessment, String permissionCode) {
+        requireAllVisibleAssessmentSections(assessment, scope(permissionCode));
+    }
+
+    public void requireAllVisibleAssessmentSections(Assessment assessment, SectionScope scope) {
+        Set<UUID> sectionIds = assessmentSectionIds(assessment);
+        if (!scope.unrestricted()
+                && (sectionIds.isEmpty() || sectionIds.stream().anyMatch(sectionId -> !scope.allows(sectionId)))) {
+            throw notFound("Assessment not found on this branch.");
+        }
+    }
+
     public void requireVisibleSession(AssessmentSession session, String permissionCode) {
         requireVisibleSession(session, scope(permissionCode));
     }
@@ -144,15 +156,31 @@ public class AssessmentAccessService {
         }
     }
 
+    public void requireAllVisibleSessionSections(AssessmentSession session, SectionScope scope) {
+        Set<UUID> sectionIds = sessionSectionIds(session);
+        if (!scope.unrestricted()
+                && (sectionIds.isEmpty() || sectionIds.stream().anyMatch(sectionId -> !scope.allows(sectionId)))) {
+            throw notFound("Assessment session not found.");
+        }
+    }
+
     public boolean isVisibleSession(AssessmentSession session, SectionScope scope) {
         return scope.unrestricted() || scope.allowsAny(sessionSectionIds(session));
     }
 
     public void requireVisibleCandidate(AssessmentCandidate candidate, String permissionCode) {
         SectionScope scope = scope(permissionCode);
-        if (!scope.unrestricted() && !scope.allows(studentSectionId(candidate))) {
+        requireVisibleCandidate(candidate, scope);
+    }
+
+    public void requireVisibleCandidate(AssessmentCandidate candidate, SectionScope scope) {
+        if (!isVisibleCandidate(candidate, scope)) {
             throw notFound("Candidate allocation not found.");
         }
+    }
+
+    public boolean isVisibleCandidate(AssessmentCandidate candidate, SectionScope scope) {
+        return scope.unrestricted() || scope.allows(studentSectionId(candidate));
     }
 
     /** Candidates are snapshotted per session; a scoped caller sees only students in their sections. */

@@ -31,8 +31,10 @@ import { Modal, ConfirmDialog } from '@/components/ui/dialog'
 import { PageHeader, EmptyState, ErrorState } from '@/components/ui/states'
 import { useToasts } from '@/stores/toast'
 import { queryClient } from '@/lib/api/query-client'
+import { useAdminPermissions } from '@/lib/permissions/use-admin-permissions'
 
 export function JobsPage() {
+  const canManage = useAdminPermissions().has('JOB_MANAGE')
   const [search, setSearch] = useState('')
   const [activeTab, setActiveTab] = useState<'ALL' | 'RUNNING' | 'FAILED' | 'DLQ' | 'COMPLETED'>('ALL')
   const [detailJobId, setDetailJobId] = useState<string | null>(null)
@@ -164,7 +166,7 @@ export function JobsPage() {
             <Eye className="h-4 w-4" />
           </Button>
 
-          {(row.status === 'FAILED' || row.status === 'DEAD_LETTER' || isDlq) && (
+          {canManage && (row.status === 'FAILED' || row.status === 'DEAD_LETTER' || isDlq) && (
             <Button
               variant="ghost"
               size="sm"
@@ -176,7 +178,7 @@ export function JobsPage() {
             </Button>
           )}
 
-          {(row.status === 'RUNNING' || row.status === 'PENDING') && (
+          {canManage && (row.status === 'RUNNING' || row.status === 'PENDING') && (
             <Button
               variant="ghost"
               size="sm"
