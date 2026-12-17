@@ -282,7 +282,8 @@ class FormAccessControlIntegrationTest {
                 .andReturn();
         int draftStatus = draftPublicRes.getResponse().getStatus();
         String draftBody = draftPublicRes.getResponse().getContentAsString();
-        System.err.println("DRAFT_PUBLIC_STATUS=" + draftStatus + " BODY=" + draftBody);
+        org.slf4j.LoggerFactory.getLogger(FormAccessControlIntegrationTest.class)
+                .error("DRAFT_PUBLIC_STATUS={} BODY={}", draftStatus, draftBody);
         assertThat(draftStatus)
                 .withFailMessage("Draft public form should be 404 but was %s; body=%s", draftStatus, draftBody)
                 .isEqualTo(404);
