@@ -15,7 +15,7 @@ ARG GOSU_COMMIT=29b939aa5bd4dc588af765b8248f6e39150d2565
 # SHA-256 of https://github.com/tianon/gosu/archive/29b939aa5bd4dc588af765b8248f6e39150d2565.tar.gz
 ARG GOSU_SHA256=2b70da8a5480fafedc16bb1fc91b572f064d03df736cbd91a616af2f1b66ab51
 
-FROM --platform=$BUILDPLATFORM golang:${GO_VERSION}-alpine3.23 AS gosu-build
+FROM --platform=$BUILDPLATFORM golang:${GO_VERSION}-alpine3.24 AS gosu-build
 ARG TARGETOS
 ARG TARGETARCH
 ARG GOSU_COMMIT
