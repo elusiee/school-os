@@ -22,4 +22,4 @@ JOIN permissions p
       'CAREER_RECRUITMENT_MANAGE_ALL_BRANCHES'
   )
 WHERE r.name = 'SCHOOL_OWNER'
-ON CONFLICT (role_id, permission_id) DO NOTHING;
+ON CONFLICT DO NOTHING;
