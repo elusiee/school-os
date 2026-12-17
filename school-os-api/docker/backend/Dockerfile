@@ -15,6 +15,11 @@ RUN set -eux; \
 FROM eclipse-temurin:25-jre
 WORKDIR /app
 
+# Apply OS security updates (base image packages).
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/*
+
 # UID 65532 matches the volume's current ownership.
 # If you prefer 10001, change this AND re-chown the volume on the host.
 RUN useradd --system --uid 65532 --create-home appuser \

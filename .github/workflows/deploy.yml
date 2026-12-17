@@ -229,7 +229,7 @@ jobs:
             docker run --rm \
               -v /var/run/docker.sock:/var/run/docker.sock \
               aquasec/trivy:0.77.0 \
-              image --scanners vuln --vuln-type os --exit-code 1 --severity CRITICAL,HIGH --ignore-unfixed \
+              image --scanners vuln --pkg-types os --exit-code 1 --severity CRITICAL,HIGH --ignore-unfixed \
               --format table "$tag"
             echo "::endgroup::"
           done
