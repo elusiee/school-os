@@ -270,6 +270,7 @@ class FormAccessControlIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(createPublicSelected))
                 .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("DRAFT"))
                 .andExpect(jsonPath("$.accessMode").value("PUBLIC"))
                 .andExpect(jsonPath("$.audienceMode").value("SELECTED"))
                 .andReturn();
@@ -279,10 +280,11 @@ class FormAccessControlIntegrationTest {
         // Draft must not be publicly accessible
         MvcResult draftPublicRes = mockMvc.perform(get("/{slug}/api/v1/public/forms/{id}", orgA.getSlug(), publicFormId))
                 .andReturn();
-        System.out.println("DRAFT_PUBLIC_STATUS=" + draftPublicRes.getResponse().getStatus());
-        System.out.println("DRAFT_PUBLIC_BODY=" + draftPublicRes.getResponse().getContentAsString());
-        assertThat(draftPublicRes.getResponse().getStatus())
-                .as("Draft public form should be 404; body=%s", draftPublicRes.getResponse().getContentAsString())
+        int draftStatus = draftPublicRes.getResponse().getStatus();
+        String draftBody = draftPublicRes.getResponse().getContentAsString();
+        System.err.println("DRAFT_PUBLIC_STATUS=" + draftStatus + " BODY=" + draftBody);
+        assertThat(draftStatus)
+                .withFailMessage("Draft public form should be 404 but was %s; body=%s", draftStatus, draftBody)
                 .isEqualTo(404);
 
         // Publish -> public endpoint works even though schedule_public_settings.public_forms_enabled = false
