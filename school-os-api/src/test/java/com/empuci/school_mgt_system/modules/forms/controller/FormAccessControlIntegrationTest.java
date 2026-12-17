@@ -279,6 +279,8 @@ class FormAccessControlIntegrationTest {
         // Draft must not be publicly accessible
         MvcResult draftPublicRes = mockMvc.perform(get("/{slug}/api/v1/public/forms/{id}", orgA.getSlug(), publicFormId))
                 .andReturn();
+        System.out.println("DRAFT_PUBLIC_STATUS=" + draftPublicRes.getResponse().getStatus());
+        System.out.println("DRAFT_PUBLIC_BODY=" + draftPublicRes.getResponse().getContentAsString());
         assertThat(draftPublicRes.getResponse().getStatus())
                 .as("Draft public form should be 404; body=%s", draftPublicRes.getResponse().getContentAsString())
                 .isEqualTo(404);
