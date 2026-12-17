@@ -228,7 +228,7 @@ jobs:
             echo "::group::Trivy (no .trivyignore): $tag"
             docker run --rm \
               -v /var/run/docker.sock:/var/run/docker.sock \
-              aquasec/trivy:0.76.1 \
+              aquasec/trivy:0.77.0 \
               image --exit-code 1 --severity CRITICAL,HIGH --ignore-unfixed \
               --format table "$tag"
             echo "::endgroup::"
