@@ -53,7 +53,7 @@ dependencies {
     implementation(files("libs/swagger-ui-webjar-5.36.0-schoolos.1.jar"))
     implementation("net.logstash.logback:logstash-logback-encoder:7.4")
     implementation("com.twilio.sdk:twilio:13.0.2")
-    implementation("org.jsoup:jsoup:1.23.2")
+    implementation("org.jsoup:jsoup:1.24.1")
     implementation("org.springframework.boot:spring-boot-starter-restclient")
     implementation("org.springframework.boot:spring-boot-starter-data-redis")
     implementation("io.sentry:sentry-spring-boot-4:8.67.0")
