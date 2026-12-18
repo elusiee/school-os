@@ -49,8 +49,8 @@ services:
     cap_drop:
       - ALL
     restart: "no"
-    mem_limit: ${MIGRATION_MEMORY_LIMIT:-768m}
-    mem_reservation: ${MIGRATION_MEMORY_RESERVATION:-384m}
+    mem_limit: ${MIGRATION_MEMORY_LIMIT:-2g}
+    mem_reservation: ${MIGRATION_MEMORY_RESERVATION:-1g}
 
   redis:
     # Hardened derived image built from redis:alpine (Alpine 3.23.8) base digest
@@ -104,8 +104,8 @@ services:
       timeout: 10s
       retries: 20
       start_period: 300s
-    mem_limit: 4g
-    mem_reservation: 3g
+    mem_limit: 2g
+    mem_reservation: 1g
 
   # Explicit one-shot command. This service is only started when requested by name;
   # it is not part of normal production deployments.
@@ -133,12 +133,11 @@ services:
     cap_drop:
       - ALL
     restart: "no"
-    # Matches the migrate/backend budget: this one-shot loads both persistence
-    # units and runs the bootstrap transaction. The image uses
-    # -XX:MaxRAMPercentage=75 and ExitOnOutOfMemoryError, so a 512m limit gives
-    # only ~384m heap and can terminate after startup without a Spring error.
-    mem_limit: 768m
-    mem_reservation: 384m
+    # One-shot bootstrap loads both persistence units and runs the bootstrap
+    # transaction. It runs after backend startup, so keep an independent, smaller
+    # budget than migration to avoid overcommitting a 4 GiB staging host.
+    mem_limit: ${BOOTSTRAP_MEMORY_LIMIT:-768m}
+    mem_reservation: ${BOOTSTRAP_MEMORY_RESERVATION:-384m}
 
   backend:
     image: ${IMAGE_REF:?IMAGE_REF must be set}
@@ -183,8 +182,8 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
-    mem_limit: ${APP_MEMORY_LIMIT:-768m}
-    mem_reservation: ${APP_MEMORY_RESERVATION:-384m}
+    mem_limit: ${APP_MEMORY_LIMIT:-2g}
+    mem_reservation: ${APP_MEMORY_RESERVATION:-1g}
 
   # Beszel Hub. Pinned to the 0.21.2 multi-arch index digest (arm64 child
   # sha256:24d18f6b1757192170f8e2839c0cc4abf56032fac4d088c0ef7e844cebe85842).

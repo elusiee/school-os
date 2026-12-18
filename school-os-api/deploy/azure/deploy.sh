@@ -404,6 +404,18 @@ reconcile_migration_role
 
 IMAGE_REF="$IMAGE_REF" compose pull migrate backend || die "cannot pull application images"
 
+# Free the backend's memory before Flyway starts. The configured Compose
+# stop_grace_period allows Spring Boot to shut down gracefully.
+# If stopping or any subsequent deployment step fails, the ERR handler below
+# attempts to restore the previous immutable backend image and verify health.
+if docker inspect school-mgt-backend >/dev/null 2>&1; then
+  echo "Stopping backend gracefully before database migrations..." >&2
+  if ! IMAGE_REF="$IMAGE_REF" compose stop --timeout 40 backend; then
+    echo "deploy.sh: cannot stop backend before migration" >&2
+    false
+  fi
+fi
+
 # Run Flyway migrations using the dedicated migration role.
 # Both school and admin databases are migrated by the migrate profile.
 echo "Running database migrations (profile: migrate)..." >&2
@@ -424,11 +436,14 @@ mv -f "$MIGRATION_FILE.tmp" "$MIGRATION_FILE"
 # image digest sha256:1829893486be257df5049ab3b7fc95afbd0fc09d89803cbc580bda1ba5386b29),
 # so this pinned index is ARM64-compatible. Re-verify before changing it.
 readonly ALPINE_UTILITY_IMAGE='alpine@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf'
+echo "Preparing backend storage permissions..." >&2
 docker run --rm -v school-mgt-backend-data:/data "$ALPINE_UTILITY_IMAGE" \
   chown -R 65532:65532 /data \
-  || die "volume ownership preparation failed for school-mgt-backend-data"
+  || { echo "deploy.sh: volume ownership preparation failed for school-mgt-backend-data" >&2; false; }
 
-IMAGE_REF="$IMAGE_REF" compose up -d --no-deps backend || die "cannot start backend"
+echo "Starting the new backend..." >&2
+IMAGE_REF="$IMAGE_REF" compose up -d --no-deps backend \
+  || { echo "deploy.sh: cannot start backend" >&2; false; }
 
 # Wait for the backend to become healthy before bootstrapping the admin.
 backend_healthy=false
@@ -460,10 +475,12 @@ echo "Backend is healthy. Running platform administrator bootstrap..." >&2
 # This is a one-shot service. Its profile is activated only for this command.
 # The existing .env.admin is injected by the service's Compose env_file.
 # --no-deps prevents Compose from restarting already-healthy dependencies.
-IMAGE_REF="$IMAGE_REF" compose \
+if ! IMAGE_REF="$IMAGE_REF" compose \
   --profile admin-bootstrap \
-  run --rm --no-deps admin-bootstrap \
-  || die "platform administrator bootstrap failed"
+  run --rm --no-deps admin-bootstrap; then
+  echo "deploy.sh: platform administrator bootstrap failed" >&2
+  false
+fi
 
 echo "Platform administrator bootstrap completed successfully." >&2
 
