@@ -154,6 +154,7 @@ jobs:
           platforms: linux/arm64
           push: false
           load: true
+          no-cache: true
           tags: ${{ steps.ghcr.outputs.owner }}/school-os-postgres:sha-${{ github.sha }}
 
       - name: Build ARM64 ClamAV image locally
@@ -174,6 +175,7 @@ jobs:
           platforms: linux/arm64
           push: false
           load: true
+          no-cache: true
           tags: ${{ steps.ghcr.outputs.owner }}/school-os-redis:sha-${{ github.sha }}
 
       - name: Generate image metadata

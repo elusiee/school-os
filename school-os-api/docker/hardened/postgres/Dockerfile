@@ -1,15 +1,13 @@
 # syntax=docker/dockerfile:1
 #
-# Hardened PostgreSQL 18 image.
-# The official postgres:18-alpine3.23 image already ships brotli-libs 1.2.1-r0
-# and libcurl 8.23.0-r0 (the fixes for CVE-2026-111497 / CVE-2026-92392), but
-# pins libxml2 2.13.9-r1 (fixed via apk upgrade to 2.13.9-r2 in practice) and
-# may include other Alpine packages with HIGH CVEs. We rebuild gosu (Go binary)
-# with a patched Go toolchain and upgrade selected Alpine packages for
-# hardening. The upstream entrypoint, PGDATA layout, VOLUME, STOPSIGNAL, CMD
-# and init scripts are untouched.
+# Hardened PostgreSQL 18 image (Debian-based).
+# The official postgres:18-bookworm image provides the upstream entrypoint,
+# PGDATA layout, VOLUME, STOPSIGNAL, CMD and init scripts; we preserve them.
+# We rebuild gosu (static Go binary) with a patched Go toolchain and apply
+# Debian security upgrades. The gosu binary is built in an Alpine Go builder
+# stage and copied into the final Debian image.
 
-ARG POSTGRES_IMAGE=postgres:18-alpine3.23@sha256:339a86bf416979bb4d3d2e30a1f9e096e7302564faff4151b804cf53463059d5
+ARG POSTGRES_IMAGE=postgres:18.3-bookworm@sha256:80630f83606d8db77d30b3851b16a9f78be2d0d4dda6f7b82a1fdca5ebe3acba
 ARG GO_VERSION=1.27.5
 ARG GOSU_COMMIT=29b939aa5bd4dc588af765b8248f6e39150d2565
 # SHA-256 of https://github.com/tianon/gosu/archive/29b939aa5bd4dc588af765b8248f6e39150d2565.tar.gz
@@ -37,16 +35,17 @@ FROM ${POSTGRES_IMAGE}
 COPY --from=gosu-build /gosu /usr/local/bin/gosu
 COPY --from=gosu-build /gosu-buildinfo.txt /usr/local/share/gosu-buildinfo.txt
 
-# Defensive: upgrade all installed Alpine packages to pick up security fixes,
-# then pull busybox fixes from v3.24 main because v3.23 main does not yet ship
-# busybox 1.37.0-r32 (CVE-2026-38754). Smoke-test gosu so a broken rebuild
-# fails the build instead of deploy.
+# Apply Debian security upgrades. Smoke-test gosu and print/validate the
+# PostgreSQL major version so a broken rebuild fails the build instead of deploy.
 RUN set -eux; \
-    apk upgrade --no-cache; \
-    apk upgrade --no-cache --repository=https://dl-cdn.alpinelinux.org/alpine/v3.24/main busybox busybox-binsh ssl_client; \
+    apt-get update; \
+    apt-get upgrade -y --no-install-recommends; \
+    rm -rf /var/lib/apt/lists/*; \
     chmod 0755 /usr/local/bin/gosu; \
     /usr/local/bin/gosu --version; \
-    /usr/local/bin/gosu nobody true
+    /usr/local/bin/gosu nobody true; \
+    postgres --version; \
+    postgres --version | grep -Eq '^postgres \(PostgreSQL\) 18([. ]|$$)'
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 CMD pg_isready -U postgres || exit 1
 
