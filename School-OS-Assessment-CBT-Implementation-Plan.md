@@ -1,7 +1,7 @@
 # School OS — Assessment, Examination & CBT Implementation Plan
 
 **Document type:** Product and technical implementation plan  
-**Status:** Phases 0–1 COMPLETE; Phases 2–4 PARTIALLY COMPLETE; Phase 5 IN PROGRESS; Phases 6–9 NOT STARTED
+**Status:** Phases 0–1 COMPLETE; Phases 2–4 PARTIALLY COMPLETE; Phases 5–6 IN PROGRESS; Phases 7–9 NOT STARTED
 **Last consolidated:** 21 December 2026
 **Product:** School OS  
 **Repository:** `elusiee/school-os`  
@@ -993,8 +993,14 @@ Candidate exam experience, timing, autosave, navigation, equations/drawing, conn
 - **Validation:** `npm test -- src/features/academics/cbt/attempt-clock.test.ts` passed (3 tests); `npm run typecheck` and scoped `git diff --check` passed.
 - **Not yet implemented:** Candidate attempt UI, server-side attempt persistence/timing, answer autosave/idempotency, reconnect recovery, question navigation, focus/security-event reporting and submission.
 
-### Phase 6 — Marking, moderation and result approval [NOT STARTED]
+### Phase 6 — Marking, moderation and result approval [IN PROGRESS — OBJECTIVE MARKING FOUNDATION]
 Objective marking, subjective marking, rubrics, moderation, approval, appeals and corrections.
+
+- **Current slice:** Added a stateless objective marker for single-choice, true/false, numerical-tolerance and exact short-answer responses. Numerical answers must match the configured unit exactly when one is required; unit conversion is not inferred. A configured short-answer manual-review flag returns a review-required outcome without assigning a provisional zero.
+- **Validation:** `AssessmentObjectiveMarkingServiceTest` passed (6 tests); no application server, database, migration or result record was used.
+- **Not yet implemented:** Attempt-linked marking persistence, manual marking UI, rubrics, moderation, approvals, publication, appeals, correction history and score transfer.
+- **Unresolved scoring policy:** The existing `partialCredit` rule is only a boolean; it does not define scoring for multiple-choice, matching or ordering answers. This slice deliberately does not score those types or apply configured negative marking. Define and test those rules before integration.
+- **Dependency boundary:** Phase 5 attempt/answer persistence and secure candidate access are incomplete. This pure scoring foundation is independent; no marking or candidate-result API is exposed until the attempt and authorization prerequisites are ready.
 
 ### Phase 7 — Score-register transfer [NOT STARTED]
 Idempotent draft transfer to existing `StudentScore` and teacher submission workflow.
