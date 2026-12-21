@@ -1,0 +1,1401 @@
+# School OS — Assessment, Examination & CBT Implementation Plan
+
+**Document type:** Product and technical implementation plan  
+**Status:** Phase 0 local audit complete; Phase 1 design/implementation pending review and approval
+**Last consolidated:** 20 December 2026 (merged into this canonical file on 21 December 2026)  
+**Product:** School OS  
+**Repository:** `elusiee/school-os`  
+**Canonical file:** `School-OS-Assessment-CBT-Implementation-Plan.md`
+
+---
+
+## 1. Purpose and direction
+
+This document consolidates the decisions made across the Assessment Module Design discussions (2), (3), (4), and the continuation on 20 December 2026.
+
+The objective is to introduce a complete Assessment, Examination and Computer-Based Testing (CBT) capability into School OS while reusing the existing academic assessment, grading, student identity, permission, communication, audit and reporting foundations.
+
+This is a planning document. It is **not** permission to modify code, database schemas, migrations, configuration, infrastructure, Git history, or runtime data. No implementation agent has been authorised by this document.
+
+### 1.1 Product principles
+
+- Reuse existing School OS functionality wherever practical; do not create a parallel grading or report-card engine.
+- Keep paper-based and CBT assessments within one coherent assessment model.
+- Preserve existing student records. Students do not have portal accounts.
+- Make supervised, in-school CBT the initial delivery model.
+- Make examination activity auditable, recoverable, permission-controlled and tenant/branch isolated.
+- Keep published examination versions immutable.
+- Protect candidate answers, marks, official results and historical records.
+- Support large examination sittings, including 500+ candidates.
+- Prefer a web CBT client initially. Windows desktop/kiosk delivery is a later enhancement.
+- Defer OMR scanning and automated paper answer-sheet marking.
+- Do not silently infer unconfirmed implementation details. Resolve technical choices during the required read-only repository audit and detailed design.
+
+---
+
+## 2. Scope
+
+### 2.1 Initial scope
+
+1. Assessment and examination scheduling/configuration.
+2. Reusable Question Bank and question governance.
+3. Manual, blueprint-generated and hybrid examination paper construction.
+4. Paper and CBT delivery configuration per assessment component.
+5. Examination publication, versions, sittings and candidate allocation.
+6. Student ID-card scan and invigilator-supervised identity verification.
+7. Temporary exam-specific candidate access without student accounts.
+8. Web-based supervised CBT attempt experience.
+9. Autosave, connectivity recovery and server-authoritative timing.
+10. Objective auto-marking and teacher marking of subjective responses.
+11. Moderation, approval and official result publication.
+12. Auditable transfer of CBT marks into the existing score register as draft scores.
+13. Invigilator, venue, room and computer management.
+14. Examination attendance, incidents and accommodations.
+15. Practice examinations and pre-examination device checks.
+16. Examination analytics, reports and exports.
+17. Backup, recovery, retention and tamper-resistant audit history.
+18. Standard browser security controls and suspicious-activity review.
+
+### 2.2 Explicitly deferred or excluded from initial delivery
+
+- Remote/home CBT. Initial CBT is in-school and invigilator-supervised only.
+- Native/mobile CBT client. Initial candidate client is web-based.
+- Windows desktop CBT application and managed kiosk lockdown. These are future enhancements; the existing KMP architecture/platform readiness must be verified during Phase 0 before making compatibility claims.
+- OMR scanning and automated marking of paper answer sheets.
+- Replacing or duplicating the existing Assignments module. Assignments remain separate initially.
+- Student portal accounts or permanent student passwords.
+- Biometric or facial-recognition identity verification.
+- A claim that an ordinary browser can make cheating impossible.
+- Unrestricted fully offline examinations. Temporary connectivity interruption and recovery are in scope; full offline mode requires separate security design and approval.
+
+---
+
+## 3. Confirmed product decisions
+
+#### A.1.1 Delivery model and student identity
+
+- CBT initially takes place at school under invigilator supervision.
+- Students do not have portal accounts.
+- Students must present and scan their official School OS student ID card.
+- The invigilator must visually compare the student with the card photo/displayed student profile and confirm identity.
+- A valid card scan alone is not proof that the holder is the rightful student.
+- A failed/invalid/revoked card scan or identity mismatch must not grant normal CBT access.
+- A manual exception for a forgotten, damaged or revoked card may exist only for appropriately authorised staff, with a scoped permission, reason, actor, timestamp and audit record. There must be no student-ID-only bypass.
+- After successful card validation and invigilator confirmation, the system issues a short-lived, single-use, exam-specific access credential.
+- The credential is bound to the verified student and examination sitting and cannot be reused by another candidate.
+- Keep check-in, identity verification, access authorisation and attempt initiation as distinct auditable events.
+- Candidate self-service check-in is supervised: the student scans; the system validates and displays identity/exam details; the invigilator confirms; the system enables access automatically. Do not require an invigilator to manually start each candidate's attempt.
+- The process must support many simultaneous candidates and 500+ candidates.
+
+#### A.1.2 Card-scanner integration
+
+Existing Gate functionality should be reused safely:
+- Reuse the official QR token format and canonical card-token validation, active/revoked/replaced-card checks, branch scoping and student lookup.
+- Reuse scanner UI/camera patterns where appropriate.
+- Prefer extracting a shared internal card-token validation service if that is the cleanest way to keep Gate and Examination consistent.
+- Do not invoke Gate arrival/departure, pickup or campus-presence workflows as a side effect of exam check-in.
+- Preserve existing Gate semantics and behaviour.
+- Do not treat legacy `GATE:<studentId>` values as equivalent to the official secure card token unless the repository audit establishes an approved safe path.
+
+#### A.1.3 Paper and CBT component configuration
+
+- Each subject assessment component (for example CA1, CA2, Exam) can independently be configured as paper-based or CBT.
+- Paper components continue to use existing manual score-register entry or supported spreadsheet import.
+- CBT results populate the corresponding configured component through the controlled score-transfer lifecycle.
+- Multiple CBT activities may contribute to one score component when the school configures that arrangement.
+- Aggregation must be explicit and visible; never silently choose or apply an aggregation rule.
+- The exact supported aggregation policies and re-transfer semantics must be finalised after inspecting the existing assessment configuration and score lifecycle.
+
+#### A.1.4 CBT result transfer
+
+- CBT results transfer into the existing subject score register as draft/unsubmitted scores.
+- Objective questions are automatically marked.
+- Subjective questions must be marked before the result is complete and transferable.
+- The teacher reviews the draft score and submits it through the existing `Submit Scores` workflow.
+- No silent overwrite of submitted scores.
+- Existing locked/submitted-state checks and correction/override processes remain authoritative.
+- Transfers must be idempotent, traceable and auditable, with provenance linking the CBT result/attempt to the corresponding `StudentScore`.
+- Validate organisation, branch, session, term, subject, class, student, component, maximum score and lifecycle state before transfer.
+
+#### A.1.5 Assessment categories
+
+- Provide standard built-in categories and allow school-defined custom categories.
+- Categories are independent of delivery mode.
+- Examples: CA1, CA2, Quiz, Test, Midterm, Examination, Mock, Practical, Project, Oral, Classwork and Other.
+- Inspect existing `AssessmentType` and assessment configuration before finalising the category model. Avoid creating duplicate concepts if the current model already supports them.
+
+#### A.1.6 Candidate client and future desktop
+
+- Initial candidate CBT client is web-only and intended for school computers/browsers.
+- No mobile CBT in the initial implementation.
+- Existing KMP mobile app development should not be disrupted.
+- A Windows desktop app may be considered in a later phase. Phase 0 must verify the actual KMP architecture and platform compatibility; do not assume current readiness.
+- Dedicated kiosk/lockdown mode is a future enhancement, not a requirement for the initial standard web client.
+
+### 3.7 Assignments and OMR
+
+- Keep the existing Assignments module separate from the Assessment/Examination/CBT module initially.
+- Any later integration must be justified and separately planned.
+- Defer OMR scanning and automated paper-answer-sheet marking.
+- Paper marks initially use existing manual score entry and spreadsheet import.
+
+---
+
+## 4. Question Bank
+
+### 4.1 Core capabilities
+
+Provide a reusable Question Bank. Questions can be reused in multiple assessments, with immutable snapshots in published examinations.
+
+Organise and search questions by:
+- School/organisation and permitted branch scope.
+- Subject.
+- Class/year group or applicable level.
+- Curriculum topic(s).
+- Difficulty.
+- Question type.
+- Tags and other useful metadata.
+
+### 4.2 Ownership and permissions
+
+- Teachers create and manage their own questions within their teaching scope and permissions.
+- Authorised academic administrators manage the school's shared Question Bank.
+- Teachers may reuse questions they are permitted to access.
+- Answer keys, marking schemes and rubrics require appropriate permission controls.
+- Questions belong to the school organisation, not to a teacher's portable personal account.
+- If a teacher leaves, authorised academic administrators can reassign management while preserving authorship, ownership, version history and approval history.
+- Different school organisations must be isolated.
+- Organisation-wide sharing across branches is supported, with branch-level restrictions where required.
+- Align all access with existing organisation, branch, role, permission and resource-scope rules.
+
+### 4.3 Sharing and approval
+
+Support both sharing paths:
+1. Teachers submit selected questions for colleague sharing.
+2. Authorised academic administrators review, approve or reject teacher submissions.
+3. Approved questions become available in the school's shared bank.
+4. Authorised administrators can also create and publish shared questions directly.
+
+Record ownership, submitter, reviewer, approval/rejection decision, reason where applicable, timestamps and version history.
+
+### 4.4 Versioning and publication safety
+
+- Editing an approved shared question creates a new version that requires approval.
+- The previous approved version remains available while the edit is pending.
+- Rejected edits do not alter the approved version.
+- Preserve version author, history, status and timestamps.
+- Published examinations store immutable question and marking-rule snapshots. Later Question Bank edits must not change published papers or completed attempts.
+
+### 4.5 Import and duplicate detection
+
+- Support Excel and CSV templates.
+- Import question content, types, marks, options, correct answers, metadata and supported media references.
+- Validate and preview before saving.
+- Show row-by-row validation errors.
+- Allow confirmation before importing valid rows.
+- Detect likely duplicates and show candidate matches for review.
+- Let the user skip or import as a separate question.
+- Never silently overwrite an existing question.
+- Imported questions follow the same ownership, versioning, sharing and approval rules as manually created questions.
+
+### 4.6 Topics and difficulty
+
+- Support predefined curriculum topics and school-defined custom topics.
+- Teachers select existing curriculum topics; authorised users manage custom topics.
+- A question may have one or more topics.
+- Topics are reusable, searchable and filterable.
+- Each school controls its own curriculum/topic structures.
+- Provide standard Easy, Medium and Hard difficulty levels.
+- Allow difficulty to remain unassigned.
+- Schools may define custom difficulty labels.
+- Topic and difficulty edits must not mutate published examination snapshots.
+
+### 4.7 Rich content and media
+
+Question authoring must support:
+- Rich text, headings and formatting.
+- Mathematical notation and symbols.
+- Images, diagrams, maps, charts and illustrations.
+- Audio, including listening-comprehension material.
+- Video questions.
+- File attachments.
+
+Plan file validation, secure access, storage limits, upload permissions, malware/content validation as appropriate, performance and compatibility with the web CBT player.
+
+### 4.8 Equation editor and student responses
+
+Authoring equation support includes:
+- Fractions, powers, roots and logarithms.
+- Greek symbols and mathematical notation.
+- Matrices and structured expressions.
+- Chemical formulae and scientific notation.
+
+Student responses:
+- Provide an equation editor for short-answer and structured responses.
+- Essay responses support ordinary rich text.
+- Preserve equation formatting through save, autosave, reopen and teacher marking.
+- Teachers see the student's original response.
+
+### 4.9 Drawing and handwritten working
+
+Provide an optional supplementary drawing/handwritten-working tool alongside the equation editor:
+- Mouse, touchscreen and stylus input.
+- Diagrams, geometry, scientific illustrations and circuits.
+- Erase, undo and redo.
+- Persist the drawing as part of the student's answer.
+- Teachers can inspect the original drawing during marking.
+
+### 4.10 Archive and deletion
+
+- Teachers may archive their own unused draft questions subject to permissions.
+- Authorised academic administrators may archive shared questions.
+- Questions used in published assessments or completed attempts cannot be permanently deleted through normal operations.
+- Archived questions are hidden from normal selection but retained for historical examination records.
+- Restore requires appropriate permission.
+- Archiving must not affect published papers, attempts, marking or results.
+
+### 4.11 Initial question types
+
+All of the following are included at launch:
+1. Single-choice.
+2. Multiple-choice.
+3. True/False.
+4. Short answer.
+5. Essay.
+6. Fill in the blank.
+7. Matching.
+8. Ordering.
+9. Numerical answer.
+
+### 4.12 Marking rules
+
+- Single-choice and True/False: full marks when correct, zero when incorrect.
+- Multiple-choice: configurable partial marking.
+- Matching and Ordering: partial marks for correct pairs/positions.
+- Numerical answer: configurable tolerance.
+- Short answer and Fill in the blank: predefined acceptable answers, with optional manual review.
+- Essay: teacher marking with allocated marks and rubrics.
+- Negative marking is disabled by default; an authorised examination administrator may configure it.
+- Each question's maximum marks and marking rules are captured in the published examination snapshot.
+
+### 4.13 Randomisation and question pools
+
+- Optional question-order shuffle.
+- Optional answer-option shuffle.
+- Question pools can randomly select a configured number of questions from a larger bank.
+- Fixed questions remain possible.
+- Candidate papers must have equivalent total marks and intended examination coverage.
+- Preserve each candidate's exact selected questions, order and option order so the attempt can be reconstructed.
+
+---
+
+## 5. Examination construction and publication
+
+### 5.1 Paper-building methods
+
+Support all three:
+- Manual selection from the Question Bank.
+- Blueprint-based automatic generation using subject, topics, difficulty, question types and marks.
+- Hybrid manual and automatic selection.
+
+Provide preview, structural validation, total-mark validation and approval before publication.
+
+### 5.2 Sections and question selection
+
+An examination may contain multiple sections with:
+- Separate instructions.
+- Time guidance.
+- Marks.
+- Question-selection rules.
+- Compulsory questions.
+- Optional choices (for example, answer 3 of 5).
+- Different marks per question.
+- Section-specific pools and randomisation.
+
+Validate the examination's total marks and structure before publication.
+
+### 5.3 Templates and printable papers
+
+Provide reusable templates for CBT and printable paper examinations:
+- School header and branding.
+- Instructions.
+- Subject, class, term and session.
+- Duration and total marks.
+- Sections and numbering.
+- Candidate details.
+
+Schools manage shared templates; teachers customise only permitted elements.
+
+Generate professional PDF question papers and separate marking schemes/answer keys, including:
+- Branding, headers, footers and page numbers.
+- Equations, diagrams, images and tables.
+- Candidate details and instructions.
+- Restricted answer-key access.
+- Version tracking so a printed paper can be matched to the approved examination version.
+
+### 5.4 Publication immutability and changes
+
+- A published examination version is immutable.
+- Ordinary edits cannot alter a paper scheduled for candidates.
+- Corrections require an authorised administrator and a recorded reason.
+- Significant changes create a new examination version.
+- Postponement or cancellation records the reason and notifies affected staff and parents using existing communication channels.
+- Candidates already in progress must be protected from unexpected changes.
+- Preserve previous versions, schedules and decisions in the audit history.
+
+---
+
+## 6. Sittings, candidates, venues and devices
+
+### 6.1 Multiple sittings
+
+One examination may have multiple sittings on different dates/times/venues:
+- Each sitting has its own schedule, duration, venue, invigilators and candidates.
+- Candidates cannot enter a different sitting unless authorised.
+- Generate equivalent papers from the same approved blueprint.
+- Protect later sittings from questions exposed in earlier sittings where necessary.
+- Sittings contribute to the same examination result and configured score-component workflow.
+
+### 6.2 Timetable conflict detection
+
+Before publication, detect:
+- A student assigned to overlapping examinations.
+- A room/lab exceeding capacity.
+- An invigilator assigned to overlapping examinations.
+- A computer assigned to multiple candidates in the same sitting.
+- Insufficient turnaround time where a venue/equipment needs preparation.
+- Conflicts involving authorised accommodations.
+
+Identify conflicts clearly. Require resolution before publication unless an authorised person explicitly overrides a permitted conflict with a recorded reason.
+
+### 6.3 Venues and rooms
+
+- Schools create examination venues/labs.
+- Configure venue/computer capacity.
+- Assign candidates to venues and optionally specific computers.
+- Assign invigilators to venues.
+- Prevent capacity overflow.
+- Check-in confirms assigned venue/computer.
+- Authorised candidate transfers require an audit record.
+- Schools may operate without room/computer assignment if that is their chosen operating model.
+
+### 6.4 Computer management
+
+- Register school examination computers with unique device identities.
+- Group devices by laboratory or venue.
+- Track available, unavailable and maintenance states.
+- Assign candidates to computers where required.
+- Prevent conflicting active examination sessions on the same computer.
+- Restrict examination access to authorised school computers.
+- Authorised release/reassignment must be auditable.
+
+The exact trust mechanism for device identity and browser enrolment must be designed after the repository/security audit. Do not treat a browser-supplied identifier alone as strong device attestation.
+
+### 6.5 Invigilators and dashboard
+
+Provide a live dashboard for assigned examinations and candidates:
+- Check-in and identity-verification status.
+- Candidate state: started, in progress, disconnected, submitted.
+- Technical difficulties.
+- Remaining time and submission status.
+- Incident recording.
+- Controlled exceptions such as late arrival and extra time.
+- Filters by examination, class, room and status.
+- Scale to 500+ simultaneous candidates.
+
+### 6.6 Live Invigilator Computer Monitoring and Candidate Turnover Dashboard
+
+The system must provide invigilators with a live dashboard showing every registered examination computer in the selected examination venue or sitting.
+
+**Dashboard information per computer:**
+- Unique computer identifier (e.g. PC001, PC002).
+- Assigned venue, laboratory and seat number.
+- Current candidate's name and student ID, where applicable.
+- Examination and sitting currently assigned.
+- Current attempt/session status.
+- Last heartbeat or communication time.
+- Whether the computer is available for another candidate.
+
+**Computer statuses:**
+- Available — ready for an eligible candidate.
+- Reserved/Assigned — allocated to a candidate who has not started.
+- In Use — a candidate currently has an active examination session.
+- Submitted — Awaiting Release — the candidate has submitted, but secure computer release has not yet been confirmed.
+- Disconnected — the computer has lost communication with the server.
+- Unavailable/Maintenance — administratively taken out of service.
+- Status Unknown — the system cannot reliably determine the computer's state.
+
+**Candidate submission and computer release workflow:**
+
+1. When a candidate submits an examination, the server records and locks the submission according to the existing submission rules.
+2. The candidate's active session and temporary examination credential are invalidated or expired.
+3. The examination client securely clears candidate-specific information and returns to its waiting/ready screen.
+4. The computer reports that it has completed the release process.
+5. The dashboard changes the computer to Available only after the server receives and validates the release confirmation.
+6. The invigilator can direct the next eligible candidate to that computer.
+7. The next candidate must complete the normal identity-verification and examination-access process before starting.
+
+**Security and identity requirements:**
+
+- Every registered examination computer must have a unique, authenticated device identity.
+- Candidate examination sessions must be bound to the verified candidate and the correct examination/sitting. Where applicable, they must also be bound to the allocated computer.
+- Temporary examination credentials must not be reusable by another candidate or on an unauthorised computer.
+- The server must reject candidate, examination, sitting or device mismatches and record the event for invigilator review.
+- An active examination must not silently move between computers. Recovery or reassignment requires an authorised, audited process and renewed identity verification.
+- A submitted attempt must not become editable merely because the computer has been released.
+- A disconnected computer must never automatically be treated as available.
+- If a computer stops sending heartbeats, its status must become Disconnected or Status Unknown according to configured thresholds. An active candidate session must remain protected until its state is safely resolved.
+- Device release, reassignment, disconnection, reconnection and administrative status changes must be audited.
+
+**Operational requirements:**
+
+- The dashboard must update automatically without requiring invigilators to refresh the page.
+- It must support large examination venues and hundreds of candidates/computers.
+- Invigilators must be able to filter computers by venue, status and current candidate.
+- The system should support an optional waiting queue or next-candidate allocation workflow.
+- The dashboard must clearly distinguish a genuinely available computer from one that has merely lost connectivity.
+
+**Important design distinction:**
+
+This dashboard is an operational tool for monitoring computer occupancy and managing candidate turnover. It does not replace identity verification, device authentication or server-side examination security.
+
+---
+
+## 7. Candidate examination experience
+
+### 7.1 Timing and attempts
+
+- Configure overall duration.
+- Configure scheduled availability and session close.
+- Automatically submit on expiry.
+- Permit early submission with confirmation.
+- Allow authorised late arrival within configured closing rules.
+- Allow individual extra time with reason and audit.
+- Server-authoritative timer.
+- Reconnection, browser refresh or power loss must not reset the candidate's allowed time.
+
+### 7.2 Navigation and answer handling
+
+Default to free navigation:
+- Autosave answers.
+- Mark questions for review.
+- Show answered, unanswered and flagged states in a question navigator.
+- Allow answer changes until final submission.
+- Final review highlights unanswered questions.
+- Lock answers after submission/automatic submission.
+- Offer optional sequential navigation where return to earlier questions is disallowed.
+
+### 7.3 Connectivity interruption and recovery
+
+- Protect answers locally immediately.
+- Securely synchronise to the server whenever connectivity is available.
+- Permit continued work during temporary connectivity interruption where the approved client design safely supports it.
+- Show local, synced and pending-sync status.
+- Automatically synchronise when connection returns.
+- Keep the server authoritative for deadlines; an outage does not automatically extend time.
+- Permit resumption on another authorised computer after identity re-verification.
+- Prevent duplicate/conflicting submissions and answer loss.
+
+Unrestricted fully offline examinations are not included by default. Define and test the security boundary before any full offline mode is enabled.
+
+### 7.4 Security and anti-cheating
+
+Initial web security controls:
+- Configurable full-screen mode.
+- Detect tab/window focus changes.
+- Optional copy/paste/right-click restrictions.
+- Question and option randomisation.
+- Candidate attempt isolation.
+- Invigilator monitoring of check-in, progress, connectivity and submission.
+- Log suspicious activity for review; browser signals are not automatic proof of cheating.
+- Authorised staff investigate and record decisions.
+
+Be clear in product wording: a normal web browser cannot guarantee that cheating is impossible.
+
+### 7.5 Accommodations and accessibility
+
+Support authorised arrangements:
+- Individual extra time with reason.
+- Adjustable text size and high contrast.
+- Keyboard-only navigation.
+- Screen-reader compatibility.
+- Optional simplified examination layout.
+- Approved rest breaks with configurable timer treatment.
+
+Keep accommodation details confidential. Invigilators see the arrangements necessary to supervise, not sensitive personal reasons. Audit authorisation, actor, time and changes.
+
+### 7.6 Attempts and retakes
+
+- Configurable attempt limit; one attempt by default.
+- Technical/connectivity recovery resumes the same attempt, not a new attempt.
+- Authorised examination administrator may grant a retake/reset with reason.
+- Preserve all previous attempts; no silent deletion or overwrite.
+- Configure the result policy before publication.
+
+Supported multiple-attempt result policies:
+- Highest score (default).
+- Latest score.
+- First score.
+- Manually selected.
+
+### 7.7 Practice mode and device checks
+
+- Provide practice examinations with sample questions.
+- Practice attempts cannot create official attempts or transfer marks to the score register.
+- Check computer, browser, screen and network readiness before an examination.
+- Allow practice with equation editor, drawing tools and navigation.
+- Teachers/invigilators may organise practice sessions.
+
+### 7.8 Browser lockdown future enhancement
+
+- Initial delivery uses the standard web browser with the controls above.
+- A managed Windows examination application or kiosk environment may later restrict other applications and system functions.
+- Kiosk/desktop work is a future phase and must not interrupt current KMP mobile development.
+- Do not claim standard browser mode provides operating-system-level lockdown.
+
+---
+
+## 8. Attendance, incidents and notifications
+
+### 8.1 Examination attendance
+
+Keep examination attendance separate from daily class attendance.
+
+States include:
+- Present and verified.
+- Absent.
+- Late.
+- Excused.
+- Denied entry.
+- Checked in but not started.
+- Left early.
+- Other authorised exceptions.
+
+Record status, timestamps, invigilator and incident/explanation as applicable.
+
+### 8.2 Incident management
+
+Support incidents including:
+- Suspected cheating or suspicious activity.
+- Identity verification issue.
+- Technical/computer issue.
+- Connectivity issue.
+- Disruptive behaviour.
+- Medical/emergency event.
+
+Record:
+- Examination, sitting and candidate where applicable.
+- Time and reporter.
+- Observed facts separately from allegations.
+- Notes and restricted evidence attachments.
+- Investigation and outcome by authorised administrators.
+
+Do not automatically label a student guilty based on browser signals or an allegation. Keep incident records confidential and auditable.
+
+### 8.3 Notifications
+
+Students have no portal account. Do not design direct student in-app notifications.
+
+- Students receive examination information through class announcements and timetable.
+- These should include date, time, venue, sitting and instructions.
+- Parents may receive upcoming examination information and published results where enabled.
+- Teachers receive marking assignments, pending-marking and score-submission reminders.
+- Invigilators receive assignments, candidate lists, room allocations and schedule changes.
+- Academic administrators receive pending approvals, marking delays, incidents and publication-status notifications.
+- Reuse existing School OS notification infrastructure wherever possible.
+
+---
+
+## 9. Marking, moderation, publication and score integration
+
+### 9.1 Marking workflow
+
+1. Candidate submits or the attempt auto-submits.
+2. Objective questions are auto-marked.
+3. Subjective responses are assigned for teacher marking.
+4. Teachers mark using allocated marks and rubrics.
+5. Academic review/moderation takes place.
+6. Authorised approval is recorded.
+7. Official results are published.
+
+Unpublished results are visible only to authorised staff.
+
+### 9.2 Official result visibility
+
+Published results use existing School OS result/report-card channels and parent portal where applicable. Do not invent student accounts or student portal access.
+
+### 9.3 Corrections and appeals
+
+Where the school enables review requests:
+- Students/parents may request a review through supported existing channels.
+- Teachers may review and recommend corrections but cannot silently change approved results.
+- Authorised academic administrators approve corrections/re-marking.
+- Preserve original and revised marks, reason, actor and timestamp.
+- Published results change only through an authorised correction process.
+- Keep full revision history.
+- Reuse existing result-override and audit mechanisms where appropriate.
+
+### 9.4 Existing score register integration
+
+The existing grading engine and report-card system remain authoritative:
+- Map CBT activities to the exact configured `AssessmentConfig`.
+- Create/update only eligible draft/unsubmitted `StudentScore` records.
+- Teacher reviews and submits through existing workflow.
+- Enforce locks, submitted-state rules, scope and validation.
+- Never silently overwrite a submitted score.
+- Retain attempt/result provenance and idempotency keys or equivalent safeguards.
+- Explicitly design how multiple CBT activities aggregate into one component and how corrections/re-transfer behave.
+
+---
+
+## 10. Analytics, reports and exports
+
+### 10.1 Analytics
+
+Include:
+- Overall examination performance.
+- Performance by subject, class, section and examination.
+- Individual student performance and progress.
+- Question-level percentage correct, incorrect and unanswered.
+- Difficulty analysis and potentially too-easy/too-difficult questions.
+- Pass rates and grade distributions.
+- Comparison between examination sittings.
+- CBT participation, completion and absence statistics.
+- Teacher marking and submission progress.
+
+All reports respect permission codes, resource scopes, organisation and branch boundaries. Analytics complement, not replace, official grading and report cards.
+
+### 10.2 Export formats
+
+- Excel: detailed results, candidate lists, attendance, question analysis and performance reports.
+- CSV: bulk data for external analysis.
+- PDF: official summaries, individual result reports and printable reports.
+- Teacher exports are limited to permitted classes and subjects.
+- Administrator exports follow their permissions.
+- Sensitive information, answer keys and incident records have separate export permissions and audit logging.
+
+---
+
+## 11. Audit, backup, recovery and retention
+
+### 11.1 Audit trail
+
+Maintain a tamper-resistant audit history for:
+- Creation, editing, approval and publication.
+- Question changes, marking rules, schedules and candidate-list changes.
+- Identity verification and check-in decisions.
+- Attempt starts, pauses, resumptions and submissions.
+- Answer changes and suspicious-activity events.
+- Marking, moderation, approval and result publication.
+- Score transfers, corrections, appeals and overrides.
+- Retakes, extra-time grants and administrative exceptions.
+
+Authorised administrators can search/review records. Ordinary users cannot alter or delete them. Reuse/align with the existing School OS audit architecture after verification.
+
+### 11.2 Backup and recovery
+
+- Automatically save candidate answers throughout the examination.
+- Keep server-side answer and submission records.
+- Preserve published paper and question snapshots.
+- Maintain attempt, marking, approval and result histories.
+- Include examination data in normal school backup and disaster-recovery arrangements.
+- Provide controlled recovery for interrupted attempts.
+- Recovery must not silently overwrite submitted answers, approved marks or published results.
+
+### 11.3 Retention and archiving
+
+- Retain published papers, candidate attempts, submitted answers, marks and official results for the school's required retention period.
+- Keep question versions and snapshots needed to reproduce historical examinations.
+- Protect incident reports and audit records with stricter access controls.
+- Allow authorised administrators to archive old examinations.
+- Do not permanently delete records needed for official results, appeals, audits or historical reporting through ordinary operations.
+- Make retention periods configurable according to school policy; do not invent a universal number of years.
+
+---
+
+## 12. Existing School OS foundations to reuse
+
+The following is based on prior read-only inspection of the GitHub main snapshot and the School OS User Guide. It is not a substitute for auditing the actual local working tree.
+
+### 12.1 Assessment scheduling and versioning
+
+Existing backend package:
+`school-os-api/src/main/java/com/empuci/school_mgt_system/modules/academic/assessment/`
+
+Relevant existing classes include:
+- `AssessmentController`
+- `Assessment`
+- `AssessmentVersion`
+- `AssessmentCandidate`
+- `AssessmentCandidateService`
+- `AssessmentSessionService`
+- `AssessmentInvigilatorService`
+
+Previously observed capabilities:
+- Assessment organisation/branch/session/term relationships.
+- Assessment type, name and date range.
+- Participating class sections.
+- Version numbers, draft/publication validation state, publisher and timestamps.
+- Candidate links to actual `StudentProfile` records.
+- Candidate inclusion from class sections and individual student selection.
+
+Reuse this foundation where it fits. Verify current local implementation before designing changes.
+
+### 12.2 Gate ID-card scanning
+
+Previously inspected:
+- `modules/gate/controller/StudentIdCardController.java`
+- `modules/gate/service/StudentIdCardService.java`
+- `POST /gate/student-cards/scan`
+- Web: `src/features/gate/gate-page.tsx`
+- Mobile: `GateScreen.kt`, `GateViewModel.kt`
+
+Observed behaviour included secure token hashing/lookup, active-card checks, rejection of invalid/replaced cards, student resolution, and identity fields including photo URL. Gate arrival/departure and pickup functions are separate business actions and must not be triggered by examination check-in.
+
+### 12.3 Grading and score lifecycle
+
+Previously inspected `modules/grading/` included:
+- `AssessmentConfig`
+- `AssessmentConfigService`
+- `AssessmentConfigController`
+- `StudentScore`
+- `StudentScoreRepository`
+- `ScoreLifecycleController`
+- `ScoreLifecycleService`
+- `GradingService`
+- `ReportCardService`
+
+Observed model:
+- Assessment components include name, weight, maximum score, sequence, lock state, term, subject, class, branch, organisation and session.
+- Score entry depends on configured/locked components.
+- `StudentScore` links student and assessment component and records score, recorder, timestamps and submitted state.
+- Existing score lifecycle supports register reads, score entry/upsert, batch entry and submission, with scope, max-score, lock and submitted-state validation.
+- Existing report cards consume this grading data.
+
+CBT integration must feed this existing lifecycle, not replace it.
+
+### 12.4 Permissions and scopes
+
+The School OS User Guide says authorisation is based on permission codes, not role names; roles are bundles, and assignments carry scope/resource limits. Organisation and branch isolation are fundamental. See User Guide pages 5 and 8–10.
+
+The implementation must:
+- Add narrowly scoped permission codes only where needed.
+- Follow existing permission seed/catalogue conventions.
+- Respect organisation, branch, class-section, subject and resource scopes.
+- Never rely on frontend hiding alone for security.
+- Verify current role grants and custom-role behaviour.
+
+### 12.5 Existing Assignments
+
+The User Guide documents Assignments as a separate teaching workflow. Keep it separate initially.
+
+---
+
+## 13. Required Phase 0: local read-only repository audit
+
+**This is the next project activity. It is read-only and does not authorise implementation.**
+
+Before any code change, inspect the actual local repository and report:
+1. Current branch, HEAD commit and working-tree status.
+2. All staged, unstaged and untracked changes; preserve them.
+3. Current Flyway migration chain and schema state.
+4. Existing assessment scheduling/versioning/candidate/invigilator implementation.
+5. Existing grading configuration, score lifecycle, report-card and result-correction paths.
+6. Gate card issue/scan/revoke validation and frontend/mobile scanner patterns.
+7. RBAC permission catalogue, SQL seeds, assignment scopes and audit architecture.
+8. Assignments module boundaries.
+9. Existing question-bank, quiz, test, examination or CBT-related code anywhere in the repository.
+10. Web frontend structure and API clients.
+11. KMP/mobile architecture and actual platform targets; do not assume desktop readiness.
+12. File/media storage, upload validation and access controls.
+13. Notifications/announcements/timetable capabilities.
+14. Existing export, PDF and spreadsheet infrastructure.
+15. Tests, test fixtures and integration-test conventions.
+16. Docker/deployment/runtime constraints only where relevant to the eventual architecture; do not modify infrastructure.
+
+### Examination Device Monitoring and Session Management Audit
+
+The audit must inspect and document:
+
+- Whether the backend already supports device registration or device identity.
+- Whether examination sessions can be associated with a specific computer.
+- Whether an existing heartbeat or real-time status mechanism can be reused.
+- Whether WebSocket, Server-Sent Events (SSE), polling or another existing mechanism is available for live dashboard updates.
+- How the backend currently detects expired, disconnected or abandoned sessions.
+- How candidate-specific information is stored locally by the examination client and how it can be securely cleared after submission.
+- How device release can be confirmed by the server rather than assumed.
+- Whether the existing invigilator and examination dashboards can accommodate live computer occupancy.
+- How concurrent sessions, duplicate logins and candidate/device mismatches are currently prevented.
+- What additional backend, frontend and infrastructure work would be required.
+
+Phase 0 must recommend an appropriate heartbeat interval, stale-device threshold, release-confirmation mechanism and recovery procedure.
+
+Do not choose these technical values before inspecting the existing architecture.
+
+Deliver a reuse/gap matrix, proposed domain model, permission matrix, API/UI outline, migration impact assessment, security risks, testing strategy and dependency order.
+
+**Hard restrictions for Phase 0**
+- No file modifications.
+- No generated code or migrations.
+- No formatting or cleanup.
+- No commits, pushes, rebases, resets, stashes or branch changes.
+- No deployments or runtime database changes.
+- Do not discard or overwrite any user work.
+- Stop at access/permission barriers and report them.
+- Clearly distinguish local working-tree findings from any previously inspected GitHub snapshot.
+
+### 13.1 Local audit completion — current working tree
+
+**Status: COMPLETE — read-only audit.** These findings are from the local working tree and the local databases inspected read-only, not merely the GitHub snapshot in Appendix A.
+
+#### Repository and preservation baseline
+
+- Branch: `main`; HEAD: `b685ae9595201834c6df46116ddb40c85914eaa9`.
+- Before this audit, `git status` contained 111 entries: no staged changes, 103 tracked modified/deleted paths, and 8 untracked paths. The changes are predominantly Azure deployment/backup work and broad mobile-app work. The plan file itself was untracked. Mobile assessment-scheduling files are already modified. Backend feature source and the web frontend had no existing modifications. All pre-existing work was left intact; no files were changed during the audit.
+- API migration files on disk are V1–V99. Read-only `flyway_schema_history` queries found 99 successful School records (versions 1–99, ranks 1–99, no NULL checksums) and 27 successful Admin version records (1–27, no NULL checksums; installed ranks span 1–28). The database contents inspected are current local state; the earlier `backend-port-8080.log` validation failure is stale and does not describe the current history. No Flyway command or database mutation was run as part of this audit.
+- The School schema contains the existing assessment, version, session, candidate, invigilator, assessment-component, score, permission, audit and asset tables. `assessment_configs` is the established score-component table; it currently has no delivery-mode or scheduled-assessment mapping columns.
+
+#### Reuse/gap matrix
+
+| Area | Verified local foundation | Gap / implementation boundary |
+|---|---|---|
+| Assessment scheduling | `Assessment`, `AssessmentVersion`, `AssessmentSession`, session/class links, candidates and invigilators. Versions are draft/published/superseded; publication and later draft creation preserve history. Validation checks dates, subject/class/venue ownership, capacity and candidate/class/venue/invigilator conflicts. | No delivery-mode configuration, question paper, CBT attempt, answer, sitting credential or result mapping exists. Sessions are subject-based and may cover multiple class sections. |
+| Assessment categories and score components | `AssessmentType` already covers QUIZ, CONTINUOUS_ASSESSMENT, TEST, MID_TERM_EXAMINATION, FINAL_EXAMINATION and OTHER. `AssessmentConfig` is the component with term/session/subject/class/branch/org, weight, maximum, sequence and lock state. | Do not introduce a parallel category or gradebook. No relationship currently maps a scheduled activity/session and class section to its exact `AssessmentConfig`. |
+| Score lifecycle and report cards | `ScoreLifecycleService` validates tenant/branch/class/student/subject/term, locked config, active term, maximum and submitted state. Draft scores may be updated; submitted scores are rejected. Existing report-card and result-override services remain authoritative and audit corrections. | Scores have no CBT source/provenance or idempotent transfer record. Result transfer belongs in a later phase and must preserve draft/submitted and override behavior. |
+| Gate identity | Student-card scan hashes and checks the active token within org/branch, validates active enrollment, and returns student identity plus campus-presence/pickup fields. Issue/revoke is audited. | The scan controller requires Gate movement permissions and exposes Gate-specific data. Do not call it as exam check-in or trigger arrival/departure/pickup. Extract/reuse only canonical card validation in a purpose-specific exam flow; invigilator visual confirmation remains required. |
+| RBAC and audit | Permission codes live in SQL catalogue/seeds; authorization is permission-code based with organization/branch and `ResourceAccess` fences. Assessment has view/create/update/delete/publish/candidate/invigilator permissions. `AuditService` records actor, org, branch, entity and request metadata. | Add narrowly scoped question, exam check-in/device, marking/moderation permissions only when needed. AuditLog is an application audit facility, not evidence of tamper-proof external retention. |
+| Assignments | `modules/assignment` has separate assignment lifecycle, audience, publish, tracking and scoring APIs. | Keep assignments distinct from timed CBT attempts and examination result state. |
+| Question bank / CBT | Repository-wide search found no local question bank, examination attempt engine, answer persistence, exam-only credential, or CBT module outside this plan. | New module and schema are required; candidate data must not be added to student login/account flows. |
+| Web frontend | React 19, TypeScript, Vite, TanStack Router/Query, React Hook Form/Zod, and Orval-generated API endpoints. Existing assessment schedule/detail pages already manage versions, sessions, candidates, invigilators and validation. | Extend generated API contracts from backend OpenAPI conventions and reuse the authenticated design system; avoid duplicating score setup/register/report-card views. No CBT UI exists. |
+| Mobile / future desktop | KMP shared module has Android and iOS targets (iOS device/simulator); current assessment and Gate screens/API patterns are present. | No JVM/Windows desktop target or mobile CBT client exists. Several mobile files, including assessment-scheduling files, have pre-existing uncommitted changes and must not be overwritten. Mobile CBT remains excluded. |
+| Media and exports | Asset service derives tenant from authentication, applies size/type/content checks and virus scanning, stores private organization-prefixed assets, and serves through authorized APIs. Grading uses Apache POI for spreadsheet templates/imports; web uses `@react-pdf/renderer` for PDF output. | Local asset storage is not shared across API nodes without a shared mount or storage adapter. Question-media handling must apply safe content rendering and scoped reads; answer keys/marking schemes need stricter permissions than ordinary assets. |
+| Notifications and scheduling | Existing internal/email/announcement infrastructure and timetable/schedule rules are present. | Reuse notifications for lifecycle events; do not make exam activity a Gate or daily-attendance side effect. |
+| Realtime/device/session management | No assessment-computer registration, device identity, device lease/heartbeat, candidate-device binding, or server-confirmed release was found. No backend WebSocket/SSE implementation or frontend EventSource client was found. Refresh-token cleanup exists, but it is unrelated to CBT device/session expiry. | Add an exam-specific server model and APIs; use venue-scoped polling initially unless a separately justified realtime transport is approved. A disconnected device must stay occupied/unavailable until server-confirmed release or audited recovery. |
+| Tests and contract tooling | Backend uses JUnit 5, Mockito and AssertJ; assessment lifecycle, validation and resource-scope tests exist. Frontend uses Vitest/Testing Library and generated Orval clients. Mobile has common Kotlin tests and a backend OpenAPI endpoint-contract check. | Add tenant/branch, concurrency, immutable-publication, credential, autosave/idempotency and gradebook-regression coverage as each phase introduces behavior. Phase 0 ran no builds or tests. |
+
+#### Device/session design recommendation (evidence-based)
+
+- Start with a venue-scoped REST status endpoint polled by the invigilator view every 5 seconds; there is no existing WebSocket/SSE service to extend. Candidate heartbeat every 15 seconds with a 45-second stale threshold is a reasonable initial proposal (three missed heartbeats); verify load at 500+ clients before rollout. These are recommendations, not deployed settings.
+- Reuse existing assessment sessions/candidates as the authoritative roster. Add registered examination computers scoped to branch/venue and a server-side lease binding one computer to one candidate, assessment version/session and attempt. Enforce one active lease per computer and one active attempt/device per candidate with database constraints and transactional state changes.
+- Keep `AVAILABLE` distinct from `DISCONNECTED`, `OCCUPIED`, `SUBMITTED_PENDING_RELEASE` and `RECOVERY_REQUIRED`. A timeout must never make a computer available. Only server-committed submission plus a release acknowledgement/clearance protocol should free a computer; invigilator recovery/reassignment requires identity re-verification, a reason and audit record.
+- No current CBT client stores answer data. The existing web application persists authentication/session state, not exam answers. Do not use shared app `localStorage` for candidate answers or exam credentials. Design the candidate client with no-store response policy, idempotent server saves, minimal temporary local buffering, explicit purge after server-confirmed submission, and honest handling that a standard browser cannot prove secure erasure or prevent cheating.
+- At 15-second heartbeats, 500 active devices produce roughly 34 heartbeat requests/second before dashboard polling and answer saves. Add a load test and database/pool/hosting capacity check before rollout. Local asset storage also needs a shared-volume or object-storage plan if multiple API nodes serve question media.
+
+#### Phase 1 design input and dependency order
+
+- Reuse `AssessmentType` as the existing activity category. Configure paper/CBT delivery against the existing `AssessmentConfig` score component, and create an explicit mapping from scheduled session + class section to the exact component. Validate organization, branch, academic session, term, subject and class relationships server-side.
+- Preserve existing paper behavior by treating legacy/unconfigured components as paper delivery. Keep published session/version mappings immutable by snapshotting them with the published assessment version.
+- Do not silently aggregate multiple CBT activities. Proposed safest initial policy is `SINGLE` (one activity per score component); additional activity mappings require an explicitly configured aggregation policy with defined score scaling/maximum rules. The exact policy set and rounding/scaling rules are not evidenced by current code and remain for Phase 1 review; no aggregation behavior is implemented by this audit.
+- Dependency order: Phase 1 delivery/component mapping → Phase 2 question model/governance → Phase 3 versioned paper builder/publication → Phase 4 sitting/device/identity → Phase 5 attempt/answer engine → Phase 6 marking/approval → Phase 7 idempotent draft score transfer → Phase 8 reporting/operations. Phase 9 remains separate and future.
+- Schema work should be forward-only in a new migration after V99; do not rewrite historical migrations or execute migrations against either main database during design/audit. No migration file was created in Phase 0.
+- Phase 1 tests should cover default paper compatibility, exact component scope matching, version-copy/publication immutability and explicit aggregation configuration. Later phases add candidate credential isolation, atomic device leases, heartbeat staleness/release/recovery, answer conflict resolution and score-transfer idempotency.
+
+**Phase 0 outcome:** local inspection is complete. No repository code, migration, configuration, or runtime data was modified. Phase 1 remains pending review/approval; unresolved score aggregation and browser device-attestation limits must be decided before implementing those behaviors.
+
+---
+
+## 14. Proposed implementation phases
+
+These are a proposed sequence, subject to refinement after Phase 0 and explicit user approval.
+
+### Phase 0 — Read-only audit and final technical design [COMPLETE]
+Complete the audit described above. No modifications.
+
+### Phase 1 — Assessment delivery foundation and score-component mapping [AWAITING APPROVAL]
+Define assessment categories/delivery configuration and map paper/CBT activities to existing components. Resolve aggregation and transfer semantics.
+
+### Phase 2 — Question Bank and governance
+Question types, rich content, metadata, permissions, sharing, approval, versioning, imports, duplicate detection, archive and snapshots.
+
+### Phase 3 — Examination builder and publication
+Manual/blueprint/hybrid construction, sections, pools, randomisation, templates, validation, PDF papers/marking schemes and immutable publication.
+
+### Phase 4 - Sittings, venues, devices and identity check-in
+Candidate/sitting allocations, conflict checks, Gate token-validation reuse, supervised check-in, invigilator dashboard, computer management and temporary access credentials.
+
+#### Live Computer Occupancy and Candidate Turnover
+
+Implement the live invigilator computer-monitoring dashboard, including:
+
+- Real-time registered-computer status.
+- Current candidate and active examination visibility.
+- Candidate submission and secure computer-release workflow.
+- Automatic availability updates after verified release.
+- Next-candidate allocation support.
+- Heartbeat and disconnected-device handling.
+- Candidate/device/session binding and mismatch alerts.
+- Audited device reassignment and recovery.
+- Secure clearing of candidate-specific information between examination sessions.
+
+This functionality must integrate with the existing examination attempt, identity verification, invigilator and audit workflows rather than introduce a separate examination-session system.
+
+### Phase 5 - Web CBT attempt engine
+Candidate exam experience, timing, autosave, navigation, equations/drawing, connectivity recovery, security events and attempt lifecycle.
+
+### Phase 6 — Marking, moderation and result approval
+Objective marking, subjective marking, rubrics, moderation, approval, appeals and corrections.
+
+### Phase 7 — Score-register transfer
+Idempotent draft transfer to existing `StudentScore` and teacher submission workflow.
+
+### Phase 8 — Web experiences, reporting and operations
+Teacher/admin/invigilator/student-facing browser experiences, practice mode, analytics, exports, notifications, audit and recovery operations.
+
+### Phase 9 — Mobile or desktop extensions (future, separately approved)
+No mobile CBT in initial scope. Evaluate Windows desktop/KMP compatibility only after repository audit and separate approval. Do not interrupt existing mobile work.
+
+### Future enhancement — OMR
+Separate future project for scanning and automated marking of paper answer sheets.
+
+Every implementation phase must end with:
+- Files changed.
+- Migrations/schema changes.
+- APIs and permission changes.
+- Tests run and actual results.
+- Security implications.
+- Regression results.
+- Open issues and deferred decisions.
+
+Do not proceed to the next implementation phase without explicit approval.
+
+---
+
+
+## 15. Required test matrix (aligned to confirmed scope)
+
+At minimum:
+
+### Assessment and question integrity
+
+-   tenant and branch isolation;
+-   class-section and subject resource scope;
+-   draft, validation, publication and immutable version snapshots;
+-   question edit after publication;
+-   answer-key exclusion from candidate responses;
+-   category independent from delivery mode;
+-   paper-based assessments operate without CBT setup.
+
+### Candidate and Gate integration
+
+-   valid card and eligible candidate;
+-   valid card but not a candidate;
+-   invalid, revoked, replaced or wrong-branch card;
+-   archived or inactive student;
+-   duplicate check-in;
+-   manual exception permission and audit;
+-   invigilator cannot check in candidates outside assigned scope;
+-   exam scan does not create Gate arrival/departure events or alter
+    pickup records.
+
+### Accountless access and attempts
+
+-   student ID alone is rejected;
+-   one candidate's credential cannot access another candidate or
+    another assessment;
+-   expired/revoked credential rejected;
+-   brute-force rate limiting;
+-   no student user account/session is created;
+-   supervised check-in required before access/attempt start; check-in, identity verification, access authorisation and attempt initiation recorded as distinct auditable events;
+-   short-lived single-use exam-specific credential bound to verified student+sitting; no student account/session created;
+-   attempt limit, server-authoritative timer, deadline, late-arrival rules and concurrent start enforced;
+-   autosave idempotency, reconnect, recovery, duplicate-submission prevention and conflict-safe sync;
+-   answer and attempt data isolated to one candidate; supports 500+ simultaneous candidates (load/performance verified before rollout).
+
+### Marking and gradebook
+
+-   objective marking correctness;
+-   partial marks and manual marking;
+-   moderation and approval scope;
+-   no score transfer before required marking/approval is complete;
+-   exact mapped subject/config/term/class/session/branch validation;
+-   score maximum and explicit aggregation/scaling rules (no silent aggregation);
+-   duplicate transfer prevented (idempotent) with attempt/result-to-score provenance;
+-   draft/unsubmitted score populated in existing score register; teacher submits via existing workflow;
+-   submitted/locked score is never silently overwritten; corrections follow authorised override flow;
+-   existing grading weights and report cards remain correct.
+
+### Question bank, construction and scheduling
+
+-   question import validation, row-level errors and duplicate detection (no silent overwrite);
+-   question versioning/approval: edit approved shared question creates new pending version; old approved version remains;
+-   published-exam snapshot immutability after question-bank edits;
+-   manual/blueprint/hybrid paper construction, section rules, totals and compulsory/optional validation;
+-   randomisation/pools preserve per-candidate selected questions and option order for reconstruction;
+-   multiple sittings, venue/computer capacity, and timetable conflict detection/authorised override with reason.
+
+### Candidate experience, operations and audit
+
+-   server-authoritative timer, late arrival/extra time and accommodation handling;
+-   autosave idempotency, reconnect/recovery and conflict-safe sync (no silent overwrite of submitted answers);
+-   no unrestricted full-offline mode unless separately designed/approved;
+-   exam attendance states separate from daily attendance; incident records (facts vs allegations) and audit trail;
+-   sensitive exports/answer keys/incident records permission-scoped and audit logged;
+-   backup/recovery retains published papers, attempts, answers, marks and approvals without silent overwrite.
+
+### Regression
+
+-   existing paper assessment scheduling;
+-   candidate and invigilator management;
+-   existing Gate arrival/departure and pickup workflows;
+-   existing student card issue/revoke/scan/reprint;
+-   existing manual subject score entry and submission;
+-   report-card generation;
+-   frontend and existing mobile build/tests (no mobile CBT in initial scope; do not disrupt KMP mobile work).
+
+------------------------------------------------------------------------
+
+## 16. API and integration areas to investigate (Phase 0 input)
+
+Do not settle final endpoint names until the local code audit and API
+conventions are reviewed.
+
+Likely API groups:
+
+1.  Existing `/assessments` --- extend schedule/version/session
+    configuration with delivery metadata and mapping.
+2.  Question bank --- author, search, version, preview and publish
+    questions.
+3.  Assessment builder --- select/snapshot questions, validate and
+    publish CBT content.
+4.  Exam check-in --- validate card, verify candidate eligibility,
+    confirm identity, record attendance, manual exception and roster.
+5.  Candidate access --- issue/revoke/validate session-specific
+    credentials and create restricted attempt session.
+6.  Attempts --- start, fetch own attempt, save answers, resume, submit
+    and retrieve permitted status.
+7.  Marking --- queues, mark responses, rubric, moderation, approval and
+    release.
+8.  Result transfer --- internal service/event or protected operation to
+    transfer approved CBT result to existing grading records.
+9.  Existing `/grading/scores` --- keep current register/list/submit
+    semantics; add only necessary integration support.
+
+All student-facing endpoints must use a narrowly scoped attempt
+credential and return only the current candidate's permitted data.
+
+------------------------------------------------------------------------
+
+Additional API/integration areas confirmed by the consolidated scope (verify names against local conventions):
+- question-bank import/preview/duplicate-detection and topic/difficulty/media management;
+- blueprint/paper-template/PDF generation and marking-scheme export (restricted);
+- sitting/venue/computer allocation and conflict-check endpoints/services;
+- exam check-in (card validation + identity confirmation + manual exception) and supervised credential issue/redeem/revoke;
+- attempt autosave/sync/recovery with idempotency and conflict handling;
+- incident/accommodation/attendance recording;
+- analytics/reporting/export endpoints with scoped permissions and audit logging;
+- notification hooks using existing School OS notification infrastructure.
+
+## 17. Non-negotiable engineering and collaboration rules
+
+- Work one step at a time.
+- Explain actions in plain language.
+- Provide complete, copy-and-paste-ready commands/configuration when commands are needed.
+- Wait for confirmation before moving to the next infrastructure or implementation step.
+- Never claim a command or operation succeeded without verification.
+- Preserve uncommitted work.
+- No destructive Git operations.
+- No unapproved commits, pushes, deployments or runtime database changes.
+- No implementation-agent directives until the plan is consolidated, Phase 0 is complete, and the user explicitly authorises the next step.
+- Use existing School OS architecture and naming conventions where appropriate.
+- Avoid duplicate domain models, grading engines, report-card calculations, student identities or notification systems.
+- Enforce security on the server, not just in the UI.
+- Keep staging and production separate.
+- Document every material decision and unresolved technical choice.
+
+---
+
+## 18. Open technical decisions to resolve during Phase 0/design (not new product questions)
+
+The product direction above is accepted. The following are engineering details to discover and specify from the real codebase rather than asking the user to re-answer product questions:
+
+- Exact relationship between current `Assessment`, `AssessmentVersion`, `AssessmentType` and grading `AssessmentConfig`.
+- Whether a component can support multiple CBT activities and the exact aggregation policy options.
+- Safe idempotency and conflict behaviour for score transfer and correction.
+- Existing permission codes that can be reused versus genuinely new codes required.
+- Shared card-token validation extraction point without changing Gate behaviour.
+- Secure temporary credential format, lifetime, revocation and one-time redemption.
+- Trustworthy computer/device registration and device-bound session design.
+- Browser local-answer protection and conflict-free sync protocol.
+- Media storage limits, accepted formats and secure delivery.
+- Question/attempt snapshot storage strategy and migration design.
+- Retention implementation and alignment with school policy.
+- Exact analytics query strategy and export permissions.
+- Notification channel/event reuse.
+- Whether existing audit infrastructure meets tamper-resistance requirements.
+- Actual KMP target/platform readiness for a future Windows desktop client.
+- Load/performance design and testing for 500+ concurrent candidates.
+
+These details must be resolved with evidence from the repository, current schema, tests and architecture. Do not invent current capabilities.
+
+---
+
+## 19. Definition of success
+
+The feature is successful when a school can configure a paper or CBT assessment component, build and publish an immutable examination, allocate candidates and sittings, verify candidates using their official ID cards and invigilator confirmation, run a supervised web CBT session at scale, recover safely from temporary interruptions, mark and approve results, and transfer approved CBT marks into the existing score register as draft scores for teacher submission.
+
+The system must preserve the integrity of published papers, candidate answers, attempts, marks, official results and audit history; respect School OS organisation/branch/permission boundaries; and avoid creating student accounts or a duplicate grading/report-card system.
+
+### Acceptance criteria
+
+- Invigilators can see the current status of every registered examination computer in their assigned venue.
+- The dashboard identifies which candidate is using each computer.
+- A computer becomes available for the next candidate only after the previous candidate's submission and secure release have been confirmed.
+- A disconnected computer is never incorrectly presented as available.
+- A candidate cannot use another candidate's credential to start or continue an examination.
+- Active attempts cannot be transferred to another computer without authorised recovery and identity re-verification.
+- Device status changes, candidate allocations, releases and recovery actions are auditable.
+- The dashboard can handle the expected examination scale, including venues with hundreds of computers.
+
+---
+
+**End of planning baseline. No implementation has been authorised.**
+
+---
+
+## Appendix A — Detailed repo-review evidence (carryover, verify locally)
+
+> Carryover from the 19 Dec 2026 plan. This was based on a GitHub `main` snapshot (`b685ae9595201834c6df46116ddb40c85914eaa9`) and is **not** a substitute for the required Phase 0 local working-tree audit.
+
+### A.1 Repository review (what already existed / reuse evidence)
+
+The review was performed against the GitHub `main` snapshot named above.
+It is not a claim that this snapshot contains the user's latest local
+uncommitted changes. Before implementation, the coding agent must
+inspect the actual local working tree, current branch, generated API
+clients and uncommitted changes. The findings below are concrete
+repository evidence, not a substitute for that final local audit.
+
+#### A.1.1 Existing assessment scheduling and candidate allocation
+
+Backend package:
+
+`school-os-api/src/main/java/com/empuci/school_mgt_system/modules/academic/assessment/`
+
+Reviewed classes include:
+
+-   `AssessmentController`
+-   `Assessment`
+-   `AssessmentVersion`
+-   `AssessmentCandidate`
+-   `AssessmentCandidateService`
+-   `AssessmentSessionService`
+-   `AssessmentInvigilatorService`
+-   Related repositories, DTOs, validation and access services.
+
+Existing model capabilities evidenced in the source:
+
+-   `Assessment` is scoped to organization, branch, academic session and
+    term.
+-   Assessment has a name, `AssessmentType`, date range and
+    class-section associations.
+-   `AssessmentVersion` already has version number, `DRAFT` status,
+    validation/publication timestamps, publisher and supersession
+    timestamp.
+-   `AssessmentCandidate` already links a session to a real
+    `StudentProfile`, tracks candidate source and inclusion state.
+-   Frontend assessment scheduling already creates assessments with
+    type, session, term, dates and participating class sections.
+-   Candidate management supports deriving candidates from class
+    sections and adding individual students, with candidate history
+    retained in the version.
+
+**Reuse:** existing assessment, version, session, candidate and
+invigilator structures as the scheduled examination and
+eligible-candidate foundation. Extend them carefully for delivery
+settings and CBT-specific state; do not build a competing examination
+schedule/candidate roster.
+
+#### A.1.2 Existing Gate and student ID-card scanner
+
+Relevant backend:
+
+-   `modules/gate/controller/StudentIdCardController.java`
+-   `modules/gate/service/StudentIdCardService.java`
+-   `modules/gate` entities, repositories and DTOs.
+
+Existing endpoints include:
+
+-   `POST /gate/student-cards/scan`
+-   Card issue, active-card view, revoke and status operations.
+
+The scan endpoint is protected by existing Gate arrival/departure
+permissions. The service:
+
+-   hashes the supplied card token and looks up an active card scoped to
+    organization and branch;
+-   rejects invalid/replaced cards;
+-   resolves the associated student profile;
+-   rejects archived or non-active students;
+-   returns student identity information including profile ID, name,
+    admission number, branch, class section and photo URL;
+-   also returns campus-presence and pickup-verification information.
+
+The frontend has an existing Gate page with a scanner tab. The mobile
+app has `GateScreen.kt` and `GateViewModel.kt`; the view model accepts
+QR scans, validates the card token through the Gate API, displays the
+student, and then records arrival/departure according to the selected
+Gate mode. The scanner also has a legacy `GATE:<studentId>` handling
+path. The official card QR is a token, not merely the student ID.
+
+The student documentation explicitly distinguishes the student ID-card
+QR from a pickup credential.
+
+**Important integration warning:** the existing Gate scanner workflow is
+not safe to call unchanged as an exam check-in operation. Its current
+purpose is campus movement. The scan service returns student
+information, while the Gate UI/view model can then record an arrival or
+departure. An exam-hall scan must NOT create a Gate arrival/departure
+event, alter campus-presence state, or invoke pickup logic.
+
+**Reuse:** the existing QR camera/scanning UI patterns, card-token
+format and validation logic, student-card lookup, active-card/revocation
+checks, branch scoping and identity response patterns.
+
+**Required extension:** create an exam-purpose card
+verification/check-in operation that reuses the card validation logic
+but records an examination attendance event, not a Gate movement. Prefer
+extracting a shared internal card-token validation method/service so
+both Gate and exam check-in use the same canonical card validation
+rules. Keep the existing Gate endpoints and semantics unchanged.
+
+A student card scan confirms that the scanned card is valid and
+identifies the linked student record. It does not prove that the person
+holding the card is its rightful owner. For supervised exams, the
+invigilator must visually verify the candidate against the student
+photo/official roster before confirming admission. A manual exception
+workflow is needed for forgotten, damaged or revoked cards, with scoped
+permission, reason and audit trail.
+
+#### A.1.3 Existing grading and subject assessment configuration
+
+Backend package:
+
+`modules/grading/`
+
+Reviewed classes include:
+
+-   `AssessmentConfig`
+-   `AssessmentConfigService`
+-   `AssessmentConfigController`
+-   `StudentScore`
+-   `StudentScoreRepository`
+-   `ScoreLifecycleController`
+-   `ScoreLifecycleService`
+-   `GradingService`
+-   `ReportCardService`
+
+`AssessmentConfig` already represents the subject-score component and
+includes:
+
+-   name (for example CA 1, CA 2, Exam);
+-   weight percentage;
+-   maximum score;
+-   sequence;
+-   lock state;
+-   term;
+-   subject;
+-   class;
+-   branch;
+-   organization;
+-   academic session.
+
+The grading setup UI already allows the school to configure assessment
+components, their maximum scores and weights, with weights validated to
+total 100%. The UI has lock/unlock controls. The service protects locked
+configuration fields from edits.
+
+`StudentScore` is the existing persisted student score record, linked to
+a student, an assessment config and a class section. It stores score
+earned, who recorded it, timestamps and whether it has been submitted.
+
+`ScoreLifecycleService` already supports:
+
+-   reading score registers;
+-   creating a score;
+-   entering/upserting one student's subject scores across configured
+    assessment components;
+-   listing existing subject scores;
+-   batch subject score entry;
+-   score submission;
+-   tenant/branch/class-section/student checks;
+-   resource-level permissions;
+-   score maximum validation;
+-   rejecting changes to submitted scores;
+-   requiring an active term and eligible locked assessment
+    configurations for subject score entry.
+
+The existing grading/report-card pipeline consumes the score records and
+configured assessment weights. It must remain the only official grading
+and report-card calculation pipeline.
+
+**Reuse:** `AssessmentConfig` is the authoritative destination for a CBT
+result. `StudentScore` is the official score-register record.
+`ScoreLifecycleService` and the existing grading pipeline remain
+authoritative for validation, draft/submitted lifecycle, weighted totals
+and report cards.
+
+**Required extension:** provide a secure, idempotent internal
+result-transfer operation that maps an approved CBT result to the exact
+existing `AssessmentConfig` and creates or updates the corresponding
+unsubmitted/draft `StudentScore`, subject to the same
+student/class/branch/term/max-score/lock/submission rules. Do not create
+a parallel CBT gradebook or second report-card calculator.
+
+#### A.1.4 Existing frontend
+
+Relevant existing areas include:
+
+-   `src/features/academics/scheduling/assessments-page.tsx`
+-   `src/features/academics/scheduling/assessment-detail-page.tsx`
+-   `src/features/academics/scheduling/assessment-calendar-page.tsx`
+-   `src/features/grading/setup-tab.tsx`
+-   `src/features/grading/scores-tab.tsx`
+-   `src/features/gate/gate-page.tsx`
+-   generated API client and existing API hooks.
+
+Reuse the current navigation, components, forms, tables, permission
+hooks, API client conventions and existing pages. Extend assessment
+details into a delivery-aware builder and add
+CBT/question-bank/attempt/marking experiences without duplicating score
+setup or score-register screens.
+
+#### A.1.5 Existing mobile app
+
+Relevant existing areas include:
+
+-   `feature/gate/presentation/GateScreen.kt`
+-   `feature/gate/presentation/GateViewModel.kt`
+-   Gate API/data classes and scanner implementation;
+-   assessment API, DTO, repository, validation, screen and view-model
+    files;
+-   teacher score/markbook screens.
+
+Reuse the existing QR scanner and KMP architecture rather than
+introducing another camera/scanning stack. Add exam-specific check-in
+behaviour without invoking Gate movement methods. Reuse the existing
+assessment and score patterns for mobile delivery.
+
+#### A.1.6 Assignments
+
+The existing `modules/assignment/` and frontend assignment feature
+already provide assignment workflows. Extend that module for
+homework/classwork submissions and teacher feedback if included in the
+final agreed scope. Keep assignment submissions distinct from timed CBT
+attempts.
+
+------------------------------------------------------------------------
+
+---
+
+## Appendix B — Approval/execution guardrail (carryover)
+
+This document is a planning baseline, not permission to implement.
+
+The next action is to discuss and resolve the open product decisions.
+Then revise this plan as needed and use one consolidated version as the
+sole implementation brief for the coding agent.
+
+When the user explicitly approves Phase 0, the agent may perform the
+read-only local audit only. Implementation begins only after the audit
+findings and design are reviewed and the user explicitly authorizes the
+next phase.
