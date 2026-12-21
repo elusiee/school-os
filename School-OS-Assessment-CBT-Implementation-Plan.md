@@ -1,7 +1,7 @@
 # School OS — Assessment, Examination & CBT Implementation Plan
 
 **Document type:** Product and technical implementation plan  
-**Status:** Phase 0 audit and approved Phase 1 complete; Phase 2 awaiting approval
+**Status:** Phase 0 audit and Phase 1 complete; Phase 2 backend implementation complete (curriculum catalog data pending)
 **Last consolidated:** 20 December 2026 (merged into this canonical file on 21 December 2026)  
 **Product:** School OS  
 **Repository:** `elusiee/school-os`  
@@ -15,7 +15,7 @@ This document consolidates the decisions made across the Assessment Module Desig
 
 The objective is to introduce a complete Assessment, Examination and Computer-Based Testing (CBT) capability into School OS while reusing the existing academic assessment, grading, student identity, permission, communication, audit and reporting foundations.
 
-This is a planning document, not blanket permission to modify code, database schemas, configuration, infrastructure, Git history, or runtime data. Each implementation phase requires explicit user approval. Phase 1 was explicitly approved with the decisions recorded below and is complete; no later phase is approved.
+This is a planning document, not blanket permission to modify code, database schemas, configuration, infrastructure, Git history, or runtime data. Each implementation phase requires explicit user approval. Phases 1 and 2 have been explicitly approved; no later phase is approved.
 
 ### 1.1 Product principles
 
@@ -922,8 +922,18 @@ Add paper/CBT delivery metadata to the existing score component and an explicit,
 - **Not run:** No Flyway migration, app startup, database query/mutation, frontend/mobile build or full backend test suite. A whole-worktree `git diff --check` also reports pre-existing trailing whitespace in `school-os-mobile-app/MOBILE_GAP_ANALYSIS.md`; that unrelated file was not changed.
 - **Deferred:** Generated frontend clients and configuration UI, custom assessment categories, question content/publication, CBT attempts, device/identity flows and result transfer remain later-phase work. `SINGLE` is the only supported aggregation policy.
 
-### Phase 2 — Question Bank and governance [AWAITING APPROVAL]
-Question types, rich content, metadata, permissions, sharing, approval, versioning, imports, duplicate detection, archive and snapshots.
+### Phase 2 — Question Bank and governance [BACKEND IMPLEMENTATION COMPLETE]
+Implement the backend question bank and governance requirements in Section 4: question types, rich content, metadata, permissions, sharing, approval, versioning, imports, duplicate detection and archive safety. Keep paper construction/publication (Phase 3), attempts/candidate client (Phase 5), marking and score transfer (Phases 6–7), and frontend/mobile UI out of this phase.
+
+#### Phase 2 implementation report
+
+- **Backend scope:** Added the forward-only `V101__assessment_question_bank.sql` migration and Question Bank API, service, repositories, entities and DTOs. The migration has not been applied.
+- **Question lifecycle:** Supports all nine planned question types with constrained rich-text JSON, type-specific answer/marking validation, immutable content versions, branch/organization sharing, submitter/reviewer history, approval/rejection, ownership reassignment, archive/restore and permission-gated answer keys.
+- **Metadata and imports:** Adds subject/class/topic/difficulty/tag metadata, duplicate previews, CSV/XLSX templates, row validation and explicit create/create-separate/skip confirmation. Import confirmation locks its tenant/user-owned batch and never overwrites existing questions.
+- **Media and access:** Reuses private scanned asset storage for question media, validates media role/content type, scopes content reads to the question version's sharing target, and prevents deletion of referenced assets. Search, topic/subject/class checks and stored import cleanup are tenant/branch scoped.
+- **Validation:** `compileJava` and `compileTestJava` passed. Six focused suites passed: 47 tests, 0 failures, 0 errors, 0 skipped. Coverage includes all question types, bounds, version immutability, approval/rejection, submitter history, answer-key visibility, branch isolation, import templates/duplicate confirmation, media validation, identity resource handling and asset service regressions. `git diff --check` passed for the assessment changes; only existing line-ending warnings were reported.
+- **Deferred data dependency:** The API supports school-managed `CURRICULUM` topics, but the repository has no authoritative curriculum-topic dataset to seed as predefined topics. Do not invent curriculum entries; provide that catalog as a separately reviewed data input. JPQL/database startup behavior remains unverified because the migration was not run and no database was accessed.
+- **Not performed:** No database operation, migration execution, application startup, frontend/mobile change, push or deployment.
 
 ### Phase 3 — Examination builder and publication
 Manual/blueprint/hybrid construction, sections, pools, randomisation, templates, validation, PDF papers/marking schemes and immutable publication.

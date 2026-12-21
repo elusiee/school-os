@@ -9,5 +9,7 @@ public enum AssetCategory {
     IMPORT_FILE,
     /** Any other picture. */
     IMAGE,
+    /** Private image, audio, video or document referenced by an assessment question. */
+    QUESTION_MEDIA,
     OTHER
 }

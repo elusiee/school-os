@@ -27,6 +27,13 @@ public interface AssetRepository extends JpaRepository<Asset, UUID> {
         """, nativeQuery = true)
     boolean isReferencedByReportCard(@Param("assetId") UUID assetId);
 
+    @Query(value = """
+        SELECT EXISTS (
+            SELECT 1 FROM question_bank_version_media WHERE asset_id = :assetId
+        )
+        """, nativeQuery = true)
+    boolean isReferencedByQuestionBank(@Param("assetId") UUID assetId);
+
     @Query("SELECT COALESCE(SUM(a.sizeBytes), 0) FROM Asset a WHERE a.organizationId = :organizationId")
     long totalBytesForOrganization(@Param("organizationId") UUID organizationId);
 

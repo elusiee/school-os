@@ -35,12 +35,19 @@ public class AssetValidator {
             Map.entry("ppt", "application/vnd.ms-powerpoint"),
             Map.entry("pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation"),
             Map.entry("csv", "text/csv"),
-            Map.entry("txt", "text/plain")
+            Map.entry("txt", "text/plain"),
+            Map.entry("mp3", "audio/mpeg"),
+            Map.entry("wav", "audio/wav"),
+            Map.entry("ogg", "audio/ogg"),
+            Map.entry("mp4", "video/mp4"),
+            Map.entry("webm", "video/webm")
     );
 
     private static final Set<String> IMAGES = Set.of("png", "jpg", "jpeg", "webp", "gif");
     private static final Set<String> LOGOS = Set.of("png", "jpg", "jpeg", "webp");
     private static final Set<String> IMPORTS = Set.of("xlsx", "xls", "csv");
+    private static final Set<String> QUESTION_MEDIA = Set.of(
+            "png", "jpg", "jpeg", "webp", "gif", "pdf", "txt", "mp3", "wav", "ogg", "mp4", "webm");
 
     public Detected validate(String originalFilename, byte[] data, AssetCategory category, long maxBytes) {
         if (data == null || data.length == 0) {
@@ -70,13 +77,21 @@ public class AssetValidator {
             case "pdf" -> startsWith(data, '%', 'P', 'D', 'F', '-');
             case "docx", "xlsx", "pptx" -> startsWith(data, 'P', 'K', 0x03, 0x04);
             case "doc", "xls", "ppt" -> startsWith(data, 0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1);
+            case "mp3" -> startsWith(data, 'I', 'D', '3') || data.length > 1
+                    && (data[0] & 0xFF) == 0xFF && ((data[1] & 0xE0) == 0xE0);
+            case "wav" -> startsWith(data, 'R', 'I', 'F', 'F') && data.length > 11
+                    && data[8] == 'W' && data[9] == 'A' && data[10] == 'V' && data[11] == 'E';
+            case "ogg" -> startsWith(data, 'O', 'g', 'g', 'S');
+            case "mp4" -> data.length > 11 && data[4] == 'f' && data[5] == 't' && data[6] == 'y' && data[7] == 'p';
+            case "webm" -> startsWith(data, 0x1A, 0x45, 0xDF, 0xA3);
             case "csv", "txt" -> isPlainText(data);
             default -> false;
         };
         if (!matches) {
             throw new IllegalArgumentException("The file content does not match its type (." + ext + ")");
         }
-        return new Detected(TYPES.get(ext), ext, name, IMAGES.contains(ext));
+        return new Detected(TYPES.get(ext), ext, name, IMAGES.contains(ext)
+                || category == AssetCategory.QUESTION_MEDIA && Set.of("mp3", "wav", "ogg", "mp4", "webm").contains(ext));
     }
 
     private static void requireCategoryFits(AssetCategory category, String ext) {
@@ -88,6 +103,10 @@ public class AssetValidator {
         }
         if (category == AssetCategory.IMPORT_FILE && !IMPORTS.contains(ext)) {
             throw new IllegalArgumentException("An import file must be xlsx, xls or csv");
+        }
+        if (category == AssetCategory.QUESTION_MEDIA && !QUESTION_MEDIA.contains(ext)) {
+            throw new IllegalArgumentException(
+                    "Question media must be an image, PDF, text, MP3, WAV, OGG, MP4 or WebM file");
         }
     }
 

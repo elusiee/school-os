@@ -6,5 +6,6 @@ public enum ResourceType {
     SUBJECT,
     STUDENT,
     RESULT,
-    ASSESSMENT_CONFIG
+    ASSESSMENT_CONFIG,
+    QUESTION_BANK_QUESTION
 }

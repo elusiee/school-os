@@ -432,7 +432,20 @@ public class AuthorizationService {
             "RESULT_EXPORT",
             "RESULT_PRINT",
             "REPORT_CARD_TEMPLATE_VIEW",
-            "REPORT_CARD_CUSTOM_DATA_ENTRY"
+            "REPORT_CARD_CUSTOM_DATA_ENTRY",
+            "QUESTION_BANK_VIEW",
+            "QUESTION_BANK_CREATE",
+            "QUESTION_BANK_UPDATE",
+            "QUESTION_BANK_SHARE",
+            "QUESTION_BANK_REVIEW",
+            "QUESTION_BANK_APPROVE",
+            "QUESTION_BANK_REJECT",
+            "QUESTION_BANK_PUBLISH_SHARED",
+            "QUESTION_BANK_ARCHIVE",
+            "QUESTION_BANK_RESTORE",
+            "QUESTION_BANK_IMPORT",
+            "QUESTION_BANK_ANSWER_KEY_VIEW",
+            "QUESTION_BANK_REASSIGN"
     );
 
     static boolean requiresExplicitResourceScope(String permissionCode) {

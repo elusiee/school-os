@@ -6,7 +6,7 @@ import org.springframework.http.*;
 import java.nio.charset.StandardCharsets;
 
 /** Shared response building for asset downloads. */
-final class AssetHttp {
+public final class AssetHttp {
 
     private static final String CONTENT_SECURITY_POLICY = "Content-Security-Policy";
 
@@ -14,11 +14,10 @@ final class AssetHttp {
     }
 
     /**
-     * Downloads by default. Only real pictures may be shown inline, and only when asked for
-     * (inline=true), so a stored file can never be rendered as a web page. ETag + 304 lets
-     * clients cache a logo without re-downloading it.
+     * Downloads by default. Only validated image/audio/video assets may be shown inline, and only
+     * when asked for (inline=true), so a stored file can never be rendered as a web page.
      */
-    static ResponseEntity<byte[]> content(AssetContent file, boolean inline, String ifNoneMatch) {
+    public static ResponseEntity<byte[]> content(AssetContent file, boolean inline, String ifNoneMatch) {
         String etag = "\"" + file.sha256() + "\"";
         if (etag.equals(ifNoneMatch)) {
             return ResponseEntity.status(HttpStatus.NOT_MODIFIED).eTag(etag).build();

@@ -112,6 +112,30 @@ public class AssetService {
     }
 
     @Transactional
+    public AssetResponse uploadQuestionMedia(MultipartFile file, String name, UUID requestedBranchId) {
+        AuthenticatedUser user = securityHelper.getAuthenticatedUser();
+        if (user == null) throw new AccessDeniedException("Authentication is required");
+        UUID organizationId = user.organizationId();
+        planEntitlementService.assertFeatureAllowed(
+                organizationId, PlanEntitlementService.ASSET_UPLOAD, "question media uploads");
+        if (file == null || file.isEmpty()) {
+            throw new IllegalArgumentException("Please choose a file to upload");
+        }
+        if (file.getSize() > maxFileBytes) {
+            throw new IllegalArgumentException("The question media file exceeds the configured upload limit");
+        }
+
+        UUID branchId = resolveUploadBranch(user, requestedBranchId);
+        byte[] data = readBytes(file);
+        AssetValidator.Detected detected =
+                validator.validate(file.getOriginalFilename(), data, AssetCategory.QUESTION_MEDIA, maxFileBytes);
+        virusScanner.assertClean(data);
+
+        Asset saved = persist(user, data, detected, AssetCategory.QUESTION_MEDIA, name, branchId);
+        return toResponse(saved, organizationId);
+    }
+
+    @Transactional
     public AssetResponse uploadReportCardImage(MultipartFile file, String name) {
         AuthenticatedUser user = securityHelper.getAuthenticatedUser();
         if (user == null) throw new org.springframework.security.access.AccessDeniedException("Authentication is required");
@@ -265,6 +289,9 @@ public class AssetService {
 
         if (assetRepository.isReferencedByReportCard(assetId)) {
             throw new ConflictException("This image is used by report-card signatures. Replace the signature first; issued report cards retain their original image.");
+        }
+        if (assetRepository.isReferencedByQuestionBank(assetId)) {
+            throw new ConflictException("This file is used by a question version. Remove the reference from every question version before deleting it.");
         }
         if (brandingRepository.findById(user.organizationId())
                 .map(OrganizationBranding::getStampAssetId)
