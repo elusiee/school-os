@@ -1002,8 +1002,13 @@ Objective marking, subjective marking, rubrics, moderation, approval, appeals an
 - **Unresolved scoring policy:** The existing `partialCredit` rule is only a boolean; it does not define scoring for multiple-choice, matching or ordering answers. This slice deliberately does not score those types or apply configured negative marking. Define and test those rules before integration.
 - **Dependency boundary:** Phase 5 attempt/answer persistence and secure candidate access are incomplete. This pure scoring foundation is independent; no marking or candidate-result API is exposed until the attempt and authorization prerequisites are ready.
 
-### Phase 7 — Score-register transfer [NOT STARTED]
+### Phase 7 — Score-register transfer [PARTIALLY COMPLETE — INTEGRATION AUDIT]
 Idempotent draft transfer to existing `StudentScore` and teacher submission workflow.
+
+- **Current slice:** Traced the existing assessment-component mapping and score-register lifecycle to identify safe transfer boundaries. The Phase 1 session mapping already points each class section to its exact `AssessmentConfig`, snapshots CBT delivery and aggregation policy, and validates organization, branch, academic session, term, subject, class, locked-component state, and the `SINGLE` activity limit.
+- **Verified blockers:** Phase 5 has no persisted candidate attempts/answers, and Phase 6 objective marking is stateless with no persisted approved result. `StudentScore` has no source-attempt/result provenance or transfer idempotency key and is unique by student/component. The existing `ScoreLifecycleService.upsertForSubject` updates an existing unsubmitted score, so it is unsafe for CBT transfer because it could overwrite a manually entered draft.
+- **Not implemented:** No transfer endpoint, score write, schema/migration, or approval workflow was added. Implementing one before the source result and durable idempotency/provenance exist would risk duplicate transfers or overwriting teacher-entered grades.
+- **Next gate:** Complete persisted Phase 5 attempts and Phase 6 approved results; then implement a transactionally idempotent transfer that validates the exact mapped component and scope, creates only an absent unsubmitted score, preserves source provenance, and rejects submitted or unrelated existing scores.
 
 ### Phase 8 — Web experiences, reporting and operations [NOT STARTED]
 Teacher/admin/invigilator/student-facing browser experiences, practice mode, analytics, exports, notifications, audit and recovery operations.
