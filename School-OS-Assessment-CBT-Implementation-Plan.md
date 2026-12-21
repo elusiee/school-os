@@ -1,7 +1,7 @@
 # School OS — Assessment, Examination & CBT Implementation Plan
 
 **Document type:** Product and technical implementation plan  
-**Status:** Phase 0 local audit complete; Phase 1 design/implementation pending review and approval
+**Status:** Phase 0 audit and approved Phase 1 complete; Phase 2 awaiting approval
 **Last consolidated:** 20 December 2026 (merged into this canonical file on 21 December 2026)  
 **Product:** School OS  
 **Repository:** `elusiee/school-os`  
@@ -15,7 +15,7 @@ This document consolidates the decisions made across the Assessment Module Desig
 
 The objective is to introduce a complete Assessment, Examination and Computer-Based Testing (CBT) capability into School OS while reusing the existing academic assessment, grading, student identity, permission, communication, audit and reporting foundations.
 
-This is a planning document. It is **not** permission to modify code, database schemas, migrations, configuration, infrastructure, Git history, or runtime data. No implementation agent has been authorised by this document.
+This is a planning document, not blanket permission to modify code, database schemas, configuration, infrastructure, Git history, or runtime data. Each implementation phase requires explicit user approval. Phase 1 was explicitly approved with the decisions recorded below and is complete; no later phase is approved.
 
 ### 1.1 Product principles
 
@@ -890,7 +890,7 @@ Deliver a reuse/gap matrix, proposed domain model, permission matrix, API/UI out
 - Schema work should be forward-only in a new migration after V99; do not rewrite historical migrations or execute migrations against either main database during design/audit. No migration file was created in Phase 0.
 - Phase 1 tests should cover default paper compatibility, exact component scope matching, version-copy/publication immutability and explicit aggregation configuration. Later phases add candidate credential isolation, atomic device leases, heartbeat staleness/release/recovery, answer conflict resolution and score-transfer idempotency.
 
-**Phase 0 outcome:** local inspection is complete. No repository code, migration, configuration, or runtime data was modified. Phase 1 remains pending review/approval; unresolved score aggregation and browser device-attestation limits must be decided before implementing those behaviors.
+**Phase 0 outcome:** local inspection is complete. No repository code, migration, configuration, or runtime data was modified during the audit. The user approved Phase 1 with legacy/unconfigured components defaulting to paper, explicit session/class-section mapping to the exact component, and `SINGLE` activity per component. Multi-activity aggregation and browser device-attestation limits remain deferred.
 
 ---
 
@@ -901,10 +901,28 @@ These are a proposed sequence, subject to refinement after Phase 0 and explicit 
 ### Phase 0 — Read-only audit and final technical design [COMPLETE]
 Complete the audit described above. No modifications.
 
-### Phase 1 — Assessment delivery foundation and score-component mapping [AWAITING APPROVAL]
-Define assessment categories/delivery configuration and map paper/CBT activities to existing components. Resolve aggregation and transfer semantics.
+### Phase 1 — Assessment delivery foundation and score-component mapping [COMPLETE]
+Add paper/CBT delivery metadata to the existing score component and an explicit, scope-validated mapping from scheduled session/class section to that component. Preserve legacy paper behavior and published mapping snapshots. Enforce `SINGLE` activity per component; do not implement multi-activity aggregation or score transfer in this phase.
 
-### Phase 2 — Question Bank and governance
+#### Phase 1 outcome [COMPLETE]
+
+- Existing `AssessmentType` remains the category model; the delivery mode is independent of category.
+- Existing score components now default to `PAPER` / `SINGLE`. A component can be changed to `CBT` through the existing assessment-config update endpoint while unlocked; locked component settings remain protected.
+- Scheduled sessions accept an optional class-section-to-component map. The server verifies exact organization, branch, academic session, term, subject and class alignment, requires a locked component and its resource-scoped `ASSESSMENT_CONFIG_UPDATE` access, and returns the selected component and delivery snapshot.
+- Legacy clients that omit the new map retain paper behavior. On session updates, omission preserves existing mappings; an explicitly empty map clears them. Published version mappings are not edited in place, and new drafts copy the component reference and delivery snapshot.
+- `SINGLE` permits one CBT assessment activity per score component. Mapping and publication validation check for competing assessment IDs; the component row is locked during assignment/validation. Multi-activity aggregation and score transfer are not included.
+- New forward-only `V100__assessment_delivery_component_mapping.sql` adds the delivery/policy fields, nullable component FK, mapping snapshots, constraints and lookup index. It was not executed; no database was accessed or changed.
+
+#### Phase 1 implementation report
+
+- **Files changed:** `school-os-api/src/main/resources/db/migration/V100__assessment_delivery_component_mapping.sql`; grading component enum/entity/repository/service/controller/DTO files (`AssessmentDeliveryMode`, `AssessmentAggregationPolicy`, `AssessmentConfig`, `AssessmentConfigRepository`, `AssessmentConfigService`, `GradingService`, `AssessmentConfigController`, `AssessmentConfigUpdateRequest`, `AssessmentConfigResponse`); assessment session mapping DTO/entity/repository/service files (`AssessmentSessionRequest`, `AssessmentSessionResponse`, `AssessmentSessionComponentMappingResponse`, `AssessmentSessionClass`, `AssessmentSessionClassRepository`, `AssessmentSessionService`, `AssessmentService`, `AssessmentValidationService`); focused assessment/config/migration tests (`AssessmentConfigServiceDeliveryModeTest`, `AssessmentDeliveryMigrationContractTest`, `AssessmentSessionComponentMappingTest`, and updates to `AssessmentValidationServiceTest`, `AssessmentLifecycleServiceTest`, `AssessmentResourceScopeTest`).
+- **API/permissions:** The existing `PATCH /assessment-configs/{configId}` accepts `deliveryMode` and `aggregationPolicy`; existing assessment-session create/update APIs accept `assessmentConfigIdsByClassSectionId` and return `componentMappings`. No new permission code was added.
+- **Validation:** `compileJava` and `compileTestJava` passed. Eight focused suites passed: 44 tests, 0 failures, 0 errors, 0 skipped. The suites cover legacy paper defaults, config lock behavior, exact component scope, one-activity enforcement, config resource authorization, old-client update preservation, draft-copy snapshots, migration contract, grading configuration/search and assessment resource-scope regressions.
+- **Security/regression:** Config selection is tenant/branch/resource scoped and checked against session/class/subject/term/session context. Existing paper flows and older request shapes remain compatible. No Gate, grading lifecycle, report-card, frontend or mobile behavior was changed.
+- **Not run:** No Flyway migration, app startup, database query/mutation, frontend/mobile build or full backend test suite. A whole-worktree `git diff --check` also reports pre-existing trailing whitespace in `school-os-mobile-app/MOBILE_GAP_ANALYSIS.md`; that unrelated file was not changed.
+- **Deferred:** Generated frontend clients and configuration UI, custom assessment categories, question content/publication, CBT attempts, device/identity flows and result transfer remain later-phase work. `SINGLE` is the only supported aggregation policy.
+
+### Phase 2 — Question Bank and governance [AWAITING APPROVAL]
 Question types, rich content, metadata, permissions, sharing, approval, versioning, imports, duplicate detection, archive and snapshots.
 
 ### Phase 3 — Examination builder and publication

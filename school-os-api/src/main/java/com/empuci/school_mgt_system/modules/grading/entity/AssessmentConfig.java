@@ -38,6 +38,16 @@ public class AssessmentConfig implements TenantScoped {
     @Builder.Default
     private Boolean isLocked = false;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "delivery_mode", nullable = false, length = 20)
+    @Builder.Default
+    private AssessmentDeliveryMode deliveryMode = AssessmentDeliveryMode.PAPER;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "aggregation_policy", nullable = false, length = 20)
+    @Builder.Default
+    private AssessmentAggregationPolicy aggregationPolicy = AssessmentAggregationPolicy.SINGLE;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "term_id", nullable = false)
     private Term term;

@@ -409,6 +409,9 @@ public class AssessmentService {
                 sessionClassRepository.save(AssessmentSessionClass.builder()
                         .session(saved)
                         .classSection(link.getClassSection())
+                        .assessmentConfig(link.getAssessmentConfig())
+                        .deliveryModeSnapshot(link.getDeliveryModeSnapshot())
+                        .aggregationPolicySnapshot(link.getAggregationPolicySnapshot())
                         .build());
             }
             for (AssessmentCandidate candidate : origin.getCandidates()) {

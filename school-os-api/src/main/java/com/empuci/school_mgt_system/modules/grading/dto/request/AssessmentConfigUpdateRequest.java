@@ -2,6 +2,8 @@ package com.empuci.school_mgt_system.modules.grading.dto.request;
 
 import java.math.BigDecimal;
 import java.util.UUID;
+import com.empuci.school_mgt_system.modules.grading.entity.AssessmentAggregationPolicy;
+import com.empuci.school_mgt_system.modules.grading.entity.AssessmentDeliveryMode;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
@@ -17,5 +19,7 @@ public record AssessmentConfigUpdateRequest(
         UUID termId,
         UUID subjectId,
         UUID classId,
-        UUID academicSessionId
+        UUID academicSessionId,
+        AssessmentDeliveryMode deliveryMode,
+        AssessmentAggregationPolicy aggregationPolicy
 ) {}

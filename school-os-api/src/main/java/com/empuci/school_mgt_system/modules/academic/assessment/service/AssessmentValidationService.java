@@ -9,18 +9,24 @@ import com.empuci.school_mgt_system.modules.academic.assessment.entity.Assessmen
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.InvigilatorRole;
 import com.empuci.school_mgt_system.modules.academic.assessment.repository.AssessmentCandidateRepository;
 import com.empuci.school_mgt_system.modules.academic.assessment.repository.AssessmentInvigilatorRepository;
+import com.empuci.school_mgt_system.modules.academic.assessment.repository.AssessmentSessionClassRepository;
 import com.empuci.school_mgt_system.modules.academic.assessment.repository.AssessmentSessionRepository;
 import com.empuci.school_mgt_system.modules.academic.repository.ClassSectionSubjectRepository;
-import com.empuci.school_mgt_system.modules.identity.repository.UserRepository;
 import com.empuci.school_mgt_system.modules.academic.scheduling.dto.response.ScheduleValidationResponse;
 import com.empuci.school_mgt_system.modules.academic.scheduling.dto.response.ValidationIssueResponse;
 import com.empuci.school_mgt_system.modules.academic.scheduling.validation.ScheduleRules;
 import com.empuci.school_mgt_system.modules.academic.scheduling.validation.ScheduleValidationException;
 import com.empuci.school_mgt_system.modules.academic.timetable.entity.TimetableEntry;
 import com.empuci.school_mgt_system.modules.academic.timetable.repository.TimetableEntryRepository;
+import com.empuci.school_mgt_system.modules.grading.entity.AssessmentAggregationPolicy;
+import com.empuci.school_mgt_system.modules.grading.entity.AssessmentConfig;
+import com.empuci.school_mgt_system.modules.grading.entity.AssessmentDeliveryMode;
+import com.empuci.school_mgt_system.modules.grading.repository.AssessmentConfigRepository;
 import com.empuci.school_mgt_system.modules.identity.entity.User;
+import com.empuci.school_mgt_system.modules.identity.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.LocalDate;
@@ -42,15 +48,19 @@ public class AssessmentValidationService {
     private final AssessmentCandidateRepository candidateRepository;
     private final AssessmentInvigilatorRepository invigilatorRepository;
     private final AssessmentSessionRepository sessionRepository;
+    private final AssessmentSessionClassRepository sessionClassRepository;
+    private final AssessmentConfigRepository configRepository;
     private final ClassSectionSubjectRepository classSectionSubjectRepository;
     private final TimetableEntryRepository timetableEntryRepository;
     private final UserRepository userRepository;
 
+    @Transactional
     public ScheduleValidationResponse validate(Assessment assessment, AssessmentVersion version) {
         List<AssessmentSession> sessions = sessionRepository.findDetailedByVersionId(version.getId());
         return validate(assessment, version, sessions);
     }
 
+    @Transactional
     public ScheduleValidationResponse validate(Assessment assessment, AssessmentVersion version,
                                                List<AssessmentSession> sessions) {
         List<ValidationIssueResponse> errors = new ArrayList<>();
@@ -232,6 +242,7 @@ public class AssessmentValidationService {
                         "Every class section must belong to this branch.", sessionId,
                         "session.classSectionIds"));
             }
+            validateComponentMapping(assessment, session, link, errors);
             if (session.getSubject() != null && !classSectionSubjectRepository
                     .existsByClassSectionIdAndSubjectId(link.getClassSection().getId(),
                             session.getSubject().getId())) {
@@ -271,6 +282,77 @@ public class AssessmentValidationService {
             errors.add(issue("MULTIPLE_CHIEF_INVIGILATORS",
                     "Only one chief invigilator may be assigned to a session.", sessionId,
                     "invigilators"));
+        }
+    }
+
+    private void validateComponentMapping(Assessment assessment, AssessmentSession session,
+                                          AssessmentSessionClass mapping,
+                                          List<ValidationIssueResponse> errors) {
+        AssessmentConfig config = mapping.getAssessmentConfig();
+        if (config == null) {
+            if (mapping.getDeliveryModeSnapshot() != AssessmentDeliveryMode.PAPER
+                    || mapping.getAggregationPolicySnapshot() != AssessmentAggregationPolicy.SINGLE) {
+                errors.add(issue("ASSESSMENT_COMPONENT_MAPPING_REQUIRED",
+                        "A non-paper session class must map to an assessment component.",
+                        session.getId(), "session.componentMappings"));
+            }
+            return;
+        }
+
+        var section = mapping.getClassSection();
+        boolean matches = config.getOrganization() != null
+                && config.getBranch() != null
+                && config.getAcademicSession() != null
+                && config.getTerm() != null
+                && config.getSubject() != null
+                && config.getClasses() != null
+                && section.getOrganization() != null
+                && section.getBranch() != null
+                && section.getAcademicSession() != null
+                && section.getClasses() != null
+                && assessment.getAcademicSession() != null
+                && assessment.getTerm() != null
+                && session.getSubject() != null
+                && Objects.equals(config.getOrganization().getId(),
+                assessment.getOrganization().getId())
+                && Objects.equals(config.getBranch().getId(), assessment.getBranch().getId())
+                && Objects.equals(config.getAcademicSession().getId(),
+                assessment.getAcademicSession().getId())
+                && Objects.equals(config.getTerm().getId(), assessment.getTerm().getId())
+                && Objects.equals(config.getSubject().getId(), session.getSubject().getId())
+                && Objects.equals(config.getClasses().getId(), section.getClasses().getId())
+                && Objects.equals(section.getOrganization().getId(),
+                assessment.getOrganization().getId())
+                && Objects.equals(section.getBranch().getId(), assessment.getBranch().getId())
+                && Objects.equals(section.getAcademicSession().getId(),
+                assessment.getAcademicSession().getId());
+        if (!matches) {
+            errors.add(issue("ASSESSMENT_COMPONENT_SCOPE_MISMATCH",
+                    "The mapped component must match the assessment's school, branch, academic session, "
+                            + "term, subject and class.", session.getId(),
+                    "session.componentMappings"));
+            return;
+        }
+        if (!Boolean.TRUE.equals(config.getIsLocked())) {
+            errors.add(issue("ASSESSMENT_COMPONENT_UNLOCKED",
+                    "Lock the mapped assessment component before publishing this assessment.",
+                    session.getId(), "session.componentMappings"));
+        }
+        if (mapping.getDeliveryModeSnapshot() != config.getDeliveryMode()
+                || mapping.getAggregationPolicySnapshot() != config.getAggregationPolicy()) {
+            errors.add(issue("ASSESSMENT_COMPONENT_CONFIGURATION_CHANGED",
+                    "The component configuration changed after it was mapped. Update the session mapping "
+                            + "before publishing.", session.getId(), "session.componentMappings"));
+        }
+        if (config.getDeliveryMode() == AssessmentDeliveryMode.CBT
+                && config.getAggregationPolicy() == AssessmentAggregationPolicy.SINGLE) {
+            configRepository.findForUpdateById(config.getId());
+            if (sessionClassRepository.countOtherAssessmentsForConfig(
+                    config.getId(), assessment.getId()) > 0) {
+                errors.add(issue("CBT_COMPONENT_MULTIPLE_ACTIVITIES",
+                        "A SINGLE CBT component can be mapped to only one assessment activity.",
+                        session.getId(), "session.componentMappings"));
+            }
         }
     }
 

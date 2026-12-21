@@ -43,7 +43,7 @@ public class AssessmentConfigService {
     public AssessmentConfig updateAssessmentConfig(UUID activeBranchId, UUID configId, AssessmentConfigUpdateRequest req) {
         UUID branchId = activeBranchId != null ? activeBranchId : BranchContext.getBranchId();
 
-        AssessmentConfig config = configRepository.findById(configId)
+        AssessmentConfig config = configRepository.findForUpdateById(configId)
                 .orElseThrow(() -> new RuntimeException("Assessment configuration rule missing"));
         if (config.getBranch() == null || !config.getBranch().getId().equals(branchId)) {
             throw new IllegalStateException("Access Denied. This assessment belongs to a different campus branch.");
@@ -63,6 +63,8 @@ public class AssessmentConfigService {
         if (req.weightPercentage() != null) config.setWeightPercentage(req.weightPercentage());
         if (req.maxScore() != null) config.setMaxScore(req.maxScore());
         if (req.sequence() != null) config.setSequence(req.sequence());
+        if (req.deliveryMode() != null) config.setDeliveryMode(req.deliveryMode());
+        if (req.aggregationPolicy() != null) config.setAggregationPolicy(req.aggregationPolicy());
 
         // Term, subject, class, branch, organization and session are never changed here.
         // Moving a config would orphan the scores recorded against it.
@@ -81,6 +83,9 @@ public class AssessmentConfigService {
         if (r.weightPercentage() != null && r.weightPercentage().compareTo(c.getWeightPercentage()) != 0) changed.add("weightPercentage");
         if (r.maxScore() != null && r.maxScore().compareTo(c.getMaxScore()) != 0) changed.add("maxScore");
         if (r.sequence() != null && !r.sequence().equals(c.getSequence())) changed.add("sequence");
+        if (r.deliveryMode() != null && r.deliveryMode() != c.getDeliveryMode()) changed.add("deliveryMode");
+        if (r.aggregationPolicy() != null
+                && r.aggregationPolicy() != c.getAggregationPolicy()) changed.add("aggregationPolicy");
         changed.addAll(findRelationChanges(c, r));
         return changed;
     }
@@ -97,7 +102,7 @@ public class AssessmentConfigService {
     @Transactional
     public AssessmentConfig lockAssessmentConfig(UUID activeBranchId, UUID configId, UUID actingUserId) {
         UUID branchId = activeBranchId != null ? activeBranchId : BranchContext.getBranchId();
-        AssessmentConfig config = configRepository.findById(configId)
+        AssessmentConfig config = configRepository.findForUpdateById(configId)
                 .orElseThrow(() -> new RuntimeException("Assessment configuration rule missing"));
         if (config.getBranch() == null || !config.getBranch().getId().equals(branchId)) {
             throw new IllegalStateException("Access Denied. This assessment belongs to a different campus branch.");
@@ -115,7 +120,7 @@ public class AssessmentConfigService {
     @Transactional
     public AssessmentConfig unlockAssessmentConfig(UUID activeBranchId, UUID configId, UUID actingUserId) {
         UUID branchId = activeBranchId != null ? activeBranchId : BranchContext.getBranchId();
-        AssessmentConfig config = configRepository.findById(configId)
+        AssessmentConfig config = configRepository.findForUpdateById(configId)
                 .orElseThrow(() -> new RuntimeException("Assessment configuration rule missing"));
         if (config.getBranch() == null || !config.getBranch().getId().equals(branchId)) {
             throw new IllegalStateException("Access Denied. This assessment belongs to a different campus branch.");

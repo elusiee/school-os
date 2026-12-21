@@ -4,7 +4,9 @@ import com.empuci.school_mgt_system.modules.subscriptionbilling.security.Require
 import com.empuci.school_mgt_system.modules.grading.dto.request.AssessmentConfigBulkLockRequest;
 import com.empuci.school_mgt_system.modules.grading.dto.request.AssessmentConfigUpdateRequest;
 import com.empuci.school_mgt_system.modules.grading.dto.response.BulkLockResponse;
+import com.empuci.school_mgt_system.modules.grading.entity.AssessmentAggregationPolicy;
 import com.empuci.school_mgt_system.modules.grading.entity.AssessmentConfig;
+import com.empuci.school_mgt_system.modules.grading.entity.AssessmentDeliveryMode;
 import com.empuci.school_mgt_system.modules.grading.service.AssessmentConfigService;
 import com.empuci.school_mgt_system.security.SecurityContextHelper;
 import jakarta.validation.Valid;
@@ -78,7 +80,9 @@ public class AssessmentConfigController {
             String subjectName,
             UUID classId,
             String className,
-            UUID academicSessionId
+            UUID academicSessionId,
+            AssessmentDeliveryMode deliveryMode,
+            AssessmentAggregationPolicy aggregationPolicy
     ) {
         static AssessmentConfigResponse from(AssessmentConfig c) {
             return new AssessmentConfigResponse(
@@ -94,7 +98,9 @@ public class AssessmentConfigController {
                     c.getSubject() != null ? c.getSubject().getName() : null,
                     c.getClasses() != null ? c.getClasses().getId() : null,
                     c.getClasses() != null ? c.getClasses().getName() : null,
-                    c.getAcademicSession() != null ? c.getAcademicSession().getId() : null
+                    c.getAcademicSession() != null ? c.getAcademicSession().getId() : null,
+                    c.getDeliveryMode(),
+                    c.getAggregationPolicy()
             );
         }
     }

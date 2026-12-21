@@ -4,6 +4,7 @@ import jakarta.validation.constraints.NotNull;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.Map;
 import java.util.List;
 import java.util.UUID;
 
@@ -14,6 +15,18 @@ public record AssessmentSessionRequest(
         @NotNull LocalTime endTime,
         UUID venueId,
         List<UUID> classSectionIds,
-        String notes
+        String notes,
+        Map<UUID, UUID> assessmentConfigIdsByClassSectionId
 ) {
+    public AssessmentSessionRequest(
+            UUID subjectId,
+            LocalDate assessmentDate,
+            LocalTime startTime,
+            LocalTime endTime,
+            UUID venueId,
+            List<UUID> classSectionIds,
+            String notes
+    ) {
+        this(subjectId, assessmentDate, startTime, endTime, venueId, classSectionIds, notes, null);
+    }
 }

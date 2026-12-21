@@ -12,10 +12,19 @@ import com.empuci.school_mgt_system.modules.academic.assessment.entity.Invigilat
 import com.empuci.school_mgt_system.modules.academic.assessment.repository.AssessmentCandidateRepository;
 import com.empuci.school_mgt_system.modules.academic.assessment.repository.AssessmentInvigilatorRepository;
 import com.empuci.school_mgt_system.modules.academic.assessment.repository.AssessmentSessionRepository;
+import com.empuci.school_mgt_system.modules.academic.assessment.repository.AssessmentSessionClassRepository;
+import com.empuci.school_mgt_system.modules.grading.repository.AssessmentConfigRepository;
 import com.empuci.school_mgt_system.modules.academic.entity.ClassSection;
+import com.empuci.school_mgt_system.modules.academic.entity.AcademicSession;
+import com.empuci.school_mgt_system.modules.academic.entity.Classes;
 import com.empuci.school_mgt_system.modules.academic.entity.Subject;
+import com.empuci.school_mgt_system.modules.academic.entity.Term;
 import com.empuci.school_mgt_system.modules.academic.repository.ClassSectionSubjectRepository;
+import com.empuci.school_mgt_system.modules.grading.entity.AssessmentAggregationPolicy;
+import com.empuci.school_mgt_system.modules.grading.entity.AssessmentConfig;
+import com.empuci.school_mgt_system.modules.grading.entity.AssessmentDeliveryMode;
 import com.empuci.school_mgt_system.modules.academic.scheduling.dto.response.ScheduleValidationResponse;
+import com.empuci.school_mgt_system.modules.academic.scheduling.dto.response.ValidationIssueResponse;
 import com.empuci.school_mgt_system.modules.academic.scheduling.entity.Venue;
 import com.empuci.school_mgt_system.modules.academic.scheduling.entity.VenueType;
 import com.empuci.school_mgt_system.modules.academic.timetable.repository.TimetableEntryRepository;
@@ -50,14 +59,18 @@ class AssessmentValidationServiceTest {
             mock(AssessmentInvigilatorRepository.class);
     private final AssessmentSessionRepository sessionRepository =
             mock(AssessmentSessionRepository.class);
+    private final AssessmentSessionClassRepository sessionClassRepository =
+            mock(AssessmentSessionClassRepository.class);
+    private final AssessmentConfigRepository configRepository =
+            mock(AssessmentConfigRepository.class);
     private final ClassSectionSubjectRepository assignmentRepository =
             mock(ClassSectionSubjectRepository.class);
     private final TimetableEntryRepository timetableEntryRepository =
             mock(TimetableEntryRepository.class);
     private final UserRepository userRepository = mock(UserRepository.class);
     private final AssessmentValidationService service = new AssessmentValidationService(
-            candidateRepository, invigilatorRepository, sessionRepository, assignmentRepository,
-            timetableEntryRepository, userRepository);
+            candidateRepository, invigilatorRepository, sessionRepository, sessionClassRepository,
+            configRepository, assignmentRepository, timetableEntryRepository, userRepository);
 
     private Organization organization;
     private Branch branch;
@@ -140,6 +153,118 @@ class AssessmentValidationServiceTest {
 
         assertThat(result.errors()).extracting(issue -> issue.code())
                 .contains("VENUE_CAPACITY_EXCEEDED");
+    }
+
+    @Test
+    void legacyUnmappedSessionClassRemainsPaperDelivery() {
+        AssessmentSession session = session(sectionA, LocalDate.of(2026, 11, 21),
+                "09:00", "11:00", null);
+        when(sessionRepository.findDetailedByVersionId(version.getId())).thenReturn(List.of(session));
+
+        ScheduleValidationResponse result = service.validate(assessment, version);
+
+        assertThat(result.errors()).extracting(ValidationIssueResponse::code)
+                .doesNotContain("ASSESSMENT_COMPONENT_MAPPING_REQUIRED",
+                        "ASSESSMENT_COMPONENT_SCOPE_MISMATCH");
+    }
+
+    @Test
+    void mappedCbtComponentMustMatchExactSessionAndSectionScope() {
+        AcademicSession academicSession = AcademicSession.builder().id(UUID.randomUUID())
+                .name("2026/2027").build();
+        Term term = Term.builder().id(UUID.randomUUID()).name("First Term")
+                .academicSession(academicSession).build();
+        Classes grade = Classes.builder().id(UUID.randomUUID()).name("Grade 1").build();
+        assessment.setAcademicSession(academicSession);
+        assessment.setTerm(term);
+        sectionA.setAcademicSession(academicSession);
+        sectionA.setClasses(grade);
+        AssessmentConfig config = AssessmentConfig.builder().id(UUID.randomUUID())
+                .organization(organization).branch(branch).academicSession(academicSession)
+                .term(term).subject(subject).classes(grade).isLocked(true)
+                .deliveryMode(AssessmentDeliveryMode.CBT)
+                .aggregationPolicy(AssessmentAggregationPolicy.SINGLE).build();
+        AssessmentSession session = session(sectionA, LocalDate.of(2026, 11, 21),
+                "09:00", "11:00", null);
+        session.getClassSections().iterator().next().setAssessmentConfig(config);
+        session.getClassSections().iterator().next()
+                .setDeliveryModeSnapshot(AssessmentDeliveryMode.CBT);
+        when(sessionRepository.findDetailedByVersionId(version.getId())).thenReturn(List.of(session));
+        when(configRepository.findForUpdateById(config.getId())).thenReturn(java.util.Optional.of(config));
+        when(sessionClassRepository.countOtherAssessmentsForConfig(config.getId(), assessment.getId()))
+                .thenReturn(0L);
+
+        ScheduleValidationResponse result = service.validate(assessment, version);
+
+        assertThat(result.errors()).extracting(ValidationIssueResponse::code)
+                .doesNotContain("ASSESSMENT_COMPONENT_SCOPE_MISMATCH",
+                        "ASSESSMENT_COMPONENT_UNLOCKED",
+                        "ASSESSMENT_COMPONENT_CONFIGURATION_CHANGED",
+                        "CBT_COMPONENT_MULTIPLE_ACTIVITIES");
+    }
+
+    @Test
+    void publishedSINGLEComponentRejectsMappingFromAnotherAssessmentActivity() {
+        AcademicSession academicSession = AcademicSession.builder().id(UUID.randomUUID())
+                .name("2026/2027").build();
+        Term term = Term.builder().id(UUID.randomUUID()).name("First Term")
+                .academicSession(academicSession).build();
+        Classes grade = Classes.builder().id(UUID.randomUUID()).name("Grade 1").build();
+        assessment.setAcademicSession(academicSession);
+        assessment.setTerm(term);
+        sectionA.setAcademicSession(academicSession);
+        sectionA.setClasses(grade);
+        AssessmentConfig config = AssessmentConfig.builder().id(UUID.randomUUID())
+                .organization(organization).branch(branch).academicSession(academicSession)
+                .term(term).subject(subject).classes(grade).isLocked(true)
+                .deliveryMode(AssessmentDeliveryMode.CBT)
+                .aggregationPolicy(AssessmentAggregationPolicy.SINGLE).build();
+        AssessmentSession session = session(sectionA, LocalDate.of(2026, 11, 21),
+                "09:00", "11:00", null);
+        AssessmentSessionClass mapping = session.getClassSections().iterator().next();
+        mapping.setAssessmentConfig(config);
+        mapping.setDeliveryModeSnapshot(AssessmentDeliveryMode.CBT);
+        when(sessionRepository.findDetailedByVersionId(version.getId())).thenReturn(List.of(session));
+        when(configRepository.findForUpdateById(config.getId())).thenReturn(java.util.Optional.of(config));
+        when(sessionClassRepository.countOtherAssessmentsForConfig(config.getId(), assessment.getId()))
+                .thenReturn(1L);
+
+        ScheduleValidationResponse result = service.validate(assessment, version);
+
+        assertThat(result.errors()).extracting(ValidationIssueResponse::code)
+                .contains("CBT_COMPONENT_MULTIPLE_ACTIVITIES");
+    }
+
+    @Test
+    void changedComponentDeliveryRequiresDraftMappingRefreshBeforePublication() {
+        AcademicSession academicSession = AcademicSession.builder().id(UUID.randomUUID())
+                .name("2026/2027").build();
+        Term term = Term.builder().id(UUID.randomUUID()).name("First Term")
+                .academicSession(academicSession).build();
+        Classes grade = Classes.builder().id(UUID.randomUUID()).name("Grade 1").build();
+        assessment.setAcademicSession(academicSession);
+        assessment.setTerm(term);
+        sectionA.setAcademicSession(academicSession);
+        sectionA.setClasses(grade);
+        AssessmentConfig config = AssessmentConfig.builder().id(UUID.randomUUID())
+                .organization(organization).branch(branch).academicSession(academicSession)
+                .term(term).subject(subject).classes(grade).isLocked(true)
+                .deliveryMode(AssessmentDeliveryMode.CBT)
+                .aggregationPolicy(AssessmentAggregationPolicy.SINGLE).build();
+        AssessmentSession session = session(sectionA, LocalDate.of(2026, 11, 21),
+                "09:00", "11:00", null);
+        AssessmentSessionClass mapping = session.getClassSections().iterator().next();
+        mapping.setAssessmentConfig(config);
+        mapping.setDeliveryModeSnapshot(AssessmentDeliveryMode.PAPER);
+        when(sessionRepository.findDetailedByVersionId(version.getId())).thenReturn(List.of(session));
+        when(configRepository.findForUpdateById(config.getId())).thenReturn(java.util.Optional.of(config));
+        when(sessionClassRepository.countOtherAssessmentsForConfig(config.getId(), assessment.getId()))
+                .thenReturn(0L);
+
+        ScheduleValidationResponse result = service.validate(assessment, version);
+
+        assertThat(result.errors()).extracting(ValidationIssueResponse::code)
+                .contains("ASSESSMENT_COMPONENT_CONFIGURATION_CHANGED");
     }
 
     @Test

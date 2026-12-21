@@ -5,6 +5,7 @@ import com.empuci.school_mgt_system.modules.academic.assessment.dto.request.Asse
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.request.BulkAssessmentSessionsRequest;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentInvigilatorResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentSessionResponse;
+import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentSessionComponentMappingResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.ClassSectionRefResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.Assessment;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentCandidate;
@@ -13,17 +14,32 @@ import com.empuci.school_mgt_system.modules.academic.assessment.entity.Assessmen
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentSessionClass;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentVersion;
 import com.empuci.school_mgt_system.modules.academic.assessment.repository.AssessmentSessionRepository;
+import com.empuci.school_mgt_system.modules.academic.assessment.repository.AssessmentSessionClassRepository;
 import com.empuci.school_mgt_system.modules.academic.assessment.repository.AssessmentVersionRepository;
+import com.empuci.school_mgt_system.modules.academic.entity.ClassSection;
+import com.empuci.school_mgt_system.modules.academic.entity.Subject;
 import com.empuci.school_mgt_system.modules.academic.scheduling.service.ScheduleAccessService;
 import com.empuci.school_mgt_system.modules.academic.scheduling.validation.ScheduleRules;
 import com.empuci.school_mgt_system.modules.audit.service.AuditService;
+import com.empuci.school_mgt_system.common.service.AuthorizationService;
+import com.empuci.school_mgt_system.common.exception.ConflictException;
+import com.empuci.school_mgt_system.modules.grading.entity.AssessmentAggregationPolicy;
+import com.empuci.school_mgt_system.modules.grading.entity.AssessmentConfig;
+import com.empuci.school_mgt_system.modules.grading.entity.AssessmentDeliveryMode;
+import com.empuci.school_mgt_system.modules.grading.repository.AssessmentConfigRepository;
+import com.empuci.school_mgt_system.modules.identity.entity.ResourceType;
+import com.empuci.school_mgt_system.security.SecurityContextHelper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -33,10 +49,14 @@ public class AssessmentSessionService {
     private final AssessmentService assessmentService;
     private final AssessmentVersionRepository versionRepository;
     private final AssessmentSessionRepository sessionRepository;
+    private final AssessmentSessionClassRepository sessionClassRepository;
+    private final AssessmentConfigRepository configRepository;
     private final AssessmentValidationService validationService;
     private final ScheduleAccessService access;
     private final AuditService audit;
     private final AssessmentAccessService accessControl;
+    private final AuthorizationService authorizationService;
+    private final SecurityContextHelper securityHelper;
 
     @Transactional(readOnly = true)
     public List<AssessmentSessionResponse> list(UUID assessmentId, UUID versionId) {
@@ -97,13 +117,16 @@ public class AssessmentSessionService {
         accessControl.requireAllVisibleSessionSections(
                 session, accessControl.scope("ASSESSMENT_UPDATE"));
         requireTargetSections(request.classSectionIds());
-        session.setSubject(access.subject(request.subjectId()));
+        Subject subject = access.subject(request.subjectId());
+        Map<UUID, ComponentBinding> componentConfigs =
+                existingComponentConfigsForUpdate(assessment, subject, session, request);
+        session.setSubject(subject);
         session.setAssessmentDate(request.assessmentDate());
         session.setStartTime(request.startTime());
         session.setEndTime(request.endTime());
         session.setVenue(request.venueId() == null ? null : access.venue(request.venueId()));
         session.setNotes(request.notes());
-        replaceClasses(session, request.classSectionIds());
+        replaceClasses(session, request.classSectionIds(), componentConfigs);
 
         validationService.assertValid(assessment, version);
         AssessmentSession saved = sessionRepository.save(session);
@@ -136,6 +159,9 @@ public class AssessmentSessionService {
         if (sectionIds == null || sectionIds.isEmpty()) return;
         AssessmentAccessService.SectionScope scope = accessControl.scopeAny("ASSESSMENT_UPDATE");
         for (UUID sectionId : sectionIds) {
+            if (sectionId == null) {
+                throw new IllegalArgumentException("Class section IDs cannot be null.");
+            }
             if (!scope.allows(sectionId)) {
                 throw new ResourceNotFoundException("Class section not found on this branch.");
             }
@@ -143,36 +169,143 @@ public class AssessmentSessionService {
     }
 
     private AssessmentSession build(AssessmentVersion version, AssessmentSessionRequest request) {
+        Assessment assessment = version.getAssessment();
+        Subject subject = access.subject(request.subjectId());
+        Map<UUID, ComponentBinding> componentConfigs =
+                resolveComponentConfigs(assessment, subject, request);
         AssessmentSession session = AssessmentSession.builder()
                 .version(version)
-                .subject(access.subject(request.subjectId()))
+                .subject(subject)
                 .assessmentDate(request.assessmentDate())
                 .startTime(request.startTime())
                 .endTime(request.endTime())
                 .venue(request.venueId() == null ? null : access.venue(request.venueId()))
                 .notes(request.notes())
                 .build();
-        replaceClasses(session, request.classSectionIds());
+        replaceClasses(session, request.classSectionIds(), componentConfigs);
         return session;
     }
 
-//    private void replaceClasses(AssessmentSession session, List<UUID> classSectionIds) {
-//        if (session.getClassSections() == null) {
-//            session.setClassSections(new LinkedHashSet<>());
-//        }
-//        session.getClassSections().clear();
-//        if (classSectionIds == null) {
-//            return;
-//        }
-//        for (UUID id : classSectionIds.stream().distinct().toList()) {
-//            session.getClassSections().add(AssessmentSessionClass.builder()
-//                    .session(session)
-//                    .classSection(access.classSection(id))
-//                    .build());
-//        }
-//    }
+    private Map<UUID, ComponentBinding> resolveComponentConfigs(
+            Assessment assessment, Subject subject, AssessmentSessionRequest request) {
+        Map<UUID, UUID> requested = request.assessmentConfigIdsByClassSectionId();
+        if (requested == null || requested.isEmpty()) {
+            return Map.of();
+        }
+        if (request.classSectionIds() == null
+                || request.classSectionIds().stream().anyMatch(Objects::isNull)) {
+            throw new IllegalArgumentException(
+                    "Component mappings require non-null session class section IDs.");
+        }
+        Set<UUID> requestedSections = Set.copyOf(request.classSectionIds());
+        if (requested.entrySet().stream()
+                .anyMatch(entry -> entry.getKey() == null || entry.getValue() == null)
+                || !requestedSections.containsAll(requested.keySet())) {
+            throw new IllegalArgumentException(
+                    "Every component mapping must reference a session class section and configuration.");
+        }
 
-    private void replaceClasses(AssessmentSession session, List<UUID> classSectionIds) {
+        Map<UUID, ComponentBinding> resolved = new LinkedHashMap<>();
+        for (Map.Entry<UUID, UUID> entry : requested.entrySet()) {
+            UUID sectionId = entry.getKey();
+            UUID configId = entry.getValue();
+            ClassSection section = access.classSection(sectionId);
+            AssessmentConfig config = configRepository.findForUpdateById(configId)
+                    .orElseThrow(() -> new ResourceNotFoundException(
+                            "Assessment component not found."));
+            requireCompatibleComponent(assessment, subject, section, config);
+            requireComponentUpdateAccess(config);
+
+            if (config.getDeliveryMode() == AssessmentDeliveryMode.CBT
+                    && config.getAggregationPolicy() == AssessmentAggregationPolicy.SINGLE
+                    && sessionClassRepository.countOtherAssessmentsForConfig(
+                    configId, assessment.getId()) > 0) {
+                throw new ConflictException(
+                        "A SINGLE CBT component can be mapped to only one assessment activity.");
+            }
+            resolved.put(sectionId, new ComponentBinding(config, config.getDeliveryMode(),
+                    config.getAggregationPolicy()));
+        }
+        return resolved;
+    }
+
+    private Map<UUID, ComponentBinding> existingComponentConfigsForUpdate(
+            Assessment assessment, Subject subject, AssessmentSession session,
+            AssessmentSessionRequest request) {
+        if (request.assessmentConfigIdsByClassSectionId() != null) {
+            return resolveComponentConfigs(assessment, subject, request);
+        }
+        if (session.getClassSections() == null || request.classSectionIds() == null) {
+            return Map.of();
+        }
+        Set<UUID> retainedSections = Set.copyOf(request.classSectionIds());
+        Map<UUID, ComponentBinding> retained = new LinkedHashMap<>();
+        for (AssessmentSessionClass link : session.getClassSections()) {
+            if (link.getAssessmentConfig() == null
+                    || !retainedSections.contains(link.getClassSection().getId())) {
+                continue;
+            }
+            requireCompatibleComponent(assessment, subject, link.getClassSection(),
+                    link.getAssessmentConfig());
+            retained.put(link.getClassSection().getId(), new ComponentBinding(
+                    link.getAssessmentConfig(), link.getDeliveryModeSnapshot(),
+                    link.getAggregationPolicySnapshot()));
+        }
+        return retained;
+    }
+
+    private void requireCompatibleComponent(Assessment assessment, Subject subject,
+                                            ClassSection section, AssessmentConfig config) {
+        boolean matches = config.getOrganization() != null
+                && config.getBranch() != null
+                && config.getAcademicSession() != null
+                && config.getTerm() != null
+                && config.getSubject() != null
+                && config.getClasses() != null
+                && assessment.getOrganization() != null
+                && assessment.getBranch() != null
+                && assessment.getAcademicSession() != null
+                && assessment.getTerm() != null
+                && section.getOrganization() != null
+                && section.getBranch() != null
+                && section.getAcademicSession() != null
+                && section.getClasses() != null
+                && Objects.equals(config.getOrganization().getId(), assessment.getOrganization().getId())
+                && Objects.equals(config.getBranch().getId(), assessment.getBranch().getId())
+                && Objects.equals(config.getAcademicSession().getId(),
+                assessment.getAcademicSession().getId())
+                && Objects.equals(config.getTerm().getId(), assessment.getTerm().getId())
+                && Objects.equals(config.getSubject().getId(), subject.getId())
+                && Objects.equals(config.getClasses().getId(), section.getClasses().getId())
+                && Objects.equals(section.getOrganization().getId(), assessment.getOrganization().getId())
+                && Objects.equals(section.getBranch().getId(), assessment.getBranch().getId())
+                && Objects.equals(section.getAcademicSession().getId(),
+                assessment.getAcademicSession().getId());
+        if (!matches) {
+            throw new ResourceNotFoundException(
+                    "Assessment component does not match the session's school, branch, academic session, "
+                            + "term, subject and class.");
+        }
+        if (!Boolean.TRUE.equals(config.getIsLocked())) {
+            throw new ConflictException("Lock the assessment component before scheduling it.");
+        }
+    }
+
+    private void requireComponentUpdateAccess(AssessmentConfig config) {
+        UUID userId = securityHelper.getAuthenticatedUserId();
+        if (userId == null || !authorizationService.hasResourceAccess(
+                userId,
+                access.organizationId(),
+                access.branchId(),
+                "ASSESSMENT_CONFIG_UPDATE",
+                ResourceType.ASSESSMENT_CONFIG,
+                config.getId())) {
+            throw new ResourceNotFoundException("Assessment component not found.");
+        }
+    }
+
+    private void replaceClasses(AssessmentSession session, List<UUID> classSectionIds,
+                                Map<UUID, ComponentBinding> componentConfigs) {
         if (session.getClassSections() == null) {
             session.setClassSections(new LinkedHashSet<>());
         }
@@ -184,9 +317,15 @@ public class AssessmentSessionService {
             return;
         }
         for (UUID id : classSectionIds.stream().distinct().toList()) {
+            ComponentBinding binding = componentConfigs.get(id);
             session.getClassSections().add(AssessmentSessionClass.builder()
                     .session(session)
                     .classSection(access.classSection(id))
+                    .assessmentConfig(binding == null ? null : binding.config())
+                    .deliveryModeSnapshot(binding == null
+                            ? AssessmentDeliveryMode.PAPER : binding.deliveryMode())
+                    .aggregationPolicySnapshot(binding == null
+                            ? AssessmentAggregationPolicy.SINGLE : binding.aggregationPolicy())
                     .build());
         }
     }
@@ -215,6 +354,20 @@ public class AssessmentSessionService {
                 .map(link -> new ClassSectionRefResponse(
                         link.getClassSection().getId(), link.getClassSection().getName()))
                 .toList();
+        List<AssessmentSessionComponentMappingResponse> componentMappings =
+                session.getClassSections() == null
+                        ? List.of()
+                        : session.getClassSections().stream()
+                        .filter(link -> scope == null || scope.allows(link.getClassSection().getId()))
+                        .map(link -> new AssessmentSessionComponentMappingResponse(
+                                link.getClassSection().getId(),
+                                link.getAssessmentConfig() == null
+                                        ? null : link.getAssessmentConfig().getId(),
+                                link.getAssessmentConfig() == null
+                                        ? null : link.getAssessmentConfig().getName(),
+                                link.getDeliveryModeSnapshot(),
+                                link.getAggregationPolicySnapshot()))
+                        .toList();
         List<AssessmentInvigilatorResponse> invigilators = session.getInvigilators() == null
                 ? List.of()
                 : session.getInvigilators().stream()
@@ -236,6 +389,7 @@ public class AssessmentSessionService {
                 session.getStatus().name(),
                 session.getNotes(),
                 classes,
+                componentMappings,
                 candidates,
                 invigilators);
     }
@@ -246,5 +400,11 @@ public class AssessmentSessionService {
                 invigilator.getUser().getId(),
                 ScheduleAccessService.displayName(invigilator.getUser()),
                 invigilator.getInvigilatorRole().name());
+    }
+
+    private record ComponentBinding(
+            AssessmentConfig config,
+            AssessmentDeliveryMode deliveryMode,
+            AssessmentAggregationPolicy aggregationPolicy) {
     }
 }

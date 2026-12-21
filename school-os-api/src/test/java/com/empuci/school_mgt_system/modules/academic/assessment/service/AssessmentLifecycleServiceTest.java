@@ -24,6 +24,9 @@ import com.empuci.school_mgt_system.modules.academic.entity.AcademicSession;
 import com.empuci.school_mgt_system.modules.academic.entity.ClassSection;
 import com.empuci.school_mgt_system.modules.academic.entity.Subject;
 import com.empuci.school_mgt_system.modules.academic.entity.Term;
+import com.empuci.school_mgt_system.modules.grading.entity.AssessmentAggregationPolicy;
+import com.empuci.school_mgt_system.modules.grading.entity.AssessmentConfig;
+import com.empuci.school_mgt_system.modules.grading.entity.AssessmentDeliveryMode;
 import com.empuci.school_mgt_system.modules.academic.scheduling.service.ScheduleAccessService;
 import com.empuci.school_mgt_system.modules.audit.service.AuditService;
 import com.empuci.school_mgt_system.modules.identity.entity.User;
@@ -159,8 +162,14 @@ class AssessmentLifecycleServiceTest {
         AssessmentSession origin = AssessmentSession.builder().id(UUID.randomUUID())
                 .version(published).subject(subject).assessmentDate(LocalDate.of(2026, 11, 21))
                 .startTime(LocalTime.of(9, 0)).endTime(LocalTime.of(11, 0)).build();
+        AssessmentConfig component = AssessmentConfig.builder().id(UUID.randomUUID())
+                .name("Exam").deliveryMode(AssessmentDeliveryMode.CBT)
+                .aggregationPolicy(AssessmentAggregationPolicy.SINGLE).build();
         origin.setClassSections(new LinkedHashSet<>(List.of(AssessmentSessionClass.builder()
-                .id(UUID.randomUUID()).session(origin).classSection(section).build())));
+                .id(UUID.randomUUID()).session(origin).classSection(section)
+                .assessmentConfig(component)
+                .deliveryModeSnapshot(AssessmentDeliveryMode.CBT)
+                .aggregationPolicySnapshot(AssessmentAggregationPolicy.SINGLE).build())));
         origin.setCandidates(new LinkedHashSet<>(List.of(AssessmentCandidate.builder()
                 .id(UUID.randomUUID()).session(origin).studentProfile(student)
                 .source(CandidateSource.CLASS_DERIVED).included(true).build())));
@@ -201,6 +210,15 @@ class AssessmentLifecycleServiceTest {
         assertThat(copiedInvigilator.getValue().getUser()).isEqualTo(admin);
         assertThat(copiedInvigilator.getValue().getInvigilatorRole())
                 .isEqualTo(InvigilatorRole.CHIEF);
+
+        ArgumentCaptor<AssessmentSessionClass> copiedMapping =
+                ArgumentCaptor.forClass(AssessmentSessionClass.class);
+        verify(sessionClassRepository).save(copiedMapping.capture());
+        assertThat(copiedMapping.getValue().getAssessmentConfig()).isEqualTo(component);
+        assertThat(copiedMapping.getValue().getDeliveryModeSnapshot())
+                .isEqualTo(AssessmentDeliveryMode.CBT);
+        assertThat(copiedMapping.getValue().getAggregationPolicySnapshot())
+                .isEqualTo(AssessmentAggregationPolicy.SINGLE);
 
         // The published version and its roster are not mutated.
         assertThat(published.getStatus()).isEqualTo(AssessmentVersionStatus.PUBLISHED);

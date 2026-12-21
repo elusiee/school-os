@@ -827,7 +827,9 @@ public class GradingService {
                 config.getOrganization() != null
                         ? config.getOrganization().getId() : null,
                 config.getAcademicSession() != null
-                        ? config.getAcademicSession().getId() : null
+                        ? config.getAcademicSession().getId() : null,
+                config.getDeliveryMode(),
+                config.getAggregationPolicy()
         );
     }
 

@@ -9,13 +9,19 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 import java.util.UUID;
+import jakarta.persistence.LockModeType;
 
 public interface AssessmentConfigRepository extends BranchScopedRepository<AssessmentConfig, UUID>, JpaSpecificationExecutor<AssessmentConfig> {
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT c FROM AssessmentConfig c WHERE c.id = :configId")
+    java.util.Optional<AssessmentConfig> findForUpdateById(@Param("configId") UUID configId);
+
     @Query("SELECT a FROM AssessmentConfig a WHERE a.branch.id = :branchId AND a.term.id = :termId AND a.classes.id = :classId AND a.subject.id = :subjectId")
     List<AssessmentConfig> findByBranchIdAndTermIdAndClassIdAndSubjectId(
             @Param("branchId") UUID branchId, @Param("termId") UUID termId,

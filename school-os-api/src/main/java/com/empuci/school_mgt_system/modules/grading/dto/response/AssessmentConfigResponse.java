@@ -2,6 +2,8 @@ package com.empuci.school_mgt_system.modules.grading.dto.response;
 
 import java.math.BigDecimal;
 import java.util.UUID;
+import com.empuci.school_mgt_system.modules.grading.entity.AssessmentAggregationPolicy;
+import com.empuci.school_mgt_system.modules.grading.entity.AssessmentDeliveryMode;
 
 public record AssessmentConfigResponse(
         UUID id,
@@ -22,5 +24,7 @@ public record AssessmentConfigResponse(
 
         UUID branchId,
         UUID organizationId,
-        UUID academicSessionId
+        UUID academicSessionId,
+        AssessmentDeliveryMode deliveryMode,
+        AssessmentAggregationPolicy aggregationPolicy
 ) {}

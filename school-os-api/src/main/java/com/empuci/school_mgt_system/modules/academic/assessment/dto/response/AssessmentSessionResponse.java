@@ -21,6 +21,7 @@ public record AssessmentSessionResponse(
         String status,
         String notes,
         List<ClassSectionRefResponse> classSections,
+        List<AssessmentSessionComponentMappingResponse> componentMappings,
         long candidateCount,
         List<AssessmentInvigilatorResponse> invigilators
 ) {

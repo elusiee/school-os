@@ -22,6 +22,7 @@ import com.empuci.school_mgt_system.modules.academic.assessment.repository.Asses
 import com.empuci.school_mgt_system.modules.academic.assessment.repository.AssessmentInvigilatorRepository;
 import com.empuci.school_mgt_system.modules.academic.assessment.repository.AssessmentRepository;
 import com.empuci.school_mgt_system.modules.academic.assessment.repository.AssessmentSessionClassRepository;
+import com.empuci.school_mgt_system.modules.grading.repository.AssessmentConfigRepository;
 import com.empuci.school_mgt_system.modules.academic.assessment.repository.AssessmentSessionRepository;
 import com.empuci.school_mgt_system.modules.academic.assessment.repository.AssessmentVersionRepository;
 import com.empuci.school_mgt_system.modules.academic.entity.AcademicSession;
@@ -71,6 +72,8 @@ class AssessmentResourceScopeTest {
             mock(AssessmentClassSectionRepository.class);
     private final AssessmentSessionClassRepository sessionClassRepository =
             mock(AssessmentSessionClassRepository.class);
+    private final AssessmentConfigRepository assessmentConfigRepository =
+            mock(AssessmentConfigRepository.class);
     private final AssessmentCandidateRepository candidateRepository =
             mock(AssessmentCandidateRepository.class);
     private final AssessmentInvigilatorRepository invigilatorRepository =
@@ -182,7 +185,8 @@ class AssessmentResourceScopeTest {
                 candidateRepository, invigilatorRepository, changeRepository, validationService,
                 access, audit, accessControl);
         sessionService = new AssessmentSessionService(assessmentService, versionRepository,
-                sessionRepository, validationService, access, audit, accessControl);
+                sessionRepository, sessionClassRepository, assessmentConfigRepository,
+                validationService, access, audit, accessControl, authorizationService, security);
         candidateService = new AssessmentCandidateService(assessmentService, sessionRepository,
                 candidateRepository, versionRepository, studentProfileRepository, validationService,
                 access, audit, accessControl);
