@@ -1,8 +1,8 @@
 # School OS — Assessment, Examination & CBT Implementation Plan
 
 **Document type:** Product and technical implementation plan  
-**Status:** Phases 0–1 COMPLETE; Phases 2–4 PARTIALLY COMPLETE; Phases 5–9 NOT STARTED
-**Last consolidated:** 20 December 2026 (merged into this canonical file on 21 December 2026)  
+**Status:** Phases 0–1 COMPLETE; Phases 2–4 PARTIALLY COMPLETE; Phase 5 IN PROGRESS; Phases 6–9 NOT STARTED
+**Last consolidated:** 21 December 2026
 **Product:** School OS  
 **Repository:** `elusiee/school-os`  
 **Canonical file:** `School-OS-Assessment-CBT-Implementation-Plan.md`
@@ -962,7 +962,7 @@ Candidate/sitting allocations, conflict checks, Gate token-validation reuse, sup
 
 #### Backend runtime verification — 21 December 2026
 
-- The backend is running at `http://127.0.0.1:8080` using the `rehearsal,test` profiles. `/actuator/health`, `/actuator/health/liveness` and `/actuator/health/readiness` each returned HTTP 200 / `UP`.
+- The backend was started at `http://127.0.0.1:8080` using the `rehearsal,test` profiles. `/actuator/health`, `/actuator/health/liveness` and `/actuator/health/readiness` each returned HTTP 200 / `UP`. It was stopped before Phase 5 began; port 8080 is now closed.
 - Both datasources target the isolated School and Admin validation databases, with Hikari read-only connections and PostgreSQL JDBC `default_transaction_read_only=on` connection options. Flyway is disabled; Hibernate uses `ddl-auto=none`. Neither main database was accessed. The rehearsal-copy attempt was rejected before connecting because the test role has no `CONNECT` privilege; no grants were changed.
 - Sentry and the announcement, CMS publishing, subscription-expiry and tenant-deletion workers are disabled. SMTP is constrained to `127.0.0.1:1`; no external mail delivery is configured.
 - The career reminder scheduler attempted one `SELECT FOR UPDATE`, and the one-time legal seeder attempted an insert. PostgreSQL rejected both in read-only transactions; no write succeeded. These warnings remain visible in the startup log. Application startup does not establish that write endpoints work; they are intentionally blocked by read-only connections.
@@ -984,8 +984,14 @@ Implement the live invigilator computer-monitoring dashboard, including:
 
 This functionality must integrate with the existing examination attempt, identity verification, invigilator and audit workflows rather than introduce a separate examination-session system.
 
-### Phase 5 - Web CBT attempt engine [NOT STARTED]
+### Phase 5 - Web CBT attempt engine [IN PROGRESS — FOUNDATION ONLY]
 Candidate exam experience, timing, autosave, navigation, equations/drawing, connectivity recovery, security events and attempt lifecycle.
+
+- **Current slice:** Establish the client timing foundation using a server-provided deadline and monotonic elapsed time. The client clock is display-only; the server must enforce every attempt deadline.
+- **Security prerequisite:** Candidate access, credential issuance/redemption, attempt start and answer endpoints remain blocked until Phase 4 implements trusted-device identity and binds the candidate, device and sitting. Do not issue an unbound bearer credential.
+- **Initial implementation:** Added `school-os-frontend/src/features/academics/cbt/attempt-clock.ts`. It consumes a `serverNow`/`deadlineAt` snapshot, uses monotonic elapsed time for display, clamps expired deadlines to zero and rejects invalid timestamps. It is not connected to an API or attempt route; server-side enforcement remains mandatory.
+- **Validation:** `npm test -- src/features/academics/cbt/attempt-clock.test.ts` passed (3 tests); `npm run typecheck` and scoped `git diff --check` passed.
+- **Not yet implemented:** Candidate attempt UI, server-side attempt persistence/timing, answer autosave/idempotency, reconnect recovery, question navigation, focus/security-event reporting and submission.
 
 ### Phase 6 — Marking, moderation and result approval [NOT STARTED]
 Objective marking, subjective marking, rubrics, moderation, approval, appeals and corrections.
