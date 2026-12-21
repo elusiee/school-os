@@ -190,16 +190,7 @@ public class StudentIdCardService {
     public StudentIdCardScanResponse scan(String token) {
         UUID organizationId = requireOrganizationId();
         UUID branchId = requireBranchId(organizationId);
-        StudentIdCard card = cards.findByOrganizationIdAndBranchIdAndTokenHashAndRevokedAtIsNull(
-                        organizationId, branchId, sha256(token))
-                .orElseThrow(() -> notFound("Student ID card is invalid or has been replaced"));
-        StudentProfile student = students.findByIdAndBranchIdAndOrganizationId(
-                        card.getStudentProfileId(), branchId, organizationId)
-                .filter(profile -> !Boolean.TRUE.equals(profile.getIsArchived()))
-                .orElseThrow(() -> notFound("Student ID card is invalid or has been replaced"));
-        if (student.getEnrollmentStatus() != EnrollmentStatus.ACTIVE) {
-            throw notFound("Student ID card is invalid or has been replaced");
-        }
+        StudentProfile student = verifyActiveCardToken(token, organizationId, branchId).studentProfile();
         boolean inside = gateEvents.findFirstByOrganizationIdAndBranchIdAndStudentProfileIdOrderByEventTimeDescRecordedAtDesc(
                         organizationId, branchId, student.getId())
                 .map(event -> event.getEventType() == GateEventType.ARRIVAL)
@@ -213,6 +204,24 @@ public class StudentIdCardService {
                 student.getProfilePhotoAssetId() == null ? null : "/students/" + student.getId() + "/photo",
                 inside, pickupRequired);
     }
+
+    @Transactional(readOnly = true)
+    public VerifiedStudentCard verifyActiveCardToken(String token, UUID organizationId, UUID branchId) {
+        if (token == null || !token.matches("^[A-Za-z0-9_-]{40,64}$")) {
+            throw notFound("Student ID card is invalid or has been replaced");
+        }
+        StudentIdCard card = cards.findByOrganizationIdAndBranchIdAndTokenHashAndRevokedAtIsNull(
+                        organizationId, branchId, sha256(token))
+                .orElseThrow(() -> notFound("Student ID card is invalid or has been replaced"));
+        StudentProfile student = students.findByIdAndBranchIdAndOrganizationId(
+                        card.getStudentProfileId(), branchId, organizationId)
+                .filter(profile -> !Boolean.TRUE.equals(profile.getIsArchived()))
+                .filter(profile -> profile.getEnrollmentStatus() == EnrollmentStatus.ACTIVE)
+                .orElseThrow(() -> notFound("Student ID card is invalid or has been replaced"));
+        return new VerifiedStudentCard(student, card.getCardVersion());
+    }
+
+    public record VerifiedStudentCard(StudentProfile studentProfile, int cardVersion) {}
 
     @Transactional(readOnly = true)
     public AssetService.AssetContent signatoryAsset(UUID studentId, UUID assetId) {

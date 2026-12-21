@@ -10,6 +10,7 @@ import com.empuci.school_mgt_system.modules.academic.assessment.dto.request.Upda
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.request.AssessmentVersionCorrectionRequest;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.request.AssessmentSessionStatusChangeRequest;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentCandidateResponse;
+import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentCandidateCheckInResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentChangeResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentDetailResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentInvigilatorResponse;
@@ -19,10 +20,12 @@ import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.Ass
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentVersionDetailResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentVersionResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.service.AssessmentCandidateService;
+import com.empuci.school_mgt_system.modules.academic.assessment.service.AssessmentCandidateCheckInService;
 import com.empuci.school_mgt_system.modules.academic.assessment.service.AssessmentInvigilatorService;
 import com.empuci.school_mgt_system.modules.academic.assessment.service.AssessmentService;
 import com.empuci.school_mgt_system.modules.academic.assessment.service.AssessmentSessionService;
 import com.empuci.school_mgt_system.modules.academic.scheduling.dto.response.ScheduleValidationResponse;
+import com.empuci.school_mgt_system.modules.gate.dto.request.StudentIdCardScanRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -42,6 +45,7 @@ public class AssessmentController {
     private final AssessmentService assessmentService;
     private final AssessmentSessionService sessionService;
     private final AssessmentCandidateService candidateService;
+    private final AssessmentCandidateCheckInService candidateCheckInService;
     private final AssessmentInvigilatorService invigilatorService;
 
     @GetMapping
@@ -206,6 +210,16 @@ public class AssessmentController {
             @PathVariable UUID candidateId) {
         candidateService.remove(assessmentId, sessionId, candidateId);
         return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/{assessmentId}/sessions/{sessionId}/check-ins")
+    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ASSESSMENT_MANAGE_INVIGILATORS')")
+    public ResponseEntity<AssessmentCandidateCheckInResponse> checkInCandidate(
+            @PathVariable UUID assessmentId,
+            @PathVariable UUID sessionId,
+            @Valid @RequestBody StudentIdCardScanRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(
+                candidateCheckInService.checkIn(assessmentId, sessionId, request.token()));
     }
 
     @GetMapping("/{assessmentId}/sessions/{sessionId}/invigilators")

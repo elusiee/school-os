@@ -1,8 +1,10 @@
 package com.empuci.school_mgt_system.modules.academic.assessment.repository;
 
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentCandidate;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -14,6 +16,16 @@ public interface AssessmentCandidateRepository extends JpaRepository<AssessmentC
     List<AssessmentCandidate> findBySessionId(UUID sessionId);
     List<AssessmentCandidate> findBySessionIdAndIncludedTrue(UUID sessionId);
     Optional<AssessmentCandidate> findBySessionIdAndStudentProfileId(UUID sessionId, UUID studentProfileId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+        select c from AssessmentCandidate c
+        where c.session.id = :sessionId
+          and c.studentProfile.id = :studentProfileId
+        """)
+    Optional<AssessmentCandidate> findForCheckIn(
+            @Param("sessionId") UUID sessionId, @Param("studentProfileId") UUID studentProfileId);
+
     long countBySessionIdAndIncludedTrue(UUID sessionId);
 
     @EntityGraph(attributePaths = {"session", "session.version", "session.version.assessment", "studentProfile"})

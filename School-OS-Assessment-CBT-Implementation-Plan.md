@@ -1,7 +1,7 @@
 # School OS — Assessment, Examination & CBT Implementation Plan
 
 **Document type:** Product and technical implementation plan  
-**Status:** Phase 0 audit and Phases 1–2 complete; Phase 3 backend implementation in progress
+**Status:** Phase 0 audit and Phases 1–2 COMPLETE; Phase 3 PARTIALLY COMPLETE; Phase 4 backend implementation in progress
 **Last consolidated:** 20 December 2026 (merged into this canonical file on 21 December 2026)  
 **Product:** School OS  
 **Repository:** `elusiee/school-os`  
@@ -935,10 +935,10 @@ Implement the backend question bank and governance requirements in Section 4: qu
 - **Deferred data dependency:** The API supports school-managed `CURRICULUM` topics, but the repository has no authoritative curriculum-topic dataset to seed as predefined topics. Do not invent curriculum entries; provide that catalog as a separately reviewed data input. JPQL/database startup behavior remains unverified because the migration was not run and no database was accessed.
 - **Not performed:** No database operation, migration execution, application startup, frontend/mobile change, push or deployment.
 
-### Phase 3 — Examination builder and publication
+### Phase 3 — Examination builder and publication [PARTIALLY COMPLETE]
 Manual/blueprint/hybrid construction, sections, pools, randomisation, templates, validation, PDF papers/marking schemes and immutable publication.
 
-#### Phase 3 implementation report — backend progress
+#### Phase 3 implementation report — PARTIALLY COMPLETE
 
 - **Schema/API:** Added the proposed forward-only `V102__assessment_paper_builder.sql` and backend APIs for manual, blueprint and hybrid paper configuration, validation/preview, organization paper templates, immutable publication snapshots and restricted PDF question papers/marking schemes. V102 has not been applied.
 - **Construction and snapshots:** Paper validation checks approved question scope, assessment class scope, duplicate selection, pool sizes, build mode, optional-answer mark equivalence, total marks and section timing. Publication snapshots capture question content, answer keys, media references and hashes; randomized candidate variants preserve each candidate's selected questions and option order.
@@ -947,8 +947,17 @@ Manual/blueprint/hybrid construction, sections, pools, randomisation, templates,
 - **Validation:** Six focused assessment suites pass, covering builder mark validation, PDF answer-key separation/rendering, resource-scope regressions, session component mapping, schedule validation/cancellation conflicts and correction-version lifecycle. `build -x test` passes. Scoped whitespace checks pass; only existing LF/CRLF warnings were reported.
 - **Not run:** No Flyway migration, database operation, application startup, frontend/mobile change, push or deployment. Hibernate/database integration for V102 remains unverified.
 
-### Phase 4 - Sittings, venues, devices and identity check-in
+### Phase 4 - Sittings, venues, devices and identity check-in [PARTIALLY COMPLETE]
 Candidate/sitting allocations, conflict checks, Gate token-validation reuse, supervised check-in, invigilator dashboard, computer management and temporary access credentials.
+
+#### Phase 4 implementation report — PARTIALLY COMPLETE (backend slice 1)
+
+- **Existing foundation:** An assessment session already represents a scheduled sitting and owns its candidates, venue and invigilators. Existing validation checks student/invigilator/venue overlaps and venue capacity; paper publication already produces candidate-specific variants.
+- **Supervised identity check-in:** Added a check-in endpoint for a published, scheduled session. It requires the caller to have assessment invigilator permission and be assigned to that exact session, verifies an active student ID-card token within the assessment tenant and branch without recording Gate arrival/departure, and accepts only included candidates allocated to that session. Resource-scoped session visibility is enforced.
+- **Persistence and repeat protection:** New forward-only `V103__assessment_candidate_check_in.sql` records the checking invigilator, active card version and timestamp without storing the raw card token. Candidate row locking and a unique candidate key prevent duplicate check-ins; database triggers make recorded check-ins immutable. The check-in is also written to the existing audit log. V103 has not been applied.
+- **Deliberately not issued:** Check-in does not mint a temporary CBT credential or authorize an exam attempt. Device identity/attestation and credential binding are not established yet; issuing a transferable bearer token before that boundary exists would be unsafe.
+- **Remaining Phase 4 work:** Define a school-timezone-aware check-in/late-arrival window; provide candidate check-in status listings; build venue/lab and registered-device management, authenticated device identity, leases, heartbeats, release/reassignment and live occupancy/turnover monitoring; then design temporary credential issuance against the trusted-device boundary. Frontend/mobile work remains outside this backend slice.
+- **Validation:** `AssessmentCandidateCheckIn*`, all assessment service tests, `StudentIdCardServiceTest` and `StudentIdCardControllerAuthorizationTest` pass. Backend `build -x test` and scoped `git diff --check` pass. No migration, database operation, application startup, frontend/mobile change, push or deployment was performed.
 
 #### Live Computer Occupancy and Candidate Turnover
 
