@@ -5,6 +5,7 @@ import com.empuci.school_mgt_system.modules.academic.assessment.entity.Assessmen
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentInvigilator;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentSession;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentSessionClass;
+import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentSessionStatus;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentType;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentVersion;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.CandidateSource;
@@ -136,6 +137,21 @@ class AssessmentValidationServiceTest {
 
         assertThat(result.errors()).extracting(issue -> issue.code())
                 .contains("INVALID_SESSION_TIME");
+    }
+
+    @Test
+    void cancelledSessionDoesNotCreateClassOrVenueConflicts() {
+        LocalDate date = LocalDate.of(2026, 11, 21);
+        AssessmentSession cancelled = session(sectionA, date, "09:00", "11:00", venue);
+        cancelled.setStatus(AssessmentSessionStatus.CANCELLED);
+        AssessmentSession active = session(sectionA, date, "09:30", "10:30", venue);
+        when(sessionRepository.findDetailedByVersionId(version.getId()))
+                .thenReturn(List.of(cancelled, active));
+
+        ScheduleValidationResponse result = service.validate(assessment, version);
+
+        assertThat(result.errors()).extracting(issue -> issue.code())
+                .doesNotContain("CLASS_SESSION_OVERLAP", "VENUE_SESSION_OVERLAP");
     }
 
     @Test

@@ -5,6 +5,7 @@ import com.empuci.school_mgt_system.modules.academic.assessment.entity.Assessmen
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentInvigilator;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentSession;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentSessionClass;
+import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentSessionStatus;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentVersion;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.InvigilatorRole;
 import com.empuci.school_mgt_system.modules.academic.assessment.repository.AssessmentCandidateRepository;
@@ -98,6 +99,9 @@ public class AssessmentValidationService {
         Map<String, List<Slot>> studentSlots = new LinkedHashMap<>();
 
         for (AssessmentSession published : publishedSessions) {
+            if (published.getStatus() == AssessmentSessionStatus.CANCELLED) {
+                continue;
+            }
             addSessionSlots(published, classSlots, venueSlots);
             if (published.getInvigilators() != null) {
                 for (AssessmentInvigilator invigilator : published.getInvigilators()) {
@@ -114,6 +118,9 @@ public class AssessmentValidationService {
         for (AssessmentSession session : sessions) {
             validateSession(assessment, session, candidatesBySession, invigilatorsBySession,
                     errors, warnings);
+            if (session.getStatus() == AssessmentSessionStatus.CANCELLED) {
+                continue;
+            }
             addSessionSlots(session, classSlots, venueSlots);
             List<AssessmentInvigilator> invigilators = invigilatorsBySession
                     .getOrDefault(session.getId(), List.of());

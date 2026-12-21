@@ -3,8 +3,10 @@ package com.empuci.school_mgt_system.modules.academic.assessment.service;
 import com.empuci.school_mgt_system.common.exception.ResourceNotFoundException;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.request.AssessmentSessionRequest;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.request.BulkAssessmentSessionsRequest;
+import com.empuci.school_mgt_system.modules.academic.assessment.dto.request.AssessmentSessionStatusChangeRequest;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentInvigilatorResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentSessionResponse;
+import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentSessionChangeHistoryResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentSessionComponentMappingResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.ClassSectionRefResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.Assessment;
@@ -12,23 +14,36 @@ import com.empuci.school_mgt_system.modules.academic.assessment.entity.Assessmen
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentInvigilator;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentSession;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentSessionClass;
+import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentSessionChangeHistory;
+import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentSessionStatus;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentVersion;
 import com.empuci.school_mgt_system.modules.academic.assessment.repository.AssessmentSessionRepository;
 import com.empuci.school_mgt_system.modules.academic.assessment.repository.AssessmentSessionClassRepository;
 import com.empuci.school_mgt_system.modules.academic.assessment.repository.AssessmentVersionRepository;
+import com.empuci.school_mgt_system.modules.academic.assessment.repository.AssessmentSessionChangeHistoryRepository;
 import com.empuci.school_mgt_system.modules.academic.entity.ClassSection;
 import com.empuci.school_mgt_system.modules.academic.entity.Subject;
 import com.empuci.school_mgt_system.modules.academic.scheduling.service.ScheduleAccessService;
 import com.empuci.school_mgt_system.modules.academic.scheduling.validation.ScheduleRules;
+import com.empuci.school_mgt_system.modules.academic.scheduling.validation.ScheduleValidationException;
 import com.empuci.school_mgt_system.modules.audit.service.AuditService;
 import com.empuci.school_mgt_system.common.service.AuthorizationService;
 import com.empuci.school_mgt_system.common.exception.ConflictException;
+import com.empuci.school_mgt_system.common.exception.FeatureNotEntitledException;
+import com.empuci.school_mgt_system.common.notification.NotificationService;
+import com.empuci.school_mgt_system.common.notification.dto.EmailContext;
+import com.empuci.school_mgt_system.common.notification.model.NotificationModel;
+import com.empuci.school_mgt_system.common.exception.SubscriptionInactiveException;
 import com.empuci.school_mgt_system.modules.grading.entity.AssessmentAggregationPolicy;
 import com.empuci.school_mgt_system.modules.grading.entity.AssessmentConfig;
 import com.empuci.school_mgt_system.modules.grading.entity.AssessmentDeliveryMode;
 import com.empuci.school_mgt_system.modules.grading.repository.AssessmentConfigRepository;
 import com.empuci.school_mgt_system.modules.identity.entity.ResourceType;
 import com.empuci.school_mgt_system.security.SecurityContextHelper;
+import com.empuci.school_mgt_system.modules.student.repository.ParentStudentMappingRepository;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -44,6 +59,7 @@ import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class AssessmentSessionService {
 
     private final AssessmentService assessmentService;
@@ -57,6 +73,9 @@ public class AssessmentSessionService {
     private final AssessmentAccessService accessControl;
     private final AuthorizationService authorizationService;
     private final SecurityContextHelper securityHelper;
+    private final AssessmentSessionChangeHistoryRepository changeHistoryRepository;
+    private final ParentStudentMappingRepository parentMappingRepository;
+    private final NotificationService notificationService;
 
     @Transactional(readOnly = true)
     public List<AssessmentSessionResponse> list(UUID assessmentId, UUID versionId) {
@@ -147,6 +166,145 @@ public class AssessmentSessionService {
         sessionRepository.delete(session);
         audit.record(access.currentActor(), "DELETE", "ASSESSMENT_SESSION", sessionId,
                 "Assessment session removed: " + assessment.getName());
+    }
+
+    @Transactional
+    public AssessmentSessionResponse changePublishedSession(
+            UUID assessmentId, UUID sessionId, AssessmentSessionStatusChangeRequest request) {
+        Assessment assessment = assessmentService.lockAssessment(assessmentId, "ASSESSMENT_PUBLISH");
+        AssessmentSession session = sessionRepository.findDetailedById(sessionId)
+                .filter(value -> value.getVersion() != null
+                        && value.getVersion().getAssessment().getId().equals(assessmentId)
+                        && value.getVersion().getStatus()
+                        == com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentVersionStatus.PUBLISHED)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Published assessment session not found."));
+        accessControl.requireAllVisibleSessionSections(
+                session, accessControl.scope("ASSESSMENT_PUBLISH"));
+        if (request.status() == null || request.reason() == null || request.reason().isBlank()) {
+            throw new IllegalArgumentException("A new status and a reason are required.");
+        }
+        if (!request.assessmentDate().isBefore(assessment.getStartDate())
+                && !request.assessmentDate().isAfter(assessment.getEndDate())) {
+            if (!request.endTime().isAfter(request.startTime())) {
+                throw new IllegalArgumentException("The session end time must be after its start time.");
+            }
+        } else {
+            throw new IllegalArgumentException(
+                    "The revised session date must remain inside the assessment date range.");
+        }
+        if (request.status() == AssessmentSessionStatus.POSTPONED
+                && request.assessmentDate().equals(session.getAssessmentDate())
+                && request.startTime().equals(session.getStartTime())
+                && request.endTime().equals(session.getEndTime())) {
+            throw new IllegalArgumentException("A postponed session needs a revised date or time.");
+        }
+        if (request.status() == session.getStatus()
+                && request.assessmentDate().equals(session.getAssessmentDate())
+                && request.startTime().equals(session.getStartTime())
+                && request.endTime().equals(session.getEndTime())) {
+            throw new IllegalArgumentException("The session status or schedule must actually change.");
+        }
+        AssessmentSessionChangeHistory history = new AssessmentSessionChangeHistory();
+        history.setSessionId(session.getId());
+        history.setPreviousStatus(session.getStatus().name());
+        history.setNewStatus(request.status().name());
+        history.setPreviousDate(session.getAssessmentDate());
+        history.setPreviousStartTime(session.getStartTime());
+        history.setPreviousEndTime(session.getEndTime());
+        history.setNewDate(request.assessmentDate());
+        history.setNewStartTime(request.startTime());
+        history.setNewEndTime(request.endTime());
+        history.setReason(request.reason().trim());
+        history.setChangedBy(securityHelper.getAuthenticatedUserId());
+        changeHistoryRepository.save(history);
+
+        session.setStatus(request.status());
+        session.setAssessmentDate(request.assessmentDate());
+        session.setStartTime(request.startTime());
+        session.setEndTime(request.endTime());
+        session.setStatusReason(request.reason().trim());
+        session.setStatusChangedBy(securityHelper.getAuthenticatedUserId());
+        session.setStatusChangedAt(java.time.OffsetDateTime.now());
+        var validation = validationService.validate(assessment, session.getVersion());
+        if (!validation.valid()) {
+            throw new ScheduleValidationException(
+                    "The revised assessment session conflicts with the published schedule.",
+                    validation.errors());
+        }
+        AssessmentSession saved = sessionRepository.save(session);
+        audit.record(access.currentActor(), "SESSION_STATUS_CHANGED", "ASSESSMENT_SESSION", saved.getId(),
+                request.status().name() + ": " + request.reason().trim());
+        notifyPublishedSessionChange(assessment, saved, request.reason().trim());
+        return toResponse(loadDetailed(saved.getId()));
+    }
+
+    @Transactional(readOnly = true)
+    public List<AssessmentSessionChangeHistoryResponse> changeHistory(
+            UUID assessmentId, UUID sessionId) {
+        assessmentService.requireAssessment(assessmentId);
+        AssessmentSession session = sessionRepository.findDetailedById(sessionId)
+                .filter(value -> value.getVersion() != null
+                        && value.getVersion().getAssessment().getId().equals(assessmentId))
+                .orElseThrow(() -> new ResourceNotFoundException("Assessment session not found."));
+        accessControl.requireVisibleSession(session, "ASSESSMENT_VIEW");
+        return changeHistoryRepository.findBySessionIdOrderByCreatedAtDesc(sessionId).stream()
+                .map(history -> new AssessmentSessionChangeHistoryResponse(
+                        history.getId(), history.getPreviousStatus(), history.getNewStatus(),
+                        history.getPreviousDate(), history.getPreviousStartTime(),
+                        history.getPreviousEndTime(), history.getNewDate(),
+                        history.getNewStartTime(), history.getNewEndTime(),
+                        history.getReason(), history.getChangedBy(), history.getCreatedAt()))
+                .toList();
+    }
+
+    private void notifyPublishedSessionChange(Assessment assessment, AssessmentSession session, String reason) {
+        Set<String> recipients = new LinkedHashSet<>();
+        if (session.getInvigilators() != null) {
+            session.getInvigilators().stream()
+                    .map(AssessmentInvigilator::getUser)
+                    .filter(Objects::nonNull)
+                    .map(com.empuci.school_mgt_system.modules.identity.entity.User::getEmail)
+                    .filter(email -> email != null && !email.isBlank())
+                    .forEach(recipients::add);
+        }
+        if (session.getCandidates() != null) {
+            for (AssessmentCandidate candidate : session.getCandidates()) {
+                if (!Boolean.TRUE.equals(candidate.getIncluded())
+                        || candidate.getStudentProfile() == null) continue;
+                recipients.addAll(parentMappingRepository.findActiveParentEmailsForStudent(
+                        candidate.getStudentProfile().getId(), assessment.getOrganization().getId()));
+            }
+        }
+        if (recipients.isEmpty()) return;
+        Map<String, Object> variables = Map.of(
+                "assessmentName", assessment.getName(),
+                "subjectName", session.getSubject().getName(),
+                "status", session.getStatus().name(),
+                "assessmentDate", session.getAssessmentDate().toString(),
+                "startTime", session.getStartTime().toString(),
+                "endTime", session.getEndTime().toString(),
+                "reason", reason);
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            throw new IllegalStateException("Assessment change notifications require a transaction.");
+        }
+        UUID organizationId = assessment.getOrganization().getId();
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                for (String recipient : recipients) {
+                    try {
+                        notificationService.sendEmailNotificationForOrganization(
+                                new NotificationModel(recipient, EmailContext.ASSESSMENT_SESSION_CHANGED,
+                                        null, variables), organizationId);
+                    } catch (FeatureNotEntitledException | SubscriptionInactiveException exception) {
+                        log.warn("Assessment session change notification could not be queued for organization {}.",
+                                organizationId, exception);
+                        break;
+                    }
+                }
+            }
+        });
     }
 
     private AssessmentVersion defaultVersion(Assessment assessment) {
@@ -391,7 +549,9 @@ public class AssessmentSessionService {
                 classes,
                 componentMappings,
                 candidates,
-                invigilators);
+                invigilators,
+                session.getStatusReason(),
+                session.getStatusChangedAt());
     }
 
     public static AssessmentInvigilatorResponse toInvigilatorResponse(AssessmentInvigilator invigilator) {

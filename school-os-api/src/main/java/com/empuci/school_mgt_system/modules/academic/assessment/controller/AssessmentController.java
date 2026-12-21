@@ -7,11 +7,14 @@ import com.empuci.school_mgt_system.modules.academic.assessment.dto.request.Bulk
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.request.CandidateAllocationRequest;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.request.CreateAssessmentRequest;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.request.UpdateAssessmentRequest;
+import com.empuci.school_mgt_system.modules.academic.assessment.dto.request.AssessmentVersionCorrectionRequest;
+import com.empuci.school_mgt_system.modules.academic.assessment.dto.request.AssessmentSessionStatusChangeRequest;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentCandidateResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentChangeResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentDetailResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentInvigilatorResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentSessionResponse;
+import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentSessionChangeHistoryResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentSummaryResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentVersionDetailResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentVersionResponse;
@@ -86,11 +89,12 @@ public class AssessmentController {
     }
 
     @PostMapping("/{assessmentId}/versions")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ASSESSMENT_UPDATE')")
+    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ASSESSMENT_PUBLISH')")
     public ResponseEntity<AssessmentVersionDetailResponse> createVersion(
-            @PathVariable UUID assessmentId) {
+            @PathVariable UUID assessmentId,
+            @Valid @RequestBody AssessmentVersionCorrectionRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(assessmentService.createVersion(assessmentId));
+                .body(assessmentService.createVersion(assessmentId, request.reason()));
     }
 
     @GetMapping("/{assessmentId}/versions/{versionId}")
@@ -161,6 +165,23 @@ public class AssessmentController {
             @PathVariable UUID assessmentId, @PathVariable UUID sessionId) {
         sessionService.delete(assessmentId, sessionId);
         return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/{assessmentId}/sessions/{sessionId}/status")
+    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ASSESSMENT_PUBLISH')")
+    public ResponseEntity<AssessmentSessionResponse> changeSessionStatus(
+            @PathVariable UUID assessmentId,
+            @PathVariable UUID sessionId,
+            @Valid @RequestBody AssessmentSessionStatusChangeRequest request) {
+        return ResponseEntity.ok(
+                sessionService.changePublishedSession(assessmentId, sessionId, request));
+    }
+
+    @GetMapping("/{assessmentId}/sessions/{sessionId}/change-history")
+    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ASSESSMENT_VIEW')")
+    public ResponseEntity<List<AssessmentSessionChangeHistoryResponse>> sessionChangeHistory(
+            @PathVariable UUID assessmentId, @PathVariable UUID sessionId) {
+        return ResponseEntity.ok(sessionService.changeHistory(assessmentId, sessionId));
     }
 
     @GetMapping("/{assessmentId}/sessions/{sessionId}/candidates")

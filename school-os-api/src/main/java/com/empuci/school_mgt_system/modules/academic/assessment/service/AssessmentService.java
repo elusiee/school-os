@@ -29,6 +29,7 @@ import com.empuci.school_mgt_system.modules.academic.assessment.repository.Asses
 import com.empuci.school_mgt_system.modules.academic.assessment.repository.AssessmentVersionRepository;
 import com.empuci.school_mgt_system.modules.academic.scheduling.dto.response.ScheduleValidationResponse;
 import com.empuci.school_mgt_system.modules.academic.scheduling.service.ScheduleAccessService;
+import com.empuci.school_mgt_system.modules.academic.scheduling.validation.ScheduleValidationException;
 import com.empuci.school_mgt_system.modules.academic.entity.ClassSection;
 import com.empuci.school_mgt_system.modules.audit.service.AuditService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -55,6 +56,8 @@ public class AssessmentService {
     private final ScheduleAccessService access;
     private final AuditService audit;
     private final AssessmentAccessService accessControl;
+    @Autowired(required = false)
+    private AssessmentPaperService paperService;
 
     @Autowired
     public AssessmentService(AssessmentRepository assessmentRepository,
@@ -242,8 +245,13 @@ public class AssessmentService {
 
     @Transactional
     public AssessmentVersionDetailResponse createVersion(UUID assessmentId) {
-        Assessment assessment = lockAssessment(assessmentId, "ASSESSMENT_UPDATE");
-        accessControl.requireAllVisibleAssessmentSections(assessment, "ASSESSMENT_UPDATE");
+        return createVersion(assessmentId, null);
+    }
+
+    @Transactional
+    public AssessmentVersionDetailResponse createVersion(UUID assessmentId, String correctionReason) {
+        Assessment assessment = lockAssessment(assessmentId, "ASSESSMENT_PUBLISH");
+        accessControl.requireAllVisibleAssessmentSections(assessment, "ASSESSMENT_PUBLISH");
         AssessmentVersion latest = versionRepository
                 .findFirstByAssessmentIdOrderByVersionNumberDesc(assessmentId).orElse(null);
         if (latest != null && latest.getStatus() == AssessmentVersionStatus.DRAFT) {
@@ -256,9 +264,14 @@ public class AssessmentService {
                 .findFirstByAssessmentIdAndStatusOrderByVersionNumberDesc(
                         assessmentId, AssessmentVersionStatus.PUBLISHED)
                 .orElse(latest);
+        if (source != null && (correctionReason == null || correctionReason.isBlank())) {
+            throw new IllegalArgumentException(
+                    "A reason is required before creating a correction from a published assessment.");
+        }
         AssessmentVersion version = newDraft(assessment, source);
         recordChange(assessment, version, "VERSION_CREATED",
-                "Draft version " + version.getVersionNumber() + " created.");
+                "Draft version " + version.getVersionNumber() + " created."
+                        + (correctionReason == null ? "" : " Reason: " + correctionReason.trim()));
         return versionDetail(version);
     }
 
@@ -277,7 +290,19 @@ public class AssessmentService {
         AssessmentVersion version = versionRepository.findByIdAndAssessmentId(versionId, assessmentId)
                 .orElseThrow(() -> new ResourceNotFoundException("Assessment version not found."));
         requireEditable(version);
-        ScheduleValidationResponse result = validationService.validate(assessment, version);
+        ScheduleValidationResponse scheduleResult = validationService.validate(assessment, version);
+        ScheduleValidationResponse result = scheduleResult;
+        if (paperService != null) {
+            var paperResult = paperService.validateSaved(assessmentId, versionId);
+            List<com.empuci.school_mgt_system.modules.academic.scheduling.dto.response.ValidationIssueResponse>
+                    errors = new ArrayList<>(scheduleResult.errors());
+            errors.addAll(paperResult.errors());
+            List<com.empuci.school_mgt_system.modules.academic.scheduling.dto.response.ValidationIssueResponse>
+                    warnings = new ArrayList<>(scheduleResult.warnings());
+            warnings.addAll(paperResult.warnings());
+            result = new ScheduleValidationResponse(errors.isEmpty(), errors, warnings,
+                    scheduleResult.validatedAt());
+        }
         if (result.valid()) {
             version.setStatus(AssessmentVersionStatus.VALIDATED);
             version.setValidatedAt(OffsetDateTime.now());
@@ -299,6 +324,14 @@ public class AssessmentService {
                 .orElseThrow(() -> new ResourceNotFoundException("Assessment version not found."));
         requireEditable(version, "Only draft or validated versions can be published.");
         validationService.assertValid(assessment, version);
+        if (paperService != null) {
+            var paperValidation = paperService.validateSaved(assessmentId, versionId);
+            if (!paperValidation.valid()) {
+                throw new ScheduleValidationException("The assessment paper is invalid.",
+                        paperValidation.errors());
+            }
+            paperService.publishSnapshot(assessment, version);
+        }
 
         versionRepository.findFirstByAssessmentIdAndStatusOrderByVersionNumberDesc(
                         assessmentId, AssessmentVersionStatus.PUBLISHED)
@@ -372,7 +405,11 @@ public class AssessmentService {
                 .findFirstByAssessmentIdAndStatusOrderByVersionNumberDesc(
                         assessment.getId(), AssessmentVersionStatus.PUBLISHED)
                 .orElse(latest);
-        return newDraft(assessment, published);
+        if (published != null) {
+            throw new ConflictException(
+                    "Published assessment versions are immutable. Create a correction version with a reason first.");
+        }
+        return newDraft(assessment, null);
     }
 
     private AssessmentVersion newDraft(Assessment assessment, AssessmentVersion source) {
@@ -403,6 +440,9 @@ public class AssessmentService {
                     .venue(origin.getVenue())
                     .status(origin.getStatus())
                     .notes(origin.getNotes())
+                    .statusReason(origin.getStatusReason())
+                    .statusChangedBy(origin.getStatusChangedBy())
+                    .statusChangedAt(origin.getStatusChangedAt())
                     .build();
             AssessmentSession saved = sessionRepository.save(copy);
             for (AssessmentSessionClass link : origin.getClassSections()) {
@@ -431,6 +471,9 @@ public class AssessmentService {
                         .invigilatorRole(invigilator.getInvigilatorRole())
                         .build());
             }
+        }
+        if (paperService != null) {
+            paperService.copyDraft(source.getId(), target.getId(), assessment.getOrganization().getId());
         }
     }
 
@@ -570,6 +613,7 @@ public class AssessmentService {
                 sessions.stream()
                         .filter(session -> scope == null || accessControl.isVisibleSession(session, scope))
                         .map(session -> AssessmentSessionService.toResponse(session, scope))
-                        .toList());
+                        .toList(),
+                paperService == null ? null : paperService.snapshotSummary(version.getId()));
     }
 }

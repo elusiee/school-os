@@ -59,6 +59,15 @@ public class AssessmentSession {
     @Column(columnDefinition = "text")
     private String notes;
 
+    @Column(name = "status_reason", columnDefinition = "text")
+    private String statusReason;
+
+    @Column(name = "status_changed_by")
+    private UUID statusChangedBy;
+
+    @Column(name = "status_changed_at")
+    private OffsetDateTime statusChangedAt;
+
     @CreationTimestamp
     @Column(name = "created_at", updatable = false, nullable = false)
     private OffsetDateTime createdAt;

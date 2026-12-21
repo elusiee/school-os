@@ -23,6 +23,8 @@ public record AssessmentSessionResponse(
         List<ClassSectionRefResponse> classSections,
         List<AssessmentSessionComponentMappingResponse> componentMappings,
         long candidateCount,
-        List<AssessmentInvigilatorResponse> invigilators
+        List<AssessmentInvigilatorResponse> invigilators,
+        String statusReason,
+        java.time.OffsetDateTime statusChangedAt
 ) {
 }

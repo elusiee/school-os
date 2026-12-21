@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="UTF-8"></head>
+<body>
+<h2>Assessment session update</h2>
+<p th:text="${assessmentName}">Assessment</p>
+<p th:text="${subjectName}">Subject</p>
+<p>Status: <strong th:text="${status}">POSTPONED</strong></p>
+<p>Date: <span th:text="${assessmentDate}">Date</span></p>
+<p>Time: <span th:text="${startTime}">Start</span> - <span th:text="${endTime}">End</span></p>
+<p>Reason: <span th:text="${reason}">Reason</span></p>
+</body>
+</html>

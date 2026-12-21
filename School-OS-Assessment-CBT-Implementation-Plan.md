@@ -1,7 +1,7 @@
 # School OS — Assessment, Examination & CBT Implementation Plan
 
 **Document type:** Product and technical implementation plan  
-**Status:** Phase 0 audit and Phase 1 complete; Phase 2 backend implementation complete (curriculum catalog data pending)
+**Status:** Phase 0 audit and Phases 1–2 complete; Phase 3 backend implementation in progress
 **Last consolidated:** 20 December 2026 (merged into this canonical file on 21 December 2026)  
 **Product:** School OS  
 **Repository:** `elusiee/school-os`  
@@ -937,6 +937,15 @@ Implement the backend question bank and governance requirements in Section 4: qu
 
 ### Phase 3 — Examination builder and publication
 Manual/blueprint/hybrid construction, sections, pools, randomisation, templates, validation, PDF papers/marking schemes and immutable publication.
+
+#### Phase 3 implementation report — backend progress
+
+- **Schema/API:** Added the proposed forward-only `V102__assessment_paper_builder.sql` and backend APIs for manual, blueprint and hybrid paper configuration, validation/preview, organization paper templates, immutable publication snapshots and restricted PDF question papers/marking schemes. V102 has not been applied.
+- **Construction and snapshots:** Paper validation checks approved question scope, assessment class scope, duplicate selection, pool sizes, build mode, optional-answer mark equivalence, total marks and section timing. Publication snapshots capture question content, answer keys, media references and hashes; randomized candidate variants preserve each candidate's selected questions and option order.
+- **Publication and change history:** Published paper snapshots and candidate variants are protected against update/delete. Published assessment versions require reasoned correction versions; session postponement/cancellation records append-only history, validates the revised schedule, and queues notifications to affected invigilators and parents.
+- **PDF output:** Added private/no-store PDF responses, safe escaped rich content, tables, media, candidate/sitting details and readable choice/matching/ordering keys. LaTeX equation blocks are currently rendered as escaped source rather than typeset equations; this remains a Phase 3 gap.
+- **Validation:** Six focused assessment suites pass, covering builder mark validation, PDF answer-key separation/rendering, resource-scope regressions, session component mapping, schedule validation/cancellation conflicts and correction-version lifecycle. `build -x test` passes. Scoped whitespace checks pass; only existing LF/CRLF warnings were reported.
+- **Not run:** No Flyway migration, database operation, application startup, frontend/mobile change, push or deployment. Hibernate/database integration for V102 remains unverified.
 
 ### Phase 4 - Sittings, venues, devices and identity check-in
 Candidate/sitting allocations, conflict checks, Gate token-validation reuse, supervised check-in, invigilator dashboard, computer management and temporary access credentials.

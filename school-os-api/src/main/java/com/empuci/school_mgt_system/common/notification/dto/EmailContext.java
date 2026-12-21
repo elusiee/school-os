@@ -40,6 +40,7 @@ public enum EmailContext {
     CAREER_INTERVIEW_CANCELLED("career-interview-cancelled", "Your interview has been cancelled"),
     CAREER_INTERVIEW_REMINDER("career-interview-reminder", "Interview reminder"),
     CAREER_INTERVIEW_ASSIGNED("career-interview-assigned", "Interview assignment"),
+    ASSESSMENT_SESSION_CHANGED("assessment-session-change", "Assessment Session Changed"),
     CAREER_OFFER_SENT("career-offer-sent", "Employment offer from your school"),
     CAREER_OFFER_REVOKED("career-offer-revoked", "Employment offer update"),
     CAREER_OFFER_ACCEPTED("career-offer-accepted", "Employment offer accepted"),

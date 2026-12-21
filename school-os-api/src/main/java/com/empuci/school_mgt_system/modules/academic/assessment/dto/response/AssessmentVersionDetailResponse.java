@@ -4,6 +4,7 @@ import java.util.List;
 
 public record AssessmentVersionDetailResponse(
         AssessmentVersionResponse version,
-        List<AssessmentSessionResponse> sessions
+        List<AssessmentSessionResponse> sessions,
+        AssessmentPaperSnapshotResponse paperSnapshot
 ) {
 }

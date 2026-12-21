@@ -12,7 +12,10 @@ import com.empuci.school_mgt_system.modules.academic.assessment.entity.Assessmen
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentVersion;
 import com.empuci.school_mgt_system.modules.academic.assessment.repository.AssessmentSessionClassRepository;
 import com.empuci.school_mgt_system.modules.academic.assessment.repository.AssessmentSessionRepository;
+import com.empuci.school_mgt_system.modules.academic.assessment.repository.AssessmentSessionChangeHistoryRepository;
 import com.empuci.school_mgt_system.modules.academic.assessment.repository.AssessmentVersionRepository;
+import com.empuci.school_mgt_system.modules.student.repository.ParentStudentMappingRepository;
+import com.empuci.school_mgt_system.common.notification.NotificationService;
 import com.empuci.school_mgt_system.modules.academic.entity.AcademicSession;
 import com.empuci.school_mgt_system.modules.academic.entity.ClassSection;
 import com.empuci.school_mgt_system.modules.academic.entity.Classes;
@@ -100,7 +103,10 @@ class AssessmentSessionComponentMappingTest {
     void setUp() {
         service = new AssessmentSessionService(assessmentService, versionRepository, sessionRepository,
                 sessionClassRepository, configRepository, validationService, access, audit, accessControl,
-                authorizationService, securityHelper);
+                authorizationService, securityHelper,
+                mock(AssessmentSessionChangeHistoryRepository.class),
+                mock(ParentStudentMappingRepository.class),
+                mock(NotificationService.class));
         when(assessmentService.lockAssessment(assessment.getId(), "ASSESSMENT_UPDATE"))
                 .thenReturn(assessment);
         when(assessmentService.workingVersion(assessment)).thenReturn(version);

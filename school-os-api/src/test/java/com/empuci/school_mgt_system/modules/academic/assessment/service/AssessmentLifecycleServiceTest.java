@@ -191,7 +191,7 @@ class AssessmentLifecycleServiceTest {
         when(invigilatorRepository.save(any(AssessmentInvigilator.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
-        service.createVersion(assessment.getId());
+        service.createVersion(assessment.getId(), "Correct the approved examination schedule.");
 
         ArgumentCaptor<AssessmentVersion> savedVersion = ArgumentCaptor.forClass(AssessmentVersion.class);
         verify(versionRepository).save(savedVersion.capture());

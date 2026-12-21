@@ -24,6 +24,7 @@ import com.empuci.school_mgt_system.modules.academic.assessment.repository.Asses
 import com.empuci.school_mgt_system.modules.academic.assessment.repository.AssessmentSessionClassRepository;
 import com.empuci.school_mgt_system.modules.grading.repository.AssessmentConfigRepository;
 import com.empuci.school_mgt_system.modules.academic.assessment.repository.AssessmentSessionRepository;
+import com.empuci.school_mgt_system.modules.academic.assessment.repository.AssessmentSessionChangeHistoryRepository;
 import com.empuci.school_mgt_system.modules.academic.assessment.repository.AssessmentVersionRepository;
 import com.empuci.school_mgt_system.modules.academic.entity.AcademicSession;
 import com.empuci.school_mgt_system.modules.academic.entity.ClassSection;
@@ -37,6 +38,8 @@ import com.empuci.school_mgt_system.modules.identity.entity.User;
 import com.empuci.school_mgt_system.modules.student.entity.EnrollmentStatus;
 import com.empuci.school_mgt_system.modules.student.entity.StudentProfile;
 import com.empuci.school_mgt_system.modules.student.repository.StudentProfileRepository;
+import com.empuci.school_mgt_system.modules.student.repository.ParentStudentMappingRepository;
+import com.empuci.school_mgt_system.common.notification.NotificationService;
 import com.empuci.school_mgt_system.security.SecurityContextHelper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -186,7 +189,10 @@ class AssessmentResourceScopeTest {
                 access, audit, accessControl);
         sessionService = new AssessmentSessionService(assessmentService, versionRepository,
                 sessionRepository, sessionClassRepository, assessmentConfigRepository,
-                validationService, access, audit, accessControl, authorizationService, security);
+                validationService, access, audit, accessControl, authorizationService, security,
+                mock(AssessmentSessionChangeHistoryRepository.class),
+                mock(ParentStudentMappingRepository.class),
+                mock(NotificationService.class));
         candidateService = new AssessmentCandidateService(assessmentService, sessionRepository,
                 candidateRepository, versionRepository, studentProfileRepository, validationService,
                 access, audit, accessControl);
