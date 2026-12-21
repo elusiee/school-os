@@ -1019,8 +1019,14 @@ Teacher/admin/invigilator/student-facing browser experiences, practice mode, ana
 - **Not yet implemented:** Question authoring/editing, sharing/review, imports, assessment sitting and invigilator dashboards, candidate/practice experiences, analytics/exports, notifications, audit and recovery UI. Candidate and results views remain dependent on the incomplete Phases 5–7.
 - **Rollout note:** The V101 permission migration remains unapplied; this UI has not been runtime-tested against a database with those permissions installed.
 
-### Phase 9 — Mobile or desktop extensions (future, separately approved) [NOT STARTED]
-No mobile CBT in initial scope. Evaluate Windows desktop/KMP compatibility only after repository audit and separate approval. Do not interrupt existing mobile work.
+### Phase 9 — Mobile or desktop extensions [PARTIALLY COMPLETE — KMP COMPATIBILITY AUDIT]
+No mobile CBT in initial scope. The user has separately approved starting Phase 9; the first slice is a read-only Windows desktop/KMP feasibility audit. Do not interrupt existing mobile work.
+
+- **Current slice:** Audited the KMP Gradle targets, source sets, platform actuals and existing mobile worktree. `shared` targets Android plus iOS arm64/simulator only; `settings.gradle.kts` includes only `:androidApp` and `:shared`. There is no `jvm()` target, `jvmMain` source set or desktop application module.
+- **Platform gaps:** The shared app has roughly two dozen `expect`/`actual` platform hooks, including HTTP engine selection, secure session storage, camera/QR scanning, photo/file pickers, PDF/print, checkout/reCAPTCHA WebViews, system UI, localization and offline attendance storage. Android uses OkHttp/Android APIs and iOS uses Darwin/UIKit/Security APIs; there are no Windows/JVM implementations. A desktop target would need a Windows-capable secure credential-store design and replacements or explicit unsupported behavior for those platform capabilities.
+- **Build evidence:** `.\gradlew.bat projects --console=plain` succeeded on Windows and confirmed only `:androidApp` and `:shared`. This verifies the current Gradle project graph, not desktop compilation or packaging. No Gradle target, application, or mobile source was changed.
+- **Boundary:** Mobile CBT remains excluded from the initial scope. The extensive pre-existing mobile worktree changes were preserved. Do not claim Windows desktop readiness based on this audit.
+- **Next gate:** Decide whether Phase 9 should pursue a Windows desktop school-management client or continue with the existing Android/iOS applications, and define the first supported workflows. If desktop is selected, prototype an isolated JVM/Compose Desktop target and secure storage boundary before adding CBT or broad platform actuals.
 
 ### Future enhancement — OMR
 Separate future project for scanning and automated marking of paper answer sheets.
