@@ -73,6 +73,7 @@ import { VenuesPage } from '@/features/academics/scheduling/venues-page'
 import { AssessmentsPage } from '@/features/academics/scheduling/assessments-page'
 import { AssessmentDetailPage } from '@/features/academics/scheduling/assessment-detail-page'
 import { AssessmentCalendarPage } from '@/features/academics/scheduling/assessment-calendar-page'
+import { QuestionBankPage } from '@/features/academics/question-bank/question-bank-page'
 import { SchedulePublicSettingsPage } from '@/features/academics/scheduling/schedule-public-settings-page'
 import { MySchedulePage } from '@/features/academics/scheduling/my-schedule-page'
 import { ChildSchedulePage } from '@/features/academics/scheduling/children-schedule-page'
@@ -222,6 +223,7 @@ const BUILT: Record<string, ComponentType> = {
   '/academics/sessions': SessionsPage, '/academics/classes': ClassesPage, '/academics/subjects': SubjectsPage, '/calendar': CalendarPage,
   '/academics/timetables': TimetablesPage, '/academics/timetable-periods': TimetablePeriodsPage, '/academics/venues': VenuesPage,
   '/academics/assessments': AssessmentsPage, '/academics/assessment-calendar': AssessmentCalendarPage,
+  '/academics/question-bank': QuestionBankPage,
   '/academics/schedule-public-settings': SchedulePublicSettingsPage,
   '/my-schedule': MySchedulePage, '/children': MyChildrenPage, '/child-safety': ChildSafetyPage, '/child-schedule': ChildSchedulePage,
   '/assignments': AssignmentsPage, '/child-assignments': ChildAssignmentsPage,

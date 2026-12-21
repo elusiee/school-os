@@ -1,0 +1,87 @@
+[
+  {
+    "code": "ORGANIZATION_DASHBOARD_VIEW",
+    "name": "View Organization Dashboard",
+    "module": "DASHBOARD"
+  },
+  {
+    "code": "QUESTION_BANK_VIEW",
+    "name": "View Question Bank",
+    "module": "ASSESSMENTS"
+  },
+  {
+    "code": "QUESTION_BANK_CREATE",
+    "name": "Create Questions",
+    "module": "ASSESSMENTS"
+  },
+  {
+    "code": "QUESTION_BANK_UPDATE",
+    "name": "Update Questions",
+    "module": "ASSESSMENTS"
+  },
+  {
+    "code": "QUESTION_BANK_SHARE",
+    "name": "Submit Questions for Sharing",
+    "module": "ASSESSMENTS"
+  },
+  {
+    "code": "QUESTION_BANK_REVIEW",
+    "name": "Review Question Submissions",
+    "module": "ASSESSMENTS"
+  },
+  {
+    "code": "QUESTION_BANK_APPROVE",
+    "name": "Approve Questions",
+    "module": "ASSESSMENTS"
+  },
+  {
+    "code": "QUESTION_BANK_REJECT",
+    "name": "Reject Questions",
+    "module": "ASSESSMENTS"
+  },
+  {
+    "code": "QUESTION_BANK_PUBLISH_SHARED",
+    "name": "Publish Shared Questions",
+    "module": "ASSESSMENTS"
+  },
+  {
+    "code": "QUESTION_BANK_ARCHIVE",
+    "name": "Archive Questions",
+    "module": "ASSESSMENTS"
+  },
+  {
+    "code": "QUESTION_BANK_RESTORE",
+    "name": "Restore Questions",
+    "module": "ASSESSMENTS"
+  },
+  {
+    "code": "QUESTION_BANK_IMPORT",
+    "name": "Import Questions",
+    "module": "ASSESSMENTS"
+  },
+  {
+    "code": "QUESTION_BANK_TOPIC_MANAGE",
+    "name": "Manage Question Topics",
+    "module": "ASSESSMENTS"
+  },
+  {
+    "code": "QUESTION_BANK_DIFFICULTY_MANAGE",
+    "name": "Manage Question Difficulty Labels",
+    "module": "ASSESSMENTS"
+  },
+  {
+    "code": "QUESTION_BANK_ANSWER_KEY_VIEW",
+    "name": "View Question Answer Keys",
+    "module": "ASSESSMENTS"
+  },
+  {
+    "code": "QUESTION_BANK_NEGATIVE_MARKING_CONFIGURE",
+    "name": "Configure Negative Marking",
+    "module": "ASSESSMENTS"
+  },
+  {
+    "code": "QUESTION_BANK_REASSIGN",
+    "name": "Reassign Question Ownership",
+    "module": "ASSESSMENTS"
+  }
+]

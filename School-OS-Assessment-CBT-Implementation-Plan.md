@@ -1010,8 +1010,14 @@ Idempotent draft transfer to existing `StudentScore` and teacher submission work
 - **Not implemented:** No transfer endpoint, score write, schema/migration, or approval workflow was added. Implementing one before the source result and durable idempotency/provenance exist would risk duplicate transfers or overwriting teacher-entered grades.
 - **Next gate:** Complete persisted Phase 5 attempts and Phase 6 approved results; then implement a transactionally idempotent transfer that validates the exact mapped component and scope, creates only an absent unsubmitted score, preserves source provenance, and rejects submitted or unrelated existing scores.
 
-### Phase 8 — Web experiences, reporting and operations [NOT STARTED]
+### Phase 8 — Web experiences, reporting and operations [IN PROGRESS — QUESTION BANK BROWSING]
 Teacher/admin/invigilator/student-facing browser experiences, practice mode, analytics, exports, notifications, audit and recovery operations.
+
+- **Current slice:** Added an authenticated, staff-only Question Bank browser at `/academics/question-bank` using the existing search API. It supports prompt search, question type and school-defined difficulty filters, and server pagination. The page shows prompt text and lifecycle metadata only; it does not display answer keys or marking rules.
+- **Permission alignment:** Added the V101 Question Bank permission catalogue entries through the existing generator's `extra-permissions.json` input. The route and navigation require `QUESTION_BANK_VIEW`; the API remains authoritative for authorization and answer-key redaction.
+- **Validation:** Focused Question Bank and permission-catalogue tests passed (12 tests); `npm run build` passed. No application server or database was started or accessed.
+- **Not yet implemented:** Question authoring/editing, sharing/review, imports, assessment sitting and invigilator dashboards, candidate/practice experiences, analytics/exports, notifications, audit and recovery UI. Candidate and results views remain dependent on the incomplete Phases 5–7.
+- **Rollout note:** The V101 permission migration remains unapplied; this UI has not been runtime-tested against a database with those permissions installed.
 
 ### Phase 9 — Mobile or desktop extensions (future, separately approved) [NOT STARTED]
 No mobile CBT in initial scope. Evaluate Windows desktop/KMP compatibility only after repository audit and separate approval. Do not interrupt existing mobile work.

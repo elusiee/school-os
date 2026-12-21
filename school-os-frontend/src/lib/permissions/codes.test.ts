@@ -38,4 +38,18 @@ describe('permission catalogue', () => {
     expect(PERMISSION_MODULES).toHaveProperty('CAREERS')
     expect(PERMISSION_MODULES).toHaveProperty('TIMETABLE')
   })
+  it('includes the V101 Question Bank permissions used by the browser', () => {
+    const questionBankCodes = [
+      'QUESTION_BANK_VIEW', 'QUESTION_BANK_CREATE', 'QUESTION_BANK_UPDATE',
+      'QUESTION_BANK_SHARE', 'QUESTION_BANK_REVIEW', 'QUESTION_BANK_APPROVE',
+      'QUESTION_BANK_REJECT', 'QUESTION_BANK_PUBLISH_SHARED', 'QUESTION_BANK_ARCHIVE',
+      'QUESTION_BANK_RESTORE', 'QUESTION_BANK_IMPORT', 'QUESTION_BANK_TOPIC_MANAGE',
+      'QUESTION_BANK_DIFFICULTY_MANAGE', 'QUESTION_BANK_ANSWER_KEY_VIEW',
+      'QUESTION_BANK_NEGATIVE_MARKING_CONFIGURE', 'QUESTION_BANK_REASSIGN',
+    ]
+    for (const code of questionBankCodes) {
+      expect(isKnownPermission(code)).toBe(true)
+      expect(PERMISSION_MODULES.ASSESSMENTS).toContain(code)
+    }
+  })
 })
