@@ -39,4 +39,17 @@ class AssessmentAttemptMigrationContractTest {
             assertThat(sql).doesNotContain("BETWEEN 1 AND 10", "DELETE FROM assessment_attempts");
         }
     }
+
+    @Test
+    void forwardMigrationAddsResetToTheExistingAnswerImmutabilityGuard() throws Exception {
+        try (var input = new ClassPathResource(
+                "db/migration/V108__protect_reset_attempt_answers.sql").getInputStream()) {
+            String sql = new String(input.readAllBytes(), StandardCharsets.UTF_8);
+            assertThat(sql).contains(
+                    "CREATE OR REPLACE FUNCTION prevent_assessment_attempt_answer_mutation_after_submission()",
+                    "'SUBMITTED', 'AUTO_SUBMITTED', 'ABANDONED', 'RESET'",
+                    "Submitted assessment attempt answers are immutable");
+            assertThat(sql).doesNotContain("DROP TRIGGER", "DROP FUNCTION");
+        }
+    }
 }

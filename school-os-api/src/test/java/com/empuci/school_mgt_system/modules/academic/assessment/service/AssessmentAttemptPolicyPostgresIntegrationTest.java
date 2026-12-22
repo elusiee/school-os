@@ -10,6 +10,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.persistence.autoconfigure.EntityScan;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
@@ -99,13 +101,13 @@ class AssessmentAttemptPolicyPostgresIntegrationTest {
                 .locations("classpath:db/migration")
                 .load();
         String currentVersion = flyway.info().current().getVersion().getVersion();
-        if (!"106".equals(currentVersion) && !"107".equals(currentVersion)) {
+        if (!"107".equals(currentVersion) && !"108".equals(currentVersion)) {
             throw new IllegalStateException(
-                    "Attempt policy integration database must be at V106 or V107 before testing.");
+                    "Attempt policy integration database must be at V107 or V108 before testing.");
         }
         flyway.migrate();
-        if (!"107".equals(flyway.info().current().getVersion().getVersion())) {
-            throw new IllegalStateException("The isolated assessment database did not reach V107.");
+        if (!"108".equals(flyway.info().current().getVersion().getVersion())) {
+            throw new IllegalStateException("The isolated assessment database did not reach V108.");
         }
     }
 
@@ -233,6 +235,96 @@ class AssessmentAttemptPolicyPostgresIntegrationTest {
     }
 
     @Test
+    @Transactional
+    void migratedAnswerTriggerRemainsAttachedToTheExistingAnswerTable() {
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT count(*)
+                FROM pg_trigger t
+                JOIN pg_class c ON c.oid = t.tgrelid
+                WHERE c.relname = 'assessment_attempt_answers'
+                  AND NOT t.tgisinternal
+                  AND t.tgname = 'trg_assessment_attempt_answer_submission_guard'
+                  AND t.tgfoid = 'prevent_assessment_attempt_answer_mutation_after_submission()'::regprocedure
+                """, Long.class)).isEqualTo(1);
+        String functionDefinition = jdbcTemplate.queryForObject("""
+                SELECT pg_get_functiondef(
+                    'prevent_assessment_attempt_answer_mutation_after_submission()'::regprocedure)
+                """, String.class);
+        assertThat(functionDefinition).contains(
+                "'SUBMITTED'", "'AUTO_SUBMITTED'", "'ABANDONED'", "'RESET'",
+                "Submitted assessment attempt answers are immutable");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"SUBMITTED", "AUTO_SUBMITTED", "ABANDONED", "RESET"})
+    @Transactional
+    void databaseRejectsAnswerUpdatesForImmutableAttemptStatuses(String status) {
+        UUID answerId = createAnswerGuardProbe(status);
+
+        assertThatThrownBy(() -> jdbcTemplate.update("""
+                UPDATE assessment_attempt_answers
+                SET answer_json = '{"response":"changed"}'::jsonb
+                WHERE id = ?
+                """, answerId))
+                .hasMessageContaining("Submitted assessment attempt answers are immutable");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"SUBMITTED", "AUTO_SUBMITTED", "ABANDONED", "RESET"})
+    @Transactional
+    void databaseRejectsAnswerDeletesForImmutableAttemptStatuses(String status) {
+        UUID answerId = createAnswerGuardProbe(status);
+
+        assertThatThrownBy(() -> jdbcTemplate.update(
+                "DELETE FROM assessment_attempt_answers WHERE id = ?", answerId))
+                .hasMessageContaining("Submitted assessment attempt answers are immutable");
+    }
+
+    @Test
+    @Transactional
+    void normalAnswerInsertAndUpdateRemainPossibleWhileAttemptIsInProgress() {
+        UUID answerId = createAnswerGuardProbe("IN_PROGRESS");
+        UUID secondAnswerId = UUID.randomUUID();
+
+        jdbcTemplate.update("""
+                INSERT INTO assessment_attempt_answers (id, attempt_id, answer_json)
+                SELECT ?, attempt_id, '{"response":"second"}'::jsonb
+                FROM assessment_attempt_answers WHERE id = ?
+                """, secondAnswerId, answerId);
+        jdbcTemplate.update("""
+                UPDATE assessment_attempt_answers
+                SET answer_json = '{"response":"updated"}'::jsonb
+                WHERE id = ?
+                """, answerId);
+
+        assertThat(jdbcTemplate.queryForList("""
+                SELECT answer_json ->> 'response'
+                FROM assessment_attempt_answers ORDER BY id
+                """, String.class)).contains("updated", "second");
+    }
+
+    @Test
+    @Transactional
+    void answerHistoryRemainsUnchangedAfterResetStatusTransition() {
+        UUID answerId = createAnswerGuardProbe("SUBMITTED");
+
+        jdbcTemplate.update("""
+                UPDATE assessment_attempts
+                SET status = 'RESET'
+                WHERE id = (SELECT attempt_id FROM assessment_attempt_answers WHERE id = ?)
+                """, answerId);
+
+        assertThat(jdbcTemplate.queryForMap("""
+                SELECT a.status, answer.answer_json ->> 'response' AS response
+                FROM assessment_attempts a
+                JOIN assessment_attempt_answers answer ON answer.attempt_id = a.id
+                WHERE answer.id = ?
+                """, answerId))
+                .containsEntry("status", "RESET")
+                .containsEntry("response", "original");
+    }
+
+    @Test
     void concurrentTransactionsCannotInsertTwoActiveAttemptsForOneCandidateAndSitting() throws Exception {
         String table = "attempt_concurrency_probe_" + UUID.randomUUID().toString().replace("-", "");
         String applicationName = "attempt-policy-" + UUID.randomUUID().toString().replace("-", "");
@@ -300,6 +392,36 @@ class AssessmentAttemptPolicyPostgresIntegrationTest {
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, 'IN_PROGRESS', CURRENT_TIMESTAMP,
                           CURRENT_TIMESTAMP + INTERVAL '60 minutes')
                 """, UUID.randomUUID(), organizationId, branchId, sessionId, candidateId, paperId, number);
+    }
+
+    private UUID createAnswerGuardProbe(String status) {
+        jdbcTemplate.execute("""
+                CREATE TEMP TABLE assessment_attempts (
+                    id UUID PRIMARY KEY,
+                    status VARCHAR(24) NOT NULL
+                ) ON COMMIT DROP
+                """);
+        jdbcTemplate.execute("""
+                CREATE TEMP TABLE assessment_attempt_answers (
+                    id UUID PRIMARY KEY,
+                    attempt_id UUID NOT NULL,
+                    answer_json JSONB NOT NULL
+                ) ON COMMIT DROP
+                """);
+        jdbcTemplate.execute("""
+                CREATE TRIGGER trg_assessment_attempt_answer_submission_guard
+                BEFORE UPDATE OR DELETE ON assessment_attempt_answers
+                FOR EACH ROW EXECUTE FUNCTION
+                    prevent_assessment_attempt_answer_mutation_after_submission()
+                """);
+        UUID attemptId = UUID.randomUUID();
+        UUID answerId = UUID.randomUUID();
+        jdbcTemplate.update("INSERT INTO assessment_attempts (id, status) VALUES (?, ?)", attemptId, status);
+        jdbcTemplate.update("""
+                INSERT INTO assessment_attempt_answers (id, attempt_id, answer_json)
+                VALUES (?, ?, '{"response":"original"}'::jsonb)
+                """, answerId, attemptId);
+        return answerId;
     }
 
     private void insertActiveProbe(

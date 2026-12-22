@@ -74,7 +74,6 @@ public class AssessmentAttemptService {
         }
         OffsetDateTime now = OffsetDateTime.now();
         AssessmentAttempt attempt = new AssessmentAttempt();
-        attempt.setId(UUID.randomUUID());
         attempt.setOrganizationId(lease.getOrganizationId());
         attempt.setBranchId(lease.getBranchId());
         attempt.setSession(candidate.getSession());
@@ -205,7 +204,6 @@ public class AssessmentAttemptService {
             return answerResponse(answer);
         }
         if (answer.getId() == null) {
-            answer.setId(UUID.randomUUID());
             answer.setAttemptId(attemptId);
             answer.setQuestionNumber(request.questionNumber());
             answer.setQuestionVersionId(questionVersionId);
@@ -245,7 +243,6 @@ public class AssessmentAttemptService {
                 .forEach(answer -> answers.put(answer.getQuestionNumber(), answer));
 
         AssessmentAttemptResult result = new AssessmentAttemptResult();
-        result.setId(UUID.randomUUID());
         result.setOrganizationId(attempt.getOrganizationId());
         result.setBranchId(attempt.getBranchId());
         result.setAttemptId(attemptId);
@@ -268,7 +265,6 @@ public class AssessmentAttemptService {
             maximum = maximum.add(questionMax);
 
             AssessmentAttemptResultMark mark = new AssessmentAttemptResultMark();
-            mark.setId(UUID.randomUUID());
             mark.setResultId(result.getId());
             mark.setQuestionNumber(number);
             mark.setQuestionVersionId(questionVersionId);
@@ -491,7 +487,6 @@ public class AssessmentAttemptService {
 
     private void recordEvent(AssessmentAttempt attempt, String type, Map<String, Object> details) {
         AssessmentAttemptEvent event = new AssessmentAttemptEvent();
-        event.setId(UUID.randomUUID());
         event.setOrganizationId(attempt.getOrganizationId());
         event.setBranchId(attempt.getBranchId());
         event.setAttemptId(attempt.getId());
