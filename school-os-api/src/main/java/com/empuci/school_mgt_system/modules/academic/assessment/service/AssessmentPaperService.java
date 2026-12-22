@@ -136,6 +136,7 @@ public class AssessmentPaperService {
         config.setBuildMode(request.buildMode());
         config.setInstructions(blankToEmpty(request.instructions()));
         config.setDurationMinutes(request.durationMinutes());
+        config.setMaxAttempts(effectiveMaxAttempts(request.maxAttempts()));
         config.setTotalMarks(request.totalMarks());
         config.setUpdatedAt(OffsetDateTime.now());
         configRepository.save(config);
@@ -419,6 +420,7 @@ public class AssessmentPaperService {
         copyConfig.setBuildMode(sourceConfig.getBuildMode());
         copyConfig.setInstructions(sourceConfig.getInstructions());
         copyConfig.setDurationMinutes(sourceConfig.getDurationMinutes());
+        copyConfig.setMaxAttempts(sourceConfig.getMaxAttempts());
         copyConfig.setTotalMarks(sourceConfig.getTotalMarks());
         copyConfig.setUpdatedAt(OffsetDateTime.now());
         configRepository.save(copyConfig);
@@ -495,6 +497,7 @@ public class AssessmentPaperService {
         paper.put("academicSessionName", assessment.getAcademicSession().getName());
         paper.put("instructions", config.getInstructions());
         paper.put("durationMinutes", config.getDurationMinutes());
+        paper.put("maxAttempts", config.getMaxAttempts());
         paper.put("totalMarks", config.getTotalMarks());
         var template = config.getTemplateId() == null
                 ? templateRepository.findFirstByOrganizationIdAndDefaultTemplateTrueAndArchivedAtIsNull(
@@ -701,6 +704,10 @@ public class AssessmentPaperService {
         List<ValidationIssueResponse> errors = new ArrayList<>();
         List<ValidationIssueResponse> warnings = new ArrayList<>();
         List<ResolvedSection> resolvedSections = new ArrayList<>();
+        if (request != null && request.maxAttempts() != null && request.maxAttempts() < 1) {
+            errors.add(issue("PAPER_MAX_ATTEMPTS_INVALID",
+                    "Maximum attempts must be a positive whole number.", "maxAttempts"));
+        }
         if (request == null || request.sections() == null || request.sections().isEmpty()) {
             errors.add(issue("PAPER_SECTIONS_REQUIRED", "At least one paper section is required.", "sections"));
             return resolved(version, List.of(), errors, warnings, BigDecimal.ZERO);
@@ -944,7 +951,8 @@ public class AssessmentPaperService {
                                 .toList()))
                 .toList();
         return new AssessmentPaperResponse(versionId, request.buildMode(), request.templateId(),
-                blankToEmpty(request.instructions()), request.durationMinutes(), request.totalMarks(), sections);
+                blankToEmpty(request.instructions()), request.durationMinutes(),
+                effectiveMaxAttempts(request.maxAttempts()), request.totalMarks(), sections);
     }
 
     private AssessmentPaperResponse.Question questionResponse(QuestionBankVersion question) {
@@ -974,7 +982,11 @@ public class AssessmentPaperService {
                     section.getSectionOrder(), section.getRequiredAnswerCount(), pools));
         }
         return new AssessmentPaperRequest(config.getBuildMode(), config.getTemplateId(), config.getInstructions(),
-                config.getDurationMinutes(), config.getTotalMarks(), sections);
+                config.getDurationMinutes(), config.getMaxAttempts(), config.getTotalMarks(), sections);
+    }
+
+    private int effectiveMaxAttempts(Integer maxAttempts) {
+        return maxAttempts == null ? 1 : maxAttempts;
     }
 
     private AssessmentPaperTemplateResponse templateResponse(AssessmentPaperTemplate template) {

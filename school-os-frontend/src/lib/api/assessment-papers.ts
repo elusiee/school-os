@@ -39,6 +39,7 @@ export interface AssessmentPaperRequest {
   templateId?: string | null
   instructions?: string | null
   durationMinutes: number
+  maxAttempts: number
   totalMarks: number
   sections: AssessmentPaperSectionRequest[]
 }
@@ -49,6 +50,7 @@ export interface AssessmentPaperResponse {
   templateId?: string | null
   instructions?: string | null
   durationMinutes: number
+  maxAttempts: number
   totalMarks: number
   sections: Array<{
     id: string

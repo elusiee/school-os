@@ -17,6 +17,7 @@ public record AssessmentPaperRequest(
         UUID templateId,
         @Size(max = 4000) String instructions,
         @NotNull @Positive Integer durationMinutes,
+        @Positive Integer maxAttempts,
         @NotNull @Positive @Digits(integer = 8, fraction = 2) BigDecimal totalMarks,
         @NotNull @Size(min = 1, max = 30) List<@Valid AssessmentPaperSectionRequest> sections
 ) {

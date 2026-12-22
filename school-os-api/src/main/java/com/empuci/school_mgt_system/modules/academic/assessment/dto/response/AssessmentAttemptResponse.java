@@ -8,7 +8,7 @@ public record AssessmentAttemptResponse(
         UUID attemptId,
         UUID sessionId,
         UUID candidateId,
-        short attemptNumber,
+        int attemptNumber,
         AssessmentAttemptStatus status,
         OffsetDateTime startedAt,
         OffsetDateTime deadlineAt,

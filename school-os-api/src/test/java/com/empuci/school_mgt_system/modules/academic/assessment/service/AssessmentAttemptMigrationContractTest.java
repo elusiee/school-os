@@ -25,4 +25,18 @@ class AssessmentAttemptMigrationContractTest {
                     "Submitted assessment attempt answers are immutable");
         }
     }
+
+    @Test
+    void forwardMigrationDefaultsAttemptsToOneAndRemovesTheArbitraryTenAttemptCheck() throws Exception {
+        try (var input = new ClassPathResource(
+                "db/migration/V107__configurable_assessment_attempt_policy.sql").getInputStream()) {
+            String sql = new String(input.readAllBytes(), StandardCharsets.UTF_8);
+            assertThat(sql).contains(
+                    "ADD COLUMN max_attempts INTEGER NOT NULL DEFAULT 1",
+                    "ALTER COLUMN attempt_number TYPE INTEGER",
+                    "CHECK (attempt_number > 0)",
+                    "'ASSESSMENT_ATTEMPT_RESET'");
+            assertThat(sql).doesNotContain("BETWEEN 1 AND 10", "DELETE FROM assessment_attempts");
+        }
+    }
 }

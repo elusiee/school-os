@@ -40,9 +40,11 @@ class AssessmentAttemptResumeTest {
     @Mock private AssessmentAttemptResultRepository resultRepository;
     @Mock private AssessmentAttemptResultMarkRepository markRepository;
     @Mock private AssessmentCandidatePaperRepository candidatePaperRepository;
+    @Mock private AssessmentCandidateRepository candidateRepository;
     @Mock private AssessmentDeviceLeaseRepository deviceLeaseRepository;
     @Mock private AssessmentDeviceService deviceService;
     @Mock private AssessmentObjectiveMarkingService objectiveMarker;
+    @Mock private AssessmentAccessService assessmentAccess;
     @Mock private ScheduleAccessService access;
     @Mock private AuditService audit;
 
@@ -52,8 +54,8 @@ class AssessmentAttemptResumeTest {
     void setUp() {
         service = new AssessmentAttemptService(
                 attemptRepository, answerRepository, eventRepository, resultRepository, markRepository,
-                candidatePaperRepository, deviceLeaseRepository, deviceService, objectiveMarker,
-                access, audit, new ObjectMapper());
+                candidatePaperRepository, candidateRepository, deviceLeaseRepository, deviceService,
+                objectiveMarker, assessmentAccess, access, audit, new ObjectMapper());
     }
 
     @Test
@@ -84,7 +86,7 @@ class AssessmentAttemptResumeTest {
         when(attempt.getSession()).thenReturn(session);
         when(attempt.getCandidate()).thenReturn(candidate);
         when(attempt.getCandidatePaperId()).thenReturn(PAPER_ID);
-        when(attempt.getAttemptNumber()).thenReturn((short) 1);
+        when(attempt.getAttemptNumber()).thenReturn(1);
         when(attempt.getStatus()).thenReturn(AssessmentAttemptStatus.IN_PROGRESS);
         when(attempt.getStartedAt()).thenReturn(deadline.minusMinutes(30));
         when(attempt.getDeadlineAt()).thenReturn(deadline);

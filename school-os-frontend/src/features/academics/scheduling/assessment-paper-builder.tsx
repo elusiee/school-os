@@ -26,6 +26,7 @@ const QUESTION_TYPES = [
 const emptyPaper = (): AssessmentPaperRequest => ({
   buildMode: 'MANUAL',
   durationMinutes: 60,
+  maxAttempts: 1,
   totalMarks: 100,
   sections: [],
 })
@@ -43,6 +44,7 @@ function fromResponse(paper: Awaited<ReturnType<typeof getAssessmentPaper>>): As
     templateId: paper.templateId ?? null,
     instructions: paper.instructions ?? '',
     durationMinutes: paper.durationMinutes,
+    maxAttempts: paper.maxAttempts ?? 1,
     totalMarks: paper.totalMarks,
     sections: paper.sections.map((section) => ({
       subjectId: section.subjectId,
@@ -184,6 +186,11 @@ export function AssessmentPaperBuilder({ assessmentId, versionId, canEdit }: {
           {(a) => <Input {...a} type="number" min={1} max={1440} disabled={!canEdit}
             value={draft.durationMinutes} onChange={(event) => setDraft((current) => ({ ...current, durationMinutes: Number(event.target.value) }))} />}
         </Field>
+        <Field id="paper-max-attempts" label="Maximum attempts" required
+          hint="Defaults to one. Additional attempts require an authorized staff reset.">
+          {(a) => <Input {...a} type="number" min={1} step={1} disabled={!canEdit}
+            value={draft.maxAttempts} onChange={(event) => setDraft((current) => ({ ...current, maxAttempts: Number(event.target.value) }))} />}
+        </Field>
         <Field id="paper-total-marks" label="Total marks" required>
           {(a) => <Input {...a} type="number" min={0.01} step="0.01" disabled={!canEdit}
             value={draft.totalMarks} onChange={(event) => setDraft((current) => ({ ...current, totalMarks: Number(event.target.value) }))} />}
@@ -201,7 +208,7 @@ export function AssessmentPaperBuilder({ assessmentId, versionId, canEdit }: {
               setDraft((current) => ({ ...current, templateId: null }))
               return
             }
-            setDraft({ ...selected.template, templateId: selected.id })
+            setDraft({ ...selected.template, maxAttempts: selected.template.maxAttempts ?? 1, templateId: selected.id })
           }}>
           <option value="">No template</option>
           {(templates.data ?? []).map((template) => <option key={template.id} value={template.id}>{template.name}{template.defaultTemplate ? ' · default' : ''}</option>)}

@@ -35,6 +35,24 @@ public interface AssessmentCandidateRepository extends JpaRepository<AssessmentC
     Optional<AssessmentCandidate> findForCheckIn(
             @Param("sessionId") UUID sessionId, @Param("studentProfileId") UUID studentProfileId);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+        select c from AssessmentCandidate c
+        join c.session s
+        join s.version v
+        join v.assessment a
+        where s.id = :sessionId
+          and c.id = :candidateId
+          and c.included = true
+          and a.organization.id = :organizationId
+          and a.branch.id = :branchId
+        """)
+    Optional<AssessmentCandidate> findForAttemptPolicy(
+            @Param("sessionId") UUID sessionId,
+            @Param("candidateId") UUID candidateId,
+            @Param("organizationId") UUID organizationId,
+            @Param("branchId") UUID branchId);
+
     long countBySessionIdAndIncludedTrue(UUID sessionId);
 
     @EntityGraph(attributePaths = {"session", "session.version", "session.version.assessment", "studentProfile"})

@@ -35,7 +35,7 @@ public class AssessmentAttempt {
     @Column(name = "device_lease_id")
     private UUID deviceLeaseId;
     @Column(name = "attempt_number", nullable = false)
-    private short attemptNumber;
+    private int attemptNumber;
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 24)
     private AssessmentAttemptStatus status;

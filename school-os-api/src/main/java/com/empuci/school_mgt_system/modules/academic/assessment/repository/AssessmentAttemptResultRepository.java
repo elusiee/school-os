@@ -8,4 +8,6 @@ import java.util.UUID;
 
 public interface AssessmentAttemptResultRepository extends JpaRepository<AssessmentAttemptResult, UUID> {
     Optional<AssessmentAttemptResult> findByAttemptId(UUID attemptId);
+    Optional<AssessmentAttemptResult> findByAttemptIdAndOrganizationIdAndBranchId(
+            UUID attemptId, UUID organizationId, UUID branchId);
 }

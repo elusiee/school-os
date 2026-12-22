@@ -17,6 +17,19 @@ public interface AssessmentAttemptRepository extends JpaRepository<AssessmentAtt
             UUID id, UUID organizationId, UUID branchId);
     Optional<AssessmentAttempt> findFirstBySessionIdAndCandidateIdAndStatusOrderByAttemptNumberDesc(
             UUID sessionId, UUID candidateId, AssessmentAttemptStatus status);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+        select a from AssessmentAttempt a
+        where a.session.id = :sessionId
+          and a.candidate.id = :candidateId
+          and a.status = :status
+        order by a.attemptNumber desc
+        """)
+    Optional<AssessmentAttempt> findActiveForUpdate(
+            @Param("sessionId") UUID sessionId,
+            @Param("candidateId") UUID candidateId,
+            @Param("status") AssessmentAttemptStatus status);
     List<AssessmentAttempt> findBySessionIdAndCandidateIdOrderByAttemptNumberDesc(
             UUID sessionId, UUID candidateId);
     List<AssessmentAttempt> findBySessionIdAndCandidateIdInOrderByAttemptNumberDesc(

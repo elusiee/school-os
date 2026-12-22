@@ -1,6 +1,7 @@
 package com.empuci.school_mgt_system.modules.academic.assessment.controller;
 
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.request.AssessmentManualMarkRequest;
+import com.empuci.school_mgt_system.modules.academic.assessment.dto.request.AssessmentAttemptResetRequest;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentAttemptResultResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentManualMarkResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.service.AssessmentAttemptService;
@@ -33,6 +34,15 @@ public class AssessmentResultController {
                 mark.getId(), mark.getQuestionNumber(), mark.getMarkingStatus(),
                 mark.getAwardedMarks(), mark.getMaximumMarks(),
                 mark.getReviewerId(), mark.getReviewedAt(), mark.getReviewReason()));
+    }
+
+    @PostMapping("/{attemptId}/reset")
+    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ASSESSMENT_ATTEMPT_RESET')")
+    public ResponseEntity<Void> reset(
+            @PathVariable UUID attemptId,
+            @Valid @RequestBody AssessmentAttemptResetRequest request) {
+        attemptService.resetAttempt(attemptId, request.reason());
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/{attemptId}/approve")

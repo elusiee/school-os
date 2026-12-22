@@ -15,6 +15,7 @@ public record AssessmentPaperResponse(
         UUID templateId,
         String instructions,
         int durationMinutes,
+        int maxAttempts,
         BigDecimal totalMarks,
         List<Section> sections
 ) {

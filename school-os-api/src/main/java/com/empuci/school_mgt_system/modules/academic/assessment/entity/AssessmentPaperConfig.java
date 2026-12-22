@@ -41,6 +41,9 @@ public class AssessmentPaperConfig {
     @Column(name = "duration_minutes", nullable = false)
     private int durationMinutes;
 
+    @Column(name = "max_attempts", nullable = false)
+    private int maxAttempts = 1;
+
     @Column(name = "total_marks", nullable = false, precision = 10, scale = 2)
     private BigDecimal totalMarks;
 

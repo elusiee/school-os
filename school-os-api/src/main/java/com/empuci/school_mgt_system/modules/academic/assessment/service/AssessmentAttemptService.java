@@ -38,9 +38,11 @@ public class AssessmentAttemptService {
     private final AssessmentAttemptResultRepository resultRepository;
     private final AssessmentAttemptResultMarkRepository markRepository;
     private final AssessmentCandidatePaperRepository candidatePaperRepository;
+    private final AssessmentCandidateRepository candidateRepository;
     private final AssessmentDeviceLeaseRepository deviceLeaseRepository;
     private final AssessmentDeviceService deviceService;
     private final AssessmentObjectiveMarkingService objectiveMarker;
+    private final AssessmentAccessService assessmentAccess;
     private final ScheduleAccessService access;
     private final AuditService audit;
     private final ObjectMapper objectMapper;
@@ -51,26 +53,35 @@ public class AssessmentAttemptService {
         AssessmentDeviceLease lease = deviceService.requireCandidateAccess(
                 candidateToken, deviceToken, sessionId);
         UUID candidateId = lease.getCandidate().getId();
-        if (attemptRepository.findFirstBySessionIdAndCandidateIdAndStatusOrderByAttemptNumberDesc(
-                sessionId, candidateId, AssessmentAttemptStatus.IN_PROGRESS).isPresent()) {
-            AssessmentAttempt active = attemptRepository.findFirstBySessionIdAndCandidateIdAndStatusOrderByAttemptNumberDesc(
-                    sessionId, candidateId, AssessmentAttemptStatus.IN_PROGRESS).orElseThrow();
+        AssessmentCandidate candidate = candidateRepository.findForAttemptPolicy(
+                        sessionId, candidateId, lease.getOrganizationId(), lease.getBranchId())
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Candidate is not allocated to this sitting."));
+        AssessmentAttempt active = attemptRepository.findActiveForUpdate(
+                sessionId, candidateId, AssessmentAttemptStatus.IN_PROGRESS).orElse(null);
+        if (active != null) {
+            requireSameLease(active, lease);
             return response(active);
         }
-        AssessmentCandidatePaper paper = candidatePaperRepository.findByCandidateId(candidateId)
+        AssessmentCandidatePaper paper = candidatePaperRepository
+                .findByCandidateIdAndSnapshotVersionId(
+                        candidateId, candidate.getSession().getVersion().getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Candidate paper is not published."));
         long count = attemptRepository.countBySessionIdAndCandidateId(sessionId, candidateId);
-        if (count >= 10) throw new ConflictException("The configured attempt limit has been reached.");
+        int maxAttempts = maxAttempts(paper);
+        if (count >= maxAttempts) {
+            throw new ConflictException("The configured attempt limit has been reached.");
+        }
         OffsetDateTime now = OffsetDateTime.now();
         AssessmentAttempt attempt = new AssessmentAttempt();
         attempt.setId(UUID.randomUUID());
         attempt.setOrganizationId(lease.getOrganizationId());
         attempt.setBranchId(lease.getBranchId());
-        attempt.setSession(lease.getSession());
-        attempt.setCandidate(lease.getCandidate());
+        attempt.setSession(candidate.getSession());
+        attempt.setCandidate(candidate);
         attempt.setCandidatePaperId(paper.getId());
         attempt.setDeviceLeaseId(lease.getId());
-        attempt.setAttemptNumber((short) (count + 1));
+        attempt.setAttemptNumber(Math.toIntExact(count + 1));
         attempt.setStatus(AssessmentAttemptStatus.IN_PROGRESS);
         attempt.setStartedAt(now);
         attempt.setDeadlineAt(resolveDeadline(paper, now));
@@ -78,6 +89,73 @@ public class AssessmentAttemptService {
         recordEvent(attempt, "ATTEMPT_STARTED", Map.of("attemptNumber", attempt.getAttemptNumber()));
         deviceService.confirmAttemptStarted(candidateId, sessionId, lease.getComputer().getId());
         return response(attempt);
+    }
+
+    @Transactional
+    public void resetAttempt(UUID attemptId, String reason) {
+        String normalizedReason = reason == null ? null : reason.trim();
+        if (normalizedReason == null || normalizedReason.isEmpty() || normalizedReason.length() > 500) {
+            throw new IllegalArgumentException("A reset reason between 1 and 500 characters is required.");
+        }
+        UUID organizationId = access.organizationId();
+        UUID branchId = access.branchId();
+        var actor = access.currentActor();
+        AssessmentAttempt referenced = attemptRepository
+                .findByIdAndOrganizationIdAndBranchId(attemptId, organizationId, branchId)
+                .orElseThrow(() -> new ResourceNotFoundException("Assessment attempt not found."));
+        AssessmentCandidate candidate = candidateRepository.findForAttemptPolicy(
+                        referenced.getSession().getId(), referenced.getCandidate().getId(),
+                        organizationId, branchId)
+                .orElseThrow(() -> new ResourceNotFoundException("Assessment candidate not found."));
+        assessmentAccess.requireVisibleCandidate(candidate, "ASSESSMENT_ATTEMPT_RESET");
+
+        AssessmentAttempt attempt = attemptRepository.findForUpdate(attemptId, organizationId, branchId)
+                .orElseThrow(() -> new ResourceNotFoundException("Assessment attempt not found."));
+        if (!attempt.getSession().getId().equals(candidate.getSession().getId())
+                || !attempt.getCandidate().getId().equals(candidate.getId())
+                || !organizationId.equals(attempt.getOrganizationId())
+                || !branchId.equals(attempt.getBranchId())) {
+            throw new ResourceNotFoundException("Assessment attempt not found.");
+        }
+        if (attempt.getStatus() != AssessmentAttemptStatus.SUBMITTED
+                && attempt.getStatus() != AssessmentAttemptStatus.AUTO_SUBMITTED) {
+            throw new ConflictException("Only a completed attempt can be reset for a retake.");
+        }
+
+        AssessmentAttemptResult result = resultRepository
+                .findByAttemptIdAndOrganizationIdAndBranchId(attemptId, organizationId, branchId)
+                .orElseThrow(() -> new ConflictException("The completed attempt has no result to preserve."));
+        if (result.getStatus() == AssessmentAttemptResultStatus.APPROVED
+                || result.getStatus() == AssessmentAttemptResultStatus.PUBLISHED
+                || result.getStatus() == AssessmentAttemptResultStatus.CORRECTED) {
+            throw new ConflictException("An approved or published result cannot be reset.");
+        }
+
+        AssessmentCandidatePaper paper = candidatePaperRepository
+                .findByIdAndCandidateIdAndSnapshotVersionId(
+                        attempt.getCandidatePaperId(), candidate.getId(),
+                        candidate.getSession().getVersion().getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Candidate paper is not published."));
+        if (attemptRepository.countBySessionIdAndCandidateId(
+                candidate.getSession().getId(), candidate.getId()) >= maxAttempts(paper)) {
+            throw new ConflictException("The configured attempt limit has been reached.");
+        }
+        requireSecurelyReleasedLease(attempt, candidate, organizationId, branchId);
+
+        OffsetDateTime now = OffsetDateTime.now();
+        attempt.setStatus(AssessmentAttemptStatus.RESET);
+        attempt.setResetBy(actor.getId());
+        attempt.setResetAt(now);
+        attempt.setResetReason(normalizedReason);
+        attemptRepository.save(attempt);
+        recordEvent(attempt, "ATTEMPT_RESET", Map.of(
+                "actorId", actor.getId().toString(),
+                "reason", normalizedReason,
+                "resetAt", now.toString()));
+        audit.record(actor, branchId, "ASSESSMENT_ATTEMPT_RESET",
+                "ASSESSMENT_ATTEMPT", attemptId,
+                "candidateId=" + candidate.getId() + "; sessionId="
+                        + candidate.getSession().getId() + "; reason=" + normalizedReason);
     }
 
     @Transactional(readOnly = true)
@@ -232,7 +310,7 @@ public class AssessmentAttemptService {
         UUID branchId = access.branchId();
         var actor = access.currentActor();
         AssessmentAttempt attempt = attemptRepository
-                .findByIdAndOrganizationIdAndBranchId(attemptId, organizationId, branchId)
+                .findForUpdate(attemptId, organizationId, branchId)
                 .orElseThrow(() -> new ResourceNotFoundException("Assessment attempt not found."));
         AssessmentAttemptResult result = resultRepository.findByAttemptId(attemptId)
                 .orElseThrow(() -> new ResourceNotFoundException("Attempt result not found."));
@@ -273,10 +351,14 @@ public class AssessmentAttemptService {
         UUID branchId = access.branchId();
         var actor = access.currentActor();
         AssessmentAttempt attempt = attemptRepository
-                .findByIdAndOrganizationIdAndBranchId(attemptId, organizationId, branchId)
+                .findForUpdate(attemptId, organizationId, branchId)
                 .orElseThrow(() -> new ResourceNotFoundException("Assessment attempt not found."));
         AssessmentAttemptResult result = resultRepository.findByAttemptId(attemptId)
                 .orElseThrow(() -> new ResourceNotFoundException("Attempt result not found."));
+        if (attempt.getStatus() != AssessmentAttemptStatus.SUBMITTED
+                && attempt.getStatus() != AssessmentAttemptStatus.AUTO_SUBMITTED) {
+            throw new ConflictException("Only submitted attempts can be marked.");
+        }
         if (result.getStatus() == AssessmentAttemptResultStatus.APPROVED
                 || result.getStatus() == AssessmentAttemptResultStatus.PUBLISHED
                 || result.getStatus() == AssessmentAttemptResultStatus.CORRECTED) {
@@ -328,12 +410,16 @@ public class AssessmentAttemptService {
         UUID branchId = access.branchId();
         var actor = access.currentActor();
         AssessmentAttempt attempt = attemptRepository
-                .findByIdAndOrganizationIdAndBranchId(attemptId, organizationId, branchId)
+                .findForUpdate(attemptId, organizationId, branchId)
                 .orElseThrow(() -> new ResourceNotFoundException("Assessment attempt not found."));
         AssessmentAttemptResult result = resultRepository.findByAttemptId(attemptId)
                 .orElseThrow(() -> new ResourceNotFoundException("Attempt result not found."));
         if (result.getStatus() != AssessmentAttemptResultStatus.APPROVED) {
             throw new ConflictException("Only an approved result can be published.");
+        }
+        if (attempt.getStatus() != AssessmentAttemptStatus.SUBMITTED
+                && attempt.getStatus() != AssessmentAttemptStatus.AUTO_SUBMITTED) {
+            throw new ConflictException("Only results from submitted attempts can be published.");
         }
         OffsetDateTime now = OffsetDateTime.now();
         result.setStatus(AssessmentAttemptResultStatus.PUBLISHED);
@@ -470,6 +556,47 @@ public class AssessmentAttemptService {
                 .orElseThrow(() -> new ConflictException("The attempt computer lease is missing."));
     }
 
+    private void requireSameLease(AssessmentAttempt attempt, AssessmentDeviceLease lease) {
+        if (!lease.getId().equals(attempt.getDeviceLeaseId())
+                || !lease.getOrganizationId().equals(attempt.getOrganizationId())
+                || !lease.getBranchId().equals(attempt.getBranchId())
+                || !lease.getSession().getId().equals(attempt.getSession().getId())
+                || !lease.getCandidate().getId().equals(attempt.getCandidate().getId())) {
+            throw new ConflictException("The active attempt belongs to a different candidate device session.");
+        }
+    }
+
+    private void requireSecurelyReleasedLease(
+            AssessmentAttempt attempt, AssessmentCandidate candidate, UUID organizationId, UUID branchId) {
+        if (attempt.getDeviceLeaseId() == null) {
+            throw new ConflictException("The completed attempt has no registered computer lease.");
+        }
+        AssessmentDeviceLease lease = deviceLeaseRepository
+                .findForUpdate(attempt.getDeviceLeaseId(), organizationId, branchId)
+                .orElseThrow(() -> new ResourceNotFoundException("The attempt computer lease was not found."));
+        if (!lease.getSession().getId().equals(candidate.getSession().getId())
+                || !lease.getCandidate().getId().equals(candidate.getId())
+                || !lease.getOrganizationId().equals(organizationId)
+                || !lease.getBranchId().equals(branchId)
+                || lease.getStatus() != AssessmentDeviceLeaseStatus.RELEASED
+                || !attempt.getId().equals(lease.getSubmissionReference())
+                || lease.getSubmissionConfirmedAt() == null
+                || lease.getReleaseConfirmedAt() == null
+                || !"SECURE_DEVICE_RELEASE".equals(lease.getReleaseReason())
+                || lease.getCandidateTokenHash() != null
+                || lease.getCandidateTokenExpiresAt() != null) {
+            throw new ConflictException(
+                    "A confirmed secure release of this submitted candidate session is required.");
+        }
+    }
+
+    private int maxAttempts(AssessmentCandidatePaper paper) {
+        int maxAttempts = readJson(paper.getPaperJson()).path("maxAttempts").asInt(1);
+        if (maxAttempts < 1) {
+            throw new ConflictException("The published paper has an invalid attempt policy.");
+        }
+        return maxAttempts;
+    }
     private JsonNode readJson(String json) {
         try {
             return objectMapper.readTree(json);
