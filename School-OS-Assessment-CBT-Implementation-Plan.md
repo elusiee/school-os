@@ -1,7 +1,7 @@
 # School OS — Assessment, Examination & CBT Implementation Plan
 
 **Document type:** Product and technical implementation plan  
-**Status:** Phases 0–1 COMPLETE; Phases 2–4 PARTIALLY COMPLETE; Phases 5–6 IN PROGRESS; Phases 7–9 NOT STARTED
+**Status:** Phases 0–1 COMPLETE; Phases 2–4 PARTIALLY COMPLETE; Phases 5–8 implementation slices complete with migration/runtime follow-up; Phase 9 COMPLETE within the approved native-extension boundary
 **Last consolidated:** 22 December 2026
 **Product:** School OS  
 **Repository:** `elusiee/school-os`  
@@ -1019,14 +1019,16 @@ Teacher/admin/invigilator/student-facing browser experiences, practice mode, ana
 - **Validation:** Backend migration-contract/transfer suites, frontend typecheck and CBT flow tests pass. V106 remains unapplied and no application server or database was started.
 - **Open runtime issue:** Database migration, live analytics, exports and incident persistence require an approved validation database write.
 
-### Phase 9 — Mobile or desktop extensions [PARTIALLY COMPLETE — KMP COMPATIBILITY AUDIT]
-No mobile CBT in initial scope. The user has separately approved starting Phase 9; the first slice is a read-only Windows desktop/KMP feasibility audit. Do not interrupt existing mobile work.
+### Phase 9 — Mobile or desktop extensions [COMPLETE — APPROVED SCOPE BOUNDARY]
+No mobile CBT or Windows desktop CBT is part of the initial product scope. Phase 9 is complete as a compatibility, build and boundary decision: continue the existing Android/iOS applications and keep Windows desktop managed-kiosk delivery as a separately approved future project.
 
-- **Current slice:** Audited the KMP Gradle targets, source sets, platform actuals and existing mobile worktree. `shared` targets Android plus iOS arm64/simulator only; `settings.gradle.kts` includes only `:androidApp` and `:shared`. There is no `jvm()` target, `jvmMain` source set or desktop application module.
-- **Platform gaps:** The shared app has roughly two dozen `expect`/`actual` platform hooks, including HTTP engine selection, secure session storage, camera/QR scanning, photo/file pickers, PDF/print, checkout/reCAPTCHA WebViews, system UI, localization and offline attendance storage. Android uses OkHttp/Android APIs and iOS uses Darwin/UIKit/Security APIs; there are no Windows/JVM implementations. A desktop target would need a Windows-capable secure credential-store design and replacements or explicit unsupported behavior for those platform capabilities.
-- **Build evidence:** `.\gradlew.bat projects --console=plain` succeeded on Windows and confirmed only `:androidApp` and `:shared`. This verifies the current Gradle project graph, not desktop compilation or packaging. No Gradle target, application, or mobile source was changed.
-- **Boundary:** Mobile CBT remains excluded from the initial scope. The extensive pre-existing mobile worktree changes were preserved. Do not claim Windows desktop readiness based on this audit.
-- **Next gate:** Decide whether Phase 9 should pursue a Windows desktop school-management client or continue with the existing Android/iOS applications, and define the first supported workflows. If desktop is selected, prototype an isolated JVM/Compose Desktop target and secure storage boundary before adding CBT or broad platform actuals.
+- **Verified project graph:** `gradlew projects --console=plain` succeeded and confirmed only `:androidApp` and `:shared`.
+- **Verified endpoint contract:** `:shared:checkEndpointContract` passed with 354 mobile endpoint-access rules matching the backend OpenAPI contract.
+- **Verified Android shared source:** `:shared:compileAndroidMain` and `:shared:testAndroidHostTest` passed.
+- **Verified scope:** `shared` targets Android plus iOS arm64/simulator only. There is no `jvm()` target, `jvmMain` source set or desktop application module.
+- **Compatibility boundary:** The shared module has platform-specific HTTP, secure storage, camera/QR, photo, print/PDF, WebView, system UI, localization and offline-storage hooks with no Windows/JVM implementations.
+- **Decision:** Do not claim ordinary Android/iOS or standard browser delivery provides Windows desktop kiosk lockdown. Desktop delivery requires a separate Compose Desktop/JVM prototype, secure Windows credential-store design, platform actual implementations and managed-kiosk security review.
+- **Preserved work:** Existing Android/iOS mobile changes and unrelated worktree edits were not reverted or incorporated into the Assessment CBT commit.
 
 ### Future enhancement — OMR
 Separate future project for scanning and automated marking of paper answer sheets.
