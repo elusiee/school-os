@@ -30,6 +30,7 @@ export interface AssessmentComputerStatus {
   candidateName?: string | null
   admissionNumber?: string | null
   leaseStatus?: AssessmentDeviceLeaseStatus | null
+  attemptStatus?: 'IN_PROGRESS' | 'SUBMITTED' | 'AUTO_SUBMITTED' | 'ABANDONED' | 'RESET' | null
   lastHeartbeatAt?: string | null
   available: boolean
 }

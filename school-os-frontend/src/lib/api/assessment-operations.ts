@@ -37,6 +37,51 @@ export interface AssessmentIncident {
   resolvedAt?: string | null
 }
 
+export interface AssessmentAttendanceRow {
+  candidateId: string
+  studentProfileId: string
+  admissionNumber: string
+  candidateName: string
+  checkedIn: boolean
+  attendanceStatus?: string | null
+  occurredAt?: string | null
+  explanation?: string | null
+}
+
+export function getAssessmentAttendance(
+  assessmentId: string, sessionId: string,
+): Promise<AssessmentAttendanceRow[]> {
+  return apiRequest({
+    url: `/assessment-operations/assessments/${assessmentId}/sessions/${sessionId}/attendance`,
+    method: 'GET',
+  })
+}
+
+export function recordAssessmentAttendance(
+  assessmentId: string,
+  sessionId: string,
+  data: { candidateId: string; status: string; explanation?: string },
+): Promise<void> {
+  return apiRequest({
+    url: `/assessment-operations/assessments/${assessmentId}/sessions/${sessionId}/attendance`,
+    method: 'POST',
+    data,
+  })
+}
+
+export function resolveAssessmentIncident(
+  assessmentId: string,
+  sessionId: string,
+  incidentId: string,
+  data: { status: 'RESOLVED' | 'DISMISSED'; outcome: string },
+): Promise<AssessmentIncident> {
+  return apiRequest({
+    url: `/assessment-operations/assessments/${assessmentId}/sessions/${sessionId}/incidents/${incidentId}/resolve`,
+    method: 'POST',
+    data,
+  })
+}
+
 export function getAssessmentOperationsSummary(
   assessmentId: string, sessionId: string,
 ): Promise<AssessmentOperationsSummary> {

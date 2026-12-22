@@ -357,6 +357,7 @@ export function AssessmentDevicesPage() {
                       <Badge tone={computer.liveStatus === 'AVAILABLE' ? 'ok' : computer.liveStatus === 'DISCONNECTED' ? 'warn' : 'neutral'}>{label(computer.liveStatus)}</Badge>
                     </div>
                     {computer.candidateName && <p className="mt-3 text-sm text-ink">{computer.candidateName} · {computer.admissionNumber}</p>}
+                    {computer.attemptStatus && <p className="mt-1 text-sm text-ink-2">Attempt: {label(computer.attemptStatus)}</p>}
                     <p className="mt-1 text-xs text-ink-3">Device status: {label(computer.operationalStatus)}{computer.lastHeartbeatAt ? ` · Last heartbeat ${computer.lastHeartbeatAt}` : ''}</p>
                     <div className="mt-3 flex flex-wrap gap-2">
                       {computer.available && <Button size="sm" disabled={!candidateId} onClick={() => void assign(computer)}>Assign candidate</Button>}

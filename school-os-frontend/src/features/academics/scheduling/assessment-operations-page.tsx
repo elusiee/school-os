@@ -3,10 +3,12 @@ import { useQuery } from '@tanstack/react-query'
 import { Download, Plus } from 'lucide-react'
 import { useRun } from '@/features/shared/actions'
 import {
-  downloadAssessmentCsv, getAssessmentIncidents, getAssessmentOperationsSummary,
-  getAssessmentQuestionAnalytics, recordAssessmentIncident,
+  downloadAssessmentCsv, getAssessmentAttendance, getAssessmentIncidents, getAssessmentOperationsSummary,
+  getAssessmentQuestionAnalytics, recordAssessmentAttendance, recordAssessmentIncident,
+  resolveAssessmentIncident,
 } from '@/lib/api/assessment-operations'
 import { useListAssessments, listAssessmentSessions } from '@/lib/api/generated/endpoints/assessment-controller/assessment-controller'
+import { usePermissions } from '@/lib/permissions/use-permissions'
 import { Button } from '@/components/ui/button'
 import { Badge, Card, Field, Input } from '@/components/ui/primitives'
 import { Select } from '@/components/ui/controls'
@@ -19,11 +21,20 @@ const incidentTypes = [
 
 export function AssessmentOperationsPage() {
   const run = useRun()
+  const { has } = usePermissions()
+  const canManageInvigilators = has('ASSESSMENT_MANAGE_INVIGILATORS')
+  const canResolveIncidents = has('ASSESSMENT_CONFIG_MANAGE')
   const [assessmentId, setAssessmentId] = useState('')
   const [sessionId, setSessionId] = useState('')
   const [incidentType, setIncidentType] = useState('')
   const [observedFacts, setObservedFacts] = useState('')
   const [allegation, setAllegation] = useState('')
+  const [attendanceCandidateId, setAttendanceCandidateId] = useState('')
+  const [attendanceStatus, setAttendanceStatus] = useState('PRESENT_VERIFIED')
+  const [attendanceExplanation, setAttendanceExplanation] = useState('')
+  const [resolvingIncidentId, setResolvingIncidentId] = useState('')
+  const [resolutionStatus, setResolutionStatus] = useState<'RESOLVED' | 'DISMISSED'>('RESOLVED')
+  const [resolutionOutcome, setResolutionOutcome] = useState('')
 
   const assessments = useListAssessments({})
   const sessions = useQuery({
@@ -42,14 +53,20 @@ export function AssessmentOperationsPage() {
     queryFn: () => getAssessmentQuestionAnalytics(assessmentId, sessionId),
     enabled: !!assessmentId && !!sessionId,
   })
+  const attendance = useQuery({
+    queryKey: ['assessment-operations-attendance', assessmentId, sessionId],
+    queryFn: () => getAssessmentAttendance(assessmentId, sessionId),
+    enabled: canManageInvigilators && !!assessmentId && !!sessionId,
+    refetchInterval: 15_000,
+  })
   const incidents = useQuery({
     queryKey: ['assessment-operations-incidents', assessmentId, sessionId],
     queryFn: () => getAssessmentIncidents(assessmentId, sessionId),
-    enabled: !!assessmentId && !!sessionId,
+    enabled: canManageInvigilators && !!assessmentId && !!sessionId,
   })
 
   const reportIncident = async () => {
-    if (!incidentType || !observedFacts.trim()) return
+    if (!canManageInvigilators || !incidentType || !observedFacts.trim()) return
     await run(async () => {
       await recordAssessmentIncident(assessmentId, sessionId, {
         incidentType,
@@ -63,6 +80,32 @@ export function AssessmentOperationsPage() {
     }, 'Assessment incident recorded.')
   }
 
+  const saveAttendance = async () => {
+    if (!canManageInvigilators || !attendanceCandidateId) return
+    await run(async () => {
+      await recordAssessmentAttendance(assessmentId, sessionId, {
+        candidateId: attendanceCandidateId,
+        status: attendanceStatus,
+        explanation: attendanceExplanation.trim() || undefined,
+      })
+      setAttendanceExplanation('')
+      await attendance.refetch()
+    }, 'Candidate attendance recorded.')
+  }
+
+  const resolveIncident = async () => {
+    if (!resolvingIncidentId || !resolutionOutcome.trim()) return
+    await run(async () => {
+      await resolveAssessmentIncident(assessmentId, sessionId, resolvingIncidentId, {
+        status: resolutionStatus,
+        outcome: resolutionOutcome.trim(),
+      })
+      setResolvingIncidentId('')
+      setResolutionOutcome('')
+      await incidents.refetch()
+    }, 'Assessment incident updated.')
+  }
+
   return (
     <>
       <PageHeader
@@ -74,6 +117,51 @@ export function AssessmentOperationsPage() {
             </Button>
           : undefined}
       />
+      <Card className="mb-5 p-4">
+        <h2 className="mb-3 font-semibold text-ink">Candidate attendance</h2>
+        {!canManageInvigilators ? <p className="text-sm text-ink-2">Invigilator permission is required to view or record attendance.</p>
+          : attendance.isError ? <ErrorState error={attendance.error} onRetry={() => attendance.refetch()} />
+            : (
+              <>
+                <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_1fr_2fr_auto]">
+                  <Field id="attendance-candidate" label="Candidate">
+                    {(a) => <Select {...a} value={attendanceCandidateId} onChange={(event) => setAttendanceCandidateId(event.target.value)}>
+                      <option value="">Choose a candidate</option>
+                      {(attendance.data ?? []).map((candidate) => (
+                        <option key={candidate.candidateId} value={candidate.candidateId}>
+                          {candidate.admissionNumber} · {candidate.candidateName}
+                        </option>
+                      ))}
+                    </Select>}
+                  </Field>
+                  <Field id="attendance-status" label="Attendance status">
+                    {(a) => <Select {...a} value={attendanceStatus} onChange={(event) => setAttendanceStatus(event.target.value)}>
+                      {['PRESENT_VERIFIED', 'ABSENT', 'LATE', 'EXCUSED', 'DENIED_ENTRY',
+                        'CHECKED_IN_NOT_STARTED', 'LEFT_EARLY', 'OTHER_AUTHORISED'].map((status) => (
+                        <option key={status} value={status}>{status.replaceAll('_', ' ').toLowerCase()}</option>
+                      ))}
+                    </Select>}
+                  </Field>
+                  <Field id="attendance-explanation" label="Explanation">
+                    {(a) => <Input {...a} value={attendanceExplanation} onChange={(event) => setAttendanceExplanation(event.target.value)} maxLength={500} />}
+                  </Field>
+                  <div className="flex items-end">
+                    <Button disabled={!attendanceCandidateId} onClick={() => void saveAttendance()}>Save attendance</Button>
+                  </div>
+                </div>
+                {(attendance.data ?? []).length === 0 ? <EmptyState title="No candidates" description="No included candidates are allocated to this sitting." />
+                  : <div className="divide-y divide-line">
+                    {(attendance.data ?? []).map((candidate) => (
+                      <div key={candidate.candidateId} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+                        <span className="text-ink">{candidate.admissionNumber} · {candidate.candidateName}</span>
+                        <span className="text-ink-3">{candidate.checkedIn ? 'ID verified' : 'Not checked in'} · {candidate.attendanceStatus?.replaceAll('_', ' ') ?? 'Not recorded'}</span>
+                      </div>
+                    ))}
+                  </div>}
+              </>
+            )}
+      </Card>
+
       <Card className="mb-5 p-4">
         <div className="grid gap-3 sm:grid-cols-2">
           <Field id="operations-assessment" label="Assessment">
@@ -151,7 +239,7 @@ export function AssessmentOperationsPage() {
                   {(a) => <Input {...a} value={observedFacts} onChange={(event) => setObservedFacts(event.target.value)} maxLength={5000} />}
                 </Field>
               </div>
-              <Button className="mt-3" disabled={!incidentType || !observedFacts.trim()} onClick={() => void reportIncident}>
+              <Button className="mt-3" disabled={!canManageInvigilators || !incidentType || !observedFacts.trim()} onClick={() => void reportIncident()}>
                 <Plus className="h-4 w-4" aria-hidden />Record incident
               </Button>
             </Card>
@@ -170,6 +258,32 @@ export function AssessmentOperationsPage() {
                         </div>
                         <p className="mt-1 text-sm text-ink-2">{incident.observedFacts}</p>
                         {incident.outcome && <p className="mt-1 text-sm text-ink-3">Outcome: {incident.outcome}</p>}
+                        {canResolveIncidents && ['OPEN', 'INVESTIGATING'].includes(incident.status) && (
+                          <div className="mt-3 grid gap-2 sm:grid-cols-[12rem_1fr_auto]">
+                            <Field id={`incident-resolution-status-${incident.id}`} label="Resolution">
+                              {(a) => <Select {...a} value={resolvingIncidentId === incident.id ? resolutionStatus : 'RESOLVED'}
+                                onChange={(event) => {
+                                  setResolvingIncidentId(incident.id)
+                                  setResolutionStatus(event.target.value as 'RESOLVED' | 'DISMISSED')
+                                }}>
+                                <option value="RESOLVED">Resolved</option>
+                                <option value="DISMISSED">Dismissed</option>
+                              </Select>}
+                            </Field>
+                            <Field id={`incident-resolution-outcome-${incident.id}`} label="Outcome">
+                              {(a) => <Input {...a} value={resolvingIncidentId === incident.id ? resolutionOutcome : ''}
+                                onFocus={() => setResolvingIncidentId(incident.id)}
+                                onChange={(event) => {
+                                  setResolvingIncidentId(incident.id)
+                                  setResolutionOutcome(event.target.value)
+                                }} maxLength={5000} />}
+                            </Field>
+                            <div className="flex items-end">
+                              <Button size="sm" disabled={resolvingIncidentId !== incident.id || !resolutionOutcome.trim()}
+                                onClick={() => void resolveIncident()}>Save outcome</Button>
+                            </div>
+                          </div>
+                        )}
                       </div>
                     ))}
                   </div>}

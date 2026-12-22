@@ -10,6 +10,7 @@ import com.empuci.school_mgt_system.modules.identity.entity.User;
 import com.empuci.school_mgt_system.modules.organization.entity.Branch;
 import com.empuci.school_mgt_system.modules.organization.entity.Organization;
 import com.empuci.school_mgt_system.modules.academic.scheduling.entity.Venue;
+import com.empuci.school_mgt_system.modules.student.entity.StudentProfile;
 import com.empuci.school_mgt_system.security.TenantContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -43,6 +44,7 @@ class AssessmentDeviceServiceTest {
     @Mock private AssessmentDeviceEventRepository eventRepository;
     @Mock private AssessmentSessionRepository sessionRepository;
     @Mock private AssessmentCandidateRepository candidateRepository;
+    @Mock private AssessmentAttemptRepository attemptRepository;
     @Mock private AssessmentCandidateCheckInRepository checkInRepository;
     @Mock private AssessmentInvigilatorRepository invigilatorRepository;
     @Mock private AssessmentAccessService assessmentAccess;
@@ -53,6 +55,7 @@ class AssessmentDeviceServiceTest {
     @InjectMocks private AssessmentDeviceService service;
 
     private final UUID computerId = UUID.randomUUID();
+    private final UUID assessmentId = UUID.randomUUID();
     private final UUID sessionId = UUID.randomUUID();
     private final UUID candidateId = UUID.randomUUID();
     private final UUID organizationId = UUID.randomUUID();
@@ -83,6 +86,7 @@ class AssessmentDeviceServiceTest {
         computer.setOperationalStatus(AssessmentComputerOperationalStatus.ACTIVE);
 
         Assessment assessment = new Assessment();
+        assessment.setId(assessmentId);
         assessment.setBranch(branch);
         AssessmentVersion version = new AssessmentVersion();
         version.setAssessment(assessment);
@@ -92,7 +96,11 @@ class AssessmentDeviceServiceTest {
         session.setAssessmentDate(LocalDate.now());
         session.setEndTime(LocalTime.now().plusHours(1));
 
-        AssessmentCandidate candidate = AssessmentCandidate.builder().id(candidateId).build();
+        StudentProfile student = StudentProfile.builder()
+                .id(UUID.randomUUID()).admissionNumber("STU-001")
+                .firstName("Ada").lastName("Student").build();
+        AssessmentCandidate candidate = AssessmentCandidate.builder()
+                .id(candidateId).studentProfile(student).build();
         lease = new AssessmentDeviceLease();
         lease.setComputer(computer);
         lease.setSession(session);
@@ -190,6 +198,52 @@ class AssessmentDeviceServiceTest {
                 "candidate-secret", deviceToken, UUID.randomUUID()))
                 .isInstanceOfSatisfying(ResponseStatusException.class, exception ->
                         assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED));
+    }
+
+    @Test
+    void dashboardIncludesAttemptStateAndDoesNotReleaseSubmittedComputer() {
+        User actor = User.builder().id(UUID.randomUUID()).isActive(true).isArchived(false).build();
+        Venue venue = computer.getVenue();
+        venue.setId(UUID.randomUUID());
+        venue.setName("Exam Hall");
+        computer.setCode("LAB-01");
+        computer.setDisplayName("Lab computer 1");
+        computer.setSeatLabel("A1");
+        computer.setEnrolledAt(OffsetDateTime.now().minusMinutes(1));
+        computer.setDeviceTokenHash("hashed-device-token");
+        computer.setLastHeartbeatAt(OffsetDateTime.now());
+        session.setVenue(venue);
+        session.getVersion().setStatus(AssessmentVersionStatus.PUBLISHED);
+        session.getVersion().getAssessment().setOrganization(computer.getOrganization());
+        session.getVersion().getAssessment().setName("Final examination");
+        session.getVersion().getAssessment().setIsActive(true);
+
+        var scope = new AssessmentAccessService.SectionScope(true, java.util.Set.of());
+        AssessmentAttempt attempt = new AssessmentAttempt();
+        attempt.setCandidate(lease.getCandidate());
+        attempt.setStatus(AssessmentAttemptStatus.SUBMITTED);
+        lease.setStatus(AssessmentDeviceLeaseStatus.SUBMITTED_PENDING_RELEASE);
+
+        when(access.currentActor()).thenReturn(actor);
+        when(access.organizationId()).thenReturn(organizationId);
+        when(access.branchId()).thenReturn(branchId);
+        when(sessionRepository.findDetailedById(sessionId)).thenReturn(Optional.of(session));
+        when(assessmentAccess.scope(AssessmentAccessService.INVIGILATOR_PERMISSION)).thenReturn(scope);
+        when(invigilatorRepository.findBySessionIdAndUserId(sessionId, actor.getId()))
+                .thenReturn(Optional.of(new AssessmentInvigilator()));
+        when(computerRepository.findByOrganizationIdAndBranchIdAndVenueIdOrderByCodeAsc(
+                organizationId, branchId, venue.getId())).thenReturn(java.util.List.of(computer));
+        when(leaseRepository.findByComputerIdInAndStatusNot(
+                java.util.List.of(computerId), AssessmentDeviceLeaseStatus.RELEASED))
+                .thenReturn(java.util.List.of(lease));
+        when(attemptRepository.findBySessionIdAndCandidateIdInOrderByAttemptNumberDesc(
+                sessionId, java.util.List.of(candidateId))).thenReturn(java.util.List.of(attempt));
+
+        var row = service.sessionComputerStatus(assessmentId, sessionId).getFirst();
+
+        assertThat(row.liveStatus()).isEqualTo("SUBMITTED_PENDING_RELEASE");
+        assertThat(row.attemptStatus()).isEqualTo(AssessmentAttemptStatus.SUBMITTED);
+        assertThat(row.available()).isFalse();
     }
 
     @Test

@@ -12,6 +12,7 @@ import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.Ass
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentDeviceEnrollmentCodeResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentDeviceLeaseResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.Assessment;
+import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentAttempt;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentCandidate;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentCandidateCheckIn;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentComputer;
@@ -24,6 +25,7 @@ import com.empuci.school_mgt_system.modules.academic.assessment.entity.Assessmen
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentVersionStatus;
 import com.empuci.school_mgt_system.modules.academic.assessment.repository.AssessmentCandidateCheckInRepository;
 import com.empuci.school_mgt_system.modules.academic.assessment.repository.AssessmentCandidateRepository;
+import com.empuci.school_mgt_system.modules.academic.assessment.repository.AssessmentAttemptRepository;
 import com.empuci.school_mgt_system.modules.academic.assessment.repository.AssessmentComputerRepository;
 import com.empuci.school_mgt_system.modules.academic.assessment.repository.AssessmentDeviceEventRepository;
 import com.empuci.school_mgt_system.modules.academic.assessment.repository.AssessmentDeviceLeaseRepository;
@@ -76,6 +78,7 @@ public class AssessmentDeviceService {
     private final AssessmentDeviceEventRepository eventRepository;
     private final AssessmentSessionRepository sessionRepository;
     private final AssessmentCandidateRepository candidateRepository;
+    private final AssessmentAttemptRepository attemptRepository;
     private final AssessmentCandidateCheckInRepository checkInRepository;
     private final AssessmentInvigilatorRepository invigilatorRepository;
     private final AssessmentAccessService assessmentAccess;
@@ -390,6 +393,18 @@ public class AssessmentDeviceService {
         if (computers.isEmpty()) return List.of();
         List<UUID> ids = computers.stream().map(AssessmentComputer::getId).toList();
         Map<UUID, AssessmentDeviceLease> leases = activeLeases(ids);
+        List<UUID> sameSessionCandidateIds = leases.values().stream()
+                .filter(lease -> lease.getSession().getId().equals(sessionId))
+                .map(lease -> lease.getCandidate().getId())
+                .distinct()
+                .toList();
+        Map<UUID, AssessmentAttempt> attemptsByCandidate = new HashMap<>();
+        if (!sameSessionCandidateIds.isEmpty()) {
+            attemptRepository.findBySessionIdAndCandidateIdInOrderByAttemptNumberDesc(
+                            sessionId, sameSessionCandidateIds)
+                    .forEach(attempt -> attemptsByCandidate.putIfAbsent(
+                            attempt.getCandidate().getId(), attempt));
+        }
         OffsetDateTime now = OffsetDateTime.now();
         String assessmentName = session.getVersion().getAssessment().getName();
         return computers.stream().map(computer -> {
@@ -408,6 +423,8 @@ public class AssessmentDeviceService {
                     candidate == null ? null : candidateName(candidate),
                     candidate == null ? null : candidate.getStudentProfile().getAdmissionNumber(),
                     sameSession ? lease.getStatus() : null,
+                    candidate == null || !attemptsByCandidate.containsKey(candidate.getId())
+                            ? null : attemptsByCandidate.get(candidate.getId()).getStatus(),
                     computer.getLastHeartbeatAt(),
                     "AVAILABLE".equals(status));
         }).toList();

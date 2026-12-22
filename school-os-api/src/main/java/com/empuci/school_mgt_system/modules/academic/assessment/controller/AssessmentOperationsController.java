@@ -4,6 +4,7 @@ import com.empuci.school_mgt_system.modules.academic.assessment.dto.request.Asse
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.request.AssessmentIncidentRequest;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.request.AssessmentIncidentResolutionRequest;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentAttendanceResponse;
+import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentAttendanceRowResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentIncidentResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentOperationsSummaryResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentQuestionAnalyticsResponse;
@@ -32,6 +33,13 @@ public class AssessmentOperationsController {
     public ResponseEntity<AssessmentOperationsSummaryResponse> summary(
             @PathVariable UUID assessmentId, @PathVariable UUID sessionId) {
         return ResponseEntity.ok(operationsService.summary(assessmentId, sessionId));
+    }
+
+    @GetMapping("/assessments/{assessmentId}/sessions/{sessionId}/attendance")
+    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ASSESSMENT_MANAGE_INVIGILATORS')")
+    public ResponseEntity<List<AssessmentAttendanceRowResponse>> attendance(
+            @PathVariable UUID assessmentId, @PathVariable UUID sessionId) {
+        return ResponseEntity.ok(operationsService.attendance(assessmentId, sessionId));
     }
 
     @PostMapping("/assessments/{assessmentId}/sessions/{sessionId}/attendance")
