@@ -89,7 +89,7 @@ dependencies {
 
 configurations.all {
     resolutionStrategy {
-        force("org.json:json:20260719")
+        force("org.json:json:20260814")
     }
 }
 
