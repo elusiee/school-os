@@ -19,6 +19,7 @@ interface FinanceRepository {
     suspend fun adjust(tx: String, refund: Boolean, amount: String, reason: String)
     suspend fun verify(tx: String, note: String)
     suspend fun checkout(studentId: String, email: String, allocations: List<BillAllocation>): FinanceCheckout
+    suspend fun verifyCheckout(reference: String): String = error("Checkout verification unavailable")
     suspend fun receipt(tx: String, generate: Boolean): FinanceReceipt
     suspend fun receiptOrganization(): kotlinx.serialization.json.JsonObject
     suspend fun printReceipt(tx: String): String
@@ -51,6 +52,7 @@ class FinanceRepositoryImpl(private val api: FinanceApi): FinanceRepository {
     override suspend fun adjust(tx: String,refund: Boolean,amount: String,reason: String) = api.adjust(tx,refund,amount,reason)
     override suspend fun verify(tx: String,note: String) = api.verify(tx,note)
     override suspend fun checkout(studentId: String,email: String,allocations: List<BillAllocation>) = api.checkout(studentId,email,allocations)
+    override suspend fun verifyCheckout(reference: String) = api.verifyCheckout(reference)
     override suspend fun receipt(tx: String,generate: Boolean) = api.receipt(tx,generate)
     override suspend fun receiptOrganization() = api.receiptOrganization()
     override suspend fun printReceipt(tx: String) = api.printReceipt(tx)

@@ -35,6 +35,14 @@ import com.empuci.schoolmgt.feature.staff.data.StaffCreateRequest
 import com.empuci.schoolmgt.feature.staff.data.StaffMemberDto
 import com.empuci.schoolmgt.feature.staff.data.StaffUserRoleAssignmentDto
 import com.empuci.schoolmgt.feature.staff.data.StaffUpdateRequest
+import com.empuci.schoolmgt.feature.forms.data.FormApi
+import com.empuci.schoolmgt.feature.forms.data.FormDetailDto
+import com.empuci.schoolmgt.feature.forms.data.activeFields
+import com.empuci.schoolmgt.feature.forms.presentation.DynamicFieldsSection
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
+import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
 private val navy: Color @Composable get() = MaterialTheme.colorScheme.onSurface
@@ -344,6 +352,15 @@ private fun StaffEditor(
     var phone by rememberSaveable(person?.id) { mutableStateOf(person?.phone.orEmpty()) }
     var email by rememberSaveable(person?.id) { mutableStateOf(person?.email.orEmpty()) }
     var password by remember(person?.id) { mutableStateOf("") }
+    val formApi = koinInject<FormApi>()
+    var customForm by remember(person?.id) { mutableStateOf<FormDetailDto?>(null) }
+    var customAnswers by remember(person?.id) { mutableStateOf<Map<String, JsonElement>>(emptyMap()) }
+    LaunchedEffect(person?.id) {
+        if (person == null) customForm = runCatching { formApi.userRegistrationForm() }.getOrNull()
+    }
+    val customFields = remember(customForm) {
+        customForm?.fields?.let { activeFields(it) }.orEmpty()
+    }
     val valid = firstName.isNotBlank() && lastName.isNotBlank() &&
         (person != null || (email.contains('@') && password.length >= 8))
 
@@ -354,7 +371,8 @@ private fun StaffEditor(
         onDismissRequest = onCancel, onSave = {
                 if (person == null) {
                     onCreate(StaffCreateRequest(email.trim(), firstName.trim(), lastName.trim(),
-                        otherNames.trim().ifBlank { null }, phone.trim().ifBlank { null }, password))
+                        otherNames.trim().ifBlank { null }, phone.trim().ifBlank { null }, password,
+                        customAnswers.takeIf { it.isNotEmpty() }))
                 } else {
                     person.id?.let { onUpdate(it, StaffUpdateRequest(firstName.trim(), lastName.trim(),
                         otherNames.trim().ifBlank { null }, phone.trim().ifBlank { null })) }
@@ -377,6 +395,22 @@ private fun StaffEditor(
         if (person == null) SchoolOSFormSection("Security", description = "Share initial credentials securely. Passwords are not displayed again.") {
             SchoolOSTextField(password, { password = it }, "Initial password *", visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(),
                 supportingText = "At least 8 characters.")
+        }
+        if (person == null && customFields.isNotEmpty()) SchoolOSFormSection("Additional information", description = "School-configured staff onboarding fields.") {
+            DynamicFieldsSection(
+                fields = customFields,
+                answers = customAnswers,
+                errors = emptyMap(),
+                enabled = !busy,
+                onText = { k, v -> customAnswers = customAnswers + (k to JsonPrimitive(v)) },
+                onBoolean = { k, v -> customAnswers = customAnswers + (k to JsonPrimitive(v)) },
+                onMulti = { k, opt ->
+                    val cur = (customAnswers[k] as? JsonArray)?.map { (it as? JsonPrimitive)?.content.orEmpty() }.orEmpty()
+                    val next = if (opt in cur) cur - opt else cur + opt
+                    customAnswers = if (next.isEmpty()) customAnswers - k else customAnswers + (k to JsonArray(next.map { JsonPrimitive(it) }))
+                },
+                onClear = { k -> customAnswers = customAnswers - k }
+            )
         }
     }
 }

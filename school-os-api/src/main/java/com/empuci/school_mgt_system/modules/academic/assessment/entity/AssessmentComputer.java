@@ -66,7 +66,7 @@ public class AssessmentComputer {
     private OffsetDateTime lastHeartbeatAt;
 
     @Column(name = "failed_credential_attempts", nullable = false)
-    private int failedCredentialAttempts;
+    private short failedCredentialAttempts;
 
     @Column(name = "credential_blocked_until")
     private OffsetDateTime credentialBlockedUntil;

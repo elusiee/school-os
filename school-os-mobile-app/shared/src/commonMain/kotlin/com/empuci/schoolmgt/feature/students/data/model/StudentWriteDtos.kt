@@ -1,6 +1,7 @@
 package com.empuci.schoolmgt.feature.students.data.model
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 
 /** Fields defined by OpenAPI StudentCreateRequest; no IDs are typed into the UI. */
 @Serializable
@@ -13,7 +14,8 @@ data class StudentCreateRequest(
     val gender: String,
     val classSectionId: String,
     val admissionDate: String,
-    val termId: String
+    val termId: String,
+    val customFields: Map<String, JsonElement>? = null
 )
 
 /** Do not include admission number, DOB or class in updates: OpenAPI doesn't allow it. */
@@ -24,7 +26,8 @@ data class StudentUpdateRequest(
     val otherNames: String? = null,
     val gender: String,
     val enrollmentStatus: String,
-    val suspendedDays: Int? = null
+    val suspendedDays: Int? = null,
+    val customFields: Map<String, JsonElement>? = null
 )
 
 @Serializable

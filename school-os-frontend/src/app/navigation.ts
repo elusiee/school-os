@@ -70,13 +70,18 @@ export const NAV: NavGroup[] = [
       { label: 'Timetables', path: '/academics/timetables', icon: Table2, entitlement: ENTITLEMENTS.TIMETABLES, rule: any('TIMETABLE_VIEW_ALL', 'TIMETABLE_CREATE', 'TIMETABLE_UPDATE', 'TIMETABLE_PUBLISH') },
       { label: 'Timetable periods', path: '/academics/timetable-periods', icon: ClipboardList, entitlement: ENTITLEMENTS.TIMETABLES, rule: any('TIMETABLE_MANAGE_PERIODS') },
       { label: 'Rooms & venues', path: '/academics/venues', icon: DoorOpen, entitlement: ENTITLEMENTS.TIMETABLES, rule: any('TIMETABLE_MANAGE_ROOMS', 'ASSESSMENT_MANAGE_VENUES') },
+      { label: 'Public schedule access', path: '/academics/schedule-public-settings', icon: Globe2, entitlement: [ENTITLEMENTS.TIMETABLES, ENTITLEMENTS.ASSESSMENTS, ENTITLEMENTS.FORMS], rule: any('TIMETABLE_MANAGE_PUBLIC_ACCESS', 'ASSESSMENT_MANAGE_PUBLIC_ACCESS', 'FORM_MANAGE_PUBLIC_ACCESS') },
+      { label: 'Calendar', path: '/calendar', icon: CalendarDays, entitlement: ENTITLEMENTS.CALENDAR, rule: any('CALENDAR_VIEW') },
+    ],
+  },
+  {
+    label: 'Assessment & Examination',
+    items: [
       { label: 'Assessments', path: '/academics/assessments', icon: ClipboardCheck, entitlement: ENTITLEMENTS.ASSESSMENTS, rule: any('ASSESSMENT_VIEW', 'ASSESSMENT_VIEW_ALL', 'ASSESSMENT_CREATE', 'ASSESSMENT_UPDATE', 'ASSESSMENT_PUBLISH') },
       { label: 'Question bank', path: '/academics/question-bank', icon: BookOpen, entitlement: ENTITLEMENTS.ASSESSMENTS, rule: any('QUESTION_BANK_VIEW'), audience: 'staff', purpose: 'Browse questions available to you by type, difficulty and search terms.' },
       { label: 'Assessment calendar', path: '/academics/assessment-calendar', icon: CalendarClock, entitlement: ENTITLEMENTS.ASSESSMENTS, rule: any('ASSESSMENT_VIEW', 'ASSESSMENT_VIEW_ALL', 'ASSESSMENT_CREATE', 'ASSESSMENT_UPDATE', 'ASSESSMENT_PUBLISH') },
       { label: 'Examination devices', path: '/academics/assessment-devices', icon: ShieldCheck, entitlement: ENTITLEMENTS.ASSESSMENTS, rule: any('ASSESSMENT_MANAGE_VENUES', 'ASSESSMENT_MANAGE_INVIGILATORS') },
       { label: 'Assessment operations', path: '/academics/assessment-operations', icon: ClipboardCheck, entitlement: ENTITLEMENTS.ASSESSMENTS, rule: any('ASSESSMENT_VIEW', 'ASSESSMENT_VIEW_ALL', 'ASSESSMENT_MANAGE_INVIGILATORS') },
-      { label: 'Public schedule access', path: '/academics/schedule-public-settings', icon: Globe2, entitlement: [ENTITLEMENTS.TIMETABLES, ENTITLEMENTS.ASSESSMENTS, ENTITLEMENTS.FORMS], rule: any('TIMETABLE_MANAGE_PUBLIC_ACCESS', 'ASSESSMENT_MANAGE_PUBLIC_ACCESS', 'FORM_MANAGE_PUBLIC_ACCESS') },
-      { label: 'Calendar', path: '/calendar', icon: CalendarDays, entitlement: ENTITLEMENTS.CALENDAR, rule: any('CALENDAR_VIEW') },
     ],
   },
   {

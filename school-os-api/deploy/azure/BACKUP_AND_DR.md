@@ -79,15 +79,15 @@ are implemented as runtime preflight checks plus a dedicated simulated test.
 
 | Store | Location | Classification | Backup treatment |
 | --- | --- | --- | --- |
-| `school_db` | volume `school-mgt-database-data`, PGDATA `/var/lib/postgresql/18/docker` | **Critical business data** | pgBackRest PITR + daily logical dump |
+| `school_db` | volume `school-os-database-data`, PGDATA `/var/lib/postgresql/18/docker` | **Critical business data** | pgBackRest PITR + daily logical dump |
 | `school_admin_db` | same volume | **Critical business data** | pgBackRest PITR + daily logical dump |
 | PostgreSQL globals/roles | same volume | **Critical configuration** | `pg_dumpall --globals-only` + pgBackRest PITR |
-| `/app/storage` (`school-mgt-backend-data`) | assets, support attachments, tenant archives | **Critical business data** | quiesced consistent tar, encrypted |
+| `/app/storage` (`school-os-backend-data`) | assets, support attachments, tenant archives | **Critical business data** | quiesced consistent tar, encrypted |
 | `.env.*`, Compose, `postgres-init/` | host `/opt/school-os` | **Configuration/secrets** | encrypted config tar; secrets encrypted at rest |
-| Redis (`school-mgt-redis-data`) | AOF with rate-limit counters only | **Rebuildable** | no raw backup; resets in-flight rate limits |
-| ClamAV (`school-mgt-clamav-data`) | signature databases | **Rebuildable** | no backup; re-download on first start |
-| Beszel Hub (`school-mgt-beszel-data`) | users, metrics history, alerts | **Recoverable app state** | `beszel_hub.tar` in each `backup-files.sh` set, GPG-encrypted and uploaded |
-| Beszel Agent (`school-mgt-beszel-agent-data`) | agent fingerprint | **Recoverable app state** | `beszel_agent.tar` in each `backup-files.sh` set, GPG-encrypted and uploaded |
+| Redis (`school-os-redis-data`) | AOF with rate-limit counters only | **Rebuildable** | no raw backup; resets in-flight rate limits |
+| ClamAV (`school-os-clamav-data`) | signature databases | **Rebuildable** | no backup; re-download on first start |
+| Beszel Hub (`school-os-beszel-data`) | users, metrics history, alerts | **Recoverable app state** | `beszel_hub.tar` in each `backup-files.sh` set, GPG-encrypted and uploaded |
+| Beszel Agent (`school-os-beszel-agent-data`) | agent fingerprint | **Recoverable app state** | `beszel_agent.tar` in each `backup-files.sh` set, GPG-encrypted and uploaded |
 | Prometheus / Grafana volumes | legacy monitoring data | **Rollback only** | retained, never deleted; not part of the active stack |
 
 **Role ownership (the scripts and templates agree on this):**
@@ -110,8 +110,8 @@ values; backup scripts read the runtime roles from `.env.runtime`.
   `/app/storage`; the entire volume (including tenant archives) is backed up and
   restored by `backup-restore-files.sh`.
 - Beszel Hub configuration (users, systems, alerts and history) is stored in
-  `school-mgt-beszel-data` and is snapshotted as `beszel_hub.tar` by
-  `backup-files.sh`; the Agent fingerprint in `school-mgt-beszel-agent-data` is
+  `school-os-beszel-data` and is snapshotted as `beszel_hub.tar` by
+  `backup-files.sh`; the Agent fingerprint in `school-os-beszel-agent-data` is
   snapshotted as `beszel_agent.tar`. Both are checksummed, GPG-encrypted,
   uploaded and restorable into isolated labelled volumes via
   `backup-restore-files.sh --target-beszel-hub-volume ...
@@ -423,7 +423,7 @@ scripts at production names.
    `beszel_hub.tar` and `beszel_agent.tar`, checks every checksum, rejects
    unsafe tar entries, and extracts into the isolated volumes with numeric
    ownership. Losing the Agent fingerprint requires re-registering it in the
-   Hub. Never restore into the live `school-mgt-beszel-*` volumes.
+   Hub. Never restore into the live `school-os-beszel-*` volumes.
 
    All four recovery targets — uploads volume, configuration directory, Beszel
    Hub volume and Beszel Agent volume — **must be fresh and empty** before any

@@ -919,6 +919,7 @@ public class AssessmentPaperService {
                 .map(section -> new AssessmentPaperResponse.Section(
                         sectionId(versionId, section.request().sectionOrder()),
                         section.request().subjectId(),
+                        section.request().classId(),
                         section.request().title(),
                         blankToEmpty(section.request().instructions()),
                         section.request().timeGuidanceMinutes(),

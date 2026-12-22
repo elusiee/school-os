@@ -170,6 +170,42 @@ class StudentsViewModel(
         _state.value = _state.value.copy(writeError = null, writeMessage = null)
     }
 
+    fun archiveStudent(studentId: String) {
+        val snapshot = _state.value
+        if (snapshot.activeBranchId == null || snapshot.writeBusy) return
+        writeJob?.cancel()
+        writeJob = viewModelScope.launch {
+            _state.value = _state.value.copy(writeBusy = true, writeError = null, writeMessage = null)
+            try {
+                repository.archive(studentId)
+                _state.value = _state.value.copy(writeBusy = false, writeMessage = "Student archived.")
+                refreshStudent(studentId)
+                load(page = _state.value.page)
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) {
+                _state.value = _state.value.copy(writeBusy = false, writeError = e.message ?: "Archive failed.")
+            }
+        }
+    }
+
+    fun restoreStudent(studentId: String) {
+        val snapshot = _state.value
+        if (snapshot.activeBranchId == null || snapshot.writeBusy) return
+        writeJob?.cancel()
+        writeJob = viewModelScope.launch {
+            _state.value = _state.value.copy(writeBusy = true, writeError = null, writeMessage = null)
+            try {
+                repository.restore(studentId)
+                _state.value = _state.value.copy(writeBusy = false, writeMessage = "Student restored.")
+                refreshStudent(studentId)
+                load(page = _state.value.page)
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) {
+                _state.value = _state.value.copy(writeBusy = false, writeError = e.message ?: "Restore failed.")
+            }
+        }
+    }
+
     fun loadEnrollmentChoices() {
         val snapshot = _state.value
         if (snapshot.activeBranchId == null || !snapshot.canEnroll) return

@@ -161,6 +161,11 @@ sealed interface AppRoute {
         override val moduleId = "STUDENT_SAFETY_MODULE"
     }
 
+    data object Careers : AppRoute {
+        override val key = "CAREERS"
+        override val moduleId = "CAREERS_MODULE"
+    }
+
     data object Security : AppRoute {
         override val key = "SECURITY"
         override val moduleId = "SECURITY"
@@ -272,15 +277,20 @@ sealed interface AppRoute {
             "FINANCE_MODULE" -> Finance
             "PAYMENT_SETTINGS_MODULE" -> PaymentSettings
             "SUBSCRIPTION_MODULE" -> Subscription
+            "PARENT_PORTAL_VIEW", "MY_CHILDREN_MODULE" -> MyChildren
+            "CHILD_SCHEDULE_MODULE" -> AppRoute.ChildSchedule()
+            "CHILD_ASSIGNMENTS_MODULE" -> AppRoute.ChildAssignments()
             "PARENT_PORTAL_SCHEDULE_MODULE" -> AppRoute.ParentPortal()
             "PUBLIC_SCHEDULE_SETTINGS_MODULE" -> PublicScheduleSettings
             "ASSIGNMENTS_MODULE" -> Assignments
             "TIMETABLE_AUTHORING_MODULE" -> TimetableAuthoring
             "FORMS_MODULE" -> Forms
+            "CUSTOM_FIELDS_MODULE" -> CustomFields
             "ASSESSMENT_SCHEDULING_MODULE" -> AssessmentScheduling
             "FILES_MODULE" -> Files
             "ORGANIZATION_OVERVIEW_MODULE" -> OrganizationOverview
             "GATE_MODULE" -> Gate
+            "CAREERS_MODULE" -> Careers
             "CHILD_SAFETY_MODULE" -> ChildSafety
             "STUDENT_SAFETY_MODULE" -> StudentSafety
             "STUDENT_VIEW" -> Students
@@ -304,7 +314,7 @@ sealed interface AppRoute {
         private val all: List<AppRoute> = listOf(
             Home, Onboarding, Campuses, GradeScales, Settings, Broadcast, Reports, Library,
             Legal, Support, Calendar, Finance, PaymentSettings, Subscription, ParentPortal(), MyChildren, PublicScheduleSettings,
-            Assignments, TimetableAuthoring, Forms, AssessmentScheduling, Files, OrganizationOverview, Gate, StudentSafety, ChildSafety, ReportCards, Assessment, Attendance, Parents,
+            Assignments, TimetableAuthoring, Forms, CustomFields, AssessmentScheduling, Files, OrganizationOverview, Gate, Careers, StudentSafety, ChildSafety, ReportCards, Assessment, Attendance, Parents,
             Staff, AcademicSetup, Academics, AccessAdmin, Roles, Students, MyAccess, Profile, Security, TenantData, School
         )
     }

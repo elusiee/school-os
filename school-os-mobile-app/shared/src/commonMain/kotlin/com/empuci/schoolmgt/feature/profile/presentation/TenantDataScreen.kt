@@ -38,9 +38,27 @@ private fun TenantDataScreen(state: TenantDataState, onBack: () -> Unit, vm: Ten
 
             item { SchoolOSSectionHeading("School data exports", "Request and review school data export archives") }
             item { SchoolOSButton(onClick = vm::requestExport, enabled = !state.busy) { Text("Request export") } }
+            state.downloadedExport?.let { file ->
+                item {
+                    com.empuci.schoolmgt.feature.reports.ReportFileActions(
+                        file = file,
+                        enabled = !state.busy,
+                        onBusy = {},
+                        onError = {},
+                        onSaved = { vm.clearDownloadedExport() }
+                    )
+                }
+            }
             if (state.exports.isEmpty() && !state.loading) item { Text("No exports yet.", style = MaterialTheme.typography.bodySmall) }
             items(state.exports, key = { it.id ?: (it.createdAt ?: "") }) { ex ->
-                SchoolOSListRow(ex.fileName ?: "Export", listOfNotNull(ex.status, ex.createdAt?.take(19), ex.sizeBytes?.let { "$it bytes" }).joinToString(" · "), icon = Icons.Default.Security)
+                SchoolOSListRow(
+                    ex.fileName ?: "Export",
+                    listOfNotNull(ex.status, ex.createdAt?.take(19), ex.sizeBytes?.let { "$it bytes" }).joinToString(" · "),
+                    icon = Icons.Default.Security,
+                    trailing = if (ex.downloadable && ex.id != null) ({
+                        TextButton(onClick = { vm.downloadExport(ex) }, enabled = !state.busy) { Text("Download") }
+                    }) else null
+                )
             }
 
             item { SchoolOSSectionHeading("reCAPTCHA", "School-level reCAPTCHA setting (platform must also enable it)") }

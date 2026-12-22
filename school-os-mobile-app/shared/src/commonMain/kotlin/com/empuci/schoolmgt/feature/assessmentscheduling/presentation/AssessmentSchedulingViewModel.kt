@@ -79,7 +79,27 @@ class AssessmentSchedulingViewModel(
     fun createVersion() = run(busy=true){ val a=mutable.value.selected?.id ?: return@run; val v=api.createVersion(a); val versions=api.versions(a); mutable.value=mutable.value.copy(versions=versions, selectedVersionId=v.id, sessions=emptyList(), notice="Version created") }
     fun validateVersion() = run(busy=true){ val a=mutable.value.selected?.id ?: return@run; val v=mutable.value.selectedVersionId ?: return@run; api.validateVersion(a,v); mutable.value=mutable.value.copy(versions=api.versions(a), notice="Version validated") }
     fun publishVersion() = run(busy=true){ val a=mutable.value.selected?.id ?: return@run; val v=mutable.value.selectedVersionId ?: return@run; api.publishVersion(a,v); open(a); mutable.value=mutable.value.copy(notice="Version published") }
+    fun deleteAssessment() = run(busy=true){ val a=mutable.value.selected?.id ?: return@run; api.delete(a); close(); mutable.value=mutable.value.copy(notice="Assessment deleted"); refresh() }
+    fun updateAssessment(name:String, type:String, description:String, start:String, end:String) = run(busy=true){
+        val a=mutable.value.selected?.id ?: return@run
+        api.update(a, UpdateAssessmentRequest(
+            name = name.trim().ifBlank { null },
+            assessmentType = type.trim().ifBlank { null },
+            description = description.trim().ifBlank { null },
+            startDate = start.trim().ifBlank { null },
+            endDate = end.trim().ifBlank { null }
+        ))
+        val detail = api.get(a)
+        mutable.value = mutable.value.copy(selected = detail, notice = "Assessment updated")
+        refresh()
+    }
     fun addSession(subjectId:String,date:String,start:String,end:String,venueId:String,notes:String) = run(busy=true){ val a=mutable.value.selected?.id ?: return@run; val v=mutable.value.selectedVersionId ?: return@run; api.createSession(a,v, SessionRequest(subjectId,date,start,end,venueId.ifBlank{null}, emptyList(), notes.ifBlank{null})); mutable.value=mutable.value.copy(sessions=api.sessions(a,v), notice="Session added") }
+    fun updateSession(sessionId:String,subjectId:String,date:String,start:String,end:String,venueId:String,notes:String) = run(busy=true){
+        val a=mutable.value.selected?.id ?: return@run
+        val v=mutable.value.selectedVersionId ?: return@run
+        api.updateSession(a, sessionId, SessionRequest(subjectId, date, start, end, venueId.ifBlank { null }, emptyList(), notes.ifBlank { null }))
+        mutable.value=mutable.value.copy(sessions=api.sessions(a,v), notice="Session updated")
+    }
     fun deleteSession(sessionId:String) = run(busy=true){ val a=mutable.value.selected?.id ?: return@run; val v=mutable.value.selectedVersionId ?: return@run; api.deleteSession(a,sessionId); mutable.value=mutable.value.copy(sessions=api.sessions(a,v), notice="Session removed") }
     fun openSession(sessionId:String) = run { val a=mutable.value.selected?.id ?: return@run; mutable.value=mutable.value.copy(selectedSessionId=sessionId, candidates=runCatching{api.candidates(a,sessionId)}.getOrDefault(emptyList()), invigilators=runCatching{api.invigilators(a,sessionId)}.getOrDefault(emptyList())) }
     fun addCandidate(studentId:String) = run(busy=true){ val a=mutable.value.selected?.id ?: return@run; val s=mutable.value.selectedSessionId ?: return@run; api.addCandidate(a,s,CandidateRequest(studentId.trim(),true)); mutable.value=mutable.value.copy(candidates=api.candidates(a,s), notice="Candidate added") }

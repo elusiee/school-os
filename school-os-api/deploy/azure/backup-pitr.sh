@@ -70,7 +70,7 @@ backup_verify_recovery_volume_mount "$TARGET_VOLUME" /var/lib/postgresql
 # Fail closed: a same-host PITR shares the live WAL spool and the pgBackRest
 # repository identity with production. The labelled target volume alone is not
 # sufficient isolation while the production database is running.
-prod_status="$(docker inspect --format '{{.State.Status}}' school-mgt-database 2>/dev/null || true)"
+prod_status="$(docker inspect --format '{{.State.Status}}' school-os-database 2>/dev/null || true)"
 [[ "$prod_status" != "running" ]] \
   || backup_die "production PostgreSQL is running; perform PITR on a separate recovery host/VM"
 

@@ -62,6 +62,9 @@ data class FormDetailDto(
     val allowMultipleSubmissions: Boolean = true,
     val opensAt: String? = null,
     val closesAt: String? = null,
+    val accessMode: String? = null,
+    val audienceMode: String? = null,
+    val targetRoleIds: List<String> = emptyList(),
     val fields: List<FieldDto> = emptyList(),
 ) {
     val isBuiltIn get() = !purpose.isNullOrBlank() && purpose != "STANDALONE"
@@ -93,12 +96,23 @@ data class SubmissionPageDto(
 @Serializable data class SubmissionRequest(val answers: Map<String, JsonElement>)
 
 @Serializable
+data class FormRoleSummaryDto(
+    val id: String,
+    val name: String,
+    val description: String? = null,
+    val systemRole: Boolean = false
+)
+
+@Serializable
 data class CreateFormRequest(
     val title: String,
     val description: String? = null,
     val opensAt: String? = null,
     val closesAt: String? = null,
     val allowMultipleSubmissions: Boolean = true,
+    val accessMode: String? = null,
+    val audienceMode: String? = null,
+    val targetRoleIds: List<String>? = null,
 )
 
 @Serializable
@@ -108,6 +122,9 @@ data class UpdateFormRequest(
     val opensAt: String? = null,
     val closesAt: String? = null,
     val allowMultipleSubmissions: Boolean,
+    val accessMode: String? = null,
+    val audienceMode: String? = null,
+    val targetRoleIds: List<String>? = null,
 )
 
 @Serializable

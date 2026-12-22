@@ -4,6 +4,7 @@ import com.empuci.schoolmgt.core.network.AuthenticatedSchoolApiClient
 import com.empuci.schoolmgt.core.network.SchoolRequestScope
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
+import io.ktor.client.statement.readRawBytes
 import io.ktor.http.ContentType
 import io.ktor.http.HttpMethod
 import io.ktor.http.contentType
@@ -47,6 +48,14 @@ class ChildSafetyApi(private val client: AuthenticatedSchoolApiClient) {
 
     suspend fun authorize(studentId: String, request: PickupAuthorizeRequest): PickupAuthorizationDto =
         json.decodeFromString(post("/parents/me/gate/children/$studentId/authorizations", json.encodeToString(request)))
+
+    suspend fun childPhoto(studentId: String): ByteArray? = try {
+        client.request("/parents/me/gate/children/${studentId.trim()}/photo", HttpMethod.Get, scope) {
+            headers[io.ktor.http.HttpHeaders.Accept] = "image/png, image/jpeg, image/webp, */*"
+        }.readRawBytes().takeIf { it.isNotEmpty() }
+    } catch (e: com.empuci.schoolmgt.core.network.SchoolApiHttpException) {
+        if (e.statusCode == 404) null else throw e
+    }
 
     suspend fun cancel(authorizationId: String, reason: String? = null) {
         post("/parents/me/gate/authorizations/$authorizationId/cancel", json.encodeToString(PickupCancelRequest(reason)))

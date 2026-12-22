@@ -114,7 +114,7 @@ check_recovery(){
 }
 check_recovery "labelled recovery volume accepted" pass 'volume:so-recovery-db:/var/lib/postgresql/18/docker'
 check_recovery "arbitrary unlabelled-named volume rejected" fail 'volume:random-unlabelled-volume:/var/lib/postgresql/18/docker'
-check_recovery "live database volume rejected" fail 'volume:school-mgt-database-data:/var/lib/postgresql/18/docker'
+check_recovery "live database volume rejected" fail 'volume:school-os-database-data:/var/lib/postgresql/18/docker'
 check_recovery "bind mount rejected" fail 'bind:/etc:/var/lib/postgresql/18/docker'
 
 # --- D: PITR fails closed while production PostgreSQL is running

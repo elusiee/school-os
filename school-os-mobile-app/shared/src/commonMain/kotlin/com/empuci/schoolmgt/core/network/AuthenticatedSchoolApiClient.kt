@@ -26,6 +26,12 @@ enum class SchoolRequestScope {
     ACTIVE_BRANCH
 }
 
+/** Recruitment scope header for school-side recruitment endpoints. */
+enum class RecruitmentScope {
+    CURRENT_BRANCH,
+    ALL_CAMPUSES
+}
+
 class BranchSelectionRequiredException : IllegalStateException(
     "Select a branch before opening this feature."
 )
@@ -34,12 +40,14 @@ class BranchContextChangedException : IllegalStateException(
     "The active branch changed. Please reload this screen."
 )
 
-class SchoolApiHttpException(
-    val statusCode: Int,
-    serverMessage: String? = null,
-    val code: String? = null,
-) : Exception(
-    serverMessage?.takeIf { it.isNotBlank() } ?: when (statusCode) {
+private fun friendlyMessage(statusCode: Int, serverMessage: String?, code: String?): String = when (code) {
+    "SUBSCRIPTION_INACTIVE" -> serverMessage?.takeIf { it.isNotBlank() }
+        ?: "Your school's subscription is inactive. Ask your school owner to renew or upgrade the plan."
+    "FEATURE_NOT_ENTITLED" -> serverMessage?.takeIf { it.isNotBlank() }
+        ?: "This feature is not included in your school's current plan."
+    "PLAN_LIMIT_REACHED" -> serverMessage?.takeIf { it.isNotBlank() }
+        ?: "Your school has reached the plan limit for this resource."
+    else -> serverMessage?.takeIf { it.isNotBlank() } ?: when (statusCode) {
         400 -> "Please check the fields and try again."
         401 -> "Please sign in again."
         403 -> "You do not have permission to do this."
@@ -50,7 +58,16 @@ class SchoolApiHttpException(
         in 500..599 -> "An unexpected server error occurred. Please try again later."
         else -> "Request failed (HTTP $statusCode)."
     }
-)
+}
+
+class SchoolApiHttpException(
+    val statusCode: Int,
+    serverMessage: String? = null,
+    val code: String? = null,
+) : Exception(friendlyMessage(statusCode, serverMessage, code)) {
+    val isSubscriptionError: Boolean
+        get() = code == "SUBSCRIPTION_INACTIVE" || code == "FEATURE_NOT_ENTITLED" || code == "PLAN_LIMIT_REACHED"
+}
 
 private fun newIdempotencyKey(): String {
     val bytes = Random.nextBytes(16)
@@ -92,6 +109,8 @@ class AuthenticatedSchoolApiClient(
         endpoint: String,
         method: HttpMethod,
         scope: SchoolRequestScope,
+        signOutOnUnauthorized: Boolean = true,
+        recruitmentScope: RecruitmentScope? = null,
         configure: HttpRequestBuilder.() -> Unit = {}
     ): HttpResponse {
         val original = (sessionManager.state.value as? SessionState.SignedIn)?.session
@@ -103,13 +122,15 @@ class AuthenticatedSchoolApiClient(
             assignment.scope.type == "ORGANIZATION" &&
                 assignment.scope.organization?.id == original.user.organizationId
         }
-        val branchId = when (scope) {
-            SchoolRequestScope.ACTIVE_BRANCH -> sessionManager.activeBranchId.value
+        val branchId = when {
+            // Backend RecruitmentScopeInterceptor rejects ALL_CAMPUSES when X-Active-Branch is also sent.
+            recruitmentScope == RecruitmentScope.ALL_CAMPUSES -> null
+            scope == SchoolRequestScope.ACTIVE_BRANCH -> sessionManager.activeBranchId.value
                 ?: throw BranchSelectionRequiredException()
-            SchoolRequestScope.ORGANIZATION -> if (organizationGrant) null else
-                sessionManager.activeBranchId.value?.takeIf { selected ->
-                    PermissionEvaluator.explicitBranches(original).any { it.first == selected }
-                }
+            organizationGrant -> null
+            else -> sessionManager.activeBranchId.value?.takeIf { selected ->
+                PermissionEvaluator.explicitBranches(original).any { it.first == selected }
+            }
         }
         val url = SchoolApiConfig.schoolApiUrl(original.schoolSlug, endpoint)
         // One key per logical mutation, stable even if the bearer token needs refreshing.
@@ -121,12 +142,13 @@ class AuthenticatedSchoolApiClient(
             expectSuccess = false
             header(HttpHeaders.Authorization, "Bearer $accessToken")
             if (idempotencyKey != null) header("X-Idempotency-Key", idempotencyKey)
+            if (recruitmentScope != null) header("X-Recruitment-Scope", recruitmentScope.name)
             if (branchId != null) header("X-Active-Branch", branchId)
             configure()
         }
 
         var response = send(original.accessToken)
-        if (response.status.value == 401) {
+        if (response.status.value == 401 && signOutOnUnauthorized) {
             val updatedToken = sessionManager.refreshAfterUnauthorized(original)
             response = send(updatedToken)
             if (response.status.value == 401) {

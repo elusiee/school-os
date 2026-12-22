@@ -12,7 +12,7 @@ APP_DIR="${APP_DIR:-/opt/school-os}"
 COMPOSE_FILE="$APP_DIR/docker-compose.yml"
 DATABASE_ENV="$APP_DIR/.env.database"
 BACKUP_ENV="$APP_DIR/.env.backup"
-BACKUP_CONTAINER=school-mgt-database
+BACKUP_CONTAINER=school-os-database
 DATABASES=(school_db school_admin_db)
 
 backup_require_root

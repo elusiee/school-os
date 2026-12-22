@@ -195,6 +195,26 @@ class AccessAdminViewModel(private val repository: AccessRepository) : ViewModel
         )
     }
 
+    fun archiveUser(userId: String, scope: SchoolRequestScope) = runTask {
+        repository.archiveUser(userId, scope)
+        val refreshed = runCatching { repository.user(userId, scope) }.getOrNull()
+        _state.value = _state.value.copy(
+            updatedUser = refreshed ?: _state.value.updatedUser,
+            users = if (refreshed != null) _state.value.users.map { if (it.id == userId) refreshed else it } else _state.value.users,
+            message = "User archived."
+        )
+    }
+
+    fun restoreUser(userId: String, scope: SchoolRequestScope) = runTask {
+        repository.restoreUser(userId, scope)
+        val refreshed = runCatching { repository.user(userId, scope) }.getOrNull()
+        _state.value = _state.value.copy(
+            updatedUser = refreshed ?: _state.value.updatedUser,
+            users = if (refreshed != null) _state.value.users.map { if (it.id == userId) refreshed else it } else _state.value.users,
+            message = "User restored."
+        )
+    }
+
     fun resetUserPassword(userId: String, scope: SchoolRequestScope) = runTask {
         _state.value = _state.value.copy(oneTimePassword = null, passwordResetUserId = null)
         val response = repository.resetUserPassword(userId, scope)

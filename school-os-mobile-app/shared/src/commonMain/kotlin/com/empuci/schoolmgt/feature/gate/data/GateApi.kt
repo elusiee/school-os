@@ -53,6 +53,14 @@ class GateApi(private val client: AuthenticatedSchoolApiClient) {
         }
     )
 
+    suspend fun campusStudentPhoto(studentId: String): ByteArray? = try {
+        client.request("/gate/campus/${studentId.trim()}/photo", HttpMethod.Get, scope) {
+            headers[io.ktor.http.HttpHeaders.Accept] = "image/png, image/jpeg, image/webp, */*"
+        }.readRawBytes().takeIf { it.isNotEmpty() }
+    } catch (e: com.empuci.schoolmgt.core.network.SchoolApiHttpException) {
+        if (e.statusCode == 404) null else throw e
+    }
+
     suspend fun recordArrival(request: GateMovementRequest): GateEventDto =
         json.decodeFromString(mutate("/gate/arrivals", HttpMethod.Post, json.encodeToString(request)))
 

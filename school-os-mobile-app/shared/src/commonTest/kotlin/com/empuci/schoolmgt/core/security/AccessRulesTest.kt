@@ -89,5 +89,44 @@ class AccessRulesTest {
         assertFalse(PermissionEvaluator.isParentPortal(session("PARENT", listOf("DASHBOARD_VIEW")), null))
         assertTrue(hasSchoolOwnerOrganizationRole(session("SCHOOL_OWNER", emptyList())))
         assertFalse(hasSchoolOwnerOrganizationRole(session("SCHOOL_OWNER", emptyList(), systemRole = false)))
+        assertTrue(ModuleAccess.visible("CAREERS_MODULE", setOf("CAREER_VACANCY_VIEW")))
+        assertFalse(ModuleAccess.visible("CAREERS_MODULE", setOf("STUDENT_VIEW")))
+    }
+
+    @Test
+    fun roleFocusNarrowsVisiblePermissionsAndParentMode() {
+        val session = UserSession(
+            schoolSlug = "school",
+            accessToken = "access",
+            refreshToken = "refresh",
+            user = UserDto(
+                id = "user",
+                email = "both@example.test",
+                firstName = "Multi",
+                lastName = "Role",
+                organizationId = "org",
+                assignments = listOf(
+                    RoleAssignmentDto(
+                        assignmentId = "a-teacher",
+                        role = RoleDto(id = "r1", name = "TEACHER", systemRole = true),
+                        scope = ScopeDto(type = "ORGANIZATION", organization = ScopedEntityDto(id = "org")),
+                        permissions = listOf("ATTENDANCE_VIEW", "CAREER_INTERVIEW_ASSIGNED_VIEW")
+                    ),
+                    RoleAssignmentDto(
+                        assignmentId = "a-parent",
+                        role = RoleDto(id = "r2", name = "PARENT", systemRole = true),
+                        scope = ScopeDto(type = "ORGANIZATION", organization = ScopedEntityDto(id = "org")),
+                        permissions = listOf("PARENT_PORTAL_VIEW")
+                    )
+                )
+            )
+        )
+        assertTrue(PermissionEvaluator.isParentPortal(session, null, activeAssignmentId = null))
+        assertFalse(PermissionEvaluator.isParentPortal(session, null, activeAssignmentId = "a-teacher"))
+        assertTrue(PermissionEvaluator.isParentPortal(session, null, activeAssignmentId = "a-parent"))
+        assertEquals(
+            listOf("ATTENDANCE_VIEW", "CAREER_INTERVIEW_ASSIGNED_VIEW"),
+            PermissionEvaluator.visiblePermissionCodes(session, null, activeAssignmentId = "a-teacher")
+        )
     }
 }

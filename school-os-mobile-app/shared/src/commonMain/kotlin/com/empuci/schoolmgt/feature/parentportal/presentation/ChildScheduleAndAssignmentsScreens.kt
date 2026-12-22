@@ -46,7 +46,7 @@ internal fun ChildScheduleScreen(s: ParentPortalState, vm: ParentPortalViewModel
                         item { SchoolOSSectionHeading("Child", "Published timetable and assessment dates for a linked child") }
                         items(s.children, key = { "child-" + it.studentProfileId.orEmpty() }) { child ->
                             val selected = s.childId == child.studentProfileId
-                            SchoolOSListRow(child.displayName, listOfNotNull(child.admissionNumber, child.classSectionName, child.branchName).joinToString(" ? "),
+                            SchoolOSListRow(child.displayName, listOfNotNull(child.admissionNumber, child.classSectionName, child.branchName).joinToString(" · "),
                                 icon = Icons.Default.School, onClick = if (!s.loading) {{ child.studentProfileId?.let(vm::selectChild) }} else null,
                                 trailing = if (selected) ({ SchoolOSStatusPill("Selected", SchoolOSStatus.Success) }) else null)
                         }
@@ -104,7 +104,7 @@ internal fun ChildAssignmentsScreen(s: ParentPortalState, vm: ParentPortalViewMo
                         item { SchoolOSSectionHeading("Child", "Homework, classwork and projects published for your children") }
                         items(s.children, key = { "child-" + it.studentProfileId.orEmpty() }) { child ->
                             val selected = s.childId == child.studentProfileId
-                            SchoolOSListRow(child.displayName, listOfNotNull(child.admissionNumber, child.classSectionName, child.branchName).joinToString(" ? "),
+                            SchoolOSListRow(child.displayName, listOfNotNull(child.admissionNumber, child.classSectionName, child.branchName).joinToString(" · "),
                                 icon = Icons.Default.School, onClick = if (!s.loading) {{ child.studentProfileId?.let(vm::selectChild); vm.selectTab("Assignments") }} else null,
                                 trailing = if (selected) ({ SchoolOSStatusPill("Selected", SchoolOSStatus.Success) }) else null)
                         }
@@ -141,7 +141,7 @@ internal fun ChildAssignmentsScreen(s: ParentPortalState, vm: ParentPortalViewMo
             assignment.attachments.forEach { attachment ->
                 val assetId = attachment.assetId
                 val name = attachment.fileName ?: "Attachment"
-                if (assetId != null) SchoolOSListRow(name, listOfNotNull(attachment.contentType, attachment.sizeBytes?.let { "$it bytes" }).joinToString(" ? "),
+                if (assetId != null) SchoolOSListRow(name, listOfNotNull(attachment.contentType, attachment.sizeBytes?.let { "$it bytes" }).joinToString(" · "),
                     icon = Icons.Default.Attachment, onClick = { vm.downloadAttachment(assetId, name) })
             }
         }

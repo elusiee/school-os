@@ -87,7 +87,9 @@ class TimetableAuthoringViewModel(
         val sc = scope()
         if (mutable.value.sections.isEmpty()) mutable.value = mutable.value.copy(sections = setup.classSections())
         if (mutable.value.subjects.isEmpty()) mutable.value = mutable.value.copy(subjects = setup.subjects(sc))
-        // Teacher list omitted in MVP; entry form accepts teacher ID.
+        if (mutable.value.staff.isEmpty()) {
+            mutable.value = mutable.value.copy(staff = runCatching { setup.staffInCampus() }.getOrDefault(emptyList()))
+        }
     }
     fun ensureRefs() = run { ensureRefsNow() }
 
@@ -127,6 +129,12 @@ class TimetableAuthoringViewModel(
         val versions = api.versions(t)
         mutable.value = mutable.value.copy(versions = versions, selectedVersionId = v.id, entries = emptyList(), notice = "Version created")
     }
+    fun validateVersion() = run(busy = true) {
+        val t = mutable.value.selected?.id ?: return@run
+        val v = mutable.value.selectedVersionId ?: return@run
+        api.validateVersion(t, v)
+        mutable.value = mutable.value.copy(versions = api.versions(t), notice = "Version validated")
+    }
     fun publishVersion() = run(busy = true) {
         val t = mutable.value.selected?.id ?: return@run
         val v = mutable.value.selectedVersionId ?: return@run
@@ -143,6 +151,18 @@ class TimetableAuthoringViewModel(
         val v = mutable.value.selectedVersionId ?: return@run
         api.createEntry(t, v, TimetableEntryRequest(sectionId, subjectId, teacherId, venueId.ifBlank { null }, day, startPeriodId, endPeriodId, null))
         mutable.value = mutable.value.copy(entries = api.entries(t, v), notice = "Entry added")
+    }
+    fun updateTimetable(name: String) = run(busy = true) {
+        val t = mutable.value.selected?.id ?: return@run
+        api.updateTimetable(t, UpdateTimetableRequest(name.trim()))
+        mutable.value = mutable.value.copy(selected = api.timetableDetail(t), notice = "Timetable renamed")
+        refresh()
+    }
+    fun updateEntry(entryId: String, sectionId: String, subjectId: String, teacherId: String, venueId: String, day: String, startPeriodId: String, endPeriodId: String) = run(busy = true) {
+        val t = mutable.value.selected?.id ?: return@run
+        val v = mutable.value.selectedVersionId ?: return@run
+        api.updateEntry(t, v, entryId, TimetableEntryRequest(sectionId, subjectId, teacherId, venueId.ifBlank { null }, day, startPeriodId, endPeriodId, null))
+        mutable.value = mutable.value.copy(entries = api.entries(t, v), notice = "Entry updated")
     }
     fun deleteEntry(entryId: String) = run(busy = true) {
         val t = mutable.value.selected?.id ?: return@run

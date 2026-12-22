@@ -95,7 +95,7 @@ fi
 cmd=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    exec|-i|-T|so-recovery-logical|school-mgt-database) shift ;;
+    exec|-i|-T|so-recovery-logical|school-os-database) shift ;;
     psql|pg_restore) cmd="$1"; shift; break ;;
     *) shift ;;
   esac

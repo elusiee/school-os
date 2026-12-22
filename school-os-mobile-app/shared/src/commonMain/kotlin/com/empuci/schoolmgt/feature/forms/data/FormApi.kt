@@ -18,6 +18,10 @@ class FormApi(private val client: AuthenticatedSchoolApiClient) {
 
     suspend fun list(): List<FormSummaryDto> = json.decodeFromString(client.get("/forms", scope).bodyAsText())
     suspend fun available(): List<FormSummaryDto> = json.decodeFromString(client.get("/forms/available", scope).bodyAsText())
+    suspend fun audienceRoles(): List<String> = audienceRoleSummaries().map { it.name }.distinct()
+    suspend fun audienceRoleSummaries(): List<FormRoleSummaryDto> =
+        runCatching { json.decodeFromString<List<FormRoleSummaryDto>>(client.get("/forms/audience-roles", scope).bodyAsText()) }
+            .getOrDefault(emptyList())
     suspend fun get(id: String): FormDetailDto = json.decodeFromString(client.get("/forms/$id", scope).bodyAsText())
     suspend fun fill(id: String): FormDetailDto = json.decodeFromString(client.get("/forms/$id/fill", scope).bodyAsText())
 

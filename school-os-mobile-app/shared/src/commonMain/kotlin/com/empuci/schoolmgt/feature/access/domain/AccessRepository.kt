@@ -13,6 +13,8 @@ interface AccessRepository {
     suspend fun updateUserInCurrentBranch(userId: String, request: UserUpdateRequest): UserResponseDto
     suspend fun updateUserInOrganization(userId: String, request: UserUpdateRequest): UserResponseDto
     suspend fun setUserEnabled(userId: String, enabled: Boolean, scope: SchoolRequestScope): UserResponseDto
+    suspend fun archiveUser(userId: String, scope: SchoolRequestScope)
+    suspend fun restoreUser(userId: String, scope: SchoolRequestScope)
     suspend fun resetUserPassword(userId: String, scope: SchoolRequestScope): UserResponseDto
     suspend fun roles(scope: SchoolRequestScope): List<RoleDto>
     suspend fun role(roleId: String, scope: SchoolRequestScope): RoleDto

@@ -60,6 +60,9 @@ internal fun ReportCardsRoute(onBack: () -> Unit) {
     var editing by remember { mutableStateOf<String?>(null) }
     val actions = remember(client) { ReportResultActions(client) }
     val templateActions = remember(client) { ReportCardTemplateActions(client) }
+    val extApi = remember(client) { ReportCardExtensionsApi(client) }
+    var structuredRender by remember { mutableStateOf<JsonObject?>(null) }
+    var accessNotice by remember { mutableStateOf<String?>(null) }
     var revision by remember { mutableStateOf(0) }
     var templates by remember { mutableStateOf<List<ReportCardTemplateSummaryDto>>(emptyList()) }
     var assignments by remember { mutableStateOf<List<ReportCardAssignmentDto>>(emptyList()) }
@@ -288,6 +291,22 @@ internal fun ReportCardsRoute(onBack: () -> Unit) {
         if (missing.isNotEmpty()) Text("Required permissions: ${missing.joinToString(", ")}")
         if (branch == null) Text("Select an active campus first.")
         SchoolOSCenteredAction { SchoolOSOutlinedButton(onClick = { revision++ }, enabled = !busy) { Text("Reload lists") } }
+        val isOwnerOrg = signedIn?.let { hasSchoolOwnerOrganizationRole(it) } == true
+        val canViewFeePolicy = isOwnerOrg || signedIn?.user?.assignments?.any {
+            it.scope.type == "ORGANIZATION" && "SCHOOL_SETTINGS_VIEW" in it.permissions
+        } == true
+        val canManageStamp = signedIn?.user?.assignments?.any {
+            it.scope.type == "ORGANIZATION" && "SCHOOL_SETTINGS_UPDATE" in it.permissions
+        } == true
+        if (canViewFeePolicy) {
+            ReportCardFeePolicyCard(api = extApi, canEdit = isOwnerOrg)
+        }
+        ReportCardSignatoriesCard(
+            api = extApi,
+            branchId = branch,
+            canManageBranch = "SCHOOL_SETTINGS_UPDATE" in permissions,
+            canManageStamp = canManageStamp
+        )
         if (canViewTemplates) {
             SchoolOSCard {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -465,9 +484,41 @@ internal fun ReportCardsRoute(onBack: () -> Unit) {
                         html = reportCardHtml(report, sections.firstOrNull { it.id == selectedSection }?.let { "${it.className.orEmpty()} ${it.name.orEmpty()}" })
                         fileName = "report_card_" + report.text("admissionNumber").ifBlank { selectedStudent }
                             .replace(Regex("[^A-Za-z0-9_-]"), "_").take(70) + ".pdf"
-                    } catch (e: CancellationException) { throw e } catch (e: Exception) { error = e.message ?: "Cannot load report card." } finally { busy = false }
+                    } catch (e: CancellationException) { throw e } catch (e: SchoolApiHttpException) {
+                        error = if (e.code == "REPORT_CARD_FEE_RESTRICTED") {
+                            e.message ?: "Fee clearance is required before viewing this report card."
+                        } else e.message ?: "Cannot load report card."
+                    } catch (e: Exception) { error = e.message ?: "Cannot load report card." } finally { busy = false }
                 }
             }) { Text("Preview and download PDF") } }
+        SchoolOSCenteredAction {
+            SchoolOSOutlinedButton(
+                enabled = !busy && missing.isEmpty() && termId != null && studentId != null,
+                onClick = {
+                    val selectedStudent = studentId ?: return@SchoolOSOutlinedButton
+                    val selectedTerm = termId ?: return@SchoolOSOutlinedButton
+                    busy = true; error = null; accessNotice = null; structuredRender = null
+                    job = scope.launch {
+                        try {
+                            val access = runCatching { extApi.checkStudentAccess(selectedStudent, selectedTerm) }.getOrNull()
+                            if (access != null && !access.allowed && "RESULT_GENERATE" !in permissions && "RESULT_PUBLISH" !in permissions) {
+                                accessNotice = access.message ?: access.reason ?: "Fee clearance required before viewing this report card."
+                                return@launch
+                            }
+                            structuredRender = extApi.renderData(selectedStudent, selectedTerm)
+                        } catch (e: CancellationException) { throw e }
+                        catch (e: SchoolApiHttpException) {
+                            error = if (e.code == "REPORT_CARD_FEE_RESTRICTED") {
+                                e.message ?: "Fee clearance required before viewing this report card."
+                            } else e.message ?: "Could not load structured report preview."
+                        } catch (e: Exception) { error = e.message ?: "Could not load structured report preview." }
+                        finally { busy = false }
+                    }
+                }
+            ) { Text("Structured preview (render API)") }
+        }
+        accessNotice?.let { SchoolOSErrorBanner(it) }
+        structuredRender?.let { r -> StructuredReportPreviewCard(r) { structuredRender = null } }
         Text("No compiled report yet? Select the class and term, generate class results, then choose a student to preview. A successful generation call can still produce no report for students without valid scores.",
             style = MaterialTheme.typography.bodySmall)
     }

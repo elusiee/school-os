@@ -549,6 +549,18 @@ private fun UserProfileDetails(
                     if (canReset && !self) {
                         SchoolOSIconAction(onClick = { confirmReset = true }, enabled = !state.busy, description = "Reset password", icon = Icons.Filled.LockReset)
                     }
+                    if (canEdit && !self) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(SchoolOSSpace.sm)) {
+                            SchoolOSOutlinedButton(
+                                onClick = { vm.archiveUser(user.id, scope) },
+                                enabled = !state.busy
+                            ) { Text("Archive") }
+                            SchoolOSOutlinedButton(
+                                onClick = { vm.restoreUser(user.id, scope) },
+                                enabled = !state.busy
+                            ) { Text("Restore") }
+                        }
+                    }
                 }
             }
         }

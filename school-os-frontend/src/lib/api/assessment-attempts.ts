@@ -12,6 +12,11 @@ export interface AssessmentAttempt {
   paperJson: string
 }
 
+export interface AssessmentAttemptResume {
+  attempt: AssessmentAttempt
+  answers: AssessmentAttemptAnswer[]
+}
+
 export interface AssessmentAttemptAnswer {
   attemptId: string
   questionNumber: number
@@ -44,6 +49,14 @@ export function startAssessmentAttempt(sessionId: string): Promise<AssessmentAtt
   return apiRequest({
     url: `/public/assessment-attempts/sessions/${sessionId}/start`,
     method: 'POST',
+    withCredentials: true,
+  })
+}
+
+export function resumeAssessmentAttempt(): Promise<AssessmentAttemptResume> {
+  return apiRequest({
+    url: '/public/assessment-attempts/resume',
+    method: 'GET',
     withCredentials: true,
   })
 }

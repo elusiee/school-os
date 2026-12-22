@@ -51,18 +51,18 @@ check(){
 }
 
 check "recovery name accepted" pass backup_recovery_name_ok so-recovery-pitr
-check "production volume name rejected" fail backup_recovery_name_ok school-mgt-database-data
+check "production volume name rejected" fail backup_recovery_name_ok school-os-database-data
 check "arbitrary name rejected" fail backup_recovery_name_ok my-volume
-check "live volume refused" fail backup_refuse_live_volume school-mgt-backend-data
+check "live volume refused" fail backup_refuse_live_volume school-os-backend-data
 check "labelled pitr volume accepted" pass backup_validate_recovery_volume so-recovery-pitr pitr
 TEST_LABELS=none check "unlabelled volume rejected" fail backup_validate_recovery_volume so-recovery-pitr pitr
 TEST_ROLE=files check "wrong role rejected" fail backup_validate_recovery_volume so-recovery-pitr pitr
 TEST_FLAG=false check "wrong recovery flag rejected" fail backup_validate_recovery_volume so-recovery-pitr pitr
 TEST_ROLE=logical-db check "labelled logical container accepted" pass backup_validate_recovery_container so-recovery-logical logical-db
-TEST_MOUNTS='volume:school-mgt-database-data:/var/lib/postgresql/18/docker' check "live volume mount rejected" fail backup_validate_recovery_container so-recovery-logical logical-db
+TEST_MOUNTS='volume:school-os-database-data:/var/lib/postgresql/18/docker' check "live volume mount rejected" fail backup_validate_recovery_container so-recovery-logical logical-db
 TEST_MOUNTS='volume:so-recovery-db:/tmp' check "missing PGDATA mount rejected" fail backup_validate_recovery_container so-recovery-logical logical-db
 TEST_MOUNTS='bind:/host/path:/var/lib/postgresql/18/docker' check "bind mount rejected" fail backup_validate_recovery_container so-recovery-logical logical-db
-TEST_NETWORKS='school-mgt-network' check "production network rejected" fail backup_validate_recovery_container_isolation so-recovery-logical
+TEST_NETWORKS='school-os-network' check "production network rejected" fail backup_validate_recovery_container_isolation so-recovery-logical
 TEST_PORTS='{"5432/tcp":[{"HostIp":"0.0.0.0","HostPort":"5432"}]}' check "published port rejected" fail backup_validate_recovery_container_isolation so-recovery-logical
 TEST_ROLE=logical-db check "isolated network and no ports accepted" pass backup_validate_recovery_container_isolation so-recovery-logical
 

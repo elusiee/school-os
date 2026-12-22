@@ -50,6 +50,8 @@ fun StudentDetailScreen(
     onViewCard: () -> Unit = {},
     onRevokeCard: () -> Unit = {},
     onClearCardFeedback: () -> Unit = {},
+    onArchive: (() -> Unit)? = null,
+    onRestore: (() -> Unit)? = null,
 ) {
     val pickPhoto = if (onUploadPhoto != null) rememberPhotoPicker { name, bytes -> onUploadPhoto(name, bytes) } else null
     val photo = remember(photoBytes) { photoBytes?.let { decodeImageBitmap(it) } }
@@ -119,6 +121,10 @@ fun StudentDetailScreen(
                 if (onMovement != null) SchoolOSOutlinedButton(onClick = onMovement, modifier = Modifier.weight(1f)) { Text("Enrollment history") }
                 if (onEdit != null) SchoolOSButton(onClick = onEdit, modifier = Modifier.weight(1f)) { Text("Edit profile") }
             }
+            if (onArchive != null || onRestore != null) SchoolOSActionRow {
+                if (onArchive != null) SchoolOSOutlinedButton(onClick = onArchive, modifier = Modifier.weight(1f)) { Text("Archive student") }
+                if (onRestore != null) SchoolOSOutlinedButton(onClick = onRestore, modifier = Modifier.weight(1f)) { Text("Restore student") }
+            }
             SchoolOSInfoCard("Personal details", listOf(
                 "First name" to student.firstName, "Other names" to student.otherNames, "Last name" to student.lastName,
                 "Gender" to pretty(student.gender), "Date of birth" to student.dateOfBirth))
@@ -158,6 +164,180 @@ fun StudentDetailScreen(
                     )
                 }
                 SchoolOSCenteredAction { SchoolOSTextButton(::loadBills, enabled = !billsLoading) { Text("Refresh bills") } }
+            }
+
+            // Lazy Attendance History (Gap 7 residual)
+            val apiClient: com.empuci.schoolmgt.core.network.AuthenticatedSchoolApiClient = koinInject()
+            val attendanceApi = remember(apiClient) { com.empuci.schoolmgt.feature.attendance.data.AttendanceInsightsApi(apiClient) }
+            var attendance by remember(student.id) { mutableStateOf<com.empuci.schoolmgt.feature.attendance.data.AttendanceStudentHistory?>(null) }
+            var attLoading by remember(student.id) { mutableStateOf(false) }
+            var attError by remember(student.id) { mutableStateOf<String?>(null) }
+            fun loadAttendance() {
+                val id = student.id ?: return
+                if (attLoading) return
+                attLoading = true; attError = null
+                billScope.launch {
+                    try { attendance = attendanceApi.studentHistory(id, null, null) }
+                    catch (e: Exception) { attError = e.message ?: "Unable to load attendance" }
+                    finally { attLoading = false }
+                }
+            }
+            SchoolOSSectionHeading("Attendance", "Summary and recent attendance records")
+            if (attLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
+            attError?.let { SchoolOSErrorBanner(it) }
+            val loadedAtt = attendance
+            if (loadedAtt == null) {
+                SchoolOSCenteredAction { SchoolOSOutlinedButton(onClick = ::loadAttendance, enabled = !attLoading && student.id != null) { Text("Load attendance") } }
+            } else {
+                SchoolOSInfoCard("Attendance totals", listOf(
+                    "Present" to loadedAtt.present.toString(),
+                    "Absent" to loadedAtt.absent.toString(),
+                    "Late" to loadedAtt.late.toString(),
+                    "Excused" to loadedAtt.excused.toString()
+                ))
+                loadedAtt.records.take(10).forEach { rec ->
+                    SchoolOSListRow(
+                        rec.date,
+                        rec.subjectName ?: "Daily register",
+                        trailing = { SchoolOSStatusPill(rec.status.replace('_', ' ')) }
+                    )
+                }
+                if (loadedAtt.records.isEmpty()) {
+                    Text("No attendance records found.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                SchoolOSCenteredAction { SchoolOSTextButton(::loadAttendance, enabled = !attLoading) { Text("Refresh attendance") } }
+            }
+
+            // Lazy Gate & Pickup Activity (Gap 7 residual)
+            val gateApi: com.empuci.schoolmgt.feature.gate.data.GateApi = koinInject()
+            var gateRows by remember(student.id) { mutableStateOf<List<com.empuci.schoolmgt.feature.gate.data.GateActivityDto>?>(null) }
+            var gateLoading by remember(student.id) { mutableStateOf(false) }
+            var gateError by remember(student.id) { mutableStateOf<String?>(null) }
+            fun loadGate() {
+                val query = student.admissionNumber?.takeIf { it.isNotBlank() } ?: student.displayName
+                if (gateLoading) return
+                gateLoading = true; gateError = null
+                billScope.launch {
+                    try { gateRows = gateApi.activity(page = 0, size = 10, search = query).content }
+                    catch (e: Exception) { gateError = e.message ?: "Unable to load gate activity" }
+                    finally { gateLoading = false }
+                }
+            }
+            SchoolOSSectionHeading("Gate & safety", "Recent campus arrival and departure activity")
+            if (gateLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
+            gateError?.let { SchoolOSErrorBanner(it) }
+            val loadedGate = gateRows
+            if (loadedGate == null) {
+                SchoolOSCenteredAction { SchoolOSOutlinedButton(onClick = ::loadGate, enabled = !gateLoading && student.id != null) { Text("Load gate activity") } }
+            } else if (loadedGate.isEmpty()) {
+                Text("No gate activity recorded yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                loadedGate.forEach { ev ->
+                    SchoolOSListRow(
+                        ev.eventType?.replace('_', ' ') ?: "Gate event",
+                        listOfNotNull((ev.eventTime ?: ev.recordedAt)?.take(16)?.replace('T', ' '), ev.method, ev.classification).joinToString(" · "),
+                        trailing = { SchoolOSStatusPill(ev.eventType?.replace('_', ' ') ?: "Logged") }
+                    )
+                }
+                SchoolOSCenteredAction { SchoolOSTextButton(::loadGate, enabled = !gateLoading) { Text("Refresh gate activity") } }
+            }
+
+            // Lazy Academics / Report Card Quick Preview
+            val academicRepo: com.empuci.schoolmgt.feature.academics.domain.AcademicRepository = koinInject()
+            val rcExtApi = remember(apiClient) { com.empuci.schoolmgt.feature.reportcards.ReportCardExtensionsApi(apiClient) }
+            var rcSessions by remember(student.id) { mutableStateOf<List<com.empuci.schoolmgt.feature.academics.data.AcademicSessionDto>?>(null) }
+            var rcTerms by remember(student.id) { mutableStateOf<List<com.empuci.schoolmgt.feature.academics.data.TermDto>>(emptyList()) }
+            var rcSessionId by remember(student.id) { mutableStateOf("") }
+            var rcTermId by remember(student.id) { mutableStateOf("") }
+            var rcPreview by remember(student.id) { mutableStateOf<kotlinx.serialization.json.JsonObject?>(null) }
+            var rcLoading by remember(student.id) { mutableStateOf(false) }
+            var rcError by remember(student.id) { mutableStateOf<String?>(null) }
+            fun loadRcSessions() {
+                if (rcLoading) return
+                rcLoading = true; rcError = null
+                billScope.launch {
+                    try {
+                        val list = academicRepo.sessions(com.empuci.schoolmgt.core.network.SchoolRequestScope.ACTIVE_BRANCH)
+                        rcSessions = list
+                        val current = list.firstOrNull { it.isCurrent == true } ?: list.firstOrNull()
+                        val sid = current?.id.orEmpty()
+                        rcSessionId = sid
+                        if (sid.isNotBlank()) {
+                            val terms = academicRepo.terms(sid, com.empuci.schoolmgt.core.network.SchoolRequestScope.ACTIVE_BRANCH)
+                            rcTerms = terms
+                            rcTermId = (terms.firstOrNull { it.status == "ACTIVE" } ?: terms.firstOrNull())?.id.orEmpty()
+                        }
+                    } catch (e: Exception) {
+                        rcError = e.message ?: "Unable to load academic calendar"
+                    } finally { rcLoading = false }
+                }
+            }
+            fun loadRcPreview() {
+                val sid = student.id ?: return
+                if (rcTermId.isBlank() || rcLoading) return
+                rcLoading = true; rcError = null; rcPreview = null
+                billScope.launch {
+                    try {
+                        val access = rcExtApi.checkStudentAccess(sid, rcTermId)
+                        if (!access.allowed) {
+                            rcError = access.message ?: access.reason ?: "Fee clearance required to view this report card."
+                        } else {
+                            rcPreview = rcExtApi.renderData(sid, rcTermId)
+                        }
+                    } catch (e: com.empuci.schoolmgt.core.network.SchoolApiHttpException) {
+                        rcError = if (e.code == "REPORT_CARD_FEE_RESTRICTED") {
+                            e.message ?: "Fee clearance required to view this report card."
+                        } else e.message ?: "Unable to load report card preview"
+                    } catch (e: Exception) {
+                        rcError = e.message ?: "Unable to load report card preview"
+                    } finally { rcLoading = false }
+                }
+            }
+            SchoolOSSectionHeading("Report card preview", "Check fee clearance and preview term results")
+            if (rcLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
+            rcError?.let { SchoolOSErrorBanner(it) }
+            val loadedSessions = rcSessions
+            if (loadedSessions == null) {
+                SchoolOSCenteredAction {
+                    SchoolOSOutlinedButton(onClick = ::loadRcSessions, enabled = !rcLoading && student.id != null) {
+                        Text("Load report card options")
+                    }
+                }
+            } else {
+                SchoolOSDropdownField(
+                    "Session",
+                    loadedSessions.firstOrNull { it.id == rcSessionId }?.name ?: "Choose session",
+                    loadedSessions.mapNotNull { s -> s.id?.let { it to (s.name ?: it) } },
+                    { newSid ->
+                        rcSessionId = newSid; rcTermId = ""; rcPreview = null; rcError = null
+                        billScope.launch {
+                            rcLoading = true
+                            try {
+                                val terms = academicRepo.terms(newSid, com.empuci.schoolmgt.core.network.SchoolRequestScope.ACTIVE_BRANCH)
+                                rcTerms = terms
+                                rcTermId = (terms.firstOrNull { it.status == "ACTIVE" } ?: terms.firstOrNull())?.id.orEmpty()
+                            } catch (e: Exception) {
+                                rcError = e.message ?: "Unable to load terms"
+                            } finally { rcLoading = false }
+                        }
+                    },
+                    enabled = !rcLoading
+                )
+                SchoolOSDropdownField(
+                    "Term",
+                    rcTerms.firstOrNull { it.id == rcTermId }?.name ?: "Choose term",
+                    rcTerms.mapNotNull { t -> t.id?.let { it to (t.name ?: it) } },
+                    { rcTermId = it; rcPreview = null; rcError = null },
+                    enabled = !rcLoading && rcTerms.isNotEmpty()
+                )
+                SchoolOSCenteredAction {
+                    SchoolOSOutlinedButton(onClick = ::loadRcPreview, enabled = !rcLoading && rcTermId.isNotBlank() && student.id != null) {
+                        Text("Preview report card")
+                    }
+                }
+                rcPreview?.let { render ->
+                    com.empuci.schoolmgt.feature.reportcards.StructuredReportPreviewCard(render = render, onClose = { rcPreview = null })
+                }
             }
 
             SchoolOSCenteredAction { SchoolOSTextButton(onRefresh, enabled = !loading) { Text("Refresh profile") } }

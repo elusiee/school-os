@@ -37,4 +37,32 @@ class CampusDiscoveryTest {
         val staff = session(listOf("STUDENT_VIEW", "BRANCH_VIEW"))
         assertTrue(requiresCampusDiscovery(staff))
     }
+
+    @Test
+    fun multiRoleSchoolOwnerWithParentRoleStillNeedsDiscovery() {
+        val multi = UserSession(
+            schoolSlug = "greenfield-academy",
+            accessToken = "token",
+            refreshToken = "refresh",
+            user = UserDto(
+                id = "u", email = "super@greenfield.edu.ng", firstName = "Super", lastName = "Admin",
+                organizationId = "org",
+                assignments = listOf(
+                    RoleAssignmentDto(
+                        assignmentId = "a-owner",
+                        role = RoleDto("r-owner", "SCHOOL_OWNER", systemRole = true),
+                        scope = ScopeDto("ORGANIZATION", organization = ScopedEntityDto("org")),
+                        permissions = listOf("BRANCH_VIEW", "STUDENT_VIEW")
+                    ),
+                    RoleAssignmentDto(
+                        assignmentId = "a-parent",
+                        role = RoleDto("r-parent", "PARENT", systemRole = true),
+                        scope = ScopeDto("ORGANIZATION", organization = ScopedEntityDto("org")),
+                        permissions = listOf("PARENT_PORTAL_VIEW")
+                    )
+                )
+            )
+        )
+        assertTrue(requiresCampusDiscovery(multi), "multi-role owners must still discover campuses")
+    }
 }

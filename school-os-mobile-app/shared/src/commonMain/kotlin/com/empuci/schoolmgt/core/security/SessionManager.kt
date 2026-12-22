@@ -38,6 +38,10 @@ class SessionManager(
     private val _activeBranchId = MutableStateFlow<String?>(null)
     val activeBranchId = _activeBranchId.asStateFlow()
 
+    /** UI-only role focus for multi-role users (null = union of all applicable assignments). */
+    private val _activeAssignmentId = MutableStateFlow<String?>(null)
+    val activeAssignmentId = _activeAssignmentId.asStateFlow()
+
     /** Branch IDs returned by the authenticated school's /branches endpoint for the owner.
      * Kept in memory only; cleared on logout/new sign-in. The backend still authorizes every call.
      */
@@ -132,6 +136,7 @@ class SessionManager(
                 }
             }
             // Set branch context BEFORE notifying screen ViewModels of a signed-in session.
+            _activeAssignmentId.value = null
             _activeBranchId.value = initialCampus(validSession)
             _state.value = SessionState.SignedIn(validSession)
         } catch (_: InvalidSessionException) {
@@ -149,6 +154,7 @@ class SessionManager(
         sessionStore.save(session)
         verifiedOwnerCampusIds = emptySet()
         verifiedOrganizationCampusIds = emptySet()
+        _activeAssignmentId.value = null
         _activeBranchId.value = initialCampus(session)
         _state.value = SessionState.SignedIn(session)
     }
@@ -230,6 +236,13 @@ class SessionManager(
         selectBranch(id)
     }
 
+    fun selectRoleFocus(assignmentId: String?) {
+        val current = (_state.value as? SessionState.SignedIn)?.session ?: return
+        if (assignmentId == null || current.user.assignments.any { it.assignmentId == assignmentId }) {
+            _activeAssignmentId.value = assignmentId
+        }
+    }
+
     /** Device-local sign out; callers may separately attempt server token revocation. */
     suspend fun logout() = mutex.withLock { clearUnlocked() }
 
@@ -237,6 +250,7 @@ class SessionManager(
         sessionStore.clear()
         verifiedOwnerCampusIds = emptySet()
         verifiedOrganizationCampusIds = emptySet()
+        _activeAssignmentId.value = null
         _activeBranchId.value = null
         _state.value = SessionState.SignedOut
     }

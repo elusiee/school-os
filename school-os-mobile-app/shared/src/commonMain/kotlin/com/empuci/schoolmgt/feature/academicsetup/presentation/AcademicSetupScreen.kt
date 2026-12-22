@@ -106,6 +106,9 @@ fun AcademicSetupRoute(onBack: () -> Unit) {
                 onAssignClassTeacher = { teacherId -> viewModel.assignClassTeacher(current, teacherId) },
                 onAddSubject = { subjectId, teacherId ->
                     viewModel.assignSectionSubject(current.id.orEmpty(), subjectId, teacherId)
+                },
+                onRemoveSubject = { subjectId ->
+                    viewModel.removeSectionSubject(current.id.orEmpty(), subjectId)
                 }
             )
         } else {
@@ -551,7 +554,8 @@ private fun SectionTeachingScreen(
     onBack: () -> Unit,
     onRefresh: () -> Unit,
     onAssignClassTeacher: (String) -> Unit,
-    onAddSubject: (String, String?) -> Unit
+    onAddSubject: (String, String?) -> Unit,
+    onRemoveSubject: (String) -> Unit
 ) {
     val sectionId = section.id.orEmpty()
     var teacherId by remember(sectionId) { mutableStateOf("") }
@@ -620,11 +624,24 @@ private fun SectionTeachingScreen(
                 }
                 state.sectionAssignments.forEach { mapping ->
                     val label = mapping.resolvedSubjectName
-                    Text(label, fontWeight = FontWeight.SemiBold, color = ink)
-                    Text(
-                        "Teacher: ${mapping.resolvedTeacherName(state.staff)}",
-                        color = muted, fontSize = MaterialTheme.typography.bodySmall.fontSize
-                    )
+                    val mappedSubjectId = mapping.resolvedSubjectId
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(label, fontWeight = FontWeight.SemiBold, color = ink)
+                            Text(
+                                "Teacher: ${mapping.resolvedTeacherName(state.staff)}",
+                                color = muted, fontSize = MaterialTheme.typography.bodySmall.fontSize
+                            )
+                        }
+                        if (state.canManageTeaching && mappedSubjectId != null) {
+                            SchoolOSIconAction(
+                                onClick = { onRemoveSubject(mappedSubjectId) },
+                                enabled = !state.busy && !state.loadingTeaching,
+                                description = "Remove $label",
+                                icon = Icons.Filled.Delete
+                            )
+                        }
+                    }
                     HorizontalDivider()
                 }
             }

@@ -69,14 +69,18 @@ fun AcademicRoute(onBack: () -> Unit) {
     LaunchedEffect(state.message) { state.message?.let { feedback.showSnackbar(it) } }
     var submittedForm by remember { mutableStateOf(false) }
     var createSessionOpen by remember { mutableStateOf(false) }
+    var editingSession by remember { mutableStateOf<AcademicSessionDto?>(null) }
     var createTermOpen by remember { mutableStateOf(false) }
+    var editingTerm by remember { mutableStateOf<TermDto?>(null) }
     var confirm by remember { mutableStateOf<ConfirmAction?>(null) }
     var statusTerm by remember { mutableStateOf<TermDto?>(null) }
 
     fun navigateBack() {
         when {
             createSessionOpen -> createSessionOpen = false
+            editingSession != null -> editingSession = null
             createTermOpen -> createTermOpen = false
+            editingTerm != null -> editingTerm = null
             statusTerm != null -> statusTerm = null
             confirm != null -> confirm = null
             state.selectedSessionId != null -> vm.selectSession(null)
@@ -88,7 +92,9 @@ fun AcademicRoute(onBack: () -> Unit) {
     // A working-context change must never leave a dialog open on old data.
     LaunchedEffect(state.activeBranchId) {
         createSessionOpen = false
+        editingSession = null
         createTermOpen = false
+        editingTerm = null
         confirm = null
         statusTerm = null
     }
@@ -155,6 +161,7 @@ fun AcademicRoute(onBack: () -> Unit) {
                             canActivate = state.canActivateSession,
                             canDelete = state.canDeleteSession,
                             onOpen = { session.id?.let(vm::selectSession) },
+                            onEdit = { editingSession = session },
                             onReactivate = {
                                 session.id?.let { id ->
                                     confirm = ConfirmAction("Reactivate session?", "Restore ${session.name.orEmpty()} from the archive so it can be used again?", "Reactivate") {
@@ -220,6 +227,21 @@ fun AcademicRoute(onBack: () -> Unit) {
                             canUpdate = state.canUpdateTerm,
                             canDelete = state.canDeleteTerm,
                             onStatus = { statusTerm = term },
+                            onEdit = { editingTerm = term },
+                            onActivate = {
+                                term.id?.let { id ->
+                                    confirm = ConfirmAction("Activate term?", "Set ${term.name.orEmpty()} as the active term?", "Activate") {
+                                        vm.activateTerm(id)
+                                    }
+                                }
+                            },
+                            onRestore = {
+                                term.id?.let { id ->
+                                    confirm = ConfirmAction("Restore term?", "Restore ${term.name.orEmpty()} from the archive?", "Restore") {
+                                        vm.restoreTerm(id)
+                                    }
+                                }
+                            },
                             onDelete = {
                                 term.id?.let { id ->
                                     confirm = ConfirmAction("Delete term?", "Permanently delete ${term.name.orEmpty()}? Linked school records may prevent deletion.", "Delete term") {
@@ -237,7 +259,7 @@ fun AcademicRoute(onBack: () -> Unit) {
 
     LaunchedEffect(submittedForm, state.message, state.busy) {
         if (submittedForm && !state.busy && state.message != null && state.error == null) {
-            createSessionOpen = false; createTermOpen = false; submittedForm = false
+            createSessionOpen = false; editingSession = null; createTermOpen = false; editingTerm = null; submittedForm = false
         }
     }
     if (createSessionOpen) {
@@ -247,6 +269,18 @@ fun AcademicRoute(onBack: () -> Unit) {
             onSave = { name, start, end ->
                 vm.clearFeedback(); submittedForm = true
                 vm.createSession(name, start, end)
+            }
+        )
+    }
+    editingSession?.let { target ->
+        SessionDialog(
+            initial = target,
+            busy = state.busy, error = state.error,
+            onDismiss = { editingSession = null; submittedForm = false },
+            onSave = { name, start, end ->
+                val id = target.id ?: return@SessionDialog
+                vm.clearFeedback(); submittedForm = true
+                vm.updateSession(id, name, start, end)
             }
         )
     }
@@ -262,6 +296,23 @@ fun AcademicRoute(onBack: () -> Unit) {
                 parent.id?.let { vm.createTerm(it, name, start, end, sequence) }
             }
         )
+    }
+    editingTerm?.let { target ->
+        val parent = state.selectedSession
+        if (parent != null) {
+            TermDialog(
+                initial = target,
+                error = state.error, session = parent,
+                nextSequence = target.sequence ?: 1,
+                busy = state.busy,
+                onDismiss = { editingTerm = null; submittedForm = false },
+                onSave = { name, start, end, sequence ->
+                    val id = target.id ?: return@TermDialog
+                    vm.clearFeedback(); submittedForm = true
+                    vm.updateTerm(id, name, start, end, sequence)
+                }
+            )
+        }
     }
     val pending = confirm
     if (pending != null) {
@@ -333,6 +384,7 @@ private fun SessionCard(
     canActivate: Boolean,
     canDelete: Boolean,
     onOpen: () -> Unit,
+    onEdit: () -> Unit,
     onActivate: () -> Unit,
     onDelete: () -> Unit,
     onReactivate: (() -> Unit)? = null
@@ -349,9 +401,12 @@ private fun SessionCard(
         }
         if (session.isCurrent == true) StatusChip("Current")
         if (session.isArchived == true) StatusChip("Archived")
-        if ((canActivate && session.isCurrent != true && session.isArchived != true) || canDelete || (canActivate && session.isArchived == true && onReactivate != null)) {
+        if (canActivate || canDelete) {
             HorizontalDivider(color = page)
             SchoolOSActionGroup() {
+                if (canActivate && session.isArchived != true) {
+                    SchoolOSIconAction(onClick = onEdit, enabled = !busy, description = "Edit session", icon = Icons.Filled.Edit)
+                }
                 if (canActivate && session.isArchived == true && onReactivate != null) {
                     SchoolOSOutlinedButton(onClick = onReactivate, enabled = !busy) { Text("Reactivate") }
                 }
@@ -373,6 +428,9 @@ private fun TermCard(
     canUpdate: Boolean,
     canDelete: Boolean,
     onStatus: () -> Unit,
+    onEdit: () -> Unit,
+    onActivate: () -> Unit,
+    onRestore: () -> Unit,
     onDelete: () -> Unit
 ) {
     Panel {
@@ -386,6 +444,14 @@ private fun TermCard(
         if (canUpdate || canDelete) {
             SchoolOSActionGroup() {
                 if (canUpdate) {
+                    if (term.status == "ARCHIVED") {
+                        SchoolOSTextButton(onClick = onRestore, enabled = !busy) { Text("Restore") }
+                    } else {
+                        SchoolOSIconAction(onClick = onEdit, enabled = !busy, description = "Edit term", icon = Icons.Filled.Edit)
+                        if (term.status != "ACTIVE") {
+                            SchoolOSIconAction(onClick = onActivate, enabled = !busy, description = "Activate term", icon = Icons.Filled.CheckCircle)
+                        }
+                    }
                     SchoolOSIconAction(onClick = onStatus, enabled = !busy, description = "Change status", icon = Icons.Filled.Tune)
                 }
                 if (canDelete) {
@@ -398,19 +464,24 @@ private fun TermCard(
 
 @Composable
 private fun SessionDialog(
+    initial: AcademicSessionDto? = null,
     busy: Boolean,
     error: String?,
     onDismiss: () -> Unit,
     onSave: (String, String, String) -> Unit
 ) {
-    var name by rememberSaveable { mutableStateOf("") }
-    var start by rememberSaveable { mutableStateOf("") }
-    var end by rememberSaveable { mutableStateOf("") }
+    val initName = initial?.name.orEmpty()
+    val initStart = initial?.startDate.orEmpty()
+    val initEnd = initial?.endDate.orEmpty()
+    var name by rememberSaveable(initial?.id) { mutableStateOf(initName) }
+    var start by rememberSaveable(initial?.id) { mutableStateOf(initStart) }
+    var end by rememberSaveable(initial?.id) { mutableStateOf(initEnd) }
     val valid = name.isNotBlank() && validDate(start) && validDate(end) && end >= start
     SchoolOSFormContainer(
-        title = "New academic session", onDismissRequest = onDismiss,
+        title = if (initial == null) "New academic session" else "Edit academic session", onDismissRequest = onDismiss,
         onSave = { onSave(name, start, end) }, valid = valid && !busy,
-        changed = name.isNotBlank() || start.isNotBlank() || end.isNotBlank(), busy = busy, error = error, saveLabel = "Create"
+        changed = name != initName || start != initStart || end != initEnd, busy = busy, error = error,
+        saveLabel = if (initial == null) "Create" else "Save changes"
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(SchoolOSSpace.sm)) {
                 SchoolOSTextField(name, { name = it }, "Name, e.g. 2026/2027", modifier = Modifier.fillMaxWidth())
@@ -423,6 +494,7 @@ private fun SessionDialog(
 
 @Composable
 private fun TermDialog(
+    initial: TermDto? = null,
     session: AcademicSessionDto,
     nextSequence: Int,
     busy: Boolean,
@@ -430,19 +502,24 @@ private fun TermDialog(
     onDismiss: () -> Unit,
     onSave: (String, String, String, Int) -> Unit
 ) {
-    var name by rememberSaveable { mutableStateOf("") }
-    var start by rememberSaveable { mutableStateOf(session.startDate.orEmpty()) }
-    var end by rememberSaveable { mutableStateOf(session.endDate.orEmpty()) }
-    var sequence by rememberSaveable { mutableStateOf(nextSequence.toString()) }
+    val initName = initial?.name.orEmpty()
+    val initStart = initial?.startDate ?: session.startDate.orEmpty()
+    val initEnd = initial?.endDate ?: session.endDate.orEmpty()
+    val initSeq = (initial?.sequence ?: nextSequence).toString()
+    var name by rememberSaveable(initial?.id) { mutableStateOf(initName) }
+    var start by rememberSaveable(initial?.id) { mutableStateOf(initStart) }
+    var end by rememberSaveable(initial?.id) { mutableStateOf(initEnd) }
+    var sequence by rememberSaveable(initial?.id) { mutableStateOf(initSeq) }
     val number = sequence.toIntOrNull()
     val valid = name.isNotBlank() && validDate(start) && validDate(end) && end >= start &&
         (session.startDate == null || start >= session.startDate) &&
         (session.endDate == null || end <= session.endDate) &&
         number != null && number > 0
     SchoolOSFormContainer(
-        title = "Add term", onDismissRequest = onDismiss,
+        title = if (initial == null) "Add term" else "Edit term", onDismissRequest = onDismiss,
         onSave = { if (number != null) onSave(name, start, end, number) }, valid = valid && !busy,
-        changed = name.isNotBlank() || start != session.startDate.orEmpty() || end != session.endDate.orEmpty() || sequence != nextSequence.toString(), busy = busy, error = error, saveLabel = "Add term"
+        changed = name != initName || start != initStart || end != initEnd || sequence != initSeq, busy = busy, error = error,
+        saveLabel = if (initial == null) "Add term" else "Save changes"
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(SchoolOSSpace.sm)) {
                 Text("For ${session.name ?: "the selected session"}", color = muted, fontSize = MaterialTheme.typography.bodySmall.fontSize)

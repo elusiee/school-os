@@ -209,7 +209,9 @@ internal fun AttendanceInsightsRoute(
         catch (e: Exception) { failure = "Could not load students: ${e.message}" }
         if (view == AttendanceWorkspace.SUBJECT && owner != null) {
             try {
-                subjects = api.assignedSubjects(target)
+                val sectionSubjects = runCatching { api.assignedSubjects(target) }.getOrNull()
+                subjects = if (!sectionSubjects.isNullOrEmpty()) sectionSubjects
+                else runCatching { api.subjectAllocations() }.getOrDefault(emptyList())
                 // Teacher display names are not included in the current assignment response.
                 // Enrich only if the account is authorized to view campus staff. Subjects
                 // themselves remain visible with CURRICULUM_VIEW when staff lookup fails.

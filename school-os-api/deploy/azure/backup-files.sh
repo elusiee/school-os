@@ -91,14 +91,14 @@ trap handle_exit EXIT
 trap 'handle_exit; exit 130' INT
 trap 'handle_exit; exit 143' TERM
 
-if [[ "$(docker inspect --format '{{.State.Status}}' school-mgt-backend 2>/dev/null || true)" == "running" ]]; then
+if [[ "$(docker inspect --format '{{.State.Status}}' school-os-backend 2>/dev/null || true)" == "running" ]]; then
   backend_running=1
   compose stop backend >/dev/null \
     || backup_die "cannot stop backend for consistent snapshot"
 fi
 
 uploads_tar="$work_dir/uploads.tar"
-docker run --rm -v school-mgt-backend-data:/data:ro "$PINNED_ALPINE" \
+docker run --rm -v school-os-backend-data:/data:ro "$PINNED_ALPINE" \
   tar -C /data -cf - . > "$uploads_tar" \
   || backup_die "upload snapshot failed"
 [[ -s "$uploads_tar" ]] || backup_die "empty upload snapshot"
@@ -107,12 +107,12 @@ tar -tf "$uploads_tar" >/dev/null || backup_die "upload tar is unreadable"
 # Beszel volumes are live monitoring state. Stop the Hub/Agent briefly, snapshot
 # both volumes with the same pinned utility image, then restore their original
 # running state via the EXIT trap.
-for volume in school-mgt-beszel-data school-mgt-beszel-agent-data; do
+for volume in school-os-beszel-data school-os-beszel-agent-data; do
   docker volume inspect "$volume" >/dev/null 2>&1 \
     || backup_die "required Beszel volume is missing: $volume"
 done
-hub_status="$(docker inspect --format '{{.State.Status}}' school-mgt-beszel-hub 2>/dev/null || true)"
-agent_status="$(docker inspect --format '{{.State.Status}}' school-mgt-beszel-agent 2>/dev/null || true)"
+hub_status="$(docker inspect --format '{{.State.Status}}' school-os-beszel-hub 2>/dev/null || true)"
+agent_status="$(docker inspect --format '{{.State.Status}}' school-os-beszel-agent 2>/dev/null || true)"
 if [[ "$hub_status" == "running" || "$agent_status" == "running" ]]; then
   [[ "$hub_status" != "running" ]] || hub_running=1
   [[ "$agent_status" != "running" ]] || agent_running=1
@@ -121,14 +121,14 @@ if [[ "$hub_status" == "running" || "$agent_status" == "running" ]]; then
 fi
 
 beszel_hub_tar="$work_dir/beszel_hub.tar"
-docker run --rm -v school-mgt-beszel-data:/data:ro "$PINNED_ALPINE" \
+docker run --rm -v school-os-beszel-data:/data:ro "$PINNED_ALPINE" \
   tar -C /data -cf - . > "$beszel_hub_tar" \
   || backup_die "Beszel Hub volume snapshot failed"
 [[ -s "$beszel_hub_tar" ]] || backup_die "empty Beszel Hub snapshot"
 tar -tf "$beszel_hub_tar" >/dev/null || backup_die "Beszel Hub tar is unreadable"
 
 beszel_agent_tar="$work_dir/beszel_agent.tar"
-docker run --rm -v school-mgt-beszel-agent-data:/data:ro "$PINNED_ALPINE" \
+docker run --rm -v school-os-beszel-agent-data:/data:ro "$PINNED_ALPINE" \
   tar -C /data -cf - . > "$beszel_agent_tar" \
   || backup_die "Beszel Agent volume snapshot failed"
 [[ -s "$beszel_agent_tar" ]] || backup_die "empty Beszel Agent snapshot"

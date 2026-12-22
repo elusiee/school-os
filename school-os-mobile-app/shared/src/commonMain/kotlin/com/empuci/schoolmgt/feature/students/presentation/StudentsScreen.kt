@@ -185,6 +185,8 @@ fun StudentsRoute(onBack: () -> Unit) {
             onViewCard = { selected.id?.let { viewModel.viewCard(it) } },
             onRevokeCard = { selected.id?.let { viewModel.revokeCard(it) } },
             onClearCardFeedback = viewModel::clearCardFeedback,
+            onArchive = if (state.canEditStudent) ({ selected.id?.let(viewModel::archiveStudent) }) else null,
+            onRestore = if (state.canEditStudent) ({ selected.id?.let(viewModel::restoreStudent) }) else null,
         )
         else -> StudentsScreen(
             state = state,

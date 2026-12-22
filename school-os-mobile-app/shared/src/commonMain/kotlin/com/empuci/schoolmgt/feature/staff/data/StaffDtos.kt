@@ -1,6 +1,7 @@
 package com.empuci.schoolmgt.feature.staff.data
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 
 @Serializable
 data class StaffMemberDto(
@@ -27,7 +28,8 @@ data class StaffCreateRequest(
     val lastName: String,
     val otherNames: String? = null,
     val phone: String? = null,
-    val password: String
+    val password: String,
+    val customFields: Map<String, JsonElement>? = null
 )
 
 @Serializable

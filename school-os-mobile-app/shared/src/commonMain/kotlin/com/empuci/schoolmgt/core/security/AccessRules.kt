@@ -82,7 +82,24 @@ object ModuleAccess {
             "GET" to "/parents/me/gate/children/{studentId}/timeline")
     )
 
+    private val careerPermissions = setOf(
+        "CAREER_VACANCY_VIEW",
+        "CAREER_APPLICATION_VIEW",
+        "CAREER_INTERVIEW_VIEW",
+        "CAREER_INTERVIEW_ASSIGNED_VIEW",
+        "CAREER_INTERVIEW_MANAGE",
+        "CAREER_EVALUATION_TEMPLATE_MANAGE",
+        "CAREER_EVALUATION_VIEW",
+        "CAREER_EVALUATION_SUBMIT",
+        "CAREER_OFFER_VIEW",
+        "CAREER_ONBOARDING_VIEW",
+        "CAREER_ONBOARDING_MANAGE",
+        "CAREER_ONBOARDING_APPROVE",
+        "CAREER_ONBOARDING_TEMPLATE_MANAGE"
+    )
+
     fun visible(moduleId: String, granted: Set<String>): Boolean {
+        if (moduleId == "CAREERS_MODULE") return granted.any { it in careerPermissions }
         val checks = probes[moduleId] ?: return moduleId in granted
         return checks.any { (method, path) -> EndpointAccess.allowed(granted, method, path) }
     }

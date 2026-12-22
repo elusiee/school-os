@@ -18,10 +18,21 @@ data class SubscriptionState(
     val busy: Boolean = false,
     val polling: Boolean = false,
     val error: String? = null,
+    val errorStatus: Int? = null,
+    val errorCode: String? = null,
     val notice: String? = null,
     val checkout: CheckoutSession? = null
 ) {
     val active: Boolean get() = current?.active == true
+
+    /**
+     * Only block the whole workspace when the backend explicitly reports an inactive
+     * subscription. Permission errors (403 without SUBSCRIPTION_INACTIVE) or transient
+     * failures for non-owner roles must NOT lock users out — the backend enforces
+     * @RequiresActiveSubscription / @RequiresEntitlement on every protected call.
+     */
+    val explicitlyInactive: Boolean
+        get() = (current != null && !current.active) || errorCode == "SUBSCRIPTION_INACTIVE"
 }
 
 /** A payment stays PENDING until the provider settles it; the app checks in the background. */
@@ -52,7 +63,14 @@ class SubscriptionViewModel(private val repository: SubscriptionRepository) : Vi
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _state.value = _state.value.copy(checked = true, error = e.message ?: "Could not load subscription", loading = false)
+                val http = e as? com.empuci.schoolmgt.core.network.SchoolApiHttpException
+                _state.value = _state.value.copy(
+                    checked = true,
+                    error = e.message ?: "Could not load subscription",
+                    errorStatus = http?.statusCode,
+                    errorCode = http?.code,
+                    loading = false
+                )
             }
         }
     }
@@ -70,7 +88,14 @@ class SubscriptionViewModel(private val repository: SubscriptionRepository) : Vi
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _state.value = _state.value.copy(checked = true, error = e.message ?: "Could not load subscription", loading = false)
+                val http = e as? com.empuci.schoolmgt.core.network.SchoolApiHttpException
+                _state.value = _state.value.copy(
+                    checked = true,
+                    error = e.message ?: "Could not load subscription",
+                    errorStatus = http?.statusCode,
+                    errorCode = http?.code,
+                    loading = false
+                )
             }
         }
     }

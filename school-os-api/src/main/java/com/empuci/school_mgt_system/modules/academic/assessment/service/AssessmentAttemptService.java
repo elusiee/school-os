@@ -7,14 +7,16 @@ import com.empuci.school_mgt_system.modules.academic.assessment.dto.request.Asse
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentAttemptAnswerResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentAttemptResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentAttemptResultResponse;
+import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentAttemptResumeResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.*;
 import com.empuci.school_mgt_system.modules.academic.assessment.repository.*;
 import com.empuci.school_mgt_system.modules.academic.scheduling.service.ScheduleAccessService;
 import com.empuci.school_mgt_system.modules.audit.service.AuditService;
 import com.empuci.school_mgt_system.security.TenantContext;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -76,6 +78,28 @@ public class AssessmentAttemptService {
         recordEvent(attempt, "ATTEMPT_STARTED", Map.of("attemptNumber", attempt.getAttemptNumber()));
         deviceService.confirmAttemptStarted(candidateId, sessionId, lease.getComputer().getId());
         return response(attempt);
+    }
+
+    @Transactional(readOnly = true)
+    public AssessmentAttemptResumeResponse resume(String candidateToken, String deviceToken) {
+        AssessmentDeviceLease lease = deviceService.requireCandidateAccess(candidateToken, deviceToken);
+        UUID sessionId = lease.getSession().getId();
+        UUID candidateId = lease.getCandidate().getId();
+        AssessmentAttempt attempt = attemptRepository
+                .findFirstBySessionIdAndCandidateIdAndStatusOrderByAttemptNumberDesc(
+                        sessionId, candidateId, AssessmentAttemptStatus.IN_PROGRESS)
+                .orElseThrow(() -> new ResourceNotFoundException("No active examination attempt to resume."));
+        if (!lease.getId().equals(attempt.getDeviceLeaseId())
+                || !lease.getOrganizationId().equals(attempt.getOrganizationId())
+                || !lease.getBranchId().equals(attempt.getBranchId())) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED, "The active attempt does not belong to this device lease.");
+        }
+        List<AssessmentAttemptAnswerResponse> answers = answerRepository
+                .findByAttemptIdOrderByQuestionNumberAsc(attempt.getId()).stream()
+                .map(this::answerResponse)
+                .toList();
+        return new AssessmentAttemptResumeResponse(response(attempt), answers);
     }
 
     @Transactional
@@ -348,7 +372,7 @@ public class AssessmentAttemptService {
 
     private AssessmentAttemptAnswerResponse answerResponse(AssessmentAttemptAnswer answer) {
         Map<String, Object> answerMap = objectMapper.convertValue(
-                readJson(answer.getAnswerJson()), new com.fasterxml.jackson.core.type.TypeReference<>() {});
+                readJson(answer.getAnswerJson()), new TypeReference<>() {});
         return new AssessmentAttemptAnswerResponse(
                 answer.getAttemptId(), answer.getQuestionNumber(),
                 answer.getQuestionVersionId(), answerMap,

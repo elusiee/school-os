@@ -194,7 +194,7 @@ private fun attendanceText(child: ParentChildSummaryDto): String {
     val total = present + absent + late + excused
     if (total <= 0L) return "No records"
     val rate = child.attendanceRatePercentage ?: (((present + late).toDouble() / total.toDouble()) * 1000.0).let { kotlin.math.round(it) / 10.0 }
-    return "$present present � $absent absent � ${rate}%"
+    return "$present present · $absent absent · ${rate}%"
 }
 
 private fun feeLabel(child: ParentChildSummaryDto): String {
@@ -216,5 +216,5 @@ private fun averageText(child: ParentChildSummaryDto): String {
     if (!isPublishedReport(child)) return "Not available"
     val avg = child.reportAverageScore?.let { ((kotlin.math.round(it * 10.0)) / 10.0).toString() } ?: "-"
     val grade = child.reportGradeLabel?.takeIf { it.isNotBlank() }
-    return listOfNotNull(avg, grade).joinToString(" � ")
+    return listOfNotNull(avg, grade).joinToString(" · ")
 }

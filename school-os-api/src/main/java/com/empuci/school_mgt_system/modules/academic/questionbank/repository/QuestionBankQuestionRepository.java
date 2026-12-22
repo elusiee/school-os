@@ -71,7 +71,7 @@ public interface QuestionBankQuestionRepository extends JpaRepository<QuestionBa
           ))
           and (:difficulty is null or exists (
               select v.id from QuestionBankVersion v
-              where v.questionId = q.id and lower(v.difficulty) = lower(:difficulty)
+              where v.questionId = q.id and lower(v.difficulty) = :difficulty
                 and (
                     (v.status = com.empuci.school_mgt_system.modules.academic.questionbank.enums.QuestionVersionStatus.APPROVED
                      and v.versionNumber = (select max(v2.versionNumber) from QuestionBankVersion v2
@@ -94,11 +94,11 @@ public interface QuestionBankQuestionRepository extends JpaRepository<QuestionBa
                         (select max(v3.versionNumber) from QuestionBankVersion v3 where v3.questionId = q.id))
                 )
           ))
-          and (:search is null or exists (
+          and (:searchDisabled = true or exists (
               select v.id from QuestionBankVersion v
               where v.questionId = q.id
-                and (lower(v.promptText) like lower(concat('%', :search, '%'))
-                     or lower(v.tagsText) like lower(concat('%', :search, '%')))
+                and (lower(v.promptText) like :searchPattern
+                     or lower(v.tagsText) like :searchPattern)
                 and (
                     (v.status = com.empuci.school_mgt_system.modules.academic.questionbank.enums.QuestionVersionStatus.APPROVED
                      and v.versionNumber = (select max(v2.versionNumber) from QuestionBankVersion v2
@@ -122,6 +122,7 @@ public interface QuestionBankQuestionRepository extends JpaRepository<QuestionBa
             @Param("questionType") com.empuci.school_mgt_system.modules.academic.questionbank.enums.QuestionType questionType,
             @Param("difficulty") String difficulty,
             @Param("topicId") UUID topicId,
-            @Param("search") String search,
+            @Param("searchDisabled") boolean searchDisabled,
+            @Param("searchPattern") String searchPattern,
             Pageable pageable);
 }

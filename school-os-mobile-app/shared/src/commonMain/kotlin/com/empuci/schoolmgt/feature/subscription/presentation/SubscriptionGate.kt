@@ -26,6 +26,7 @@ fun SubscriptionGate(content: @Composable () -> Unit) {
             Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
         }
         state.active -> content()
+        !state.explicitlyInactive -> content()
         else -> SubscriptionRestricted(
             state.current?.status ?: state.error ?: "No active subscription",
             state.polling,

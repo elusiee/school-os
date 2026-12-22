@@ -58,6 +58,7 @@ interface CommunicationRepository{
     suspend fun broadcast(draft:BroadcastDraft):Unit = error("Broadcast is unavailable")
     suspend fun deleteNotification(id:String):Unit = error("Notification deletion is unavailable")
     suspend fun clearReadNotifications():Int = error("Clearing notifications is unavailable")
+    suspend fun unreadCount():Int? = null
     suspend fun list(tab:CommTab,page:Int,role:String,read:Boolean):CommPage
     suspend fun save(draft:CommDraft):CommItem
     suspend fun action(tab:CommTab,id:String,action:String):CommItem?
@@ -78,6 +79,15 @@ class CommunicationApi(private val client:AuthenticatedSchoolApiClient):Communic
     override suspend fun deleteNotification(id:String){
         client.request("/notifications/${id(id)}",HttpMethod.Delete,scope)
     }
+    override suspend fun unreadCount():Int? = try {
+        val raw = client.get("/notifications/unread-count", scope).bodyAsText()
+        val parsed = Json.parseToJsonElement(raw)
+        when (parsed) {
+            is JsonPrimitive -> parsed.intOrNull
+            is JsonObject -> (parsed["count"] ?: parsed["unreadCount"] ?: parsed["unread"])?.jsonPrimitive?.intOrNull
+            else -> null
+        }
+    } catch (_: Exception) { null }
     override suspend fun clearReadNotifications():Int{
         val raw=client.request("/notifications/read",HttpMethod.Delete,scope).bodyAsText()
         return Json.parseToJsonElement(raw).jsonObject["deleted"]?.jsonPrimitive?.intOrNull?.takeIf{it>=0}

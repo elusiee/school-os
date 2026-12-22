@@ -320,6 +320,15 @@ fun assignSectionSubject(sectionId: String, subjectId: String, teacherId: String
     }
 }
 
+fun removeSectionSubject(sectionId: String, subjectId: String) {
+    val current = _state.value
+    if (!current.canManageTeaching || current.teachingSectionId != sectionId || current.loadingTeaching) return
+    mutate("Subject removed from class section") {
+        repository.removeSectionSubject(sectionId, subjectId)
+        openTeaching(sectionId)
+    }
+}
+
 fun assignClassTeacher(section: SchoolClassSectionDto, teacherId: String) {
     val current = _state.value
     val sectionId = section.id ?: return

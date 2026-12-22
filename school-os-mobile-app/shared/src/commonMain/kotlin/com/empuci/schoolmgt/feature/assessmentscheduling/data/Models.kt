@@ -4,6 +4,7 @@ import kotlinx.serialization.Serializable
 @Serializable data class ClassSectionRefDto(val id:String?=null,val name:String?=null)
 @Serializable data class AssessmentSummaryDto(val id:String?=null,val name:String?=null,val assessmentType:String?=null,val description:String?=null,val academicSessionId:String?=null,val academicSessionName:String?=null,val termId:String?=null,val termName:String?=null,val startDate:String?=null,val endDate:String?=null,val isActive:Boolean?=null,val activeVersionId:String?=null,val draftVersionId:String?=null,val versionCount:Int?=null,val classSections:List<ClassSectionRefDto> = emptyList())
 @Serializable data class CreateAssessmentRequest(val name:String,val assessmentType:String,val description:String?=null,val academicSessionId:String,val termId:String,val startDate:String,val endDate:String,val classSectionIds:List<String> = emptyList())
+@Serializable data class UpdateAssessmentRequest(val name:String?=null,val assessmentType:String?=null,val description:String?=null,val startDate:String?=null,val endDate:String?=null,val classSectionIds:List<String>?=null,val isActive:Boolean?=null)
 
 @Serializable data class VersionDto(val id:String?=null,val versionNumber:Int?=null,val status:String?=null,val sessionCount:Int?=null,val publishedAt:String?=null)
 @Serializable data class VersionDetailDto(val version: VersionDto?=null, val sessions: List<SessionDto> = emptyList())

@@ -113,6 +113,9 @@ fun FormsRoute(onBack: () -> Unit, initialTab: Int = 0, vm: FormsViewModel = koi
                                             formId = formId, title = selected.title.orEmpty(), description = selected.description.orEmpty(),
                                             opensAt = selected.opensAt.orEmpty(), closesAt = selected.closesAt.orEmpty(),
                                             allowMultiple = selected.allowMultipleSubmissions,
+                                            accessMode = selected.accessMode ?: "PRIVATE",
+                                            audienceMode = selected.audienceMode ?: "ALL",
+                                            targetRoleIds = selected.targetRoleIds,
                                         )
                                         "Responses" -> vm.openSubmissions(formId)
                                         "Fill in" -> vm.openForFill(formId)
@@ -265,11 +268,11 @@ fun FormsRoute(onBack: () -> Unit, initialTab: Int = 0, vm: FormsViewModel = koi
 
     formDetails?.let { target ->
         var draft by remember(target) { mutableStateOf(target) }
-        FormDetailsSheet(draft, state.busy, onDraft = { draft = it }, onSave = {
+        FormDetailsSheet(draft, state.busy, state.audienceRoles, onDraft = { draft = it }, onSave = {
             if (draft.formId == null) {
-                vm.createForm(draft.title, draft.description, draft.opensAt, draft.closesAt, draft.allowMultiple)
+                vm.createForm(draft.title, draft.description, draft.opensAt, draft.closesAt, draft.allowMultiple, draft.accessMode, draft.audienceMode, draft.targetRoleIds)
             } else {
-                vm.updateFormDetails(draft.title, draft.description, draft.opensAt, draft.closesAt, draft.allowMultiple)
+                vm.updateFormDetails(draft.title, draft.description, draft.opensAt, draft.closesAt, draft.allowMultiple, draft.accessMode, draft.audienceMode, draft.targetRoleIds)
             }
             formDetails = null
         }, onDismiss = { formDetails = null })

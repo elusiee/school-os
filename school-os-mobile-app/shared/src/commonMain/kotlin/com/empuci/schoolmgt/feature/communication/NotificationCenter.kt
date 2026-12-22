@@ -28,6 +28,12 @@ class NotificationCenter(private val repository:CommunicationRepository,private 
         val requestBranch=branch
         job=viewModelScope.launch{
             try{
+                val fastCount = repository.unreadCount()
+                currentCoroutineContext().ensureActive()
+                if (fastCount != null && requestBranch == branch) {
+                    mutable.value = NotificationCount(fastCount.coerceAtLeast(0), true, false, false)
+                    return@launch
+                }
                 val ids=mutableSetOf<String>();var partial=false;var fetched=0;var succeeded=0
                 for(role in roles){
                     if(fetched>=20){partial=true;break}

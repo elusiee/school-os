@@ -120,8 +120,28 @@ public class QuestionBankContentValidator {
                     requireUuid(block, "assetId", "media block");
                     textLength += optionalTextLength(block, "altText") + optionalTextLength(block, "caption");
                 }
+                case "table" -> {
+                    rejectUnknown(block, Set.of("type", "rows"), "prompt.blocks[" + i + "]");
+                    JsonNode rows = block.get("rows");
+                    if (rows == null || !rows.isArray() || rows.isEmpty() || rows.size() > 20) {
+                        throw new IllegalArgumentException("table.rows must contain between 1 and 20 rows");
+                    }
+                    for (JsonNode row : rows) {
+                        if (!row.isArray() || row.isEmpty() || row.size() > 8) {
+                            throw new IllegalArgumentException("Each table row must contain between 1 and 8 cells");
+                        }
+                        for (JsonNode cell : row) {
+                            if (!cell.isObject()) {
+                                throw new IllegalArgumentException("Table cells must be objects");
+                            }
+                            rejectUnknown(cell, Set.of("text", "marks"), "table cell");
+                            textLength += requireText(cell, "text", "table cell");
+                            validateMarks(cell.get("marks"));
+                        }
+                    }
+                }
                 default -> throw new IllegalArgumentException(
-                        "prompt.blocks[" + i + "].type must be paragraph, heading, equation or media");
+                        "prompt.blocks[" + i + "].type must be paragraph, heading, equation, media or table");
             }
         }
         if (textLength > MAX_PROMPT_CHARS) {
@@ -441,6 +461,15 @@ public class QuestionBankContentValidator {
         for (JsonNode block : prompt.get("blocks")) {
             if (block.has("text") && block.get("text").isString()) text.append(block.get("text").asString()).append(' ');
             if (block.has("latex") && block.get("latex").isString()) text.append(block.get("latex").asString()).append(' ');
+            if (block.has("rows") && block.get("rows").isArray()) {
+                for (JsonNode row : block.get("rows")) {
+                    for (JsonNode cell : row) {
+                        if (cell.has("text") && cell.get("text").isString()) {
+                            text.append(cell.get("text").asString()).append(' ');
+                        }
+                    }
+                }
+            }
         }
         return text.toString();
     }

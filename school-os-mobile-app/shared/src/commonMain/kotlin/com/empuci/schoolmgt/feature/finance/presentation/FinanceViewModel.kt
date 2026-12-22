@@ -222,6 +222,7 @@ class FinanceViewModel(private val repository: FinanceRepository, private val se
     fun printReceipt(tx: FinanceTransaction) = run(FinancePermissions.receiptPrint) {
         requirePermission(FinancePermissions.receipt)
         require(tx.settled) { "A receipt requires a settled payment" }
+        repository.printReceipt(tx.id)
         val result = repository.receipt(tx.id,false)
         val organization = if (_state.value.can("SCHOOL_VIEW")) {
             try { repository.receiptOrganization() } catch (e: CancellationException) { throw e }
@@ -236,6 +237,11 @@ class FinanceViewModel(private val repository: FinanceRepository, private val se
     fun clearReceipt() { _state.value=_state.value.copy(receipt=null,printedReceipt=null,receiptTransaction=null,receiptPdf=false) }
     fun clearCheckout() { _state.value=_state.value.copy(checkout=null) }
     fun checkoutClosed() { clearCheckout(); refresh() }
+    fun verifyCheckout(reference: String) = run(FinancePermissions.payments) {
+        repository.verifyCheckout(reference)
+        completed("Payment verification checked with the server.")
+        refreshMoney()
+    }
     fun clearNotice() { _state.value=_state.value.copy(notice=null) }
     fun acknowledgeReview() { if(!_state.value.busy && !_state.value.loading) { _state.value=_state.value.copy(uncertain=false,error=null);refresh() } }
 

@@ -19,9 +19,9 @@ BACKUP_RECOVERY_CREATED_LABEL='com.empuci.school-os.recovery.created-by'
 # Old Prometheus/Grafana volumes are retained for rollback only; Beszel Hub
 # data is now the live monitoring state and is included in backups.
 BACKUP_LIVE_VOLUMES=(
-  school-mgt-database-data school-mgt-backend-data school-mgt-redis-data
-  school-mgt-clamav-data school-mgt-prometheus-data school-mgt-grafana-data
-  school-mgt-beszel-data school-mgt-beszel-agent-data
+  school-os-database-data school-os-backend-data school-os-redis-data
+  school-os-clamav-data school-os-prometheus-data school-os-grafana-data
+  school-os-beszel-data school-os-beszel-agent-data
 )
 BACKUP_PINNED_ALPINE='alpine@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf'
 

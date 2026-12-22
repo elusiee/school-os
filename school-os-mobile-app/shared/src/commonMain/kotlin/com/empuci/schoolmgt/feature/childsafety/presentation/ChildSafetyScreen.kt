@@ -1,14 +1,19 @@
 package com.empuci.schoolmgt.feature.childsafety.presentation
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.empuci.schoolmgt.core.ui.components.*
@@ -88,7 +93,32 @@ fun ChildSafetyRoute(onBack: () -> Unit, vm: ChildSafetyViewModel = koinViewMode
             state.summary?.let { summary ->
                 item { SchoolOSSectionHeading("Today's presence", summary.fullName) }
                 item {
+                    val photoBitmap = remember(state.childPhotoBytes) { state.childPhotoBytes?.let { decodeImageBitmap(it) } }
                     SchoolOSPanel {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(SchoolOSSpace.md),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            if (photoBitmap != null) {
+                                Image(
+                                    bitmap = photoBitmap,
+                                    contentDescription = summary.fullName,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.size(56.dp).clip(CircleShape)
+                                )
+                            } else {
+                                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(56.dp)) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(Icons.Default.Person, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                                    }
+                                }
+                            }
+                            Column(Modifier.weight(1f)) {
+                                Text(summary.fullName, style = MaterialTheme.typography.titleMedium)
+                                Text(if (summary.presenceStatus == "INSIDE") "On campus" else "Off campus", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
                         SchoolOSKeyValueRow("Admission", summary.admissionNumber.orEmpty())
                         SchoolOSKeyValueRow("Class", summary.classSectionName.orEmpty())
                         SchoolOSKeyValueRow("Branch", summary.branchName.orEmpty())

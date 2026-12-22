@@ -7,10 +7,11 @@ import io.ktor.http.*
 import kotlinx.serialization.json.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
-interface SettingsRepository{ suspend fun read(settings:Boolean=false):SchoolProfile; suspend fun update(body:JsonObject):SchoolProfile }
+interface SettingsRepository{ suspend fun read(settings:Boolean=false):SchoolProfile; suspend fun update(body:JsonObject):SchoolProfile; suspend fun updateOrganization(body:JsonObject):SchoolProfile = error("Organization update unavailable") }
 class SettingsApi(private val client:AuthenticatedSchoolApiClient):SettingsRepository{
  override suspend fun read(settings:Boolean)=decode(client.get(if(settings)"/organizations/settings" else "/organizations/me",SchoolRequestScope.ORGANIZATION).bodyAsText())
  override suspend fun update(body:JsonObject)=decode(client.request("/organizations/settings",HttpMethod.Patch,SchoolRequestScope.ORGANIZATION){contentType(ContentType.Application.Json);setBody(body.toString())}.bodyAsText())
+ override suspend fun updateOrganization(body:JsonObject)=decode(client.request("/organizations/me",HttpMethod.Patch,SchoolRequestScope.ORGANIZATION){contentType(ContentType.Application.Json);setBody(body.toString())}.bodyAsText())
  private fun decode(text:String)=SchoolProfile(Json.parseToJsonElement(text).jsonObject).also{require(it.id.isNotBlank()){ "Missing school reference" };it.branding}
 }
 /** Tenant-scoped memory only; never persists a school's configuration across sign-out. */

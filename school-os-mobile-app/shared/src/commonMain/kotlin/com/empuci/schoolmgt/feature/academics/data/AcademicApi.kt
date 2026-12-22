@@ -29,6 +29,12 @@ class AcademicApi(private val client: AuthenticatedSchoolApiClient) {
             setBody(request)
         }.body()
 
+    suspend fun updateSession(id: String, request: kotlinx.serialization.json.JsonObject): AcademicSessionDto =
+        client.request("/academic-sessions/${uuid(id)}", HttpMethod.Patch, SchoolRequestScope.ORGANIZATION) {
+            contentType(ContentType.Application.Json)
+            setBody(request.toString())
+        }.body()
+
     suspend fun activateSession(id: String): AcademicSessionDto =
         client.request("/academic-sessions/${uuid(id)}/activate", HttpMethod.Post, SchoolRequestScope.ORGANIZATION).body()
 
@@ -47,6 +53,18 @@ class AcademicApi(private val client: AuthenticatedSchoolApiClient) {
             contentType(ContentType.Application.Json)
             setBody(request)
         }.body()
+
+    suspend fun updateTerm(termId: String, request: kotlinx.serialization.json.JsonObject): TermDto =
+        client.request("/academic-sessions/terms/${uuid(termId)}", HttpMethod.Patch, SchoolRequestScope.ORGANIZATION) {
+            contentType(ContentType.Application.Json)
+            setBody(request.toString())
+        }.body()
+
+    suspend fun activateTerm(termId: String): TermDto =
+        client.request("/academic-sessions/terms/${uuid(termId)}/activate", HttpMethod.Post, SchoolRequestScope.ORGANIZATION).body()
+
+    suspend fun restoreTerm(termId: String): TermDto =
+        client.request("/academic-sessions/terms/${uuid(termId)}/restore", HttpMethod.Post, SchoolRequestScope.ORGANIZATION).body()
 
     suspend fun updateTermStatus(termId: String, status: String): TermDto =
         client.request("/academic-sessions/terms/${uuid(termId)}/status", HttpMethod.Patch, SchoolRequestScope.ORGANIZATION) {

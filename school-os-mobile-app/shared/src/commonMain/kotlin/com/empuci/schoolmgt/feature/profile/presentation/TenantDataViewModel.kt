@@ -10,6 +10,7 @@ import kotlinx.coroutines.launch
 
 data class TenantDataState(
     val exports: List<TenantExportDto> = emptyList(),
+    val downloadedExport: com.empuci.schoolmgt.feature.reports.ReportFile? = null,
     val recaptcha: RecaptchaSettingsDto? = null,
     val loading:Boolean=false, val busy:Boolean=false, val error:String?=null, val notice:String?=null
 )
@@ -28,6 +29,16 @@ class TenantDataViewModel(private val api: TenantDataApi): ViewModel() {
         try{ block() } catch(e:CancellationException){throw e} catch(e:Exception){ mutable.value=mutable.value.copy(error=e.message ?: "Request failed") } finally { mutable.value=mutable.value.copy(busy=false) }
     } }
     fun requestExport() = run { api.requestExport(); mutable.value = mutable.value.copy(notice="Export requested."); refresh() }
+    fun downloadExport(export: TenantExportDto) = run {
+        val id = export.id ?: error("Missing export ID")
+        val bytes = api.downloadExport(id)
+        val name = export.fileName?.takeIf { it.isNotBlank() } ?: "school_export_$id.zip"
+        mutable.value = mutable.value.copy(
+            downloadedExport = com.empuci.schoolmgt.feature.reports.ReportFile(name, "application/zip", bytes),
+            notice = "Export ready to save."
+        )
+    }
+    fun clearDownloadedExport() { mutable.value = mutable.value.copy(downloadedExport = null) }
     fun requestDeletion(slug:String, reason:String, password:String, code:String) = run { api.requestDeletion(TenantDeletionRequest(slug.trim(), reason.ifBlank{null}, password, code.ifBlank{null})); mutable.value = mutable.value.copy(notice="Deletion request submitted.") }
     fun cancelDeletion() = run { api.cancelDeletion(); mutable.value = mutable.value.copy(notice="Deletion request cancelled.") }
     fun setRecaptcha(enabled:Boolean) = run { mutable.value = mutable.value.copy(recaptcha = api.updateRecaptcha(enabled), notice="reCAPTCHA setting updated.") }

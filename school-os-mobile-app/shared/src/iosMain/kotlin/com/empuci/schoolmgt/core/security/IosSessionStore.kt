@@ -6,9 +6,8 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 /**
- * iOS session persistence backed by the platform settings store (NSUserDefaults
- * via multiplatform-settings). Keeps the app restore flow working on iOS; a
- * Keychain-backed implementation should replace this before production release.
+ * iOS session persistence backed by the iOS Keychain (device-only, accessible after first unlock).
+ * Automatically migrates and removes any legacy plaintext NSUserDefaults entry on first read.
  */
 class IosSessionStore(
     private val settings: Settings = Settings()
@@ -18,11 +17,20 @@ class IosSessionStore(
     private val key = "schoolos_session_v1"
 
     override suspend fun save(session: UserSession) {
-        settings.putString(key, json.encodeToString(session))
+        val encoded = json.encodeToString(session)
+        if (!IosKeychainStore.write(key, encoded)) {
+            error("Could not securely store session on this iOS device")
+        }
+        settings.remove(key)
     }
 
-    override suspend fun load(): UserSession? = settings.getStringOrNull(key)?.let { raw ->
-        try {
+    override suspend fun load(): UserSession? {
+        val raw = IosKeychainStore.read(key) ?: settings.getStringOrNull(key)?.also { legacy ->
+            if (IosKeychainStore.write(key, legacy)) {
+                settings.remove(key)
+            }
+        } ?: return null
+        return try {
             json.decodeFromString<UserSession>(raw)
         } catch (_: Exception) {
             null
@@ -30,6 +38,7 @@ class IosSessionStore(
     }
 
     override suspend fun clear() {
+        IosKeychainStore.delete(key)
         settings.remove(key)
     }
 }

@@ -34,9 +34,9 @@ grep -qF -- "$expected" <<< "$postgres_block" \
   || bad "postgres service PGPASSWORD declaration missing or changed"
 
 # Existing service settings must not have been displaced by the fix.
-for setting in 'container_name: school-mgt-database' \
+for setting in 'container_name: school-os-database' \
                'user: "postgres"' '- .env.database' \
-               '- school-mgt-database-data:/var/lib/postgresql' \
+               '- school-os-database-data:/var/lib/postgresql' \
                '- ./postgres-init:/docker-entrypoint-initdb.d:ro' \
                'mem_limit: ${POSTGRES_MEMORY_LIMIT:-512m}' \
                'mem_reservation: ${POSTGRES_MEMORY_RESERVATION:-256m}'; do

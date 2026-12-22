@@ -50,6 +50,8 @@ data class GateState(
 
     // Detail
     val selectedActivity: GateActivityDto? = null,
+    val selectedActivityPhotoBytes: ByteArray? = null,
+    val selectedActivityPhotoLoading: Boolean = false,
 
     // Admin sub-screens
     val adminTab: GateAdminTab? = null,
@@ -276,8 +278,32 @@ class GateViewModel(
     }
 
     // Detail / admin --------------------------------------------------------
-    fun openActivity(item: GateActivityDto) { mutable.value = mutable.value.copy(selectedActivity = item) }
-    fun closeActivity() { mutable.value = mutable.value.copy(selectedActivity = null) }
+    fun openActivity(item: GateActivityDto) {
+        mutable.value = mutable.value.copy(
+            selectedActivity = item,
+            selectedActivityPhotoBytes = null,
+            selectedActivityPhotoLoading = !item.studentProfileId.isNullOrBlank()
+        )
+        val studentId = item.studentProfileId?.takeIf { it.isNotBlank() } ?: return
+        val expectedActivityId = item.id
+        viewModelScope.launch {
+            val bytes = runCatching { api.campusStudentPhoto(studentId) }.getOrNull()
+            val cur = mutable.value.selectedActivity
+            if (cur?.id == expectedActivityId && cur?.studentProfileId == studentId) {
+                mutable.value = mutable.value.copy(
+                    selectedActivityPhotoBytes = bytes,
+                    selectedActivityPhotoLoading = false
+                )
+            }
+        }
+    }
+    fun closeActivity() {
+        mutable.value = mutable.value.copy(
+            selectedActivity = null,
+            selectedActivityPhotoBytes = null,
+            selectedActivityPhotoLoading = false
+        )
+    }
     fun openAdmin(tab: GateAdminTab) { mutable.value = mutable.value.copy(adminTab = tab, search = "", page = 0, error = null, notice = null); loadAdmin(); if (tab == GateAdminTab.CARDS) loadCardStudents() }
     fun closeAdmin() { mutable.value = mutable.value.copy(adminTab = null) }
 

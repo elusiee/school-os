@@ -117,8 +117,16 @@ internal fun FieldEditorSheet(
 }
 
 @Composable
-internal fun FormDetailsSheet(draft: FormDetailsDraft, busy: Boolean, onDraft: (FormDetailsDraft) -> Unit, onSave: () -> Unit, onDismiss: () -> Unit) {
-    val valid = draft.title.isNotBlank() && !busy && (draft.opensAt.isBlank() || draft.closesAt.isBlank() || draft.opensAt <= draft.closesAt)
+internal fun FormDetailsSheet(
+    draft: FormDetailsDraft,
+    busy: Boolean,
+    audienceRoles: List<FormRoleSummaryDto> = emptyList(),
+    onDraft: (FormDetailsDraft) -> Unit,
+    onSave: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val audienceValid = draft.accessMode != "PRIVATE" || draft.audienceMode != "SELECTED" || draft.targetRoleIds.isNotEmpty()
+    val valid = draft.title.isNotBlank() && audienceValid && !busy && (draft.opensAt.isBlank() || draft.closesAt.isBlank() || draft.opensAt <= draft.closesAt)
     SchoolOSSheet(if (draft.formId == null) "New form" else "Edit form details", onDismiss) {
         OutlinedTextField(draft.title, { onDraft(draft.copy(title = it)) }, label = { Text("Title") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
         OutlinedTextField(draft.description, { onDraft(draft.copy(description = it)) }, label = { Text("Description") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
@@ -126,6 +134,45 @@ internal fun FormDetailsSheet(draft: FormDetailsDraft, busy: Boolean, onDraft: (
             supportingText = { Text("Optional ISO date-time, e.g. 2026-12-07T10:00:00Z") })
         OutlinedTextField(draft.closesAt, { onDraft(draft.copy(closesAt = it)) }, label = { Text("Closes at") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
         SchoolOSSwitchRow("Allow more than one response", draft.allowMultiple, onCheckedChange = { onDraft(draft.copy(allowMultiple = it)) })
+        Text("Access", style = MaterialTheme.typography.titleSmall)
+        SchoolOSChoiceChips(
+            listOf("PRIVATE" to "School users", "PUBLIC" to "Public link"),
+            draft.accessMode,
+            { onDraft(draft.copy(accessMode = it)) },
+            enabled = !busy
+        )
+        if (draft.accessMode == "PRIVATE") {
+            Text("Audience", style = MaterialTheme.typography.titleSmall)
+            SchoolOSChoiceChips(
+                listOf("ALL" to "All roles", "SELECTED" to "Selected roles"),
+                draft.audienceMode,
+                { onDraft(draft.copy(audienceMode = it)) },
+                enabled = !busy
+            )
+            if (draft.audienceMode == "SELECTED") {
+                if (audienceRoles.isEmpty()) {
+                    Text("No audience roles loaded yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    audienceRoles.forEach { role ->
+                        val selected = role.id in draft.targetRoleIds
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(
+                                checked = selected,
+                                onCheckedChange = {
+                                    val next = if (selected) draft.targetRoleIds - role.id else draft.targetRoleIds + role.id
+                                    onDraft(draft.copy(targetRoleIds = next))
+                                },
+                                enabled = !busy
+                            )
+                            Text(role.name.replace('_', ' '), style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+                if (draft.targetRoleIds.isEmpty()) {
+                    Text("Select at least one role.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                }
+            }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(SchoolOSSpace.sm)) {
             SchoolOSTextButton(onClick = onDismiss, enabled = !busy) { Text("Cancel") }
             SchoolOSTextButton(onClick = onSave, enabled = valid) { Text("Save") }
@@ -140,6 +187,9 @@ data class FormDetailsDraft(
     val opensAt: String = "",
     val closesAt: String = "",
     val allowMultiple: Boolean = true,
+    val accessMode: String = "PRIVATE",
+    val audienceMode: String = "ALL",
+    val targetRoleIds: List<String> = emptyList(),
 )
 
 @Composable

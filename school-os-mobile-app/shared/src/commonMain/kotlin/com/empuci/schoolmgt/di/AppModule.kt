@@ -227,7 +227,7 @@ val appModule = module {
     single { com.empuci.schoolmgt.feature.dashboard.presentation.OrganizationOverviewApi(get()) }
     viewModel { com.empuci.schoolmgt.feature.dashboard.presentation.OrganizationOverviewViewModel(get()) }
 
-    single { com.empuci.schoolmgt.feature.profile.data.SecurityApi(get(), get()) }
+    single { com.empuci.schoolmgt.feature.profile.data.SecurityApi(get()) }
     viewModel { com.empuci.schoolmgt.feature.profile.presentation.SecurityViewModel(get()) }
 
     single { com.empuci.schoolmgt.feature.profile.data.TenantDataApi(get()) }
@@ -239,5 +239,7 @@ val appModule = module {
 viewModel { com.empuci.schoolmgt.feature.studentsafety.presentation.StudentSafetyViewModel(get(), get()) }
     single { com.empuci.schoolmgt.feature.childsafety.data.ChildSafetyApi(get()) }
     viewModel { com.empuci.schoolmgt.feature.childsafety.presentation.ChildSafetyViewModel(get(), get()) }
+    single { com.empuci.schoolmgt.feature.careers.data.CareersApi(get()) }
+    viewModel { com.empuci.schoolmgt.feature.careers.presentation.CareersViewModel(get(), get()) }
     viewModel { com.empuci.schoolmgt.feature.dashboard.presentation.ParentDashboardViewModel(get()) }
 }

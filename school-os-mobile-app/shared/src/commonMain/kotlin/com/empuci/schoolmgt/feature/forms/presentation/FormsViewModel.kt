@@ -22,6 +22,7 @@ data class FormsState(
     val permissions: Set<String> = emptySet(),
     val forms: List<FormSummaryDto> = emptyList(),
     val available: List<FormSummaryDto> = emptyList(),
+    val audienceRoles: List<FormRoleSummaryDto> = emptyList(),
     val selected: FormDetailDto? = null,
     val filling: Boolean = false,
     val answers: Map<String, JsonElement> = emptyMap(),
@@ -99,6 +100,9 @@ class FormsViewModel(private val api: FormApi, private val sessionManager: Sessi
     fun refresh() = run {
         val s = mutable.value
         if (s.can("FORM_VIEW")) mutable.value = mutable.value.copy(forms = api.list())
+        if (s.can("FORM_VIEW") || s.can("FORM_CREATE") || s.can("FORM_UPDATE")) {
+            mutable.value = mutable.value.copy(audienceRoles = api.audienceRoleSummaries())
+        }
         if (s.can("FORM_SUBMIT")) mutable.value = mutable.value.copy(available = api.available())
         loadCustomForms()
     }
@@ -170,15 +174,29 @@ class FormsViewModel(private val api: FormApi, private val sessionManager: Sessi
 
     // ------------------------------------------------------------------ form details
 
-    fun createForm(title: String, description: String, opensAt: String, closesAt: String, allowMultiple: Boolean) = run(busy = true) {
-        val created = api.create(CreateFormRequest(title.trim(), description.trim().ifBlank { null }, opensAt.trim().ifBlank { null }, closesAt.trim().ifBlank { null }, allowMultiple))
+    fun createForm(
+        title: String, description: String, opensAt: String, closesAt: String, allowMultiple: Boolean,
+        accessMode: String = "PRIVATE", audienceMode: String = "ALL", targetRoleIds: List<String> = emptyList()
+    ) = run(busy = true) {
+        val created = api.create(CreateFormRequest(
+            title.trim(), description.trim().ifBlank { null }, opensAt.trim().ifBlank { null }, closesAt.trim().ifBlank { null },
+            allowMultiple, accessMode, if (accessMode == "PRIVATE") audienceMode else null,
+            if (accessMode == "PRIVATE" && audienceMode == "SELECTED") targetRoleIds else emptyList()
+        ))
         mutable.value = mutable.value.copy(selected = created, notice = "Form created")
         refreshListsQuietly()
     }
 
-    fun updateFormDetails(title: String, description: String, opensAt: String, closesAt: String, allowMultiple: Boolean) = run(busy = true) {
+    fun updateFormDetails(
+        title: String, description: String, opensAt: String, closesAt: String, allowMultiple: Boolean,
+        accessMode: String = "PRIVATE", audienceMode: String = "ALL", targetRoleIds: List<String> = emptyList()
+    ) = run(busy = true) {
         val id = mutable.value.selected?.id ?: return@run
-        val updated = api.update(id, UpdateFormRequest(title.trim(), description.trim().ifBlank { null }, opensAt.trim().ifBlank { null }, closesAt.trim().ifBlank { null }, allowMultiple))
+        val updated = api.update(id, UpdateFormRequest(
+            title.trim(), description.trim().ifBlank { null }, opensAt.trim().ifBlank { null }, closesAt.trim().ifBlank { null },
+            allowMultiple, accessMode, if (accessMode == "PRIVATE") audienceMode else null,
+            if (accessMode == "PRIVATE" && audienceMode == "SELECTED") targetRoleIds else emptyList()
+        ))
         mutable.value = mutable.value.copy(selected = updated, notice = "Form details saved")
         refreshListsQuietly()
     }

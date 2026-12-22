@@ -116,6 +116,18 @@ private fun AssignmentsScreen(state: AssignmentsState, onBack: () -> Unit, vm: A
             }
         }
     }
+
+    state.attachment?.let { (name, bytes) ->
+        androidx.compose.ui.window.Dialog(onDismissRequest = vm::clearAttachment) {
+            Surface(shape = MaterialTheme.shapes.large, tonalElevation = 2.dp) {
+                Column(Modifier.padding(SchoolOSSpace.card), verticalArrangement = Arrangement.spacedBy(SchoolOSSpace.md)) {
+                    Text(name, style = MaterialTheme.typography.titleSmall)
+                    ReceiptPreview(bytes = bytes)
+                    SchoolOSOutlinedButton(onClick = vm::clearAttachment) { Text("Close") }
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -217,19 +229,7 @@ private fun AssignmentDraftCard(draft: AssignmentDraft, state: AssignmentsState,
                 SchoolOSOutlinedButton(onClick = vm::cancelDraft, enabled = !state.busy) { Text("Cancel") }
                 SchoolOSButton(onClick = vm::saveDraft, enabled = !state.busy) { Text("Save") }
             }
-            Text("MVP+: supports section multi-select and attachment upload. Student-specific targeting can be added next.", style = MaterialTheme.typography.bodySmall)
-        }
-    }
-
-    state.attachment?.let { (name, bytes) ->
-        androidx.compose.ui.window.Dialog(onDismissRequest = vm::clearAttachment) {
-            Surface(shape = MaterialTheme.shapes.large, tonalElevation = 2.dp) {
-                Column(Modifier.padding(SchoolOSSpace.card), verticalArrangement = Arrangement.spacedBy(SchoolOSSpace.md)) {
-                    Text(name, style = MaterialTheme.typography.titleSmall)
-                    ReceiptPreview(bytes = bytes)
-                    SchoolOSOutlinedButton(onClick = vm::clearAttachment) { Text("Close") }
-                }
-            }
+            Text("Supports section multi-select and attachment upload.", style = MaterialTheme.typography.bodySmall)
         }
     }
 }

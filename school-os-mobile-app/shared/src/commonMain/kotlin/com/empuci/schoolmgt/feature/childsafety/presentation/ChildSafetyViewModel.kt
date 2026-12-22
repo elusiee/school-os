@@ -18,6 +18,7 @@ data class ChildSafetyState(
     val summary: ParentGateSummaryDto? = null,
     val timeline: List<ParentGateTimelineItemDto> = emptyList(),
     val authorizations: List<ParentGateAuthorizationDto> = emptyList(),
+    val childPhotoBytes: ByteArray? = null,
     val issued: PickupAuthorizationDto? = null,
     val loading: Boolean = false,
     val busy: Boolean = false,
@@ -85,15 +86,17 @@ class ChildSafetyViewModel(
 
     fun selectChild(studentId: String) = run {
         mutable.value = mutable.value.copy(selectedStudentId = studentId, summary = null, timeline = emptyList(),
-            authorizations = emptyList(), issued = null)
+            authorizations = emptyList(), childPhotoBytes = null, issued = null)
         loadChild(studentId)
     }
 
     private suspend fun loadChild(studentId: String) {
+        val photo = runCatching { api.childPhoto(studentId) }.getOrNull()
         mutable.value = mutable.value.copy(
             summary = api.summary(studentId),
             timeline = api.timeline(studentId),
-            authorizations = api.authorizations(studentId)
+            authorizations = api.authorizations(studentId),
+            childPhotoBytes = photo
         )
     }
 

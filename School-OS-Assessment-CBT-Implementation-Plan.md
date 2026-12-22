@@ -1,7 +1,7 @@
 # School OS — Assessment, Examination & CBT Implementation Plan
 
 **Document type:** Product and technical implementation plan  
-**Status:** Phases 0–1 COMPLETE; Phases 2–4 PARTIALLY COMPLETE; Phases 5–8 implementation slices complete with migration/runtime follow-up; Phase 9 COMPLETE within the approved native-extension boundary
+**Status:** Phases 0–1 COMPLETE; Phase 2 PARTIALLY COMPLETE (curriculum catalog data pending); Phases 3–8 PARTIALLY COMPLETE with specific UI, workflow and end-to-end verification gaps below; Phase 9 COMPLETE within the approved native-extension boundary
 **Last consolidated:** 22 December 2026
 **Product:** School OS  
 **Repository:** `elusiee/school-os`  
@@ -15,7 +15,7 @@ This document consolidates the decisions made across the Assessment Module Desig
 
 The objective is to introduce a complete Assessment, Examination and Computer-Based Testing (CBT) capability into School OS while reusing the existing academic assessment, grading, student identity, permission, communication, audit and reporting foundations.
 
-This is a planning document, not blanket permission to modify code, database schemas, configuration, infrastructure, Git history, or runtime data. Each implementation phase requires explicit user approval. Phases 1 and 2 have been explicitly approved; no later phase is approved.
+This plan records the approved scope and current implementation evidence; it is not blanket permission to modify unrelated code, infrastructure or Git history. The user has subsequently authorized implementation work across Phases 2–9. Preserve unrelated worktree changes and keep each phase status tied to its acceptance evidence.
 
 ### 1.1 Product principles
 
@@ -927,37 +927,40 @@ Implement the backend question bank and governance requirements in Section 4: qu
 
 #### Phase 2 implementation report
 
-- **Backend scope:** Added the forward-only `V101__assessment_question_bank.sql` migration and Question Bank API, service, repositories, entities and DTOs. The migration has not been applied.
+- **Backend scope:** Added the forward-only `V101__assessment_question_bank.sql` migration and Question Bank API, service, repositories, entities and DTOs. V101 is now present in the school Flyway history.
 - **Question lifecycle:** Supports all nine planned question types with constrained rich-text JSON, type-specific answer/marking validation, immutable content versions, branch/organization sharing, submitter/reviewer history, approval/rejection, ownership reassignment, archive/restore and permission-gated answer keys.
 - **Metadata and imports:** Adds subject/class/topic/difficulty/tag metadata, duplicate previews, CSV/XLSX templates, row validation and explicit create/create-separate/skip confirmation. Import confirmation locks its tenant/user-owned batch and never overwrites existing questions.
 - **Media and access:** Reuses private scanned asset storage for question media, validates media role/content type, scopes content reads to the question version's sharing target, and prevents deletion of referenced assets. Search, topic/subject/class checks and stored import cleanup are tenant/branch scoped.
 - **Validation:** `compileJava` and `compileTestJava` passed. Six focused suites passed: 47 tests, 0 failures, 0 errors, 0 skipped. Coverage includes all question types, bounds, version immutability, approval/rejection, submitter history, answer-key visibility, branch isolation, import templates/duplicate confirmation, media validation, identity resource handling and asset service regressions. `git diff --check` passed for the assessment changes; only existing line-ending warnings were reported.
 - **Deferred data dependency:** The API supports school-managed `CURRICULUM` topics, but the repository has no authoritative curriculum-topic dataset to seed as predefined topics. Do not invent curriculum entries; provide that catalog as a separately reviewed data input.
-- **Runtime integration:** `SchoolDataSourceConfig` now scans the Question Bank entity and repository packages. Backend `build -x test` succeeded, and application context startup completed on isolated read-only validation databases with Flyway disabled and Hibernate `ddl-auto=none`. This verifies bean registration and startup only: V101 remains unapplied, the Question Bank schema was not validated, and no Question Bank endpoint/query was exercised.
-- **Not performed:** No database mutation or migration execution, frontend/mobile change, push or deployment.
+- **Runtime integration update (22 December 2026):** Normal `dev` startup validated all 106 school migrations, applied V104–V106, and initialized both school and admin Hibernate persistence units with schema validation enabled. This removes the prior "migrations unapplied / schema unvalidated" blocker. After the same `lower(bytea)` error recurred, the Question Bank search query was changed to bind a non-null, Java-normalized pattern directly to `LIKE`, avoiding SQL-side lowercasing of an ambiguous bind parameter; focused service regression tests pass. A live PostgreSQL Question Bank request has not yet been rerun. The curriculum topic catalog remains an external data dependency.
+- **Remaining / fix method:** Obtain an authoritative, school-approved curriculum topic dataset; import it through the existing tenant-scoped topic-management path with source/version metadata and duplicate checks. Do not invent or ship curriculum entries without an approved source. Then exercise the Question Bank endpoint on the validated schema, including the case-insensitive difficulty filter and branch/resource visibility.
 
 ### Phase 3 — Examination builder and publication [PARTIALLY COMPLETE]
 Manual/blueprint/hybrid construction, sections, pools, randomisation, templates, validation, PDF papers/marking schemes and immutable publication.
 
 #### Phase 3 implementation report — PARTIALLY COMPLETE
 
-- **Schema/API:** Added the proposed forward-only `V102__assessment_paper_builder.sql` and backend APIs for manual, blueprint and hybrid paper configuration, validation/preview, organization paper templates, immutable publication snapshots and restricted PDF question papers/marking schemes. V102 has not been applied.
+- **Schema/API:** Added the proposed forward-only `V102__assessment_paper_builder.sql` and backend APIs for manual, blueprint and hybrid paper configuration, validation/preview, organization paper templates, immutable publication snapshots and restricted PDF question papers/marking schemes. V102 is now present in the validated school schema.
 - **Construction and snapshots:** Paper validation checks approved question scope, assessment class scope, duplicate selection, pool sizes, build mode, optional-answer mark equivalence, total marks and section timing. Publication snapshots capture question content, answer keys, media references and hashes; randomized candidate variants preserve each candidate's selected questions and option order.
 - **Publication and change history:** Published paper snapshots and candidate variants are protected against update/delete. Published assessment versions require reasoned correction versions; session postponement/cancellation records append-only history, validates the revised schedule, and queues notifications to affected invigilators and parents.
-- **PDF output:** Added private/no-store PDF responses, safe escaped rich content, tables, media, candidate/sitting details and readable choice/matching/ordering keys. LaTeX equation blocks are currently rendered as escaped source rather than typeset equations; this remains a Phase 3 gap.
+- **PDF output:** Added private/no-store PDF responses, safe escaped rich content, tables, media, candidate/sitting details and readable choice/matching/ordering keys. `LatexEquationRenderer` is now wired into PDF generation and renders equation blocks to bounded PNG images; the old note that equations are emitted as escaped source is stale. Keep the PDF regression test covering equation blocks.
 - **Validation:** Six focused assessment suites pass, covering builder mark validation, PDF answer-key separation/rendering, resource-scope regressions, session component mapping, schedule validation/cancellation conflicts and correction-version lifecycle. `build -x test` passes. Scoped whitespace checks pass; only existing LF/CRLF warnings were reported.
-- **Not run:** No Flyway migration, database operation, application startup, frontend/mobile change, push or deployment. Hibernate/database integration for V102 remains unverified.
+- **Runtime integration update:** V102 was validated as part of the 106-migration school history, and Hibernate validated the current schema at startup.
+- **Implementation update:** Added the authenticated assessment paper builder to the assessment detail page. It supports fixed-question and blueprint pools, section/class selection, template application, topic/difficulty filters, server validation feedback, preview, and saving drafts through the existing APIs. Supporting-data failures are surfaced with retry controls. Paper section responses now include `classId`; without it, re-saving an edited paper would have silently removed its class restriction. Published versions remain view-only; the existing assessment page's publish and new-draft correction flows are reused.
+- **Focused browser validation:** Paper-builder tests cover fixed-question selection/save, preserving a saved class restriction, and server validation errors. Assessment-detail browser tests cover confirmed publication and creating a correction draft from a published version. The candidate kiosk, paper-builder and assessment-detail suites pass (9 tests); frontend TypeScript check passes. Focused `AssessmentPaperServiceTest` passes after a clean rerun; existing backend correction-version and snapshot immutability tests remain in the focused assessment suite.
+- **Remaining / fix method:** Verify publication through the saved-paper validation path using an isolated writable database, then confirm the persisted published snapshot remains unchanged after a correction version is created. Keep Phase 3 PARTIALLY COMPLETE until this database-backed gate passes.
 
 ### Phase 4 - Sittings, venues, devices and identity check-in [PARTIALLY COMPLETE]
 Candidate/sitting allocations, conflict checks, Gate token-validation reuse, supervised check-in, invigilator dashboard, computer management and temporary access credentials.
 
-#### Phase 4 implementation report — PARTIALLY COMPLETE (backend slice 1)
+#### Phase 4 implementation report — PARTIALLY COMPLETE (backend/API/UI slices delivered; scale verification open)
 
 - **Existing foundation:** An assessment session already represents a scheduled sitting and owns its candidates, venue and invigilators. Existing validation checks student/invigilator/venue overlaps and venue capacity; paper publication already produces candidate-specific variants.
 - **Supervised identity check-in:** Added a check-in endpoint for a published, scheduled session. It requires the caller to have assessment invigilator permission and be assigned to that exact session, verifies an active student ID-card token within the assessment tenant and branch without recording Gate arrival/departure, and accepts only included candidates allocated to that session. Resource-scoped session visibility is enforced.
 - **Persistence and repeat protection:** New forward-only `V103__assessment_candidate_check_in.sql` records the checking invigilator, active card version and timestamp without storing the raw card token. Candidate row locking and a unique candidate key prevent duplicate check-ins; database triggers make recorded check-ins immutable. The check-in is also written to the existing audit log. V103 has not been applied.
 - **Deliberately not issued:** Check-in does not mint a temporary CBT credential or authorize an exam attempt. Device identity/attestation and credential binding are not established yet; issuing a transferable bearer token before that boundary exists would be unsafe.
-- **Remaining Phase 4 work:** Define a school-timezone-aware check-in/late-arrival window; provide candidate check-in status listings; build venue/lab and registered-device management, authenticated device identity, leases, heartbeats, release/reassignment and live occupancy/turnover monitoring; then design temporary credential issuance against the trusted-device boundary. Frontend/mobile work remains outside this backend slice.
+- **Implementation update:** Subsequent work added school-timezone-aware check-in windows and candidate check-in listings; computer registration/enrollment, authenticated device credentials, candidate/device leases, heartbeats, recovery and release/reassignment endpoints; and authenticated device/operations/kiosk pages. V103–V104 are present in the validated school schema. The old remaining-work sentence above is therefore stale for these implemented capabilities.
 - **Validation:** `AssessmentCandidateCheckIn*`, all assessment service tests, `StudentIdCardServiceTest` and `StudentIdCardControllerAuthorizationTest` pass. Backend `build -x test` and scoped `git diff --check` pass. No migration or database mutation, frontend/mobile change, push or deployment was performed.
 
 #### Backend runtime verification — 21 December 2026
@@ -967,6 +970,8 @@ Candidate/sitting allocations, conflict checks, Gate token-validation reuse, sup
 - Sentry and the announcement, CMS publishing, subscription-expiry and tenant-deletion workers are disabled. SMTP is constrained to `127.0.0.1:1`; no external mail delivery is configured.
 - The career reminder scheduler attempted one `SELECT FOR UPDATE`, and the one-time legal seeder attempted an insert. PostgreSQL rejected both in read-only transactions; no write succeeded. These warnings remain visible in the startup log. Application startup does not establish that write endpoints work; they are intentionally blocked by read-only connections.
 - Startup log: `C:\Users\Alonsome\.copilot\session-state\019cff1d-5d95-4d92-ba07-01ed830965e7\files\backend-port-8080-cbt-phase4-safe.log`.
+
+- **Remaining / fix method:** Run end-to-end tests for candidate assignment → credential issuance → redemption → attempt → submission → release, including stale heartbeat, disconnect, failed recovery and audited reassignment. Add a load/soak profile for venues with hundreds of devices; availability must remain false until a persisted release or authorized recovery. Standard-browser device attestation and OS lockdown remain explicit platform limitations, not guarantees to claim.
 
 #### Live Computer Occupancy and Candidate Turnover
 
@@ -984,40 +989,40 @@ Implement the live invigilator computer-monitoring dashboard, including:
 
 This functionality must integrate with the existing examination attempt, identity verification, invigilator and audit workflows rather than introduce a separate examination-session system.
 
-### Phase 5 - Web CBT attempt engine [IN PROGRESS — FOUNDATION ONLY]
+### Phase 5 - Web CBT attempt engine [IN PROGRESS — FOUNDATION; RECOVERY AND POLICY GAPS OPEN]
 Candidate exam experience, timing, autosave, navigation, equations/drawing, connectivity recovery, security events and attempt lifecycle.
 
 - **Current slice — PARTIALLY COMPLETE:** Added forward-only `V105__assessment_attempt_answers_and_results.sql` plus attempt, answer, event and result entities/repositories. Candidate-device-bound start, answer sync, security-event, deadline and submission endpoints are implemented; the kiosk UI starts/reconnects an attempt, shows the server deadline, navigates the published candidate paper and autosaves supported objective answers.
 - **Server-authoritative timing:** Attempt deadlines are calculated from the published candidate paper duration. The browser clock remains display-only and expired answers/submissions are rejected or auto-submitted by the server.
 - **Idempotency and immutability:** Answer sync uses monotonic `syncVersion` conflict handling. Attempt and answer rows are tenant/branch scoped, active-attempt uniqueness is enforced, and submission triggers prevent later answer mutation.
 - **Security boundary:** Candidate/device/sitting mismatches remain protected by the Phase 4 candidate credential and device lease boundary. The public attempt routes require both candidate and registered-device cookies and tenant resolution.
-- **Validation:** Backend Phase 5/6 attempt, migration-contract, objective-marking, check-in and device suites pass; frontend typecheck passes; CBT clock and kiosk flow tests pass. V105 remains unapplied and database/runtime integration is unverified.
-- **Remaining:** Full reconnect recovery UI, optional sequential navigation, local protected recovery, focus/tab event policy, technical-incident workflow, all answer question types, retake/reset operations and DB mutation validation.
+- **Validation update:** Backend Phase 5/6 attempt, migration-contract, objective-marking, check-in and device suites pass; frontend typecheck and CBT clock/kiosk tests pass. V105 is now applied and Hibernate validates its schema. Database startup does not prove answer/attempt writes, reconnect behavior or full candidate workflows.
+- **Remaining / fix method:** Add a server-backed resume/read-state endpoint and reconnect UI that restores the same attempt and server deadline; make sequential navigation an explicit paper setting; implement only short-lived, purgeable local buffering and never place candidate answers or credentials in shared app localStorage; record focus/visibility changes as reviewable events, not proof of misconduct; connect technical incidents to the existing incident register; implement and validate every configured answer type; and add permissioned, audited retake/reset operations. Cover each with service, controller and browser tests plus an isolated writable-database integration test.
 
-### Phase 6 — Marking, moderation and result approval [IN PROGRESS — OBJECTIVE MARKING FOUNDATION]
+### Phase 6 — Marking, moderation and result approval [IN PROGRESS — API FOUNDATION; UX AND POLICY GAPS OPEN]
 Objective marking, subjective marking, rubrics, moderation, approval, appeals and corrections.
 
-- **Current slice — PARTIALLY COMPLETE:** Added attempt-linked result and per-question mark persistence. Submission creates a result, auto-marks single-choice, true/false, numerical-tolerance and exact short-answer responses, and sends essays plus unsupported unresolved types to manual review. Numerical answers require exact configured units; unit conversion is not inferred.
+- **Current slice — PARTIALLY COMPLETE:** Added attempt-linked result and per-question mark persistence. Submission creates a result, auto-marks single-choice, true/false, numerical-tolerance and exact short-answer responses, and sends essays plus unsupported unresolved types to manual review. Manual-mark, approval and publication backend operations have since been added; no full approved-result workflow has been verified against persisted database rows. Numerical answers require exact configured units; unit conversion is not inferred.
 - **Validation:** `AssessmentObjectiveMarkingServiceTest` and the Phase 5/6 backend suites pass. Migration contracts verify V105 result/mark structures and submitted-answer immutability.
-- **Remaining:** Manual teacher marking UI/API, rubrics, moderation decisions, approval/publish operations, appeals/correction history, partial-credit policy for multiple-choice/matching/ordering and negative-marking policy. No result has yet been approved or published.
+- **Remaining / fix method:** Build the teacher marking/review UI; add versioned rubrics and explicit moderation state transitions; define and implement appeals and correction history without mutating published results; obtain approved scoring rules for partial credit and negative marks (negative marking stays off by default until configured). Add end-to-end tests that submit, mark, moderate, approve, publish, appeal/correct and verify audit history.
 
-### Phase 7 — Score-register transfer [PARTIALLY COMPLETE — IMPLEMENTATION COMPLETE / MIGRATION UNAPPLIED]
+### Phase 7 — Score-register transfer [PARTIALLY COMPLETE — IMPLEMENTATION COMPLETE / END-TO-END WRITE UNVERIFIED]
 Idempotent draft transfer to existing `StudentScore` and teacher submission workflow.
 
 - **Implemented:** Added forward-only `V106__assessment_cbt_score_transfer_and_operations.sql`, result approval/publish operations, manual-mark review, and an authenticated staff transfer endpoint.
 - **Transfer safety:** Transfer requires an approved or published official result, exact session/class CBT+`SINGLE` component mapping, locked component state, and an eligible student. Practice attempts are rejected.
 - **Idempotency/provenance:** `StudentScore` carries attempt/result/transfer-key provenance. A transfer key is unique, repeated transfer returns the existing score, submitted existing scores are rejected, and unrelated existing drafts are not overwritten.
-- **Validation:** Backend transfer, migration-contract, attempt, check-in and objective-marking suites pass; frontend typecheck and CBT kiosk/clock tests pass. V106 remains unapplied and database/runtime integration is unverified.
-- **Open runtime issue:** No database write or migration execution was performed.
+- **Validation update:** Backend transfer, migration-contract, attempt, check-in and objective-marking suites pass; frontend typecheck and CBT kiosk/clock tests pass. V106 is now applied and Hibernate validates the schema. No end-to-end transfer has yet been executed against an approved result and persisted `StudentScore`.
+- **Remaining / fix method:** Add a transaction-backed integration test on an isolated writable test database for approved-result transfer, practice rejection, repeated idempotency key, submitted-score rejection and preservation of unrelated drafts. Verify provenance and score-register visibility after commit.
 
-### Phase 8 — Web experiences, reporting and operations [PARTIALLY COMPLETE — IMPLEMENTATION COMPLETE / MIGRATION UNAPPLIED]
+### Phase 8 — Web experiences, reporting and operations [PARTIALLY COMPLETE — PRACTICE/NOTIFICATIONS AND END-TO-END WRITE TESTS OPEN]
 Teacher/admin/invigilator/student-facing browser experiences, practice mode, analytics, exports, notifications, audit and recovery operations.
 
 - **Implemented:** Added `/academics/assessment-operations`, live sitting summaries, question-level analytics, attendance/incident records, incident resolution and CSV export. The existing authenticated examination-device and kiosk flows remain available.
 - **Security:** Operations endpoints require staff assessment permissions; incident candidate/attempt identifiers are validated against the resolved session and tenant/branch. Evidence remains separate and facts remain distinct from allegations.
 - **Notifications/audit:** Incident and result approval/marking actions use the existing audit mechanism. Existing assessment change notifications remain available from the paper/session lifecycle; dedicated teacher/student/parent CBT notification delivery remains an integration follow-up.
-- **Validation:** Backend migration-contract/transfer suites, frontend typecheck and CBT flow tests pass. V106 remains unapplied and no application server or database was started.
-- **Open runtime issue:** Database migration, live analytics, exports and incident persistence require an approved validation database write.
+- **Validation update:** Backend migration-contract/transfer suites, frontend typecheck and CBT flow tests pass. V106 is now applied and Hibernate validates the current schema. Live analytics, CSV output and incident persistence have not been verified through an end-to-end database-backed workflow.
+- **Remaining / fix method:** Implement a clearly separated practice mode using the existing `is_practice` boundary; practice attempts must not produce transferable official scores or pollute official analytics. Integrate dedicated teacher/student/parent CBT notifications with the existing notification queue, recipient scoping, idempotency and audit rules. Add isolated writable-database tests for attendance, incidents, analytics and export consistency.
 
 ### Phase 9 — Mobile or desktop extensions [COMPLETE — APPROVED SCOPE BOUNDARY]
 No mobile CBT or Windows desktop CBT is part of the initial product scope. Phase 9 is complete as a compatibility, build and boundary decision: continue the existing Android/iOS applications and keep Windows desktop managed-kiosk delivery as a separately approved future project.
@@ -1181,7 +1186,7 @@ Additional API/integration areas confirmed by the consolidated scope (verify nam
 - Preserve uncommitted work.
 - No destructive Git operations.
 - No unapproved commits, pushes, deployments or runtime database changes.
-- No implementation-agent directives until the plan is consolidated, Phase 0 is complete, and the user explicitly authorises the next step.
+- Do not use implementation-agent directives as a substitute for verified code, tests or approval.
 - Use existing School OS architecture and naming conventions where appropriate.
 - Avoid duplicate domain models, grading engines, report-card calculations, student identities or notification systems.
 - Enforce security on the server, not just in the UI.
@@ -1234,7 +1239,22 @@ The system must preserve the integrity of published papers, candidate answers, a
 
 ---
 
-**End of planning baseline. No implementation has been authorised.**
+## Gap-closure and completion rules
+
+The following items remain open; the proposed fix method is recorded in each phase's **Remaining / fix method** entry. They are not marked complete until the evidence gates below pass:
+
+| Area | Proposed fix | Completion evidence |
+|---|---|---|
+| Phase 2 curriculum catalog | Import only an authoritative, owner-approved topic dataset through tenant-scoped topic management; retain source/version metadata and reject duplicates. | Approved dataset/source, import test, and Question Bank list/filter/resource-scope tests against the validated schema. |
+| Phase 3 authoring | Build an authenticated paper-authoring interface on the existing paper and Question Bank APIs, including preview, validation and immutable publication/correction flow. | UI tests for manual/blueprint/hybrid authoring, validation, publication and correction; PDF equation regression passes. |
+| Phase 4 device security and scale | Exercise credential, lease, heartbeat, disconnect, recovery, release and reassignment lifecycle; add a large-venue load/soak profile. | End-to-end lifecycle evidence, audit assertions, and successful load/soak results; do not claim browser/OS lockdown guarantees. |
+| Phase 5 attempts | Complete protected reconnect/resume, supported answer-type coverage, technical-incident linkage, event policy and audited retake/reset. | Service/controller/browser tests and isolated writable-database integration tests covering normal, reconnect and failure paths. |
+| Phase 6 marking | Add marking UI, versioned rubrics, moderation, approval/publication, appeals/corrections and explicitly approved scoring policies. | Full result lifecycle and audit-history tests; partial/negative-marking behavior must follow documented school policy. |
+| Phase 7 score transfer | Verify transactional transfer, provenance, practice rejection and idempotency against an isolated writable database. | Repeat-transfer and failure-rollback integration tests plus score-register/provenance assertions. |
+| Phase 8 operations | Implement isolated practice mode and dedicated, scoped CBT notifications; verify operations/analytics/export persistence. | Practice results excluded from official transfer/analytics; notification recipient/idempotency tests; DB-backed incident/export tests. |
+| Phase 9 | Keep mobile CBT and managed Windows desktop out of the initial scope unless separately approved. | Existing compatibility/build boundary remains passing. |
+
+Database startup with Flyway and Hibernate validation confirms migration/schema compatibility only. It does not substitute for API-level or transactional end-to-end verification. Do not mark an entire phase complete while any in-scope acceptance item or external dependency remains unresolved.
 
 ---
 

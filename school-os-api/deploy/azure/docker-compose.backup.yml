@@ -19,7 +19,7 @@ services:
 
   pgbackrest:
     image: woblerr/pgbackrest:2.60.1@sha256:3c403d2d866a4cce60d6defed0cd8296bd15012aae3f3c2f463bef5f48be0f14
-    container_name: school-mgt-pgbackrest
+    container_name: school-os-pgbackrest
     restart: unless-stopped
     environment:
       BACKREST_UID: "70"
@@ -28,11 +28,11 @@ services:
     env_file:
       - .env.backup-secrets
     volumes:
-      - school-mgt-database-data:/var/lib/postgresql:ro
+      - school-os-database-data:/var/lib/postgresql:ro
       - ./backups/pgbackrest:/etc/pgbackrest:ro
       - ./backups/pgbackrest-spool:/var/lib/postgresql/pgbackrest-spool:rw
     networks:
-      - school-mgt-network
+      - school-os-network
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -44,9 +44,9 @@ services:
     command: ["/bin/sh", "-c", "trap 'exit 0' TERM; while :; do sleep 3600; done"]
 
 volumes:
-  school-mgt-database-data:
+  school-os-database-data:
     external: true
 
 networks:
-  school-mgt-network:
+  school-os-network:
     external: true

@@ -21,6 +21,7 @@ public record AssessmentPaperResponse(
     public record Section(
             UUID id,
             UUID subjectId,
+            UUID classId,
             String title,
             String instructions,
             Integer timeGuidanceMinutes,

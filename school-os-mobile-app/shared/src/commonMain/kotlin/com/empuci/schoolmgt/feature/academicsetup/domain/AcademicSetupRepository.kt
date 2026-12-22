@@ -24,6 +24,7 @@ interface AcademicSetupRepository {
     suspend fun staffInCampus(): List<SchoolStaffDto>
     suspend fun sectionSubjectAssignments(sectionId: String): List<SectionSubjectMappingDto>
     suspend fun addSectionSubject(sectionId: String, subjectId: String, teacherId: String?)
+    suspend fun removeSectionSubject(sectionId: String, subjectId: String)
     suspend fun assignClassTeacher(sectionId: String, body: AssignClassTeacherRequest): SchoolClassSectionDto
 }
 
@@ -48,6 +49,8 @@ class AcademicSetupRepositoryImpl(private val api: AcademicSetupApi) : AcademicS
     override suspend fun sectionSubjectAssignments(sectionId: String) = api.sectionSubjectAssignments(sectionId)
     override suspend fun addSectionSubject(sectionId: String, subjectId: String, teacherId: String?) =
         api.addSectionSubject(sectionId, subjectId, teacherId)
+    override suspend fun removeSectionSubject(sectionId: String, subjectId: String) =
+        api.removeSectionSubject(sectionId, subjectId)
     override suspend fun assignClassTeacher(sectionId: String, body: AssignClassTeacherRequest) =
         api.assignClassTeacher(sectionId, body)
 }

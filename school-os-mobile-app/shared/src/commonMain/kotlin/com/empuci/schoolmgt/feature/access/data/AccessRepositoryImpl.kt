@@ -14,6 +14,8 @@ class AccessRepositoryImpl(private val api: AccessApi) : AccessRepository {
     override suspend fun updateUserInCurrentBranch(userId: String, request: UserUpdateRequest) = api.updateUserInCurrentBranch(userId, request)
     override suspend fun updateUserInOrganization(userId: String, request: UserUpdateRequest) = api.updateUserInOrganization(userId, request)
     override suspend fun setUserEnabled(userId: String, enabled: Boolean, scope: SchoolRequestScope) = api.setUserEnabled(userId, enabled, scope)
+    override suspend fun archiveUser(userId: String, scope: SchoolRequestScope) = api.archiveUser(userId, scope)
+    override suspend fun restoreUser(userId: String, scope: SchoolRequestScope) = api.restoreUser(userId, scope)
     override suspend fun resetUserPassword(userId: String, scope: SchoolRequestScope) = api.resetUserPassword(userId, scope)
     override suspend fun roles(scope: SchoolRequestScope) = api.roles(scope)
     override suspend fun role(roleId: String, scope: SchoolRequestScope) = api.role(roleId, scope)

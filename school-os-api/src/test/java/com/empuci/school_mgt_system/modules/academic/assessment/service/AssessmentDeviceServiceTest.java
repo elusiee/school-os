@@ -128,7 +128,7 @@ class AssessmentDeviceServiceTest {
 
         assertThat(replay.valid()).isFalse();
         assertThat(replay.token()).isNull();
-        assertThat(computer.getFailedCredentialAttempts()).isEqualTo(1);
+        assertThat(computer.getFailedCredentialAttempts()).isEqualTo((short) 1);
         verify(eventRepository).save(any(AssessmentDeviceEvent.class));
     }
 
@@ -146,7 +146,7 @@ class AssessmentDeviceServiceTest {
             assertThat(service.redeemCandidateCode(deviceToken, "wrong-code").valid()).isFalse();
         }
 
-        assertThat(computer.getFailedCredentialAttempts()).isEqualTo(5);
+        assertThat(computer.getFailedCredentialAttempts()).isEqualTo((short) 5);
         assertThat(computer.getCredentialBlockedUntil()).isAfter(OffsetDateTime.now());
         assertThatThrownBy(() -> service.redeemCandidateCode(deviceToken, "wrong-code"))
                 .isInstanceOfSatisfying(ResponseStatusException.class, exception ->

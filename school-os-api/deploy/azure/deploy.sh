@@ -178,14 +178,14 @@ HEALTH_URL="http://${management_bind_address}:${management_host_port}/actuator/h
 exec 9>>"$LOCK_FILE"
 flock -n 9 || { echo "Another deployment or rollback is already running" >&2; exit 3; }
 
-docker network inspect school-mgt-network >/dev/null 2>&1 \
-  || docker network create school-mgt-network || die "cannot create Docker network"
+docker network inspect school-os-network >/dev/null 2>&1 \
+  || docker network create school-os-network || die "cannot create Docker network"
 
 # Retain the old Prometheus/Grafana volumes on existing hosts for rollback.
 # Their data is never deleted; the services simply no longer use them.
-for v in school-mgt-database-data school-mgt-backend-data school-mgt-redis-data \
-         school-mgt-clamav-data school-mgt-prometheus-data school-mgt-grafana-data \
-         school-mgt-beszel-data school-mgt-beszel-agent-data; do
+for v in school-os-database-data school-os-backend-data school-os-redis-data \
+         school-os-clamav-data school-os-prometheus-data school-os-grafana-data \
+         school-os-beszel-data school-os-beszel-agent-data; do
   docker volume create "$v" >/dev/null || die "cannot create Docker volume $v"
 done
 
@@ -206,7 +206,7 @@ backend_ready() {
   local expected="$1" attempts="$2" attempt running
   for attempt in $(seq 1 "$attempts"); do
     if curl --fail --silent --show-error --max-time 5 "$HEALTH_URL" >/dev/null 2>&1; then
-      running="$(docker inspect --format '{{.Config.Image}}' school-mgt-backend 2>/dev/null || true)"
+      running="$(docker inspect --format '{{.Config.Image}}' school-os-backend 2>/dev/null || true)"
       [[ "$running" == "$expected" ]] && return 0
     fi
     sleep 2
@@ -215,8 +215,8 @@ backend_ready() {
 }
 
 previous_image=""
-if docker inspect school-mgt-backend >/dev/null 2>&1; then
-  previous_image="$(docker inspect --format '{{.Config.Image}}' school-mgt-backend)"
+if docker inspect school-os-backend >/dev/null 2>&1; then
+  previous_image="$(docker inspect --format '{{.Config.Image}}' school-os-backend)"
 fi
 
 rollback() {
@@ -266,11 +266,11 @@ trap rollback ERR
 # databases and test-loads them before clamd starts. This can take 8-12
 # minutes on first run. The 900-poll budget allows up to 30 minutes.
 declare -A SERVICE_HEALTH_POLLS=(
-  [school-mgt-database]=90
-  [school-mgt-redis]=90
-  [school-mgt-clamav]=900
-  [school-mgt-beszel-hub]=90
-  [school-mgt-beszel-agent]=90
+  [school-os-database]=90
+  [school-os-redis]=90
+  [school-os-clamav]=900
+  [school-os-beszel-hub]=90
+  [school-os-beszel-agent]=90
 )
 
 # The socket proxy has no healthcheck; it starts before the agent that uses it.
@@ -279,11 +279,11 @@ IMAGE_REF="$IMAGE_REF" compose up -d \
   || die "cannot start infrastructure services"
 
 for service in \
-  school-mgt-database \
-  school-mgt-redis \
-  school-mgt-clamav \
-  school-mgt-beszel-hub \
-  school-mgt-beszel-agent; do
+  school-os-database \
+  school-os-redis \
+  school-os-clamav \
+  school-os-beszel-hub \
+  school-os-beszel-agent; do
 
   max_polls="${SERVICE_HEALTH_POLLS[$service]:-120}"
   health=""
@@ -347,7 +347,7 @@ reconcile_migration_role() {
   [[ -n "$admin_runtime_password" ]] || die "ADMIN_DB_PASSWORD is missing in .env.runtime"
 
   for db in school_db school_admin_db; do
-    exists="$(docker exec -i -e PGPASSWORD="$admin_password" school-mgt-database \
+    exists="$(docker exec -i -e PGPASSWORD="$admin_password" school-os-database \
       psql -U "$admin_user" -d postgres -At <<SQL
 SELECT 1 FROM pg_database WHERE datname = '$db';
 SQL
@@ -358,7 +358,7 @@ SQL
       # touch an existing database or its contents.
       [[ "$db" == "school_admin_db" ]] \
         || die "database $db does not exist; refusing to run migrations with a partial reconciliation"
-      docker exec -i -e PGPASSWORD="$admin_password" school-mgt-database \
+      docker exec -i -e PGPASSWORD="$admin_password" school-os-database \
         psql -U "$admin_user" -d postgres -v ON_ERROR_STOP=1 \
           --set=admin_db="$db" \
           -f - < "$db_template" \
@@ -366,7 +366,7 @@ SQL
       echo "Created missing database $db" >&2
     fi
 
-    docker exec -i -e PGPASSWORD="$admin_password" school-mgt-database \
+    docker exec -i -e PGPASSWORD="$admin_password" school-os-database \
       psql -U "$admin_user" -d "$db" -v ON_ERROR_STOP=1 \
         --set=migration_user="$migration_user" \
         --set=migration_password="$migration_password" \
@@ -388,7 +388,7 @@ SQL
         ;;
     esac
 
-    docker exec -i -e PGPASSWORD="$admin_password" school-mgt-database \
+    docker exec -i -e PGPASSWORD="$admin_password" school-os-database \
       psql -U "$admin_user" -d "$db" -v ON_ERROR_STOP=1 \
         --set=migration_user="$migration_user" \
         --set=runtime_user="$runtime_user" \
@@ -408,7 +408,7 @@ IMAGE_REF="$IMAGE_REF" compose pull migrate backend || die "cannot pull applicat
 # stop_grace_period allows Spring Boot to shut down gracefully.
 # If stopping or any subsequent deployment step fails, the ERR handler below
 # attempts to restore the previous immutable backend image and verify health.
-if docker inspect school-mgt-backend >/dev/null 2>&1; then
+if docker inspect school-os-backend >/dev/null 2>&1; then
   echo "Stopping backend gracefully before database migrations..." >&2
   if ! IMAGE_REF="$IMAGE_REF" compose stop --timeout 40 backend; then
     echo "deploy.sh: cannot stop backend before migration" >&2
@@ -437,9 +437,9 @@ mv -f "$MIGRATION_FILE.tmp" "$MIGRATION_FILE"
 # so this pinned index is ARM64-compatible. Re-verify before changing it.
 readonly ALPINE_UTILITY_IMAGE='alpine@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf'
 echo "Preparing backend storage permissions..." >&2
-docker run --rm -v school-mgt-backend-data:/data "$ALPINE_UTILITY_IMAGE" \
+docker run --rm -v school-os-backend-data:/data "$ALPINE_UTILITY_IMAGE" \
   chown -R 65532:65532 /data \
-  || { echo "deploy.sh: volume ownership preparation failed for school-mgt-backend-data" >&2; false; }
+  || { echo "deploy.sh: volume ownership preparation failed for school-os-backend-data" >&2; false; }
 
 echo "Starting the new backend..." >&2
 IMAGE_REF="$IMAGE_REF" compose up -d --no-deps backend \
@@ -450,7 +450,7 @@ backend_healthy=false
 
 for attempt in $(seq 1 90); do
   if curl --fail --silent --show-error --max-time 5 "$HEALTH_URL" >/dev/null; then
-    running_image="$(docker inspect --format '{{.Config.Image}}' school-mgt-backend)"
+    running_image="$(docker inspect --format '{{.Config.Image}}' school-os-backend)"
 
     if [[ "$running_image" != "$IMAGE_REF" ]]; then
       echo "Running image $running_image does not match $IMAGE_REF" >&2
@@ -466,7 +466,7 @@ done
 
 if [[ "$backend_healthy" != "true" ]]; then
   echo "Backend did not become healthy at $HEALTH_URL" >&2
-  docker logs --tail=100 school-mgt-backend >&2 || true
+  docker logs --tail=100 school-os-backend >&2 || true
   false
 fi
 

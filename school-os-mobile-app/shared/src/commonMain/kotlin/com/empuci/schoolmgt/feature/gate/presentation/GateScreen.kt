@@ -95,7 +95,14 @@ private fun GateDashboard(
         }
     }
 
-    state.selectedActivity?.let { event -> ActivityDetailSheet(event = event, onDismiss = onCloseActivity) }
+    state.selectedActivity?.let { event ->
+        ActivityDetailSheet(
+            event = event,
+            photoBytes = state.selectedActivityPhotoBytes,
+            photoLoading = state.selectedActivityPhotoLoading,
+            onDismiss = onCloseActivity
+        )
+    }
 }
 
 @Composable
@@ -242,11 +249,39 @@ private fun ActivityRow(event: GateActivityDto, onClick: () -> Unit) {
 }
 
 @Composable
-private fun ActivityDetailSheet(event: GateActivityDto, onDismiss: () -> Unit) {
+private fun ActivityDetailSheet(
+    event: GateActivityDto,
+    photoBytes: ByteArray? = null,
+    photoLoading: Boolean = false,
+    onDismiss: () -> Unit
+) {
+    val photoBitmap = remember(photoBytes) { photoBytes?.let { decodeImageBitmap(it) } }
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
-        title = { Text(event.fullName) },
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (photoBitmap != null) {
+                    Image(
+                        bitmap = photoBitmap,
+                        contentDescription = event.fullName,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.size(48.dp).clip(CircleShape)
+                    )
+                } else {
+                    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(48.dp)) {
+                        Box(contentAlignment = Alignment.Center) {
+                            if (photoLoading) {
+                                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                            } else {
+                                Text(initials(event.firstName, event.lastName), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onPrimaryContainer, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
+                }
+                Text(event.fullName, modifier = Modifier.weight(1f))
+            }
+        },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 DetailRow("Operation", if (event.eventType == "ARRIVAL") "Arriving" else "Leaving")

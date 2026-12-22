@@ -101,6 +101,11 @@ class FinanceApi(private val client: AuthenticatedSchoolApiClient) {
         }))
         return FinanceCheckout(o.text("transactionId") ?: error("Missing checkout transaction"),o.text("checkoutUrl") ?: error("Missing checkout link"),o.money("amount"),o.text("reference").orEmpty())
     }
+    suspend fun verifyCheckout(reference: String): String {
+        val clean = reference.trim()
+        require(clean.isNotBlank() && !clean.contains('/') && !clean.contains("..")) { "Invalid payment reference" }
+        return send("/finance/transactions/verify/$clean")
+    }
     suspend fun receipt(tx: String, generate: Boolean) = receipt(financeObject(if(generate) send("/finance/transactions/${id(tx)}/receipt") else get("/finance/transactions/${id(tx)}/receipt")))
     suspend fun receiptOrganization(): JsonObject = financeObject(client.get("/organizations/me", SchoolRequestScope.ORGANIZATION).bodyAsText())
     suspend fun printReceipt(tx: String) = get("/finance/transactions/${id(tx)}/receipt/print")

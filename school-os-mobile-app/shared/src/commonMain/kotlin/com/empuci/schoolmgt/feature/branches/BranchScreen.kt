@@ -23,7 +23,11 @@ import org.koin.compose.viewmodel.koinViewModel
    if(s.rows.isEmpty() && !s.busy && s.error == null) item { Text("No campuses found.") }
    items(s.rows, key = { it.id }) { row -> Card(Modifier.fillMaxWidth(), shape = SchoolOSShape.card, border = androidx.compose.foundation.BorderStroke(SchoolOSSize.hairline, MaterialTheme.colorScheme.outline), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) { Column(Modifier.padding(SchoolOSSpace.card)) {
     Text(row.name, style = MaterialTheme.typography.titleMedium); Text(row.address); Text(row.timezone)
-    SchoolOSCenteredAction { SchoolOSTextButton({ vm.open(row.id) }, enabled = !s.busy) { Text("View / edit") } }
+    Row(horizontalArrangement = Arrangement.spacedBy(SchoolOSSpace.sm)) {
+     SchoolOSTextButton({ vm.open(row.id) }, enabled = !s.busy) { Text("View / edit") }
+     SchoolOSTextButton({ vm.setDefault(row.id) }, enabled = !s.busy) { Text("Set main") }
+     SchoolOSTextButton({ vm.archive(row.id) }, enabled = !s.busy) { Text("Archive") }
+    }
    } } }
   }
  }

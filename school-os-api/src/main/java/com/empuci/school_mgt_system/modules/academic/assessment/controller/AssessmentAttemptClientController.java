@@ -5,6 +5,7 @@ import com.empuci.school_mgt_system.modules.academic.assessment.dto.request.Asse
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentAttemptAnswerResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentAttemptResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentAttemptResultResponse;
+import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentAttemptResumeResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.service.AssessmentAttemptService;
 import com.empuci.school_mgt_system.modules.academic.assessment.service.AssessmentDeviceService;
 import jakarta.validation.Valid;
@@ -22,6 +23,16 @@ import java.util.UUID;
 public class AssessmentAttemptClientController {
 
     private final AssessmentAttemptService attemptService;
+
+    @GetMapping("/resume")
+    @PreAuthorize("permitAll()")
+    public ResponseEntity<AssessmentAttemptResumeResponse> resume(
+            @CookieValue(name = AssessmentDeviceService.CANDIDATE_COOKIE, required = false) String candidateToken,
+            @CookieValue(name = AssessmentDeviceService.DEVICE_COOKIE, required = false) String deviceToken) {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(attemptService.resume(candidateToken, deviceToken));
+    }
 
     @PostMapping("/sessions/{sessionId}/start")
     @PreAuthorize("permitAll()")

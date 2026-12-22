@@ -6,8 +6,10 @@ import com.empuci.schoolmgt.feature.auth.data.model.RoleAssignmentDto
 object PermissionEvaluator {
     fun applicableAssignments(
         session: UserSession,
-        activeBranchId: String?
+        activeBranchId: String?,
+        activeAssignmentId: String? = null
     ): List<RoleAssignmentDto> = session.user.assignments.filter { assignment ->
+        if (activeAssignmentId != null && assignment.assignmentId != activeAssignmentId) return@filter false
         val scope = assignment.scope
         val organizationMatches = scope.organization?.id == session.user.organizationId
 
@@ -23,21 +25,27 @@ object PermissionEvaluator {
     fun hasPermissionForMenu(
         session: UserSession,
         activeBranchId: String?,
-        permissionCode: String
-    ): Boolean = applicableAssignments(session, activeBranchId).any {
+        permissionCode: String,
+        activeAssignmentId: String? = null
+    ): Boolean = applicableAssignments(session, activeBranchId, activeAssignmentId).any {
         permissionCode in it.permissions
     }
 
     fun visiblePermissionCodes(
         session: UserSession,
-        activeBranchId: String?
-    ): List<String> = applicableAssignments(session, activeBranchId)
+        activeBranchId: String?,
+        activeAssignmentId: String? = null
+    ): List<String> = applicableAssignments(session, activeBranchId, activeAssignmentId)
         .flatMap { it.permissions }
         .distinct()
         .sorted()
 
-    fun isParentPortal(session: UserSession, activeBranchId: String?): Boolean {
-        return hasPermissionForMenu(session, activeBranchId, "PARENT_PORTAL_VIEW")
+    fun isParentPortal(
+        session: UserSession,
+        activeBranchId: String?,
+        activeAssignmentId: String? = null
+    ): Boolean {
+        return hasPermissionForMenu(session, activeBranchId, "PARENT_PORTAL_VIEW", activeAssignmentId)
     }
 
     /** Only explicitly represented branch assignments; org-wide branch discovery needs an API. */

@@ -156,6 +156,7 @@ private val knownModules = listOf(
     ModuleEntry("Files", "FILES_MODULE", "School files and uploads", Icons.Filled.Folder),
     ModuleEntry("Organization overview", "ORGANIZATION_OVERVIEW_MODULE", "Cross-campus summary", Icons.Filled.Business),
     ModuleEntry("Gate", "GATE_MODULE", "Record arrivals, departures, scan cards and verified pickups", Icons.Filled.Security),
+    ModuleEntry("Recruitment & onboarding", "CAREERS_MODULE", "Vacancies, applications, interviews, evaluations, offers and onboarding", Icons.Filled.Work),
     ModuleEntry("Student safety", "STUDENT_SAFETY_MODULE", "Read-only presence, late arrivals and movements", Icons.Filled.ChildCare),
     ModuleEntry("Child safety & pickup", "CHILD_SAFETY_MODULE", "Your child's presence, pickup codes and timeline", Icons.Filled.ChildCare),
     ModuleEntry("Report cards", "RESULT_VIEW", "Review and download PDFs", Icons.Filled.DateRange)
@@ -207,6 +208,7 @@ fun DashboardRoute(session: UserSession) {
     val manager = koinInject<SessionManager>()
     val authApi = koinInject<AuthApi>()
     val activeBranchId by manager.activeBranchId.collectAsStateWithLifecycle()
+    val activeAssignmentId by manager.activeAssignmentId.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var loggingOut by remember { mutableStateOf(false) }
     var remoteLogoutFailed by remember { mutableStateOf(false) }
@@ -226,8 +228,12 @@ fun DashboardRoute(session: UserSession) {
     val guideVm: OnboardingViewModel = org.koin.compose.viewmodel.koinViewModel()
     val guide by guideVm.state.collectAsStateWithLifecycle()
     var dashboardTab by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(0) }
-    val menuPermissions = remember(session, activeBranchId) { PermissionEvaluator.visiblePermissionCodes(session, activeBranchId) }
-    val isParentPortal = remember(session, activeBranchId) { PermissionEvaluator.isParentPortal(session, activeBranchId) }
+    val menuPermissions = remember(session, activeBranchId, activeAssignmentId) {
+        PermissionEvaluator.visiblePermissionCodes(session, activeBranchId, activeAssignmentId)
+    }
+    val isParentPortal = remember(session, activeBranchId, activeAssignmentId) {
+        PermissionEvaluator.isParentPortal(session, activeBranchId, activeAssignmentId)
+    }
     val menuDestinations = remember(menuPermissions, isParentPortal) { moduleMenuDestinations(menuPermissions, isParentPortal) }
     val selectedModule = route.moduleId.ifEmpty {
         when (dashboardTab) {
@@ -237,7 +243,13 @@ fun DashboardRoute(session: UserSession) {
             else -> "HOME"
         }
     }
-    androidx.compose.runtime.LaunchedEffect(selectedModule,activeBranchId) { notificationCenter.refresh() }
+    androidx.compose.runtime.LaunchedEffect(selectedModule, activeBranchId, activeAssignmentId) { notificationCenter.refresh() }
+    androidx.compose.runtime.LaunchedEffect(notificationCenter, activeBranchId, activeAssignmentId) {
+        while (true) {
+            kotlinx.coroutines.delay(60_000L)
+            notificationCenter.refresh()
+        }
+    }
     fun navigate(to: AppRoute) {
         guideOpen = false
         routeKey = to.key
@@ -305,6 +317,7 @@ fun DashboardRoute(session: UserSession) {
     if (coachShown) GuideCoachBar(guide, onHowTo = { guideSheet = guide.active }, onDone = { guide.active?.let(guideVm::confirm) },
         onCheck = guideVm::refresh, onClose = guideVm::stopCoach, onNext = goToGuideStep)
     Box(Modifier.weight(1f).then(if (coachShown) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier)) {
+    key(activeBranchId, activeAssignmentId) {
     when (route) {
         AppRoute.Onboarding -> OnboardingRoute(guide, guideVm, onBack = { navigate(AppRoute.Home) }, onGo = goToGuideStep)
         AppRoute.Campuses -> com.empuci.schoolmgt.feature.branches.BranchRoute(onBack = ::navigateHome)
@@ -326,6 +339,7 @@ fun DashboardRoute(session: UserSession) {
         AppRoute.Files -> com.empuci.schoolmgt.feature.assets.AssetLibraryRoute(onBack = ::navigateHome)
         AppRoute.OrganizationOverview -> com.empuci.schoolmgt.feature.dashboard.presentation.OrganizationOverviewRoute(onBack = ::navigateHome)
         AppRoute.Gate -> com.empuci.schoolmgt.feature.gate.presentation.GateRoute(onBack = ::navigateHome)
+        AppRoute.Careers -> com.empuci.schoolmgt.feature.careers.presentation.CareersRoute(onBack = ::navigateHome)
         AppRoute.StudentSafety -> com.empuci.schoolmgt.feature.studentsafety.presentation.StudentSafetyRoute(onBack = ::navigateHome)
         AppRoute.ChildSafety -> com.empuci.schoolmgt.feature.childsafety.presentation.ChildSafetyRoute(onBack = ::navigateHome)
         AppRoute.MyChildren -> com.empuci.schoolmgt.feature.parentportal.presentation.MyChildrenRoute(
@@ -354,7 +368,7 @@ fun DashboardRoute(session: UserSession) {
         }
         AppRoute.Calendar -> com.empuci.schoolmgt.feature.calendar.CalendarRoute(onBack = ::navigateHome)
         AppRoute.Finance -> FinanceRoute(onBack = ::navigateHome)
-        AppRoute.PaymentSettings -> FinanceRoute(onBack = ::navigateHome)
+        AppRoute.PaymentSettings -> FinanceRoute(onBack = ::navigateHome, initialTab = "Settings")
         AppRoute.Subscription -> com.empuci.schoolmgt.feature.subscription.presentation.SubscriptionRoute(onBack = ::navigateHome)
         AppRoute.ReportCards -> com.empuci.schoolmgt.feature.reportcards.ReportCardsRoute(onBack = ::navigateHome)
         AppRoute.Assessment -> AssessmentRoute(onBack = ::navigateHome)
@@ -370,6 +384,7 @@ fun DashboardRoute(session: UserSession) {
             tab = dashboardTab, onTabChange = { dashboardTab = it },
             session = session,
             activeBranchId = activeBranchId,
+            activeAssignmentId = activeAssignmentId,
             onSelectBranch = manager::selectBranch,
             onLogout = ::logoutFromServer,
             loggingOut = loggingOut,
@@ -412,11 +427,13 @@ fun DashboardRoute(session: UserSession) {
             onOpenFiles = { navigate(AppRoute.Files) },
             onOpenOrganizationOverview = { navigate(AppRoute.OrganizationOverview) },
             onOpenGate = { navigate(AppRoute.Gate) },
+            onOpenCareers = { navigate(AppRoute.Careers) },
             onOpenStudentSafety = { navigate(AppRoute.StudentSafety) },
             onOpenChildSafety = { navigate(AppRoute.ChildSafety) },
             onOpenSecurity = { navigate(AppRoute.Security) },
             onOpenTenantData = { navigate(AppRoute.TenantData) }
         )
+    }
     }
     }
     }
@@ -459,6 +476,7 @@ private fun SchoolDashboard(
     tab: Int, onTabChange: (Int) -> Unit,
     session: UserSession,
     activeBranchId: String?,
+    activeAssignmentId: String? = null,
     onSelectBranch: (String?) -> Unit,
     onLogout: () -> Unit,
     loggingOut: Boolean,
@@ -500,6 +518,7 @@ private fun SchoolDashboard(
     onOpenFiles: () -> Unit,
     onOpenOrganizationOverview: () -> Unit,
     onOpenGate: () -> Unit,
+    onOpenCareers: () -> Unit,
     onOpenStudentSafety: () -> Unit,
     onOpenChildSafety: () -> Unit,
     onOpenSecurity: () -> Unit,
@@ -507,8 +526,8 @@ private fun SchoolDashboard(
     onOpenReportCards: () -> Unit
 ) {
     val branches = remember(session) { PermissionEvaluator.explicitBranches(session) }
-    val permissions = remember(session, activeBranchId) {
-        PermissionEvaluator.visiblePermissionCodes(session, activeBranchId)
+    val permissions = remember(session, activeBranchId, activeAssignmentId) {
+        PermissionEvaluator.visiblePermissionCodes(session, activeBranchId, activeAssignmentId)
     }
     val modules = remember(permissions) {
         visibleModules(permissions)
@@ -567,6 +586,7 @@ private fun SchoolDashboard(
                 contextName = selectedContext,
                 branchNames = branches,
                 activeBranchId = activeBranchId,
+            activeAssignmentId = activeAssignmentId,
                 onSelectBranch = onSelectBranch,
                 modules = modules,
                 canViewTotals = "DASHBOARD_VIEW" in permissions,
@@ -608,6 +628,7 @@ private fun SchoolDashboard(
                 onOpenFiles = onOpenFiles,
                 onOpenOrganizationOverview = onOpenOrganizationOverview,
                 onOpenGate = onOpenGate,
+                onOpenCareers = onOpenCareers,
                 onOpenStudentSafety = onOpenStudentSafety,
                 onOpenChildSafety = onOpenChildSafety,
                 onOpenReportCards = onOpenReportCards,
@@ -651,6 +672,7 @@ private fun HomeContent(
     contextName: String,
     branchNames: List<Pair<String, String>>,
     activeBranchId: String?,
+    activeAssignmentId: String? = null,
     onSelectBranch: (String?) -> Unit,
     modules: List<ModuleEntry>,
     canViewTotals: Boolean,
@@ -692,6 +714,7 @@ private fun HomeContent(
     onOpenFiles: () -> Unit,
     onOpenOrganizationOverview: () -> Unit,
     onOpenGate: () -> Unit,
+    onOpenCareers: () -> Unit,
     onOpenStudentSafety: () -> Unit,
     onOpenChildSafety: () -> Unit,
     onOpenReportCards: () -> Unit,
@@ -770,6 +793,7 @@ private fun HomeContent(
                 onOpenFiles = onOpenFiles,
                 onOpenOrganizationOverview = onOpenOrganizationOverview,
                 onOpenGate = onOpenGate,
+                onOpenCareers = onOpenCareers,
                 onOpenStudentSafety = onOpenStudentSafety,
                 onOpenChildSafety = onOpenChildSafety,
                 onOpenReportCards = onOpenReportCards,

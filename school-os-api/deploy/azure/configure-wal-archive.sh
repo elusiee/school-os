@@ -39,7 +39,7 @@ STANZA="$(backup_require_env "$BACKUP_ENV" PGBACKREST_STANZA 'backup config')"
 # Same four env files as deployment, plus the backup overlay.
 compose() { backup_compose "$APP_DIR" 1 "$@"; }
 
-container_status="$(docker inspect --format '{{.State.Status}}' school-mgt-database 2>/dev/null || true)"
+container_status="$(docker inspect --format '{{.State.Status}}' school-os-database 2>/dev/null || true)"
 [[ "$container_status" == "running" ]] || backup_die "PostgreSQL container is not running"
 
 pgdata="$(compose exec -T postgres sh -c 'printf "%s" "$PGDATA"' 2>/dev/null | tr -d '\r\n')"
@@ -57,7 +57,7 @@ pgdata_stat="$(compose exec -T postgres stat -c '%u:%g %a' "$pgdata" | tr -d '\r
 
 # The image entrypoint applies BACKREST_UID/GID and drops to the pgbackrest user.
 # Overriding it would leave the sidecar running as root and break this model.
-entrypoint="$(docker inspect --format '{{json .Config.Entrypoint}}' school-mgt-pgbackrest 2>/dev/null || true)"
+entrypoint="$(docker inspect --format '{{json .Config.Entrypoint}}' school-os-pgbackrest 2>/dev/null || true)"
 grep -q '/entrypoint.sh' <<< "$entrypoint" \
   || backup_die "pgBackRest sidecar must use the image entrypoint so BACKREST_UID/GID are applied"
 sidecar_uid="$(compose exec -T pgbackrest id -u | tr -d '\r\n')"

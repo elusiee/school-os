@@ -151,7 +151,7 @@ backend_ready() {
   local expected="$1" attempt running
   for attempt in $(seq 1 "$HEALTH_POLLS"); do
     if curl --fail --silent --show-error --max-time 5 "$HEALTH_URL" >/dev/null 2>&1; then
-      running="$(docker inspect --format '{{.Config.Image}}' school-mgt-backend 2>/dev/null || true)"
+      running="$(docker inspect --format '{{.Config.Image}}' school-os-backend 2>/dev/null || true)"
       [[ "$running" == "$expected" ]] && return 0
     fi
     sleep 2
@@ -184,7 +184,7 @@ esac
 HEALTH_URL="http://${management_bind_address}:${management_host_port}/actuator/health"
 
 # Capture and validate what is actually running BEFORE changing anything.
-original_image="$(docker inspect --format '{{.Config.Image}}' school-mgt-backend 2>/dev/null || true)"
+original_image="$(docker inspect --format '{{.Config.Image}}' school-os-backend 2>/dev/null || true)"
 valid_image_ref "$original_image" \
   || die "currently running image '$original_image' is not a pinned ghcr.io/elusiee/school-os digest; refusing to change it"
 target_image="$(cat "$STATE_FILE")"

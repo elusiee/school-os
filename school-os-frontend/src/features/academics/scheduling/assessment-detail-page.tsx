@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { AlertTriangle, ArrowLeft, CheckCircle2, History, Plus, ShieldCheck, UserPlus, Users } from 'lucide-react'
 import { useSectionOptions, useStaffOptions } from '../options'
 import { SectionCheckboxes } from './components'
+import { AssessmentPaperBuilder } from './assessment-paper-builder'
 import {
   clock, INVIGILATOR_ROLES, isoDate, label, prettyDate, prettyDateTime,
   statusTone, type ScheduleStatus,
@@ -404,6 +405,7 @@ export function AssessmentDetailPage() {
   const [candidatesFor, setCandidatesFor] = useState<AssessmentSessionResponse | null>(null)
   const [invigilatorsFor, setInvigilatorsFor] = useState<AssessmentSessionResponse | null>(null)
   const [publishOpen, setPublishOpen] = useState(false)
+  const [paperOpen, setPaperOpen] = useState(false)
   const createVersion = useCreateAssessmentVersion()
   const validate = useValidateAssessmentVersion()
   const publish = usePublishAssessmentVersion()
@@ -460,6 +462,9 @@ export function AssessmentDetailPage() {
               if (!result) setValidation(null)
             }}><ShieldCheck className="h-4 w-4" aria-hidden />Validate</Button>}
             {viewingLatest && latestEditable && has('ASSESSMENT_PUBLISH') && <Button onClick={() => setPublishOpen(true)}>Publish version {latest?.versionNumber}</Button>}
+            {!!selectedVersion && has('QUESTION_BANK_VIEW') && <Button variant="secondary" onClick={() => setPaperOpen((open) => !open)}>
+              {paperOpen ? 'Close paper builder' : canEdit ? 'Build paper' : 'View paper'}
+            </Button>}
           </div>
         } />
 
@@ -491,6 +496,10 @@ export function AssessmentDetailPage() {
         </div>
         <p className="mt-3 text-xs text-ink-3">{sessions.length} session{sessions.length === 1 ? '' : 's'} in this version. Published versions keep their candidate and invigilator assignments as they were.</p>
       </Card>
+
+      {paperOpen && versionId && <AssessmentPaperBuilder
+        assessmentId={assessmentId} versionId={versionId} canEdit={canEdit}
+      />}
 
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-semibold uppercase tracking-wide text-ink-3">Sessions</h2>

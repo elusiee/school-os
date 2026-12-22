@@ -44,6 +44,8 @@ suspend fun sections(): List<StudentSectionChoice>
 suspend fun sessions(): List<StudentSessionChoice>
 suspend fun terms(sessionId: String): List<StudentTermChoice>
 suspend fun transfer(studentId: String, request: StudentTransferRequest): StudentDto
+suspend fun archive(studentId: String)
+suspend fun restore(studentId: String)
 suspend fun enrollmentHistory(studentId: String): List<StudentEnrollmentRecord>
     suspend fun bulkTemplate(): com.empuci.schoolmgt.feature.students.data.model.StudentBulkTemplate
     suspend fun bulkUpload(classSectionId: String, termId: String, fileName: String, bytes: ByteArray): String

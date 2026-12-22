@@ -30,6 +30,25 @@ class AttendanceInsightsApi(private val client: AuthenticatedSchoolApiClient) {
         require(Regex("\\d{4}-\\d{2}-\\d{2}").matches(it)) { "Invalid date" }
     }
 
+    /** GET /attendance/subject-allocations: V98-V99 teacher/subject attendance allocations. */
+    suspend fun subjectAllocations(): List<AttendanceAssignedSubject> {
+        val raw = client.get("/attendance/subject-allocations", SchoolRequestScope.ACTIVE_BRANCH).bodyAsText()
+        val arr = json.parseToJsonElement(raw) as? JsonArray ?: return emptyList()
+        fun JsonObject.value(key: String): String? =
+            (this[key] as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
+        return arr.mapNotNull { el ->
+            val node = el as? JsonObject ?: return@mapNotNull null
+            val sid = node.value("subjectId") ?: (node["subject"] as? JsonObject)?.value("id") ?: return@mapNotNull null
+            val name = node.value("subjectName") ?: (node["subject"] as? JsonObject)?.value("name") ?: "Unnamed subject"
+            AttendanceAssignedSubject(
+                id = sid,
+                name = name,
+                teacher = node.value("teacherName"),
+                teacherId = node.value("teacherId")
+            )
+        }.distinctBy { it.id }.sortedBy { it.name }
+    }
+
     /** GET section subjects returns flat ClassSectionSubjectResponse in the live backend. */
     suspend fun assignedSubjects(sectionId: String): List<AttendanceAssignedSubject> {
         val raw = client.get(

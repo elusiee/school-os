@@ -5,7 +5,7 @@
 services:
   postgres:
     image: ${POSTGRES_IMAGE_REF:?POSTGRES_IMAGE_REF must be set}
-    container_name: school-mgt-database
+    container_name: school-os-database
     restart: unless-stopped
     user: "postgres"
     env_file:
@@ -16,10 +16,10 @@ services:
       # Do not rely on initdb's implicit local `trust` default.
       PGPASSWORD: ${DB_ADMIN_PASSWORD:?DB_ADMIN_PASSWORD is required}
     volumes:
-      - school-mgt-database-data:/var/lib/postgresql
+      - school-os-database-data:/var/lib/postgresql
       - ./postgres-init:/docker-entrypoint-initdb.d:ro
     networks:
-      - school-mgt-network
+      - school-os-network
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -43,29 +43,29 @@ services:
       postgres:
         condition: service_healthy
     networks:
-      - school-mgt-network
+      - school-os-network
     security_opt:
       - no-new-privileges:true
     cap_drop:
       - ALL
     restart: "no"
-    mem_limit: ${MIGRATION_MEMORY_LIMIT:-2g}
-    mem_reservation: ${MIGRATION_MEMORY_RESERVATION:-1g}
+    mem_limit: ${MIGRATION_MEMORY_LIMIT:-1536m}
+    mem_reservation: ${MIGRATION_MEMORY_RESERVATION:-768m}
 
   redis:
     # Hardened derived image built from the official Redis Debian-based image.
     # Built and scanned by exact digest in deploy.yml; rendered at deploy time.
     image: ${REDIS_IMAGE_REF:?REDIS_IMAGE_REF must be set}
-    container_name: school-mgt-redis
+    container_name: school-os-redis
     restart: unless-stopped
     user: "redis"
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD must be set}
     command: ["sh", "-c", "exec redis-server --requirepass \"$${REDIS_PASSWORD}\" --appendonly yes --appendfsync everysec --maxmemory 192mb --maxmemory-policy noeviction"]
     volumes:
-      - school-mgt-redis-data:/data
+      - school-os-redis-data:/data
     networks:
-      - school-mgt-network
+      - school-os-network
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -81,12 +81,12 @@ services:
 
   clamav:
     image: ${CLAMAV_IMAGE_REF:?CLAMAV_IMAGE_REF must be set}
-    container_name: school-mgt-clamav
+    container_name: school-os-clamav
     restart: unless-stopped
     volumes:
-      - school-mgt-clamav-data:/var/lib/clamav
+      - school-os-clamav-data:/var/lib/clamav
     networks:
-      - school-mgt-network
+      - school-os-network
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -126,7 +126,7 @@ services:
       redis:
         condition: service_healthy
     networks:
-      - school-mgt-network
+      - school-os-network
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -140,7 +140,13 @@ services:
 
   backend:
     image: ${IMAGE_REF:?IMAGE_REF must be set}
-    container_name: school-mgt-backend
+    entrypoint:
+      - java
+      - -XX:MaxRAMPercentage=50.0
+      - -XX:+ExitOnOutOfMemoryError
+      - -jar
+      - /app/app.jar
+    container_name: school-os-backend
     restart: unless-stopped
     init: true
     stop_grace_period: 40s
@@ -174,9 +180,9 @@ services:
       - "${APP_BIND_ADDRESS:-127.0.0.1}:${APP_HOST_PORT:-8080}:8080"
       - "${MANAGEMENT_BIND_ADDRESS:-127.0.0.1}:${MANAGEMENT_HOST_PORT:-9090}:9090"
     volumes:
-      - school-mgt-backend-data:/app/storage
+      - school-os-backend-data:/app/storage
     networks:
-      - school-mgt-network
+      - school-os-network
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -189,7 +195,7 @@ services:
   # Bound ONLY to the Azure VM's Tailscale address; never 0.0.0.0.
   beszel-hub:
     image: henrygd/beszel@sha256:b0be90bd4aee2993fde763032a5098ce4386fba43cfe5031ec017b8d9e8c97a2
-    container_name: school-mgt-beszel-hub
+    container_name: school-os-beszel-hub
     restart: unless-stopped
     environment:
       APP_URL: ${BESZEL_HUB_URL:?BESZEL_HUB_URL must be set}
@@ -197,9 +203,9 @@ services:
       CONTAINER_DETAILS: "true"
       CHECK_UPDATES: "false"
     volumes:
-      - school-mgt-beszel-data:/beszel_data
+      - school-os-beszel-data:/beszel_data
     networks:
-      - school-mgt-network
+      - school-os-network
     ports:
       - "100.113.111.23:8090:8090"
     healthcheck:
@@ -222,7 +228,7 @@ services:
   # Never expose port 2375 outside the host loopback.
   beszel-socket-proxy:
     image: linuxserver/socket-proxy@sha256:6beb1743581ec3b2ed1a2bafd617e8c7a1d7ae2fe835293e333327618fc2b925
-    container_name: school-mgt-beszel-socket-proxy
+    container_name: school-os-beszel-socket-proxy
     restart: unless-stopped
     environment:
       CONTAINERS: 1
@@ -278,11 +284,11 @@ services:
   # and the agent connects outbound to the Hub over WebSocket with KEY/TOKEN.
   beszel-agent:
     image: henrygd/beszel-agent@sha256:343254226ae57a5cc6f8c23c755b1464730aba2abc7043116a2e222711ec6e1a
-    container_name: school-mgt-beszel-agent
+    container_name: school-os-beszel-agent
     restart: unless-stopped
     network_mode: host
     volumes:
-      - school-mgt-beszel-agent-data:/var/lib/beszel-agent
+      - school-os-beszel-agent-data:/var/lib/beszel-agent
     environment:
       KEY: ${BESZEL_AGENT_KEY:?BESZEL_AGENT_KEY must be set}
       TOKEN: ${BESZEL_AGENT_TOKEN:?BESZEL_AGENT_TOKEN must be set}
@@ -307,19 +313,19 @@ services:
     mem_reservation: 64m
 
 volumes:
-  school-mgt-database-data:
+  school-os-database-data:
     external: true
-  school-mgt-backend-data:
+  school-os-backend-data:
     external: true
-  school-mgt-redis-data:
+  school-os-redis-data:
     external: true
-  school-mgt-clamav-data:
+  school-os-clamav-data:
     external: true
-  school-mgt-beszel-data:
+  school-os-beszel-data:
     external: true
-  school-mgt-beszel-agent-data:
+  school-os-beszel-agent-data:
     external: true
 
 networks:
-  school-mgt-network:
+  school-os-network:
     external: true

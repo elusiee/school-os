@@ -27,7 +27,6 @@ fun AssessmentSchedulingRoute(onBack: () -> Unit, vm: AssessmentSchedulingViewMo
 private fun AssessmentSchedulingScreen(state: AssessmentSchedulingState, onBack: () -> Unit, vm: AssessmentSchedulingViewModel) {
     val selected = state.selected
     var showCreate by remember { mutableStateOf(false) }
-    var showSession by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
     var type by remember { mutableStateOf("EXAM") }
     var sessionId by remember { mutableStateOf("") }
@@ -42,6 +41,25 @@ private fun AssessmentSchedulingScreen(state: AssessmentSchedulingState, onBack:
     var notes by remember { mutableStateOf("") }
     var candidateId by remember { mutableStateOf("") }
     var invigilatorUserId by remember { mutableStateOf("") }
+    var editingAssessment by remember(selected?.id) { mutableStateOf(false) }
+    var editingSession by remember(selected?.id, state.selectedVersionId) { mutableStateOf<com.empuci.schoolmgt.feature.assessmentscheduling.data.SessionDto?>(null) }
+    val timetableApi = org.koin.compose.koinInject<com.empuci.schoolmgt.feature.timetables.data.TimetableApi>()
+    val studentApi = org.koin.compose.koinInject<com.empuci.schoolmgt.feature.students.data.StudentApi>()
+    val staffApi = org.koin.compose.koinInject<com.empuci.schoolmgt.feature.staff.data.StaffApi>()
+    var venues by remember(state.branchId) { mutableStateOf<List<com.empuci.schoolmgt.feature.timetables.data.VenueDto>>(emptyList()) }
+    var students by remember(state.branchId) { mutableStateOf<List<com.empuci.schoolmgt.feature.students.data.model.StudentDto>>(emptyList()) }
+    var staffList by remember(state.branchId) { mutableStateOf<List<com.empuci.schoolmgt.feature.staff.data.StaffMemberDto>>(emptyList()) }
+    LaunchedEffect(selected?.id, state.branchId) {
+        if (selected != null) {
+            if (venues.isEmpty()) venues = runCatching { timetableApi.venues() }.getOrDefault(emptyList())
+            if (students.isEmpty()) students = runCatching {
+                studentApi.getDirectory(com.empuci.schoolmgt.feature.students.domain.StudentSearchCriteria(), 0, 50, com.empuci.schoolmgt.core.network.SchoolRequestScope.ACTIVE_BRANCH).content
+            }.getOrDefault(emptyList())
+            if (staffList.isEmpty()) staffList = runCatching {
+                staffApi.list(com.empuci.schoolmgt.core.network.SchoolRequestScope.ACTIVE_BRANCH, 0, 50).people
+            }.getOrDefault(emptyList())
+        }
+    }
 
     Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = {
         SchoolOSTopBar(title = selected?.name ?: "Assessment scheduling", leading = {
@@ -75,9 +93,11 @@ private fun AssessmentSchedulingScreen(state: AssessmentSchedulingState, onBack:
                 item { Text(listOfNotNull(selected.assessmentType?.prettyLabel(), selected.academicSessionName, selected.termName).joinToString(" · "), style = MaterialTheme.typography.bodySmall) }
                 item { SchoolOSSectionHeading("Versions", "${state.versions.size} versions") }
                 item { Row(horizontalArrangement = Arrangement.spacedBy(SchoolOSSpace.sm)) {
+                    if (state.can("ASSESSMENT_UPDATE")) SchoolOSOutlinedButton(onClick = { editingAssessment = true }, enabled = !state.busy) { Text("Edit") }
                     if (state.can("ASSESSMENT_UPDATE")) SchoolOSOutlinedButton(onClick = vm::createVersion, enabled = !state.busy) { Text("New version") }
                     if (state.can("ASSESSMENT_UPDATE")) SchoolOSOutlinedButton(onClick = vm::validateVersion, enabled = !state.busy && state.selectedVersionId != null) { Text("Validate") }
                     if (state.can("ASSESSMENT_PUBLISH")) SchoolOSOutlinedButton(onClick = vm::publishVersion, enabled = !state.busy && state.selectedVersionId != null) { Text("Publish") }
+                    if (state.can("ASSESSMENT_DELETE")) SchoolOSOutlinedButton(onClick = vm::deleteAssessment, enabled = !state.busy) { Text("Delete") }
                 } }
                 items(state.versions, key = { it.id ?: (it.versionNumber?.toString() ?: "v") }) { v ->
                     val active = v.id == state.selectedVersionId
@@ -93,22 +113,41 @@ private fun AssessmentSchedulingScreen(state: AssessmentSchedulingState, onBack:
                             OutlinedTextField(startTime, { startTime = it }, label = { Text("Start HH:MM") }, modifier = Modifier.weight(1f), singleLine = true)
                             OutlinedTextField(endTime, { endTime = it }, label = { Text("End HH:MM") }, modifier = Modifier.weight(1f), singleLine = true)
                         }
-                        OutlinedTextField(venueId, { venueId = it }, label = { Text("Venue ID (optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                        AssessDropdown(
+                            "Venue (optional)",
+                            venueId,
+                            listOf("" to "None") + venues.map { (it.id ?: "") to (it.name ?: it.id.orEmpty()) }
+                        ) { venueId = it }
                         OutlinedTextField(notes, { notes = it }, label = { Text("Notes (optional)") }, modifier = Modifier.fillMaxWidth())
                         SchoolOSButton(onClick = { vm.addSession(subjectId.trim(), date.trim(), startTime.trim(), endTime.trim(), venueId.trim(), notes.trim()) }, enabled = !state.busy && subjectId.isNotBlank() && date.isNotBlank()) { Text("Add session") }
                     }
                 }
                 items(state.sessions, key = { it.id ?: (it.subjectId + it.assessmentDate + it.startTime) }) { s ->
                     val selectedSession = s.id == state.selectedSessionId
-                    SchoolOSListRow(s.subjectName ?: s.subjectId ?: "Session", listOfNotNull(s.assessmentDate, listOfNotNull(s.startTime,s.endTime).joinToString("-").ifBlank{null}, s.venueName, s.candidateCount?.let{"$it candidates"}).joinToString(" · "), icon = if (selectedSession) Icons.Default.RadioButtonChecked else Icons.Default.Schedule, onClick = { s.id?.let(vm::openSession) }, trailing = { if (state.can("ASSESSMENT_UPDATE") && s.id != null) IconButton(onClick = { vm.deleteSession(s.id) }, enabled = !state.busy) { Icon(Icons.Default.Delete, contentDescription = "Delete") } })
+                    SchoolOSListRow(s.subjectName ?: s.subjectId ?: "Session", listOfNotNull(s.assessmentDate, listOfNotNull(s.startTime,s.endTime).joinToString("-").ifBlank{null}, s.venueName, s.candidateCount?.let{"$it candidates"}).joinToString(" · "), icon = if (selectedSession) Icons.Default.RadioButtonChecked else Icons.Default.Schedule, onClick = { s.id?.let(vm::openSession) }, trailing = {
+                        if (state.can("ASSESSMENT_UPDATE") && s.id != null) Row {
+                            IconButton(onClick = { editingSession = s }, enabled = !state.busy) { Icon(Icons.Default.Edit, contentDescription = "Edit session") }
+                            IconButton(onClick = { vm.deleteSession(s.id) }, enabled = !state.busy) { Icon(Icons.Default.Delete, contentDescription = "Delete") }
+                        }
+                    })
                 }
 
                 if (state.selectedSessionId != null) {
                     item { SchoolOSSectionHeading("Candidates", "${state.candidates.size} in selected session") }
                     if (state.can("ASSESSMENT_MANAGE_CANDIDATES")) item {
-                        Row(horizontalArrangement = Arrangement.spacedBy(SchoolOSSpace.sm), modifier = Modifier.fillMaxWidth()) {
-                            OutlinedTextField(candidateId, { candidateId = it }, label = { Text("Student profile ID") }, modifier = Modifier.weight(1f), singleLine = true)
-                            SchoolOSOutlinedButton(onClick = { vm.addCandidate(candidateId); candidateId = "" }, enabled = !state.busy && candidateId.isNotBlank()) { Text("Add") }
+                        Column(verticalArrangement = Arrangement.spacedBy(SchoolOSSpace.sm), modifier = Modifier.fillMaxWidth()) {
+                            if (students.isNotEmpty()) {
+                                AssessDropdown(
+                                    "Student candidate",
+                                    candidateId,
+                                    listOf("" to "Select student") + students.mapNotNull { st ->
+                                        st.id?.let { id -> id to listOfNotNull(st.displayName, st.admissionNumber).joinToString(" · ") }
+                                    }
+                                ) { candidateId = it }
+                            } else {
+                                OutlinedTextField(candidateId, { candidateId = it }, label = { Text("Student profile ID") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                            }
+                            SchoolOSOutlinedButton(onClick = { vm.addCandidate(candidateId); candidateId = "" }, enabled = !state.busy && candidateId.isNotBlank()) { Text("Add candidate") }
                         }
                     }
                     items(state.candidates, key = { it.id ?: (it.studentProfileId ?: it.name) }) { c ->
@@ -117,9 +156,19 @@ private fun AssessmentSchedulingScreen(state: AssessmentSchedulingState, onBack:
 
                     item { SchoolOSSectionHeading("Invigilators", "${state.invigilators.size} assigned") }
                     if (state.can("ASSESSMENT_MANAGE_INVIGILATORS")) item {
-                        Row(horizontalArrangement = Arrangement.spacedBy(SchoolOSSpace.sm), modifier = Modifier.fillMaxWidth()) {
-                            OutlinedTextField(invigilatorUserId, { invigilatorUserId = it }, label = { Text("User ID") }, modifier = Modifier.weight(1f), singleLine = true)
-                            SchoolOSOutlinedButton(onClick = { vm.addInvigilator(invigilatorUserId); invigilatorUserId = "" }, enabled = !state.busy && invigilatorUserId.isNotBlank()) { Text("Add") }
+                        Column(verticalArrangement = Arrangement.spacedBy(SchoolOSSpace.sm), modifier = Modifier.fillMaxWidth()) {
+                            if (staffList.isNotEmpty()) {
+                                AssessDropdown(
+                                    "Invigilator",
+                                    invigilatorUserId,
+                                    listOf("" to "Select staff member") + staffList.mapNotNull { st ->
+                                        st.id?.let { id -> id to st.displayName }
+                                    }
+                                ) { invigilatorUserId = it }
+                            } else {
+                                OutlinedTextField(invigilatorUserId, { invigilatorUserId = it }, label = { Text("User ID") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                            }
+                            SchoolOSOutlinedButton(onClick = { vm.addInvigilator(invigilatorUserId); invigilatorUserId = "" }, enabled = !state.busy && invigilatorUserId.isNotBlank()) { Text("Add invigilator") }
                         }
                     }
                     items(state.invigilators, key = { it.id ?: (it.userId ?: it.name.orEmpty()) }) { i ->
@@ -135,6 +184,70 @@ private fun AssessmentSchedulingScreen(state: AssessmentSchedulingState, onBack:
                 }
             }
         }
+    }
+
+    if (editingAssessment && selected != null) {
+        var eName by remember(selected.id) { mutableStateOf(selected.name.orEmpty()) }
+        var eType by remember(selected.id) { mutableStateOf(selected.assessmentType ?: "EXAM") }
+        var eDesc by remember(selected.id) { mutableStateOf(selected.description.orEmpty()) }
+        var eStart by remember(selected.id) { mutableStateOf(selected.startDate.orEmpty()) }
+        var eEnd by remember(selected.id) { mutableStateOf(selected.endDate.orEmpty()) }
+        AlertDialog(
+            onDismissRequest = { editingAssessment = false },
+            title = { Text("Edit assessment") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(SchoolOSSpace.sm)) {
+                    OutlinedTextField(eName, { eName = it }, label = { Text("Name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(eType, { eType = it }, label = { Text("Type (e.g. EXAM)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(eDesc, { eDesc = it }, label = { Text("Description (optional)") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(eStart, { eStart = it }, label = { Text("Start date (YYYY-MM-DD)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(eEnd, { eEnd = it }, label = { Text("End date (YYYY-MM-DD)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                }
+            },
+            confirmButton = {
+                SchoolOSButton(
+                    onClick = { editingAssessment = false; vm.updateAssessment(eName, eType, eDesc, eStart, eEnd) },
+                    enabled = !state.busy && eName.isNotBlank() && eStart.isNotBlank() && eEnd.isNotBlank()
+                ) { Text("Save") }
+            },
+            dismissButton = { SchoolOSTextButton(onClick = { editingAssessment = false }) { Text("Cancel") } }
+        )
+    }
+
+    editingSession?.let { target ->
+        var eSubject by remember(target.id) { mutableStateOf(target.subjectId.orEmpty()) }
+        var eDate by remember(target.id) { mutableStateOf(target.assessmentDate.orEmpty()) }
+        var eStart by remember(target.id) { mutableStateOf(target.startTime.orEmpty()) }
+        var eEnd by remember(target.id) { mutableStateOf(target.endTime.orEmpty()) }
+        var eVenue by remember(target.id) { mutableStateOf(target.venueId.orEmpty()) }
+        var eNotes by remember(target.id) { mutableStateOf(target.notes.orEmpty()) }
+        AlertDialog(
+            onDismissRequest = { editingSession = null },
+            title = { Text("Edit assessment session") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(SchoolOSSpace.sm)) {
+                    AssessDropdown("Subject", eSubject, state.subjects.map { (it.id ?: "") to (it.name ?: it.id.orEmpty()) }) { eSubject = it }
+                    OutlinedTextField(eDate, { eDate = it }, label = { Text("Date (YYYY-MM-DD)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    Row(horizontalArrangement = Arrangement.spacedBy(SchoolOSSpace.sm)) {
+                        OutlinedTextField(eStart, { eStart = it }, label = { Text("Start HH:MM") }, modifier = Modifier.weight(1f), singleLine = true)
+                        OutlinedTextField(eEnd, { eEnd = it }, label = { Text("End HH:MM") }, modifier = Modifier.weight(1f), singleLine = true)
+                    }
+                    AssessDropdown("Venue (optional)", eVenue, listOf("" to "None") + venues.map { (it.id ?: "") to (it.name ?: it.id.orEmpty()) }) { eVenue = it }
+                    OutlinedTextField(eNotes, { eNotes = it }, label = { Text("Notes (optional)") }, modifier = Modifier.fillMaxWidth())
+                }
+            },
+            confirmButton = {
+                SchoolOSButton(
+                    onClick = {
+                        val id = target.id ?: return@SchoolOSButton
+                        editingSession = null
+                        vm.updateSession(id, eSubject, eDate.trim(), eStart.trim(), eEnd.trim(), eVenue.trim(), eNotes.trim())
+                    },
+                    enabled = !state.busy && eSubject.isNotBlank() && eDate.isNotBlank() && eStart.isNotBlank() && eEnd.isNotBlank()
+                ) { Text("Save") }
+            },
+            dismissButton = { SchoolOSTextButton(onClick = { editingSession = null }) { Text("Cancel") } }
+        )
     }
 }
 

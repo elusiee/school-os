@@ -170,6 +170,16 @@ class AcademicViewModel(
         mutate("Academic session activated") { repository.activateSession(id) }
     }
 
+    fun updateSession(id: String, name: String, start: String, end: String) {
+        if (!_state.value.canActivateSession) return
+        val body = kotlinx.serialization.json.buildJsonObject {
+            put("name", kotlinx.serialization.json.JsonPrimitive(name.trim()))
+            put("startDate", kotlinx.serialization.json.JsonPrimitive(start.trim()))
+            put("endDate", kotlinx.serialization.json.JsonPrimitive(end.trim()))
+        }
+        mutate("Academic session updated") { repository.updateSession(id, body) }
+    }
+
     fun reactivateSession(id: String) {
         if (!_state.value.canActivateSession) return
         mutate("Academic session reactivated") { repository.reactivateSession(id) }
@@ -185,11 +195,32 @@ class AcademicViewModel(
         }
     }
 
+    fun activateTerm(termId: String) {
+        if (!_state.value.canUpdateTerm) return
+        mutate("Term activated") { repository.activateTerm(termId) }
+    }
+
+    fun restoreTerm(termId: String) {
+        if (!_state.value.canUpdateTerm) return
+        mutate("Term restored") { repository.restoreTerm(termId) }
+    }
+
     fun createTerm(sessionId: String, name: String, start: String, end: String, sequence: Int) {
         if (!_state.value.canCreateTerm) return
         mutate("Term added") {
             repository.createTerm(sessionId, CreateTermRequest(name.trim(), start.trim(), end.trim(), sequence))
         }
+    }
+
+    fun updateTerm(termId: String, name: String, start: String, end: String, sequence: Int) {
+        if (!_state.value.canUpdateTerm) return
+        val body = kotlinx.serialization.json.buildJsonObject {
+            put("name", kotlinx.serialization.json.JsonPrimitive(name.trim()))
+            put("startDate", kotlinx.serialization.json.JsonPrimitive(start.trim()))
+            put("endDate", kotlinx.serialization.json.JsonPrimitive(end.trim()))
+            put("sequence", kotlinx.serialization.json.JsonPrimitive(sequence))
+        }
+        mutate("Term updated") { repository.updateTerm(termId, body) }
     }
 
     fun updateTermStatus(termId: String, status: String) {

@@ -40,6 +40,7 @@ import org.apache.poi.ss.usermodel.WorkbookFactory;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -112,6 +113,91 @@ public class QuestionBankService {
     public byte[] csvImportTemplate() {
         requirePermission("QUESTION_BANK_IMPORT");
         return (String.join(",", IMPORT_HEADERS) + "\r\n").getBytes(StandardCharsets.UTF_8);
+    }
+
+    @Transactional(readOnly = true)
+    public QuestionBankVersion requireApprovedVersionForAssessment(
+            UUID versionId, UUID subjectId, UUID classId) {
+        Caller caller = caller();
+        requirePermission("QUESTION_BANK_VIEW");
+        requireTenantSubject(subjectId);
+        if (classId != null) requireTenantClass(classId);
+        QuestionBankVersion version = versionRepository
+                .findByIdAndOrganizationId(versionId, caller.organizationId())
+                .orElseThrow(() -> new ResourceNotFoundException("Question version not found."));
+        requireApprovedPaperAccess(version, subjectId, classId);
+        return version;
+    }
+
+    @Transactional(readOnly = true)
+    public List<QuestionBankVersion> findApprovedVersionsForAssessment(
+            UUID subjectId,
+            UUID classId,
+            List<UUID> topicIds,
+            String difficulty,
+            QuestionType questionType,
+            BigDecimal minimumMarks,
+            BigDecimal maximumMarks) {
+        Caller caller = caller();
+        requirePermission("QUESTION_BANK_VIEW");
+        requireTenantSubject(subjectId);
+        if (classId != null) requireTenantClass(classId);
+        if (minimumMarks != null && maximumMarks != null
+                && minimumMarks.compareTo(maximumMarks) > 0) {
+            throw new IllegalArgumentException("minimumMarks cannot exceed maximumMarks.");
+        }
+        List<UUID> requestedTopics = topicIds == null ? List.of() : topicIds.stream().distinct().toList();
+        for (UUID topicId : requestedTopics) {
+            requireTopic(topicId);
+        }
+        Page<QuestionBankVersion> page = versionRepository.findApprovedCandidatesForPaper(
+                caller.organizationId(), subjectId, classId, questionType,
+                normalizeDifficultyFilter(difficulty),
+                minimumMarks, maximumMarks, PageRequest.of(0, 1001));
+        if (page.getTotalElements() > 1000) {
+            throw new IllegalArgumentException(
+                    "Blueprint matches more than 1000 questions; narrow its criteria.");
+        }
+        return page.getContent().stream()
+                .filter(version -> requestedTopics.isEmpty()
+                        || hasAnyTopic(version.getId(), requestedTopics, caller.organizationId()))
+                .filter(version -> {
+                    try {
+                        requireApprovedPaperAccess(version, subjectId, classId);
+                        return true;
+                    } catch (ResourceNotFoundException | AccessDeniedException ignored) {
+                        return false;
+                    }
+                })
+                .toList();
+    }
+
+    private void requireApprovedPaperAccess(
+            QuestionBankVersion version, UUID subjectId, UUID classId) {
+        QuestionBankQuestion question = loadQuestion(version.getQuestionId());
+        if (question.getArchivedAt() != null
+                || version.getStatus() != QuestionVersionStatus.APPROVED
+                || !subjectId.equals(version.getSubjectId())
+                || version.getClassId() != null && !version.getClassId().equals(classId)
+                || !canViewApprovedVersion(
+                    version.getRequestedShareScope(), version.getRequestedBranchId())
+                || !canAccessQuestion(question, "QUESTION_BANK_VIEW")) {
+            throw new ResourceNotFoundException("Approved question version not found.");
+        }
+    }
+
+    private boolean hasAnyTopic(UUID versionId, List<UUID> topicIds, UUID organizationId) {
+        if (topicIds.isEmpty()) return true;
+        String placeholders = String.join(",", java.util.Collections.nCopies(topicIds.size(), "?"));
+        List<Object> parameters = new ArrayList<>();
+        parameters.add(organizationId);
+        parameters.add(versionId);
+        parameters.addAll(topicIds);
+        Integer matches = jdbcTemplate.queryForObject("""
+                SELECT count(*) FROM question_bank_version_topics
+                WHERE organization_id = ? AND version_id = ? AND topic_id IN (%s)
+                """.formatted(placeholders), Integer.class, parameters.toArray());
+        return matches != null && matches > 0;
     }
 
     public byte[] excelImportTemplate() {
@@ -743,12 +829,15 @@ public class QuestionBankService {
                 "QUESTION_BANK_VIEW", ResourceType.QUESTION_BANK_QUESTION);
         Collection<UUID> scopeIds = scopes.resourceIds().isEmpty()
                 ? List.of(EMPTY_SCOPE_SENTINEL) : scopes.resourceIds();
+        String normalizedSearch = normalizeSearch(query);
         Page<QuestionBankQuestion> questions = questionRepository.searchVisible(
                 caller.organizationId(), caller.userId(), caller.branchId(),
                 hasOrganizationPermission("QUESTION_BANK_VIEW"),
                 !scopes.resourceIds().isEmpty(), scopeIds,
                 subjectId, classId, questionType, normalizeDifficultyFilter(difficulty),
-                topicId, normalizeSearch(query), pageable);
+                topicId, normalizedSearch == null,
+                normalizedSearch == null ? "%" : "%" + normalizedSearch.toLowerCase(Locale.ROOT) + "%",
+                pageable);
         List<UUID> ids = questions.getContent().stream().map(QuestionBankQuestion::getId).toList();
         Map<UUID, List<QuestionBankVersion>> versionsByQuestion = versionRepository
                 .findByQuestionIdInAndOrganizationIdOrderByVersionNumberDesc(ids, caller.organizationId())
@@ -934,6 +1023,17 @@ public class QuestionBankService {
         QuestionBankQuestion question = loadQuestion(questionId);
         requireQuestionAccess(question, "QUESTION_BANK_ARCHIVE", true);
         if (question.getArchivedAt() != null) return getInternal(question);
+        if (Boolean.TRUE.equals(jdbcTemplate.queryForObject("""
+                SELECT EXISTS (
+                    SELECT 1
+                    FROM assessment_paper_snapshot_questions sq
+                    JOIN question_bank_versions v ON v.id = sq.question_version_id
+                    WHERE v.organization_id = ? AND v.question_id = ?
+                )
+                """, Boolean.class, caller.organizationId(), questionId))) {
+            throw new ConflictException(
+                    "A question used by a published assessment paper cannot be archived.");
+        }
         if (!hasOrganizationPermission("QUESTION_BANK_ARCHIVE")
                 && question.getOwnerUserId().equals(caller.userId())) {
             List<QuestionBankVersion> versions = versionRepository.findByQuestionIdOrderByVersionNumberDesc(questionId);
@@ -1122,6 +1222,30 @@ public class QuestionBankService {
                             reference.requestedBranchId(), "QUESTION_BANK_REVIEW"));
         });
         if (!allowed) throw new ResourceNotFoundException("Question media not found");
+        return assetService.contentOf(asset);
+    }
+
+    @Transactional(readOnly = true)
+    public AssetContent paperMediaContent(UUID questionVersionId, UUID assetId, UUID organizationId) {
+        Caller caller = caller();
+        if (!caller.organizationId().equals(organizationId)) {
+            throw new ResourceNotFoundException("Question media not found");
+        }
+        Boolean referenced = jdbcTemplate.queryForObject("""
+                SELECT EXISTS (
+                    SELECT 1
+                    FROM assessment_paper_snapshot_questions sq
+                    JOIN question_bank_version_media m
+                      ON m.organization_id = ? AND m.version_id = sq.question_version_id
+                    WHERE sq.question_version_id = ? AND m.asset_id = ?
+                )
+                """, Boolean.class, organizationId, questionVersionId, assetId);
+        if (!Boolean.TRUE.equals(referenced)) {
+            throw new ResourceNotFoundException("Question media not found");
+        }
+        Asset asset = assetRepository.findByIdAndOrganizationId(assetId, organizationId)
+                .filter(value -> value.getCategory() == AssetCategory.QUESTION_MEDIA)
+                .orElseThrow(() -> new ResourceNotFoundException("Question media not found"));
         return assetService.contentOf(asset);
     }
 
@@ -1533,7 +1657,9 @@ public class QuestionBankService {
     }
 
     private String normalizeDifficultyFilter(String difficulty) {
-        return difficulty == null || difficulty.isBlank() ? null : difficulty.trim();
+        return difficulty == null || difficulty.isBlank()
+                ? null
+                : difficulty.trim().toLowerCase(Locale.ROOT);
     }
 
     private String normalizeSearch(String search) {

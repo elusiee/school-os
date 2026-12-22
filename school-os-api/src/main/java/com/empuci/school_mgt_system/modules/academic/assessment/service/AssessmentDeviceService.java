@@ -287,7 +287,7 @@ public class AssessmentDeviceService {
         lease.setCandidateTokenHash(hash(candidateToken));
         lease.setCandidateTokenExpiresAt(expiresAt);
         lease.setLastHeartbeatAt(now);
-        computer.setFailedCredentialAttempts(0);
+        computer.setFailedCredentialAttempts((short) 0);
         computer.setCredentialBlockedUntil(null);
         computer.setLastHeartbeatAt(now);
         computerRepository.save(computer);
@@ -533,6 +533,12 @@ public class AssessmentDeviceService {
 
     @Transactional(readOnly = true)
     public AssessmentDeviceLease requireCandidateAccess(
+            String candidateToken, String deviceToken) {
+        return requireCandidateAccess(candidateToken, deviceToken, null);
+    }
+
+    @Transactional(readOnly = true)
+    public AssessmentDeviceLease requireCandidateAccess(
             String candidateToken, String deviceToken, UUID sessionId) {
         AssessmentComputer computer = requireDevice(deviceToken, false);
         AssessmentDeviceLease lease = leaseRepository
@@ -541,7 +547,7 @@ public class AssessmentDeviceService {
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.UNAUTHORIZED, "Candidate access is invalid for this device."));
         boolean valid = candidateToken != null
-                && lease.getSession().getId().equals(sessionId)
+                && (sessionId == null || lease.getSession().getId().equals(sessionId))
                 && lease.getCandidateTokenHash() != null
                 && lease.getCandidateTokenExpiresAt() != null
                 && lease.getCandidateTokenExpiresAt().isAfter(OffsetDateTime.now())
@@ -608,7 +614,8 @@ public class AssessmentDeviceService {
     }
 
     private void recordCredentialFailure(AssessmentComputer computer, OffsetDateTime now) {
-        int failures = Math.min(MAX_FAILED_CREDENTIAL_ATTEMPTS, computer.getFailedCredentialAttempts() + 1);
+        short failures = (short) Math.min(
+                MAX_FAILED_CREDENTIAL_ATTEMPTS, computer.getFailedCredentialAttempts() + 1);
         computer.setFailedCredentialAttempts(failures);
         if (failures >= MAX_FAILED_CREDENTIAL_ATTEMPTS) {
             computer.setCredentialBlockedUntil(now.plus(CREDENTIAL_LOCK_DURATION));

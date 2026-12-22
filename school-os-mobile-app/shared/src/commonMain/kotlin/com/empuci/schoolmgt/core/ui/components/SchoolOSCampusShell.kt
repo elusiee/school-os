@@ -41,6 +41,9 @@ import com.empuci.schoolmgt.core.security.PermissionEvaluator
 import com.empuci.schoolmgt.core.security.SessionManager
 import com.empuci.schoolmgt.core.security.UserSession
 import com.empuci.schoolmgt.core.security.hasSchoolOwnerOrganizationRole
+import com.empuci.schoolmgt.feature.settings.SchoolSettingsStore
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import com.empuci.schoolmgt.core.network.AuthenticatedSchoolApiClient
 import com.empuci.schoolmgt.core.network.SchoolRequestScope
 import io.ktor.client.call.body
@@ -73,14 +76,20 @@ internal fun allowedCampusChoices(session: UserSession): List<SchoolOSCampusChoi
         .sortedWith(compareBy({ it.second.lowercase() }, { it.first }))
         .map { (id, name) -> SchoolOSCampusChoice(id, name) }
 
-/** Parent identities use relationship-scoped parent-portal endpoints and need no campus context. */
+/** Parent-only identities use relationship-scoped parent-portal endpoints and need no campus context. */
+internal fun isParentPortalOnlyAssignment(assignment: com.empuci.schoolmgt.feature.auth.data.model.RoleAssignmentDto): Boolean =
+    "PARENT_PORTAL_VIEW" in assignment.permissions &&
+        "BRANCH_VIEW" !in assignment.permissions &&
+        !(assignment.role.systemRole && assignment.role.name.equals("SCHOOL_OWNER", ignoreCase = true))
+
 internal fun requiresCampusDiscovery(session: UserSession): Boolean {
     val isOwner = hasSchoolOwnerOrganizationRole(session)
     val orgGrant = hasOrganizationAssignment(session)
     val initialChoices = allowedCampusChoices(session)
-    val isParentPortal = session.user.assignments.any { "PARENT_PORTAL_VIEW" in it.permissions }
+    val isParentOnly = session.user.assignments.isNotEmpty() &&
+        session.user.assignments.all(::isParentPortalOnlyAssignment)
     // Org-wide grants may not have branch IDs embedded in their JWT/login assignments.
-    return !isParentPortal && orgGrant && (isOwner || initialChoices.isEmpty() ||
+    return !isParentOnly && orgGrant && (isOwner || initialChoices.isEmpty() ||
         (session.user.assignments.size > 1 && session.user.assignments.any {
             "BRANCH_VIEW" in it.permissions && it.scope.type == "ORGANIZATION"
         }))
@@ -91,11 +100,21 @@ internal fun requiresCampusDiscovery(session: UserSession): Boolean {
 fun SchoolOSCampusShell(session: UserSession, content: @Composable () -> Unit) {
     val manager = koinInject<SessionManager>()
     val api = koinInject<AuthenticatedSchoolApiClient>()
+    val settingsStore = koinInject<SchoolSettingsStore>()
     val scope = rememberCoroutineScope()
     val activeBranchId by manager.activeBranchId.collectAsStateWithLifecycle()
+    val activeAssignmentId by manager.activeAssignmentId.collectAsStateWithLifecycle()
+    val schoolProfile by settingsStore.profile.collectAsStateWithLifecycle()
+    val pendingDeletion = (schoolProfile?.raw?.get("lifecycleStatus") as? JsonPrimitive)
+        ?.contentOrNull?.equals("PENDING_DELETION", ignoreCase = true) == true
     val isOwner = remember(session) { hasSchoolOwnerOrganizationRole(session) }
     val initialChoices = remember(session) { allowedCampusChoices(session) }
     val requiresDiscovery = remember(session) { requiresCampusDiscovery(session) }
+    val isFocusedParent = remember(session, activeAssignmentId) {
+        activeAssignmentId != null && session.user.assignments.firstOrNull { it.assignmentId == activeAssignmentId }
+            ?.let(::isParentPortalOnlyAssignment) == true
+    }
+    var roleMenuExpanded by remember { mutableStateOf(false) }
     var choices by remember(session.schoolSlug, session.user.id, session.refreshToken) {
         mutableStateOf(if (isOwner) emptyList() else initialChoices)
     }
@@ -172,8 +191,94 @@ fun SchoolOSCampusShell(session: UserSession, content: @Composable () -> Unit) {
     }
 
     val showSwitcher = isOwner || (session.user.assignments.size > 1 && choices.size > 1)
+    val showRoleFocus = session.user.assignments.size > 1
     Column(Modifier.fillMaxSize()) {
-        if (showSwitcher) {
+        if (pendingDeletion) {
+            Surface(
+                Modifier.fillMaxWidth().padding(horizontal = SchoolOSSpace.screen, vertical = SchoolOSSpace.xs),
+                shape = SchoolOSShape.card,
+                color = MaterialTheme.colorScheme.errorContainer
+            ) {
+                Column(Modifier.padding(SchoolOSSpace.md), verticalArrangement = Arrangement.spacedBy(SchoolOSSpace.xs)) {
+                    Text(
+                        "School scheduled for deletion",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        "Review ready data exports or cancel deletion in School Data.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onErrorContainer
+                    )
+                }
+            }
+        }
+        if (showRoleFocus) {
+            val focusedAssignment = session.user.assignments.firstOrNull { it.assignmentId == activeAssignmentId }
+            val roleLabel = focusedAssignment?.let { a ->
+                val scopeName = when (a.scope.type) {
+                    "ORGANIZATION" -> "All campuses"
+                    else -> a.scope.branch?.name ?: "Branch"
+                }
+                "${a.role.name.replace('_', ' ')} · $scopeName"
+            } ?: "All roles"
+            Box(Modifier.fillMaxWidth().padding(horizontal = SchoolOSSpace.screen, vertical = SchoolOSSpace.xs)) {
+                Surface(
+                    onClick = { roleMenuExpanded = true },
+                    shape = SchoolOSShape.card,
+                    color = MaterialTheme.colorScheme.surface,
+                    border = androidx.compose.foundation.BorderStroke(SchoolOSSize.hairline, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = SchoolOSSpace.md, vertical = SchoolOSSpace.xs),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(SchoolOSSpace.sm)
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("ROLE FOCUS", color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
+                            Text(roleLabel, color = MaterialTheme.colorScheme.onSurface,
+                                style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        Icon(Icons.Filled.KeyboardArrowDown, "Switch role focus", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                DropdownMenu(
+                    expanded = roleMenuExpanded,
+                    onDismissRequest = { roleMenuExpanded = false },
+                    tonalElevation = SchoolOSSpace.none,
+                    shadowElevation = SchoolOSSpace.none,
+                    border = androidx.compose.foundation.BorderStroke(SchoolOSSize.hairline, MaterialTheme.colorScheme.outline)
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("All roles (combined access)") },
+                        onClick = {
+                            roleMenuExpanded = false
+                            manager.selectRoleFocus(null)
+                        }
+                    )
+                    session.user.assignments.forEach { a ->
+                        val scopeName = when (a.scope.type) {
+                            "ORGANIZATION" -> "All campuses"
+                            else -> a.scope.branch?.name ?: "Branch"
+                        }
+                        DropdownMenuItem(
+                            text = { Text("${a.role.name.replace('_', ' ')} · $scopeName", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            onClick = {
+                                roleMenuExpanded = false
+                                manager.selectRoleFocus(a.assignmentId)
+                                if (a.scope.type == "BRANCH" && a.scope.branch?.id != null) {
+                                    manager.selectBranch(a.scope.branch.id)
+                                }
+                            }
+                        )
+                    }
+                }
+            }
+        }
+        if (showSwitcher && !isFocusedParent) {
             val selected = choices.firstOrNull { it.branchId == activeBranchId }
             Box(Modifier.fillMaxWidth().padding(horizontal = SchoolOSSpace.screen, vertical = SchoolOSSpace.sm)) {
                 Surface(onClick = { expanded = true }, enabled = !discovering && choices.isNotEmpty(),

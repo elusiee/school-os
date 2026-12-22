@@ -118,6 +118,22 @@ suspend fun transfer(studentId: String, request: StudentTransferRequest): Studen
     setBody(request)
 }.body()
 
+suspend fun archive(studentId: String) {
+    schoolApi.request(
+        endpoint = "/students/${validId(studentId)}/archive",
+        method = HttpMethod.Post,
+        scope = SchoolRequestScope.ACTIVE_BRANCH
+    )
+}
+
+suspend fun restore(studentId: String) {
+    schoolApi.request(
+        endpoint = "/students/${validId(studentId)}/restore",
+        method = HttpMethod.Post,
+        scope = SchoolRequestScope.ACTIVE_BRANCH
+    )
+}
+
 /**
  * OpenAPI describes transferredAt as Instant object, although servers normally serialize
  * an instant as a string. Decode as JSON to accept either without guessing a DTO shape.

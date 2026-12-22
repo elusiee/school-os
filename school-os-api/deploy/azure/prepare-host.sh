@@ -80,12 +80,12 @@ docker info >/dev/null 2>&1 || die "Docker daemon is not ready"
 # environment files. An existing database is never treated as automatically
 # safe; ALLOW_EXISTING_DATABASE_VOLUME=1 is only explicit administrator review.
 database_volume_exists=0
-if docker volume inspect school-mgt-database-data >/dev/null 2>&1; then
+if docker volume inspect school-os-database-data >/dev/null 2>&1; then
   database_volume_exists=1
 fi
 if [[ "$database_volume_exists" -eq 1 ]] \
    && [[ "${ALLOW_EXISTING_DATABASE_VOLUME:-0}" != "1" ]]; then
-  echo "Database volume school-mgt-database-data already exists." >&2
+  echo "Database volume school-os-database-data already exists." >&2
   echo "Back it up and assess roles/migrations first; an existing database is NOT automatically safe." >&2
   echo "Re-run with ALLOW_EXISTING_DATABASE_VOLUME=1 only after that review." >&2
   exit 4
@@ -109,13 +109,13 @@ install -d -o root -g "$ADMIN_GROUP" -m 0755 "$APP_DIR/postgres-init" \
 
 # Network and external volumes are created idempotently; nothing is deleted.
 # The old Prometheus/Grafana volumes remain for rollback only.
-docker network inspect school-mgt-network >/dev/null 2>&1 \
-  || docker network create school-mgt-network >/dev/null \
-  || die "cannot create Docker network school-mgt-network"
+docker network inspect school-os-network >/dev/null 2>&1 \
+  || docker network create school-os-network >/dev/null \
+  || die "cannot create Docker network school-os-network"
 
-for volume in school-mgt-database-data school-mgt-backend-data school-mgt-redis-data \
-              school-mgt-clamav-data school-mgt-prometheus-data school-mgt-grafana-data \
-              school-mgt-beszel-data school-mgt-beszel-agent-data; do
+for volume in school-os-database-data school-os-backend-data school-os-redis-data \
+              school-os-clamav-data school-os-prometheus-data school-os-grafana-data \
+              school-os-beszel-data school-os-beszel-agent-data; do
   if ! docker volume inspect "$volume" >/dev/null 2>&1; then
     docker volume create "$volume" >/dev/null || die "cannot create Docker volume $volume"
   fi
@@ -136,8 +136,8 @@ for file in .env.database .env.migration .env.runtime .env.deploy .env.monitorin
   chmod 0660 "$environment_file" || die "cannot chmod $environment_file"
 done
 
-if docker ps -a --filter name='^school-mgt-database$' --format '{{.Names}}' \
-   | grep -qx school-mgt-database; then
+if docker ps -a --filter name='^school-os-database$' --format '{{.Names}}' \
+   | grep -qx school-os-database; then
   echo "Existing database container detected; review backups before changing initialization." >&2
 fi
 

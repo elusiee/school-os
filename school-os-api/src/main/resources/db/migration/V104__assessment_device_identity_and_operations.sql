@@ -104,7 +104,7 @@ CREATE TABLE assessment_device_leases (
                     OR (release_reason IS NOT NULL
                         AND length(trim(release_reason)) BETWEEN 1 AND 500)))
     )
-);
+));
 
 CREATE UNIQUE INDEX uq_assessment_active_lease_per_computer
     ON assessment_device_leases (computer_id)

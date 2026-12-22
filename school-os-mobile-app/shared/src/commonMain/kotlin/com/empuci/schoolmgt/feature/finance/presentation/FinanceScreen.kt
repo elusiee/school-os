@@ -28,16 +28,16 @@ import org.koin.compose.viewmodel.koinViewModel
 
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
-fun FinanceRoute(onBack: () -> Unit, vm: FinanceViewModel = koinViewModel()) {
+fun FinanceRoute(onBack: () -> Unit, initialTab: String? = null, vm: FinanceViewModel = koinViewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
     displaySymbol = state.currency.symbol
-    key(state.branchId, state.permissions, state.currency.code) { FinanceScreen(state,vm,onBack) }
+    key(state.branchId, state.permissions, state.currency.code, initialTab) { FinanceScreen(state, vm, onBack, initialTab) }
 }
 
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
-internal fun FinanceScreen(s: FinanceState, vm: FinanceViewModel, onBack: () -> Unit) {
-    var tab by rememberSaveable { mutableStateOf("") }
+internal fun FinanceScreen(s: FinanceState, vm: FinanceViewModel, onBack: () -> Unit, initialTab: String? = null) {
+    var tab by rememberSaveable(initialTab) { mutableStateOf(initialTab.orEmpty()) }
     val tabs = buildList {
         if(s.can(FinancePermissions.catalogue)||s.can(FinancePermissions.manage)||s.can(FinancePermissions.generate)) add("Fees")
         if(s.can(FinancePermissions.bills)) add("Bills")
@@ -213,6 +213,27 @@ internal fun FinanceScreen(s: FinanceState, vm: FinanceViewModel, onBack: () -> 
                                 SchoolOSKeyValueRow("Generated",readableFinanceDate(report.generatedAt))
                                 FinanceHint("Money received is successful and verified payments. Net collected is received minus refunds and reversals. Adjustments are ledger records. They do not initiate a gateway refund or change the original transaction status.")
                             }
+                            if (s.can(FinancePermissions.payments)) item {
+                                FinanceSectionTitle("Drill down into payments", "Jump to matching ledger entries")
+                                SchoolOSActionGroup {
+                                    SchoolOSOutlinedButton(
+                                        onClick = { vm.filterTransactions("SUCCESSFUL"); tab = "Payments" },
+                                        enabled = enabled
+                                    ) { Text("Paid") }
+                                    SchoolOSOutlinedButton(
+                                        onClick = { vm.filterTransactions("MANUALLY_VERIFIED"); tab = "Payments" },
+                                        enabled = enabled
+                                    ) { Text("Verified") }
+                                    SchoolOSOutlinedButton(
+                                        onClick = { vm.filterTransactions("PENDING"); tab = "Payments" },
+                                        enabled = enabled
+                                    ) { Text("Waiting") }
+                                    SchoolOSOutlinedButton(
+                                        onClick = { vm.filterTransactions("REFUNDED"); tab = "Payments" },
+                                        enabled = enabled
+                                    ) { Text("Refunded") }
+                                }
+                            }
                         }
                     }
                 }
@@ -239,6 +260,7 @@ internal fun FinanceScreen(s: FinanceState, vm: FinanceViewModel, onBack: () -> 
             SchoolOSKeyValueRow("Created",readableFinanceDate(tx.createdAt))
             FinanceStatus(tx.status)
             if(s.can(FinancePermissions.verify)&&tx.status=="PENDING") SchoolOSListRow("Verify manually","Checks this pending payment and records it as cash",onClick=if(enabled){{action="verify"}}else null,icon=Icons.Default.CheckCircle)
+            if(s.can(FinancePermissions.payments)&&tx.status=="PENDING"&&tx.method!="BANK_TRANSFER"&&tx.reference.isNotBlank()) SchoolOSListRow("Verify online payment","Check settlement status with the payment provider",onClick=if(enabled){{vm.verifyCheckout(tx.reference)}}else null,icon=Icons.Default.Sync)
             if(s.can(FinancePermissions.verify)&&tx.status=="PENDING") SchoolOSListRow("Reject payment","Requires a reason recorded in the audit log",onClick=if(enabled){{action="reject"}}else null,icon=Icons.Default.Cancel)
             if(tx.method=="BANK_TRANSFER") SchoolOSListRow("View uploaded proof",onClick=if(enabled){{vm.loadProof(tx)}}else null,icon=Icons.Default.Attachment)
             if(tx.settled && s.can(FinancePermissions.refund)) SchoolOSListRow("Record refund adjustment","Ledger adjustment; no gateway payout",onClick=if(enabled){{action="refund"}}else null,icon=Icons.Default.Undo)
@@ -339,7 +361,7 @@ private fun money(amount: FinanceMoney?) = amount?.let{"$displaySymbol${it.displ
         FinanceHint("${s.studentName} · ${bill.name}")
         SchoolOSKeyValueRow("Outstanding",money(bill.balance))
         SchoolOSTextField(email,{email=it},"Payer email",keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Email))
-        SchoolOSTextField(amount,{amount=it},"Amount to pay (NGN)",keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal))
+        SchoolOSTextField(amount,{amount=it},"Amount to pay (${s.currency.code})",keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal))
         FinanceHint("Partial payment is supported up to the invoice balance. The server confirms payment through Paystack.")
     }
 }
@@ -354,7 +376,7 @@ private fun money(amount: FinanceMoney?) = amount?.let{"$displaySymbol${it.displ
         SchoolOSTextField(reason,{reason=it},if(verify)"Verification note" else if(reject)"Rejection reason" else "Audit reason",singleLine=false,maxLines=4)
         FinanceHint(if(verify)"The backend records verification as CASH and applies existing invoice allocations." else if(reject)"The payment is marked FAILED and the reason is kept in the audit log." else "Records an adjustment only. No Paystack payout is initiated. The server checks previous adjustments against the payment amount.")
     }
-    if(confirm) FinanceConfirm("Confirm $title?","${tx.reference}\n${if(verify)money(tx.amount) else "NGN $amount"}\n$reason",s.busy,{confirm=false}){confirm=false;onSave(amount,reason)}
+    if(confirm) FinanceConfirm("Confirm $title?","${tx.reference}\n${if(verify)money(tx.amount) else "${s.currency.code} $amount"}\n$reason",s.busy,{confirm=false}){confirm=false;onSave(amount,reason)}
 }
 @Composable
 private fun ManualTransferForm(bill: StudentInvoice, s: FinanceState, onClose: () -> Unit,

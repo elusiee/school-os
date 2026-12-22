@@ -20,9 +20,21 @@ class BranchApi(private val client: AuthenticatedSchoolApiClient) {
   val body = buildJsonObject { put("name", d.name.trim()); put("address", d.address.trim()); if(d.timezone.isNotBlank()) put("timezone", d.timezone.trim()) }
   return row(Json.parseToJsonElement(client.request(if(d.id == null) "/branches" else path(d.id), if(d.id == null) HttpMethod.Post else HttpMethod.Put, scope) { contentType(ContentType.Application.Json); setBody(body.toString()) }.bodyAsText()))
  }
+ suspend fun setDefault(id: String) {
+  client.request("${path(id)}/set-default", HttpMethod.Post, scope)
+ }
+ suspend fun delete(id: String) {
+  client.request(path(id), HttpMethod.Delete, scope)
+ }
+ suspend fun restore(id: String) {
+  client.request("${path(id)}/restore", HttpMethod.Post, scope)
+ }
 }
 class BranchRepository(private val api: BranchApi) {
  suspend fun list() = api.list()
  suspend fun detail(id: String) = api.detail(id)
  suspend fun save(draft: CampusDraft) = api.save(draft)
+ suspend fun setDefault(id: String) = api.setDefault(id)
+ suspend fun delete(id: String) = api.delete(id)
+ suspend fun restore(id: String) = api.restore(id)
 }

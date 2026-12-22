@@ -37,6 +37,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
@@ -123,7 +124,53 @@ class QuestionBankServiceTest {
                 () -> service.search(foreignSubjectId, null, null, null, null, null, PageRequest.of(0, 20)));
         verify(questionRepository, never()).searchVisible(
                 any(), any(), any(), anyBoolean(), anyBoolean(), anyCollection(),
-                any(), any(), any(), any(), any(), any(), any());
+                any(), any(), any(), any(), any(), anyBoolean(), any(), any());
+    }
+
+    @Test
+    void normalizesDifficultyFilterBeforeSearchingQuestions() {
+        when(authorizationService.getAccessibleResourceIds(
+                eq(USER_ID), eq(ORGANIZATION_ID), isNull(),
+                eq("QUESTION_BANK_VIEW"), eq(ResourceType.QUESTION_BANK_QUESTION)))
+                .thenReturn(new ResourceAccess(false, Set.of()));
+        when(questionRepository.searchVisible(
+                eq(ORGANIZATION_ID), eq(USER_ID), isNull(), anyBoolean(), anyBoolean(),
+                anyCollection(), isNull(), isNull(), isNull(), eq("medium"),
+                isNull(), eq(true), eq("%"), any()))
+                .thenReturn(Page.empty());
+        when(versionRepository.findByQuestionIdInAndOrganizationIdOrderByVersionNumberDesc(
+                anyCollection(), eq(ORGANIZATION_ID)))
+                .thenReturn(List.of());
+
+        service.search(null, null, null, " Medium ", null, null, PageRequest.of(0, 20));
+
+        verify(questionRepository).searchVisible(
+                eq(ORGANIZATION_ID), eq(USER_ID), isNull(), anyBoolean(), anyBoolean(),
+                anyCollection(), isNull(), isNull(), isNull(), eq("medium"),
+                isNull(), eq(true), eq("%"), any());
+    }
+
+    @Test
+    void normalizesSearchIntoNonNullCaseInsensitivePattern() {
+        when(authorizationService.getAccessibleResourceIds(
+                eq(USER_ID), eq(ORGANIZATION_ID), isNull(),
+                eq("QUESTION_BANK_VIEW"), eq(ResourceType.QUESTION_BANK_QUESTION)))
+                .thenReturn(new ResourceAccess(false, Set.of()));
+        when(questionRepository.searchVisible(
+                eq(ORGANIZATION_ID), eq(USER_ID), isNull(), anyBoolean(), anyBoolean(),
+                anyCollection(), isNull(), isNull(), isNull(), isNull(),
+                isNull(), eq(false), eq("%biology%"), any()))
+                .thenReturn(Page.empty());
+        when(versionRepository.findByQuestionIdInAndOrganizationIdOrderByVersionNumberDesc(
+                anyCollection(), eq(ORGANIZATION_ID)))
+                .thenReturn(List.of());
+
+        service.search(null, null, null, null, null, " Biology ", PageRequest.of(0, 20));
+
+        verify(questionRepository).searchVisible(
+                eq(ORGANIZATION_ID), eq(USER_ID), isNull(), anyBoolean(), anyBoolean(),
+                anyCollection(), isNull(), isNull(), isNull(), isNull(),
+                isNull(), eq(false), eq("%biology%"), any());
     }
 
     @Test

@@ -132,7 +132,7 @@ suspend fun sectionSubjectAssignments(sectionId: String): List<SectionSubjectMap
             .bodyAsText()
     )
 
-/** POST is documented for adding a mapping; no DELETE mapping route is documented. */
+/** Adds a subject-teacher mapping on a class section (DELETE mapping route is also available on the backend). */
 suspend fun addSectionSubject(sectionId: String, subjectId: String, teacherId: String?) {
     client.request(
         "/academics/class-sections/${uuid(sectionId)}/subjects",
@@ -141,6 +141,13 @@ suspend fun addSectionSubject(sectionId: String, subjectId: String, teacherId: S
         contentType(ContentType.Application.Json)
         setBody(AssignSectionSubjectRequest(uuid(subjectId), teacherId?.let(::uuid)))
     }
+}
+
+suspend fun removeSectionSubject(sectionId: String, subjectId: String) {
+    client.request(
+        "/academics/class-sections/${uuid(sectionId)}/subjects/${uuid(subjectId)}",
+        HttpMethod.Delete, SchoolRequestScope.ACTIVE_BRANCH
+    )
 }
 
 /** PATCH class section contains classTeacherId in the documented request schema. */

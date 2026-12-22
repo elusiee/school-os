@@ -30,4 +30,19 @@ class BranchViewModel(private val repository: BranchRepository, private val sess
    draft = null, original = null,
    notice = "Campus saved and selected. Branch screens such as Finance are now available.")
  } }
+ fun setDefault(id: String) = run {
+  repository.setDefault(id)
+  mutable.value = mutable.value.copy(notice = "Main campus updated.")
+  load()
+ }
+ fun archive(id: String) = run {
+  repository.delete(id)
+  mutable.value = mutable.value.copy(notice = "Campus archived.")
+  load()
+ }
+ fun restore(id: String) = run {
+  repository.restore(id)
+  mutable.value = mutable.value.copy(notice = "Campus restored.")
+  load()
+ }
 }

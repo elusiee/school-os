@@ -109,12 +109,18 @@ private fun TimetableAuthoringScreen(state: TimetableAuthoringState, onBack: () 
     val detail = state.selected ?: return
     var sectionId by remember { mutableStateOf("") }; var subjectId by remember { mutableStateOf("") }; var teacherId by remember { mutableStateOf("") }
     var venueId by remember { mutableStateOf("") }; var day by remember { mutableStateOf("MONDAY") }; var startPeriodId by remember { mutableStateOf("") }; var endPeriodId by remember { mutableStateOf("") }
+    var editingTimetable by remember(detail.id) { mutableStateOf(false) }
+    var editingEntry by remember(detail.id, state.selectedVersionId) { mutableStateOf<TimetableEntryDto?>(null) }
 
     SchoolOSCard { Column(Modifier.padding(SchoolOSSpace.card), verticalArrangement = Arrangement.spacedBy(SchoolOSSpace.md)) {
         Text(detail.name ?: "Timetable", style = MaterialTheme.typography.titleMedium)
         Text(detail.termName ?: "", style = MaterialTheme.typography.bodySmall)
-        Row(horizontalArrangement = Arrangement.spacedBy(SchoolOSSpace.sm)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(SchoolOSSpace.sm), modifier = Modifier.fillMaxWidth()) {
+            SchoolOSOutlinedButton(onClick = { editingTimetable = true }, enabled = !state.busy && state.can("TIMETABLE_UPDATE")) { Text("Rename") }
             SchoolOSOutlinedButton(onClick = vm::createVersion, enabled = !state.busy && state.can("TIMETABLE_UPDATE")) { Text("New version") }
+            SchoolOSOutlinedButton(onClick = vm::validateVersion, enabled = !state.busy && state.can("TIMETABLE_UPDATE") && state.selectedVersionId != null) { Text("Validate") }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(SchoolOSSpace.sm), modifier = Modifier.fillMaxWidth()) {
             SchoolOSButton(onClick = vm::publishVersion, enabled = !state.busy && state.can("TIMETABLE_PUBLISH") && state.selectedVersionId != null) { Text("Publish") }
             SchoolOSOutlinedButton(onClick = vm::deleteTimetable, enabled = !state.busy && state.can("TIMETABLE_DELETE")) { Text("Delete") }
         }
@@ -131,19 +137,81 @@ private fun TimetableAuthoringScreen(state: TimetableAuthoringState, onBack: () 
     SchoolOSCard { Column(Modifier.padding(SchoolOSSpace.card), verticalArrangement = Arrangement.spacedBy(SchoolOSSpace.md)) {
         DropdownField("Class section", sectionId, state.sections.map { (it.id ?: "") to (it.name ?: it.id.orEmpty()) }) { sectionId = it }
         DropdownField("Subject", subjectId, state.subjects.map { (it.id ?: "") to (it.name ?: it.id.orEmpty()) }) { subjectId = it }
-                        DropdownField("Teacher", teacherId, state.staff.map { (it.id ?: "") to it.displayName }) { teacherId = it }
+        DropdownField("Teacher", teacherId, state.staff.map { (it.id ?: "") to it.displayName }) { teacherId = it }
         DropdownField("Venue (optional)", venueId, listOf("" to "None") + state.venues.map { (it.id ?: "") to (it.name ?: it.id.orEmpty()) }) { venueId = it }
         DropdownFieldSimple("Day", day, listOf("MONDAY","TUESDAY","WEDNESDAY","THURSDAY","FRIDAY","SATURDAY","SUNDAY")) { day = it }
         DropdownField("Start period", startPeriodId, state.periods.map { (it.id ?: "") to ((it.name ?: "") + " " + (it.startTime ?: "")) }) { startPeriodId = it }
         DropdownField("End period", endPeriodId, state.periods.map { (it.id ?: "") to ((it.name ?: "") + " " + (it.endTime ?: "")) }) { endPeriodId = it }
         SchoolOSButton(onClick = { if (sectionId.isNotBlank() && subjectId.isNotBlank() && teacherId.isNotBlank() && startPeriodId.isNotBlank() && endPeriodId.isNotBlank()) vm.addEntry(sectionId, subjectId, teacherId, venueId, day, startPeriodId, endPeriodId) }, enabled = !state.busy && state.selectedVersionId != null && state.can("TIMETABLE_UPDATE")) { Text("Add entry") }
-        Text("MVP: teacher is entered by ID. Teacher picker can be added next.", style = MaterialTheme.typography.bodySmall)
     } }
 
     SchoolOSSectionHeading("Entries", "${state.entries.size} entries")
     state.entries.forEach { e ->
-        SchoolOSListRow(listOfNotNull(e.subjectName, e.classSectionName).joinToString(" · ").ifBlank { "Entry" }, listOfNotNull(e.dayOfWeek, e.startPeriodName, e.endPeriodName, e.teacherName, e.venueName).joinToString(" · "), icon = Icons.Default.ViewAgenda,
-            trailing = { if (state.can("TIMETABLE_UPDATE")) TextButton(onClick = { e.id?.let(vm::deleteEntry) }) { Text("Remove") } })
+        SchoolOSListRow(
+            listOfNotNull(e.subjectName, e.classSectionName).joinToString(" · ").ifBlank { "Entry" },
+            listOfNotNull(e.dayOfWeek, e.startPeriodName, e.endPeriodName, e.teacherName, e.venueName).joinToString(" · "),
+            icon = Icons.Default.ViewAgenda,
+            trailing = {
+                if (state.can("TIMETABLE_UPDATE")) Row {
+                    SchoolOSIconAction(onClick = { editingEntry = e }, enabled = !state.busy, description = "Edit entry", icon = Icons.Default.Edit)
+                    TextButton(onClick = { e.id?.let(vm::deleteEntry) }) { Text("Remove") }
+                }
+            }
+        )
+    }
+
+    if (editingTimetable) {
+        var newName by remember(detail.id, detail.name) { mutableStateOf(detail.name.orEmpty()) }
+        AlertDialog(
+            onDismissRequest = { editingTimetable = false },
+            title = { Text("Rename timetable") },
+            text = {
+                OutlinedTextField(newName, { newName = it }, label = { Text("Timetable name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            },
+            confirmButton = {
+                SchoolOSButton(
+                    onClick = { editingTimetable = false; vm.updateTimetable(newName) },
+                    enabled = !state.busy && newName.isNotBlank() && newName.trim() != detail.name
+                ) { Text("Save") }
+            },
+            dismissButton = { SchoolOSTextButton(onClick = { editingTimetable = false }) { Text("Cancel") } }
+        )
+    }
+
+    editingEntry?.let { entry ->
+        var eSection by remember(entry.id) { mutableStateOf(entry.classSectionId.orEmpty()) }
+        var eSubject by remember(entry.id) { mutableStateOf(entry.subjectId.orEmpty()) }
+        var eTeacher by remember(entry.id) { mutableStateOf(entry.teacherId.orEmpty()) }
+        var eVenue by remember(entry.id) { mutableStateOf(entry.venueId.orEmpty()) }
+        var eDay by remember(entry.id) { mutableStateOf(entry.dayOfWeek ?: "MONDAY") }
+        var eStart by remember(entry.id) { mutableStateOf(entry.startPeriodId.orEmpty()) }
+        var eEnd by remember(entry.id) { mutableStateOf(entry.endPeriodId.orEmpty()) }
+        AlertDialog(
+            onDismissRequest = { editingEntry = null },
+            title = { Text("Edit timetable entry") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(SchoolOSSpace.sm)) {
+                    DropdownField("Class section", eSection, state.sections.map { (it.id ?: "") to (it.name ?: it.id.orEmpty()) }) { eSection = it }
+                    DropdownField("Subject", eSubject, state.subjects.map { (it.id ?: "") to (it.name ?: it.id.orEmpty()) }) { eSubject = it }
+                    DropdownField("Teacher", eTeacher, state.staff.map { (it.id ?: "") to it.displayName }) { eTeacher = it }
+                    DropdownField("Venue (optional)", eVenue, listOf("" to "None") + state.venues.map { (it.id ?: "") to (it.name ?: it.id.orEmpty()) }) { eVenue = it }
+                    DropdownFieldSimple("Day", eDay, listOf("MONDAY","TUESDAY","WEDNESDAY","THURSDAY","FRIDAY","SATURDAY","SUNDAY")) { eDay = it }
+                    DropdownField("Start period", eStart, state.periods.map { (it.id ?: "") to ((it.name ?: "") + " " + (it.startTime ?: "")) }) { eStart = it }
+                    DropdownField("End period", eEnd, state.periods.map { (it.id ?: "") to ((it.name ?: "") + " " + (it.endTime ?: "")) }) { eEnd = it }
+                }
+            },
+            confirmButton = {
+                SchoolOSButton(
+                    onClick = {
+                        val id = entry.id ?: return@SchoolOSButton
+                        editingEntry = null
+                        vm.updateEntry(id, eSection, eSubject, eTeacher, eVenue, eDay, eStart, eEnd)
+                    },
+                    enabled = !state.busy && eSection.isNotBlank() && eSubject.isNotBlank() && eTeacher.isNotBlank() && eStart.isNotBlank() && eEnd.isNotBlank()
+                ) { Text("Save") }
+            },
+            dismissButton = { SchoolOSTextButton(onClick = { editingEntry = null }) { Text("Cancel") } }
+        )
     }
 }
 

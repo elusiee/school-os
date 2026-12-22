@@ -26,6 +26,14 @@ import androidx.compose.ui.unit.sp
 import com.empuci.schoolmgt.feature.students.data.model.StudentDto
 import com.empuci.schoolmgt.feature.students.data.model.StudentCreateRequest
 import com.empuci.schoolmgt.feature.students.data.model.StudentUpdateRequest
+import com.empuci.schoolmgt.feature.forms.data.FormApi
+import com.empuci.schoolmgt.feature.forms.data.FormDetailDto
+import com.empuci.schoolmgt.feature.forms.data.activeFields
+import com.empuci.schoolmgt.feature.forms.presentation.DynamicFieldsSection
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
+import org.koin.compose.koinInject
 
 private val ink: Color @Composable get() = MaterialTheme.colorScheme.onSurface
 private val muted: Color @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
@@ -81,6 +89,14 @@ fun StudentEditorScreen(
     var termId by rememberSaveable { mutableStateOf<String?>(null) }
     var showConfirm by remember { mutableStateOf(false) }
     var localError by rememberSaveable { mutableStateOf<String?>(null) }
+    val formApi = koinInject<FormApi>()
+    var customForm by remember(student?.id) { mutableStateOf<FormDetailDto?>(null) }
+    var customAnswers by remember(student?.id) { mutableStateOf<Map<String, JsonElement>>(emptyMap()) }
+    LaunchedEffect(student?.id) {
+        customForm = runCatching { formApi.studentOnboardingForm() }.getOrNull()
+    }
+    val customFields = remember(customForm) { customForm?.fields?.let(::activeFields).orEmpty() }
+    val customPayload: Map<String, JsonElement>? = customAnswers.takeIf { it.isNotEmpty() }
 
     LaunchedEffect(isCreate) { if (isCreate) onLoadChoices() }
     LaunchedEffect(state.selectedSessionId) { sectionId = null; termId = null }
@@ -120,12 +136,14 @@ fun StudentEditorScreen(
                         firstName = first.trim(), lastName = last.trim(),
                         otherNames = other.trim().ifBlank { null },
                         dateOfBirth = dob.trim(), gender = gender,
-                        classSectionId = sectionId!!, admissionDate = admitted.trim(), termId = termId!!
+                        classSectionId = sectionId!!, admissionDate = admitted.trim(), termId = termId!!,
+                        customFields = customPayload
                     )) else if (student?.id != null) onUpdate(student.id, StudentUpdateRequest(
                         firstName = first.trim(), lastName = last.trim(),
                         otherNames = other.trim().ifBlank { null }, gender = gender,
                         enrollmentStatus = status,
-                        suspendedDays = if (status == "SUSPENDED") suspendedDays.toInt() else null
+                        suspendedDays = if (status == "SUSPENDED") suspendedDays.toInt() else null,
+                        customFields = customPayload
                     ))
                 }) { Text("Confirm") }
             },
@@ -161,7 +179,25 @@ fun StudentEditorScreen(
                         supportingText = "How many days the suspension lasts.")
                 }
             }
-                    }
+            if (customFields.isNotEmpty()) {
+                SchoolOSFormSection("Additional information", description = "School-configured student onboarding fields.") {
+                    DynamicFieldsSection(
+                        fields = customFields,
+                        answers = customAnswers,
+                        errors = emptyMap(),
+                        enabled = !state.writeBusy,
+                        onText = { k, v -> customAnswers = customAnswers + (k to JsonPrimitive(v)) },
+                        onBoolean = { k, v -> customAnswers = customAnswers + (k to JsonPrimitive(v)) },
+                        onMulti = { k, opt ->
+                            val cur = (customAnswers[k] as? JsonArray)?.map { (it as? JsonPrimitive)?.content.orEmpty() }.orEmpty()
+                            val next = if (opt in cur) cur - opt else cur + opt
+                            customAnswers = if (next.isEmpty()) customAnswers - k else customAnswers + (k to JsonArray(next.map(::JsonPrimitive)))
+                        },
+                        onClear = { k -> customAnswers = customAnswers - k }
+                    )
+                }
+            }
+        }
         return
     }
     var discard by remember { mutableStateOf(false) }
@@ -224,7 +260,25 @@ fun StudentEditorScreen(
                         term.id?.let { it to (term.name ?: "Term") }
                     }, !state.writeBusy && !state.choicesLoading,
                     onSelect = { termId = it })
-                        }
+            }
+            if (customFields.isNotEmpty()) {
+                SchoolOSFormSection("Additional information", description = "School-configured student onboarding fields.") {
+                    DynamicFieldsSection(
+                        fields = customFields,
+                        answers = customAnswers,
+                        errors = emptyMap(),
+                        enabled = !state.writeBusy,
+                        onText = { k, v -> customAnswers = customAnswers + (k to JsonPrimitive(v)) },
+                        onBoolean = { k, v -> customAnswers = customAnswers + (k to JsonPrimitive(v)) },
+                        onMulti = { k, opt ->
+                            val cur = (customAnswers[k] as? JsonArray)?.map { (it as? JsonPrimitive)?.content.orEmpty() }.orEmpty()
+                            val next = if (opt in cur) cur - opt else cur + opt
+                            customAnswers = if (next.isEmpty()) customAnswers - k else customAnswers + (k to JsonArray(next.map(::JsonPrimitive)))
+                        },
+                        onClear = { k -> customAnswers = customAnswers - k }
+                    )
+                }
+            }
         }
     }
 }

@@ -85,6 +85,14 @@ class AccessApi(private val client: AuthenticatedSchoolApiClient) {
             HttpMethod.Post, scope
         ).body()
 
+    suspend fun archiveUser(userId: String, scope: SchoolRequestScope = SchoolRequestScope.ORGANIZATION) {
+        client.request("/users/${uuid(userId)}/archive", HttpMethod.Post, scope)
+    }
+
+    suspend fun restoreUser(userId: String, scope: SchoolRequestScope = SchoolRequestScope.ORGANIZATION) {
+        client.request("/users/${uuid(userId)}/restore", HttpMethod.Post, scope)
+    }
+
     /** Never log or persist returned temporaryPassword. */
     suspend fun resetUserPassword(userId: String, scope: SchoolRequestScope): UserResponseDto =
         client.request("/users/${uuid(userId)}/reset-password", HttpMethod.Post, scope).body()
