@@ -3,16 +3,19 @@ import { useQuery } from '@tanstack/react-query'
 import { Download, Plus } from 'lucide-react'
 import { useRun } from '@/features/shared/actions'
 import {
-  downloadAssessmentCsv, getAssessmentAttendance, getAssessmentIncidents, getAssessmentOperationsSummary,
+  downloadAssessmentCsv, getAssessmentAttendance, getAssessmentAttemptEvents,
+  getAssessmentAttemptOperations, getAssessmentIncidents, getAssessmentOperationsSummary,
   getAssessmentQuestionAnalytics, recordAssessmentAttendance, recordAssessmentIncident,
-  resolveAssessmentIncident,
+  resetAssessmentAttempt, resolveAssessmentIncident,
 } from '@/lib/api/assessment-operations'
+import type { AssessmentAttemptOperationsRow } from '@/lib/api/assessment-operations'
 import { useListAssessments, listAssessmentSessions } from '@/lib/api/generated/endpoints/assessment-controller/assessment-controller'
 import { usePermissions } from '@/lib/permissions/use-permissions'
 import { Button } from '@/components/ui/button'
-import { Badge, Card, Field, Input } from '@/components/ui/primitives'
+import { Badge, Card, Field, Input, Textarea } from '@/components/ui/primitives'
 import { Select } from '@/components/ui/controls'
 import { EmptyState, ErrorState, PageHeader } from '@/components/ui/states'
+import { Modal } from '@/components/ui/dialog'
 
 const incidentTypes = [
   'SUSPECTED_CHEATING', 'IDENTITY_VERIFICATION', 'TECHNICAL_COMPUTER',
@@ -24,6 +27,8 @@ export function AssessmentOperationsPage() {
   const { has } = usePermissions()
   const canManageInvigilators = has('ASSESSMENT_MANAGE_INVIGILATORS')
   const canResolveIncidents = has('ASSESSMENT_CONFIG_MANAGE')
+  const canResetAttempts = has('ASSESSMENT_ATTEMPT_RESET')
+  const canViewAttemptEvents = has('ASSESSMENT_VIEW')
   const [assessmentId, setAssessmentId] = useState('')
   const [sessionId, setSessionId] = useState('')
   const [incidentType, setIncidentType] = useState('')
@@ -35,6 +40,10 @@ export function AssessmentOperationsPage() {
   const [resolvingIncidentId, setResolvingIncidentId] = useState('')
   const [resolutionStatus, setResolutionStatus] = useState<'RESOLVED' | 'DISMISSED'>('RESOLVED')
   const [resolutionOutcome, setResolutionOutcome] = useState('')
+  const [resetTarget, setResetTarget] = useState<AssessmentAttemptOperationsRow | null>(null)
+  const [resetReason, setResetReason] = useState('')
+  const [resetting, setResetting] = useState(false)
+  const [eventsAttemptId, setEventsAttemptId] = useState('')
 
   const assessments = useListAssessments({})
   const sessions = useQuery({
@@ -63,6 +72,16 @@ export function AssessmentOperationsPage() {
     queryKey: ['assessment-operations-incidents', assessmentId, sessionId],
     queryFn: () => getAssessmentIncidents(assessmentId, sessionId),
     enabled: canManageInvigilators && !!assessmentId && !!sessionId,
+  })
+  const attempts = useQuery({
+    queryKey: ['assessment-operations-attempts', assessmentId, sessionId],
+    queryFn: () => getAssessmentAttemptOperations(assessmentId, sessionId),
+    enabled: canResetAttempts && !!assessmentId && !!sessionId,
+  })
+  const attemptEvents = useQuery({
+    queryKey: ['assessment-attempt-events', assessmentId, sessionId, eventsAttemptId],
+    queryFn: () => getAssessmentAttemptEvents(assessmentId, sessionId, eventsAttemptId),
+    enabled: !!assessmentId && !!sessionId && !!eventsAttemptId,
   })
 
   const reportIncident = async () => {
@@ -104,6 +123,22 @@ export function AssessmentOperationsPage() {
       setResolutionOutcome('')
       await incidents.refetch()
     }, 'Assessment incident updated.')
+  }
+
+  const resetAttempt = async () => {
+    if (!canResetAttempts || !resetTarget || resetReason.trim().length < 10) return
+    setResetting(true)
+    try {
+      await run(async () => {
+        await resetAssessmentAttempt(resetTarget.attemptId, resetReason.trim())
+        setResetTarget(null)
+        setResetReason('')
+        await attempts.refetch()
+        await summary.refetch()
+      }, 'Attempt reset recorded. Historical answers, events and results remain preserved.')
+    } finally {
+      setResetting(false)
+    }
   }
 
   return (
@@ -185,6 +220,58 @@ export function AssessmentOperationsPage() {
         ? <EmptyState title="Choose a sitting" description="Select an assessment and sitting to view live operations." />
         : (
           <>
+            <Card className="mb-5 p-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 className="font-semibold text-ink">Attempt and retake operations</h2>
+                  <p className="mt-1 text-sm text-ink-2">Reset only appears when policy, result status and secure device release allow it. Every prior attempt remains in the audit history.</p>
+                </div>
+                {canResetAttempts && <Button variant="secondary" onClick={() => void attempts.refetch()}>Refresh attempts</Button>}
+              </div>
+              {!canResetAttempts ? <p className="mt-3 text-sm text-ink-2">The assessment-attempt reset permission is required to review retake eligibility.</p>
+                : attempts.isError ? <div className="mt-3"><ErrorState error={attempts.error} onRetry={() => attempts.refetch()} /></div>
+                  : (attempts.data ?? []).length === 0 ? <div className="mt-3"><EmptyState title="No attempts" description="No candidate attempts have been recorded for this sitting." /></div>
+                    : <div className="mt-3 divide-y divide-line">
+                      {(attempts.data ?? []).map((row) => (
+                        <div key={row.attemptId} className="space-y-2 py-3">
+                          <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div>
+                              <p className="font-medium text-ink">{row.admissionNumber} · {row.candidateName}</p>
+                              <p className="text-sm text-ink-2">{row.assessmentName} · {row.sittingLabel} · {row.paperName}</p>
+                              <p className="text-xs text-ink-3">Attempt {row.attemptNumber} · {row.attemptStatus.replaceAll('_', ' ')} · result {row.resultStatus ?? 'not available'} · device {row.deviceLeaseStatus ?? 'not available'}</p>
+                              <p className="text-xs text-ink-3">Policy: {row.attemptsUsed}/{row.attemptLimit} attempts used; {row.nextAttemptNumber ? `next permitted number ${row.nextAttemptNumber}` : 'no further attempt is permitted'}. Secure release {row.secureReleaseConfirmed ? 'confirmed' : 'not confirmed'}.</p>
+                            </div>
+                            <div className="flex flex-wrap gap-2">
+                              {canViewAttemptEvents && <Button size="sm" variant="secondary"
+                                onClick={() => setEventsAttemptId(eventsAttemptId === row.attemptId ? '' : row.attemptId)}>
+                                {eventsAttemptId === row.attemptId ? 'Hide event history' : 'View event history'}
+                              </Button>}
+                              {row.canReset && <Button size="sm" variant="danger"
+                                onClick={() => { setResetTarget(row); setResetReason('') }}>
+                                Reset for next attempt
+                              </Button>}
+                            </div>
+                          </div>
+                          {!row.canReset && row.resetBlockedReason && <p className="text-sm text-ink-3">Reset unavailable: {row.resetBlockedReason}</p>}
+                          {eventsAttemptId === row.attemptId && (
+                            <div className="rounded-lg border border-line bg-surface-2 p-3">
+                              {attemptEvents.isError ? <ErrorState error={attemptEvents.error} onRetry={() => attemptEvents.refetch()} />
+                                : (attemptEvents.data ?? []).length === 0 ? <p className="text-sm text-ink-3">No technical or attempt events recorded.</p>
+                                  : <ul className="space-y-2">
+                                    {(attemptEvents.data ?? []).map((event) => (
+                                      <li key={event.id} className="text-sm">
+                                        <span className="font-medium text-ink">{event.eventType.replaceAll('_', ' ')}</span>
+                                        <span className="ml-2 text-ink-3">{new Date(event.occurredAt).toLocaleString()}</span>
+                                      </li>
+                                    ))}
+                                  </ul>}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>}
+            </Card>
+
             {summary.isError ? <ErrorState error={summary.error} onRetry={() => summary.refetch()} /> : null}
             {summary.data && (
               <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -290,6 +377,43 @@ export function AssessmentOperationsPage() {
             </Card>
           </>
         )}
+      <Modal
+        open={!!resetTarget}
+        onOpenChange={(open) => {
+          if (!open && !resetting) {
+            setResetTarget(null)
+            setResetReason('')
+          }
+        }}
+        title="Reset submitted attempt"
+        description="This operation preserves the previous attempt, answers, events, result and audit history. It does not make the computer available or start the next attempt; the candidate must start again under the published attempt limit."
+        footer={<>
+          <Button variant="secondary" disabled={resetting} onClick={() => {
+            setResetTarget(null)
+            setResetReason('')
+          }}>Cancel</Button>
+          <Button variant="danger" loading={resetting}
+            disabled={!canResetAttempts || resetReason.trim().length < 10 || resetReason.trim().length > 500}
+            onClick={() => void resetAttempt()}>Confirm reset</Button>
+        </>}
+      >
+        {resetTarget && (
+          <div className="space-y-3">
+            <div className="rounded-lg border border-line bg-surface-2 p-3 text-sm text-ink-2">
+              <p><strong className="text-ink">Candidate:</strong> {resetTarget.admissionNumber} · {resetTarget.candidateName}</p>
+              <p><strong className="text-ink">Sitting:</strong> {resetTarget.sittingLabel}</p>
+              <p><strong className="text-ink">Paper:</strong> {resetTarget.paperName}</p>
+              <p><strong className="text-ink">Attempt:</strong> {resetTarget.attemptNumber} · next attempt {resetTarget.nextAttemptNumber} of {resetTarget.attemptLimit}</p>
+              <p><strong className="text-ink">Secure device release:</strong> confirmed</p>
+            </div>
+            <Field id="attempt-reset-reason" label="Reason for reset" required
+              hint="Enter at least 10 characters. This reason is recorded with your staff identity in the audit history.">
+              {(a) => <Textarea {...a} rows={4} maxLength={500} value={resetReason}
+                onChange={(event) => setResetReason(event.target.value)} />}
+            </Field>
+          </div>
+        )}
+      </Modal>
     </>
   )
 }

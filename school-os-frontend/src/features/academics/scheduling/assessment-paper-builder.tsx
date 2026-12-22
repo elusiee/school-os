@@ -6,7 +6,7 @@ import {
   listAssessmentPaperTopics, previewAssessmentPaper, saveAssessmentPaper,
   searchAssessmentPaperQuestions, validateAssessmentPaper,
   type AssessmentPaperBuildMode, type AssessmentPaperPoolRequest,
-  type AssessmentPaperRequest, type AssessmentPaperSectionRequest,
+  type AssessmentPaperRequest, type AssessmentPaperSectionRequest, type AssessmentNavigationMode,
 } from '@/lib/api/assessment-papers'
 import { ApiError } from '@/lib/api/errors'
 import { useListClasses } from '@/lib/api/generated/endpoints/classroom-structure-controller/classroom-structure-controller'
@@ -27,6 +27,7 @@ const emptyPaper = (): AssessmentPaperRequest => ({
   buildMode: 'MANUAL',
   durationMinutes: 60,
   maxAttempts: 1,
+  navigationMode: 'FREE',
   totalMarks: 100,
   sections: [],
 })
@@ -45,6 +46,7 @@ function fromResponse(paper: Awaited<ReturnType<typeof getAssessmentPaper>>): As
     instructions: paper.instructions ?? '',
     durationMinutes: paper.durationMinutes,
     maxAttempts: paper.maxAttempts ?? 1,
+    navigationMode: paper.navigationMode ?? 'FREE',
     totalMarks: paper.totalMarks,
     sections: paper.sections.map((section) => ({
       subjectId: section.subjectId,
@@ -194,6 +196,16 @@ export function AssessmentPaperBuilder({ assessmentId, versionId, canEdit }: {
         <Field id="paper-total-marks" label="Total marks" required>
           {(a) => <Input {...a} type="number" min={0.01} step="0.01" disabled={!canEdit}
             value={draft.totalMarks} onChange={(event) => setDraft((current) => ({ ...current, totalMarks: Number(event.target.value) }))} />}
+        </Field>
+        <Field id="paper-navigation-mode" label="Question navigation" required
+          hint="Free navigation preserves the existing default. Sequential mode prevents returning to earlier questions.">
+          {(a) => <Select {...a} disabled={!canEdit} value={draft.navigationMode}
+            onChange={(event) => setDraft((current) => ({
+              ...current, navigationMode: event.target.value as AssessmentNavigationMode,
+            }))}>
+            <option value="FREE">Free navigation</option>
+            <option value="SEQUENTIAL">Sequential only</option>
+          </Select>}
         </Field>
       </div>
       <Field id="paper-instructions" label="Candidate instructions">

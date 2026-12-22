@@ -4,7 +4,9 @@ import com.empuci.school_mgt_system.common.exception.ConflictException;
 import com.empuci.school_mgt_system.common.exception.ResourceNotFoundException;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.request.AssessmentAttemptAnswerRequest;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.request.AssessmentAttemptEventRequest;
+import com.empuci.school_mgt_system.modules.academic.assessment.dto.request.AssessmentAttemptNavigationRequest;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentAttemptAnswerResponse;
+import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentAttemptEventResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentAttemptResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentAttemptResultResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentAttemptResumeResponse;
@@ -27,14 +29,23 @@ import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.*;
 import java.math.RoundingMode;
+import java.util.regex.Pattern;
 
 @Service
 @RequiredArgsConstructor
 public class AssessmentAttemptService {
 
+    private static final int MAX_ANSWER_BYTES = 64 * 1024;
+    private static final Set<String> CANDIDATE_EVENT_TYPES = Set.of(
+            "TAB_HIDDEN", "TAB_VISIBLE", "WINDOW_BLURRED", "WINDOW_FOCUSED",
+            "CONNECTIVITY_LOST", "CONNECTIVITY_RESTORED",
+            "SYNC_FAILURE_THRESHOLD", "ATTEMPT_RECOVERY_FAILED", "ATTEMPT_RESUMED");
+    private static final Pattern BLANK_ID = Pattern.compile("\\{\\{([0-9a-fA-F-]{36})}}");
+
     private final AssessmentAttemptRepository attemptRepository;
     private final AssessmentAttemptAnswerRepository answerRepository;
     private final AssessmentAttemptEventRepository eventRepository;
+    private final AssessmentIncidentRepository incidentRepository;
     private final AssessmentAttemptResultRepository resultRepository;
     private final AssessmentAttemptResultMarkRepository markRepository;
     private final AssessmentCandidatePaperRepository candidatePaperRepository;
@@ -93,8 +104,8 @@ public class AssessmentAttemptService {
     @Transactional
     public void resetAttempt(UUID attemptId, String reason) {
         String normalizedReason = reason == null ? null : reason.trim();
-        if (normalizedReason == null || normalizedReason.isEmpty() || normalizedReason.length() > 500) {
-            throw new IllegalArgumentException("A reset reason between 1 and 500 characters is required.");
+        if (normalizedReason == null || normalizedReason.length() < 10 || normalizedReason.length() > 500) {
+            throw new IllegalArgumentException("A meaningful reset reason between 10 and 500 characters is required.");
         }
         UUID organizationId = access.organizationId();
         UUID branchId = access.branchId();
@@ -157,20 +168,30 @@ public class AssessmentAttemptService {
                         + candidate.getSession().getId() + "; reason=" + normalizedReason);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public AssessmentAttemptResumeResponse resume(String candidateToken, String deviceToken) {
         AssessmentDeviceLease lease = deviceService.requireCandidateAccess(candidateToken, deviceToken);
         UUID sessionId = lease.getSession().getId();
         UUID candidateId = lease.getCandidate().getId();
-        AssessmentAttempt attempt = attemptRepository
-                .findFirstBySessionIdAndCandidateIdAndStatusOrderByAttemptNumberDesc(
+        AssessmentAttempt attempt = attemptRepository.findActiveForUpdate(
                         sessionId, candidateId, AssessmentAttemptStatus.IN_PROGRESS)
-                .orElseThrow(() -> new ResourceNotFoundException("No active examination attempt to resume."));
+                .orElseGet(() -> attemptRepository
+                        .findFirstBySessionIdAndCandidateIdOrderByAttemptNumberDesc(sessionId, candidateId)
+                        .filter(value -> value.getStatus() == AssessmentAttemptStatus.SUBMITTED
+                                || value.getStatus() == AssessmentAttemptStatus.AUTO_SUBMITTED)
+                        .orElseThrow(() -> new ResourceNotFoundException(
+                                "No active examination attempt to resume.")));
         if (!lease.getId().equals(attempt.getDeviceLeaseId())
                 || !lease.getOrganizationId().equals(attempt.getOrganizationId())
-                || !lease.getBranchId().equals(attempt.getBranchId())) {
+                || !lease.getBranchId().equals(attempt.getBranchId())
+                || !lease.getCandidate().getId().equals(attempt.getCandidate().getId())
+                || !lease.getSession().getId().equals(attempt.getSession().getId())) {
             throw new ResponseStatusException(
                     HttpStatus.UNAUTHORIZED, "The active attempt does not belong to this device lease.");
+        }
+        if (attempt.getStatus() == AssessmentAttemptStatus.IN_PROGRESS
+                && !attempt.getDeadlineAt().isAfter(OffsetDateTime.now())) {
+            completeSubmission(attempt);
         }
         List<AssessmentAttemptAnswerResponse> answers = answerRepository
                 .findByAttemptIdOrderByQuestionNumberAsc(attempt.getId()).stream()
@@ -190,31 +211,73 @@ public class AssessmentAttemptService {
         enforceDeadline(attempt);
         JsonNode paper = readJson(candidatePaperRepository.findById(attempt.getCandidatePaperId())
                 .orElseThrow().getPaperJson());
-        UUID questionVersionId = findQuestionVersion(paper, request.questionNumber());
+        JsonNode question = findPaperQuestion(paper, request.questionNumber());
+        UUID questionVersionId = UUID.fromString(question.path("questionVersionId").asText());
         if (!questionVersionId.equals(request.questionVersionId())) {
             throw new ConflictException("The answer does not belong to this question number.");
         }
-        AssessmentAttemptAnswer answer = answerRepository
-                .findForUpdate(attemptId, request.questionNumber())
-                .orElseGet(AssessmentAttemptAnswer::new);
-        if (answer.getId() != null && answer.getSyncVersion() > request.syncVersion()) {
+        if (navigationMode(paper) == AssessmentNavigationMode.SEQUENTIAL
+                && request.questionNumber() != attempt.getCurrentQuestionNumber()) {
+            throw new ConflictException("Sequential navigation only permits saving the current question.");
+        }
+        validateAnswer(question, request.answer());
+        String answerJson = writeJson(request.answer());
+        AssessmentAttemptAnswer answer = answerRepository.findForUpdate(attemptId, request.questionNumber())
+                .orElse(null);
+        if (answer == null && request.syncVersion() != 0) {
+            throw new ConflictException("The answer is newer than the server's saved version.");
+        }
+        if (answer != null && request.syncVersion() < answer.getSyncVersion()) {
+            if (request.syncVersion() + 1 == answer.getSyncVersion()
+                    && readJson(answer.getAnswerJson()).equals(readJson(answerJson))) {
+                return answerResponse(answer);
+            }
             throw new ConflictException("A newer answer version already exists.");
         }
-        if (answer.getId() != null && answer.getSyncVersion() == request.syncVersion()) {
-            return answerResponse(answer);
-        }
-        if (answer.getId() == null) {
+        if (answer == null) {
+            answer = new AssessmentAttemptAnswer();
             answer.setAttemptId(attemptId);
             answer.setQuestionNumber(request.questionNumber());
             answer.setQuestionVersionId(questionVersionId);
         }
-        answer.setAnswerJson(writeJson(request.answer()));
+        answer.setAnswerJson(answerJson);
         answer.setSyncVersion(request.syncVersion() + 1);
         answer.setClientUpdatedAt(request.clientUpdatedAt());
         answer = answerRepository.save(answer);
         recordEvent(attempt, "ANSWER_SYNCED",
                 Map.of("questionNumber", request.questionNumber(), "syncVersion", answer.getSyncVersion()));
         return answerResponse(answer);
+    }
+
+    @Transactional
+    public AssessmentAttemptResponse navigate(
+            UUID attemptId, AssessmentAttemptNavigationRequest request,
+            String candidateToken, String deviceToken) {
+        AssessmentAttempt attempt = authorizedAttempt(attemptId, candidateToken, deviceToken);
+        if (attempt.getStatus() != AssessmentAttemptStatus.IN_PROGRESS) {
+            throw new ConflictException("The submitted attempt can no longer be navigated.");
+        }
+        enforceDeadline(attempt);
+        JsonNode paper = readJson(candidatePaperRepository.findById(attempt.getCandidatePaperId())
+                .orElseThrow().getPaperJson());
+        int questionCount = questionCount(paper);
+        int requestedQuestion = request.questionNumber();
+        if (requestedQuestion < 1 || requestedQuestion > questionCount) {
+            throw new ConflictException("The requested question is not in this candidate paper.");
+        }
+        AssessmentNavigationMode mode = navigationMode(paper);
+        if (mode == AssessmentNavigationMode.SEQUENTIAL
+                && requestedQuestion != attempt.getCurrentQuestionNumber()
+                && requestedQuestion != attempt.getCurrentQuestionNumber() + 1) {
+            throw new ConflictException("This paper requires sequential question navigation.");
+        }
+        if (requestedQuestion != attempt.getCurrentQuestionNumber()) {
+            attempt.setCurrentQuestionNumber(requestedQuestion);
+            attemptRepository.save(attempt);
+            recordEvent(attempt, "QUESTION_NAVIGATED", Map.of(
+                    "questionNumber", requestedQuestion, "navigationMode", mode.name()));
+        }
+        return response(attempt);
     }
 
     @Transactional
@@ -226,6 +289,23 @@ public class AssessmentAttemptService {
                     .map(this::resultResponse)
                     .orElseThrow(() -> new ConflictException("The submitted attempt has no result."));
         }
+        return completeSubmission(attempt);
+    }
+
+    @Transactional
+    public void autoSubmitExpired(UUID attemptId) {
+        AssessmentAttempt referenced = attemptRepository.findById(attemptId)
+                .orElseThrow(() -> new ResourceNotFoundException("Assessment attempt not found."));
+        AssessmentAttempt attempt = attemptRepository
+                .findForUpdate(attemptId, referenced.getOrganizationId(), referenced.getBranchId())
+                .orElseThrow(() -> new ResourceNotFoundException("Assessment attempt not found."));
+        if (attempt.getStatus() == AssessmentAttemptStatus.IN_PROGRESS
+                && !attempt.getDeadlineAt().isAfter(OffsetDateTime.now())) {
+            completeSubmission(attempt);
+        }
+    }
+
+    private AssessmentAttemptResultResponse completeSubmission(AssessmentAttempt attempt) {
         OffsetDateTime now = OffsetDateTime.now();
         boolean expired = !attempt.getDeadlineAt().isAfter(now);
         attempt.setStatus(expired
@@ -239,13 +319,13 @@ public class AssessmentAttemptService {
         JsonNode paper = readJson(candidatePaper.getPaperJson());
         JsonNode answerKey = readJson(candidatePaper.getAnswerKeyJson());
         Map<Integer, AssessmentAttemptAnswer> answers = new HashMap<>();
-        answerRepository.findByAttemptIdOrderByQuestionNumberAsc(attemptId)
+        answerRepository.findByAttemptIdOrderByQuestionNumberAsc(attempt.getId())
                 .forEach(answer -> answers.put(answer.getQuestionNumber(), answer));
 
         AssessmentAttemptResult result = new AssessmentAttemptResult();
         result.setOrganizationId(attempt.getOrganizationId());
         result.setBranchId(attempt.getBranchId());
-        result.setAttemptId(attemptId);
+        result.setAttemptId(attempt.getId());
         result.setStatus(AssessmentAttemptResultStatus.DRAFT);
         BigDecimal awarded = BigDecimal.ZERO.setScale(2);
         BigDecimal maximum = BigDecimal.ZERO.setScale(2);
@@ -289,7 +369,7 @@ public class AssessmentAttemptService {
                 Map.of("submissionType", expired ? "DEADLINE" : "CANDIDATE"));
         deviceService.confirmAttemptSubmission(
                 attempt.getCandidate().getId(), attempt.getSession().getId(),
-                leaseForAttempt(attempt).getComputer().getId(), attemptId);
+                leaseForAttempt(attempt).getComputer().getId(), attempt.getId());
         return resultResponse(result);
     }
 
@@ -297,7 +377,10 @@ public class AssessmentAttemptService {
     public void recordEvent(UUID attemptId, AssessmentAttemptEventRequest request,
                             String candidateToken, String deviceToken) {
         AssessmentAttempt attempt = authorizedAttempt(attemptId, candidateToken, deviceToken);
-        recordEvent(attempt, request.eventType(), request.details() == null ? Map.of() : request.details());
+        if (!CANDIDATE_EVENT_TYPES.contains(request.eventType())) {
+            throw new IllegalArgumentException("The candidate cannot submit this event type.");
+        }
+        recordCandidateEvent(attempt, request.eventType());
     }
 
     @Transactional
@@ -429,26 +512,38 @@ public class AssessmentAttemptService {
     }
 
     private AssessmentAttempt authorizedAttempt(UUID attemptId, String candidateToken, String deviceToken) {
-        AssessmentAttempt attempt = attemptRepository.findById(attemptId)
+        AssessmentAttempt referenced = attemptRepository.findById(attemptId)
                 .orElseThrow(() -> new ResourceNotFoundException("Assessment attempt not found."));
         AssessmentDeviceLease lease = deviceService.requireCandidateAccess(
-                candidateToken, deviceToken, attempt.getSession().getId());
-        if (!lease.getCandidate().getId().equals(attempt.getCandidate().getId())
-                || attempt.getOrganizationId() == null
-                || !attempt.getOrganizationId().equals(TenantContext.getOrganizationId())) {
+                candidateToken, deviceToken, referenced.getSession().getId());
+        if (!lease.getCandidate().getId().equals(referenced.getCandidate().getId())
+                || !lease.getSession().getId().equals(referenced.getSession().getId())
+                || !lease.getId().equals(referenced.getDeviceLeaseId())
+                || referenced.getOrganizationId() == null
+                || !referenced.getOrganizationId().equals(TenantContext.getOrganizationId())
+                || !lease.getOrganizationId().equals(referenced.getOrganizationId())
+                || !lease.getBranchId().equals(referenced.getBranchId())) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,
                     "The attempt does not belong to this candidate and device.");
         }
-        return attempt;
+        return attemptRepository.findForUpdate(
+                        attemptId, referenced.getOrganizationId(), referenced.getBranchId())
+                .orElseThrow(() -> new ResourceNotFoundException("Assessment attempt not found."));
     }
 
     private AssessmentAttemptResponse response(AssessmentAttempt attempt) {
         AssessmentCandidatePaper paper = candidatePaperRepository
                 .findById(attempt.getCandidatePaperId()).orElseThrow();
+        JsonNode paperJson = readJson(paper.getPaperJson());
+        int maxAttempts = maxAttempts(paper);
+        int attemptsUsed = Math.toIntExact(attemptRepository.countBySessionIdAndCandidateId(
+                attempt.getSession().getId(), attempt.getCandidate().getId()));
         OffsetDateTime now = OffsetDateTime.now();
         return new AssessmentAttemptResponse(
                 attempt.getId(), attempt.getSession().getId(), attempt.getCandidate().getId(),
-                attempt.getAttemptNumber(), attempt.getStatus(), attempt.getStartedAt(),
+                attempt.getAttemptNumber(), attemptsUsed, maxAttempts,
+                Math.max(0, maxAttempts - attemptsUsed), attempt.getStatus(),
+                navigationMode(paperJson), attempt.getCurrentQuestionNumber(), attempt.getStartedAt(),
                 attempt.getDeadlineAt(), now, paper.getPaperJson());
     }
 
@@ -493,6 +588,249 @@ public class AssessmentAttemptService {
         event.setEventType(type);
         event.setDetailsJson(writeJson(details));
         eventRepository.save(event);
+    }
+
+    private void recordCandidateEvent(AssessmentAttempt attempt, String type) {
+        OffsetDateTime now = OffsetDateTime.now();
+        if (eventRepository.existsByAttemptIdAndEventTypeAndOccurredAtAfter(
+                attempt.getId(), type, now.minusSeconds(15))) {
+            return;
+        }
+        AssessmentDeviceLease lease = leaseForAttempt(attempt);
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("source", "CANDIDATE_CLIENT");
+        details.put("candidateId", attempt.getCandidate().getId().toString());
+        details.put("sessionId", attempt.getSession().getId().toString());
+        details.put("deviceLeaseId", lease.getId().toString());
+        details.put("computerId", lease.getComputer().getId().toString());
+        AssessmentAttemptEvent event = new AssessmentAttemptEvent();
+        event.setOrganizationId(attempt.getOrganizationId());
+        event.setBranchId(attempt.getBranchId());
+        event.setAttemptId(attempt.getId());
+        event.setEventType(type);
+        event.setDetailsJson(writeJson(details));
+        event = eventRepository.saveAndFlush(event);
+
+        AssessmentIncidentType incidentType = switch (type) {
+            case "CONNECTIVITY_LOST" -> AssessmentIncidentType.CONNECTIVITY;
+            case "SYNC_FAILURE_THRESHOLD", "ATTEMPT_RECOVERY_FAILED" ->
+                    AssessmentIncidentType.TECHNICAL_COMPUTER;
+            default -> null;
+        };
+        if (incidentType == null || incidentRepository.existsByAttemptIdAndIncidentTypeAndStatusIn(
+                attempt.getId(), incidentType,
+                List.of(AssessmentIncidentStatus.OPEN, AssessmentIncidentStatus.INVESTIGATING))) {
+            return;
+        }
+        AssessmentIncident incident = new AssessmentIncident();
+        incident.setOrganizationId(attempt.getOrganizationId());
+        incident.setBranchId(attempt.getBranchId());
+        incident.setSessionId(attempt.getSession().getId());
+        incident.setCandidateId(attempt.getCandidate().getId());
+        incident.setAttemptId(attempt.getId());
+        incident.setIncidentType(incidentType);
+        incident.setStatus(AssessmentIncidentStatus.OPEN);
+        incident.setObservedFacts(switch (type) {
+            case "CONNECTIVITY_LOST" ->
+                    "Candidate device reported a connectivity interruption during the attempt.";
+            case "SYNC_FAILURE_THRESHOLD" ->
+                    "Candidate device reported repeated answer synchronization failures; technical review is required. This is not a misconduct finding.";
+            default ->
+                    "Candidate device reported that attempt recovery failed; technical review is required. This is not a misconduct finding.";
+        });
+        incident.setReportedByDeviceId(lease.getComputer().getId());
+        incident.setComputerId(lease.getComputer().getId());
+        incident.setSourceAttemptEventId(event.getId());
+        incident.setOccurredAt(now);
+        incidentRepository.save(incident);
+    }
+
+    private AssessmentNavigationMode navigationMode(JsonNode paper) {
+        try {
+            return AssessmentNavigationMode.valueOf(paper.path("navigationMode").asText("FREE"));
+        } catch (IllegalArgumentException exception) {
+            throw new ConflictException("The published paper has an invalid navigation policy.");
+        }
+    }
+
+    private int questionCount(JsonNode paper) {
+        int count = 0;
+        for (JsonNode section : paper.path("sections")) {
+            if (section.path("questions").isArray()) {
+                count += section.path("questions").size();
+            }
+        }
+        return count;
+    }
+
+    private void validateAnswer(JsonNode question, Map<String, Object> answer) {
+        JsonNode node = objectMapper.valueToTree(answer);
+        if (!node.isObject()) {
+            throw new IllegalArgumentException("An answer must be a JSON object.");
+        }
+        String encoded = writeJson(answer);
+        if (encoded.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > MAX_ANSWER_BYTES) {
+            throw new IllegalArgumentException("The answer exceeds the 64 KiB size limit.");
+        }
+        String type = question.path("questionType").asText();
+        if (type.isBlank()) {
+            throw new ConflictException("The published question has no answer type.");
+        }
+        switch (type) {
+            case "SINGLE_CHOICE" -> {
+                onlyKeys(node, Set.of("optionId"));
+                JsonNode optionId = node.get("optionId");
+                if (optionId != null && !optionId.isNull()
+                        && (!optionId.isTextual() || !optionIds(question).contains(optionId.asText()))) {
+                    throw new IllegalArgumentException("The selected option is not part of this question.");
+                }
+            }
+            case "MULTIPLE_CHOICE" -> {
+                onlyKeys(node, Set.of("optionIds"));
+                JsonNode ids = node.get("optionIds");
+                if (ids != null) {
+                    if (!ids.isArray() || ids.size() > optionIds(question).size()) {
+                        throw new IllegalArgumentException("The selected options are invalid.");
+                    }
+                    Set<String> selected = new HashSet<>();
+                    for (JsonNode id : ids) {
+                        if (!id.isTextual() || !optionIds(question).contains(id.asText())
+                                || !selected.add(id.asText())) {
+                            throw new IllegalArgumentException("The selected options are invalid.");
+                        }
+                    }
+                }
+            }
+            case "TRUE_FALSE" -> {
+                onlyKeys(node, Set.of("value"));
+                if (node.has("value") && !node.get("value").isBoolean()) {
+                    throw new IllegalArgumentException("A true/false answer must be a boolean.");
+                }
+            }
+            case "SHORT_ANSWER", "ESSAY" -> {
+                onlyKeys(node, Set.of("text"));
+                JsonNode text = node.get("text");
+                int limit = "ESSAY".equals(type) ? 20_000 : 1_000;
+                if (text != null && (!text.isTextual() || text.asText().length() > limit)) {
+                    throw new IllegalArgumentException("The text answer exceeds its permitted length.");
+                }
+            }
+            case "FILL_IN_THE_BLANK" -> validateBlanks(question, node);
+            case "MATCHING" -> validateMatching(question, node);
+            case "ORDERING" -> validateOrdering(question, node);
+            case "NUMERICAL" -> validateNumerical(node);
+            default -> throw new ConflictException("This question type is not supported for candidate answers.");
+        }
+    }
+
+    private void validateBlanks(JsonNode question, JsonNode answer) {
+        onlyKeys(answer, Set.of("blanks"));
+        JsonNode blanks = answer.get("blanks");
+        if (blanks == null) return;
+        if (!blanks.isObject()) {
+            throw new IllegalArgumentException("Fill-in-the-blank answers must be keyed by blank ID.");
+        }
+        Set<String> allowed = new HashSet<>();
+        for (JsonNode block : question.path("prompt").path("blocks")) {
+            for (String part : List.of(block.path("text").asText(""), block.path("latex").asText(""))) {
+                var matcher = BLANK_ID.matcher(part);
+                while (matcher.find()) allowed.add(matcher.group(1));
+            }
+        }
+        if (blanks.size() > allowed.size()) {
+            throw new IllegalArgumentException("The fill-in-the-blank answer has unknown fields.");
+        }
+        blanks.properties().forEach(entry -> {
+            JsonNode value = entry.getValue();
+            if (!allowed.contains(entry.getKey()) || !value.isTextual() || value.asText().length() > 1_000) {
+                throw new IllegalArgumentException("The fill-in-the-blank answer is invalid.");
+            }
+        });
+    }
+
+    private void validateMatching(JsonNode question, JsonNode answer) {
+        onlyKeys(answer, Set.of("pairs"));
+        JsonNode pairs = answer.get("pairs");
+        if (pairs == null) return;
+        if (!pairs.isArray()) {
+            throw new IllegalArgumentException("Matching answers must be an array of pairs.");
+        }
+        Set<String> leftAllowed = optionGroupIds(question, "leftItems");
+        Set<String> rightAllowed = optionGroupIds(question, "rightItems");
+        Set<String> leftSelected = new HashSet<>();
+        Set<String> rightSelected = new HashSet<>();
+        for (JsonNode pair : pairs) {
+            if (!pair.isObject() || pair.size() != 2 || !pair.has("leftId") || !pair.has("rightId")
+                    || !pair.path("leftId").isTextual() || !pair.path("rightId").isTextual()
+                    || !leftAllowed.contains(pair.path("leftId").asText())
+                    || !rightAllowed.contains(pair.path("rightId").asText())
+                    || !leftSelected.add(pair.path("leftId").asText())
+                    || !rightSelected.add(pair.path("rightId").asText())) {
+                throw new IllegalArgumentException("The matching answer contains invalid or repeated items.");
+            }
+        }
+    }
+
+    private void validateOrdering(JsonNode question, JsonNode answer) {
+        onlyKeys(answer, Set.of("order"));
+        JsonNode order = answer.get("order");
+        if (order == null) return;
+        if (!order.isArray()) {
+            throw new IllegalArgumentException("Ordering answers must be an array of item IDs.");
+        }
+        Set<String> allowed = optionGroupIds(question, "items");
+        if (order.size() > 0 && order.size() != allowed.size()) {
+            throw new IllegalArgumentException("The ordering answer must include every item exactly once.");
+        }
+        Set<String> selected = new HashSet<>();
+        for (JsonNode id : order) {
+            if (!id.isTextual() || !allowed.contains(id.asText()) || !selected.add(id.asText())) {
+                throw new IllegalArgumentException("The ordering answer contains invalid or repeated items.");
+            }
+        }
+    }
+
+    private void validateNumerical(JsonNode answer) {
+        onlyKeys(answer, Set.of("value", "unit"));
+        JsonNode value = answer.get("value");
+        JsonNode unit = answer.get("unit");
+        if (value != null && !value.isNull()
+                && (!value.isNumber() || !Double.isFinite(value.asDouble()))) {
+            throw new IllegalArgumentException("A numerical answer must be a finite number.");
+        }
+        if (unit != null && !unit.isNull() && (!unit.isTextual() || unit.asText().length() > 80)) {
+            throw new IllegalArgumentException("The numerical answer unit must be 80 characters or fewer.");
+        }
+    }
+
+    private Set<String> optionIds(JsonNode question) {
+        Set<String> ids = new HashSet<>();
+        JsonNode options = question.path("options");
+        if (options.isArray()) {
+            options.forEach(option -> {
+                if (option.path("id").isTextual()) ids.add(option.path("id").asText());
+            });
+        }
+        return ids;
+    }
+
+    private Set<String> optionGroupIds(JsonNode question, String group) {
+        Set<String> ids = new HashSet<>();
+        JsonNode values = question.path("options").path(group);
+        if (values.isArray()) {
+            values.forEach(item -> {
+                if (item.path("id").isTextual()) ids.add(item.path("id").asText());
+            });
+        }
+        return ids;
+    }
+
+    private void onlyKeys(JsonNode answer, Set<String> allowed) {
+        answer.properties().forEach(entry -> {
+            if (!allowed.contains(entry.getKey())) {
+                throw new IllegalArgumentException("The answer contains unsupported fields.");
+            }
+        });
     }
 
     private AssessmentMarkingOutcome markObjective(

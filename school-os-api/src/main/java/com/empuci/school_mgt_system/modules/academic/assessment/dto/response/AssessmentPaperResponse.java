@@ -1,6 +1,7 @@
 package com.empuci.school_mgt_system.modules.academic.assessment.dto.response;
 
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentPaperBuildMode;
+import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentNavigationMode;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentPaperSelectionStrategy;
 import com.empuci.school_mgt_system.modules.academic.questionbank.enums.QuestionType;
 import tools.jackson.databind.JsonNode;
@@ -16,6 +17,7 @@ public record AssessmentPaperResponse(
         String instructions,
         int durationMinutes,
         int maxAttempts,
+        AssessmentNavigationMode navigationMode,
         BigDecimal totalMarks,
         List<Section> sections
 ) {

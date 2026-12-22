@@ -101,13 +101,14 @@ class AssessmentAttemptPolicyPostgresIntegrationTest {
                 .locations("classpath:db/migration")
                 .load();
         String currentVersion = flyway.info().current().getVersion().getVersion();
-        if (!"107".equals(currentVersion) && !"108".equals(currentVersion)) {
+        if (!"107".equals(currentVersion) && !"108".equals(currentVersion)
+                && !"109".equals(currentVersion)) {
             throw new IllegalStateException(
-                    "Attempt policy integration database must be at V107 or V108 before testing.");
+                    "Attempt policy integration database must be at V107, V108 or V109 before testing.");
         }
         flyway.migrate();
-        if (!"108".equals(flyway.info().current().getVersion().getVersion())) {
-            throw new IllegalStateException("The isolated assessment database did not reach V108.");
+        if (!"109".equals(flyway.info().current().getVersion().getVersion())) {
+            throw new IllegalStateException("The isolated assessment database did not reach V109.");
         }
     }
 

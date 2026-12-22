@@ -46,8 +46,14 @@ public class AssessmentIncident {
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "restricted_evidence_asset_ids", columnDefinition = "jsonb", nullable = false)
     private String restrictedEvidenceAssetIds = "[]";
-    @Column(name = "reported_by", nullable = false)
+    @Column(name = "reported_by")
     private UUID reportedBy;
+    @Column(name = "reported_by_device_id")
+    private UUID reportedByDeviceId;
+    @Column(name = "computer_id")
+    private UUID computerId;
+    @Column(name = "source_attempt_event_id")
+    private UUID sourceAttemptEventId;
     @Column(name = "resolved_by")
     private UUID resolvedBy;
     @Column(name = "occurred_at", nullable = false)

@@ -52,4 +52,21 @@ class AssessmentAttemptMigrationContractTest {
             assertThat(sql).doesNotContain("DROP TRIGGER", "DROP FUNCTION");
         }
     }
+
+    @Test
+    void forwardMigrationAddsSnapshotNavigationAndAttemptTechnicalIncidentLinkage() throws Exception {
+        try (var input = new ClassPathResource(
+                "db/migration/V109__complete_web_cbt_attempt_lifecycle.sql").getInputStream()) {
+            String sql = new String(input.readAllBytes(), StandardCharsets.UTF_8);
+            assertThat(sql).contains(
+                    "ADD COLUMN navigation_mode VARCHAR(20) NOT NULL DEFAULT 'FREE'",
+                    "CHECK (navigation_mode IN ('FREE', 'SEQUENTIAL'))",
+                    "ADD COLUMN current_question_number INTEGER NOT NULL DEFAULT 1",
+                    "idx_assessment_attempts_expired_deadline",
+                    "reported_by_device_id UUID",
+                    "source_attempt_event_id UUID",
+                    "uq_assessment_incidents_source_attempt_event");
+            assertThat(sql).doesNotContain("DROP TABLE", "TRUNCATE", "DELETE FROM");
+        }
+    }
 }

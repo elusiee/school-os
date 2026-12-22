@@ -2,6 +2,7 @@ import { apiRequest } from './mutator'
 
 export type AssessmentPaperBuildMode = 'MANUAL' | 'BLUEPRINT' | 'HYBRID'
 export type AssessmentPaperSelectionStrategy = 'FIXED' | 'BLUEPRINT'
+export type AssessmentNavigationMode = 'FREE' | 'SEQUENTIAL'
 
 export interface AssessmentPaperBlueprint {
   classId?: string | null
@@ -40,6 +41,7 @@ export interface AssessmentPaperRequest {
   instructions?: string | null
   durationMinutes: number
   maxAttempts: number
+  navigationMode: AssessmentNavigationMode
   totalMarks: number
   sections: AssessmentPaperSectionRequest[]
 }
@@ -51,6 +53,7 @@ export interface AssessmentPaperResponse {
   instructions?: string | null
   durationMinutes: number
   maxAttempts: number
+  navigationMode: AssessmentNavigationMode
   totalMarks: number
   sections: Array<{
     id: string

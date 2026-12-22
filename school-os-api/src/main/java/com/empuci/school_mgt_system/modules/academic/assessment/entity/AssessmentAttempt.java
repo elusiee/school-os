@@ -43,6 +43,9 @@ public class AssessmentAttempt {
     private OffsetDateTime startedAt;
     @Column(name = "deadline_at", nullable = false)
     private OffsetDateTime deadlineAt;
+
+    @Column(name = "current_question_number", nullable = false)
+    private int currentQuestionNumber = 1;
     @Column(name = "submitted_at")
     private OffsetDateTime submittedAt;
     @Column(name = "reset_at")

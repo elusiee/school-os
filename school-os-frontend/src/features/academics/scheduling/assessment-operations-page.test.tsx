@@ -3,19 +3,22 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
-  getAssessmentAttendance, getAssessmentIncidents, getAssessmentOperationsSummary, getAssessmentQuestionAnalytics,
-  recordAssessmentAttendance, recordAssessmentIncident,
+  getAssessmentAttendance, getAssessmentAttemptOperations, getAssessmentIncidents,
+  getAssessmentOperationsSummary, getAssessmentQuestionAnalytics, recordAssessmentAttendance,
+  recordAssessmentIncident, resetAssessmentAttempt,
 } from '@/lib/api/assessment-operations'
 import {
   listAssessmentSessions, useListAssessments,
 } from '@/lib/api/generated/endpoints/assessment-controller/assessment-controller'
 import { AssessmentOperationsPage } from './assessment-operations-page'
 
+const permissionState = vi.hoisted(() => ({ granted: new Set<string>() }))
+
 vi.mock('@/features/shared/actions', () => ({
   useRun: () => async (action: () => Promise<void>) => action(),
 }))
 vi.mock('@/lib/permissions/use-permissions', () => ({
-  usePermissions: () => ({ has: () => true }),
+  usePermissions: () => ({ has: (permission: string) => permissionState.granted.has(permission) }),
 }))
 vi.mock('@/lib/api/generated/endpoints/assessment-controller/assessment-controller', () => ({
   listAssessmentSessions: vi.fn(),
@@ -27,8 +30,11 @@ vi.mock('@/lib/api/assessment-operations', () => ({
   getAssessmentIncidents: vi.fn(),
   getAssessmentOperationsSummary: vi.fn(),
   getAssessmentQuestionAnalytics: vi.fn(),
+  getAssessmentAttemptOperations: vi.fn(),
+  getAssessmentAttemptEvents: vi.fn(),
   recordAssessmentAttendance: vi.fn(),
   recordAssessmentIncident: vi.fn(),
+  resetAssessmentAttempt: vi.fn(),
   resolveAssessmentIncident: vi.fn(),
 }))
 
@@ -38,8 +44,10 @@ const getAttendance = vi.mocked(getAssessmentAttendance)
 const getSummary = vi.mocked(getAssessmentOperationsSummary)
 const getAnalytics = vi.mocked(getAssessmentQuestionAnalytics)
 const getIncidents = vi.mocked(getAssessmentIncidents)
+const getAttempts = vi.mocked(getAssessmentAttemptOperations)
 const saveAttendance = vi.mocked(recordAssessmentAttendance)
 const createIncident = vi.mocked(recordAssessmentIncident)
+const resetAttempt = vi.mocked(resetAssessmentAttempt)
 
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -49,6 +57,10 @@ function renderPage() {
 describe('AssessmentOperationsPage', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    permissionState.granted = new Set([
+      'ASSESSMENT_MANAGE_INVIGILATORS', 'ASSESSMENT_CONFIG_MANAGE',
+      'ASSESSMENT_ATTEMPT_RESET', 'ASSESSMENT_VIEW',
+    ])
     listAssessments.mockReturnValue({
       data: [{ id: 'assessment-1', name: 'Final examination' }],
     } as ReturnType<typeof useListAssessments>)
@@ -78,6 +90,7 @@ describe('AssessmentOperationsPage', () => {
       checkedIn: true,
     }])
     getIncidents.mockResolvedValue([])
+    getAttempts.mockResolvedValue([])
     saveAttendance.mockResolvedValue()
     createIncident.mockResolvedValue({
       id: 'incident-1',
@@ -125,5 +138,60 @@ describe('AssessmentOperationsPage', () => {
       'session-1',
       { candidateId: 'candidate-1', status: 'ABSENT', explanation: 'No show' },
     ))
+  })
+
+  it('requires permission and a reason before confirming an eligible reset', async () => {
+    getAttempts.mockResolvedValue([{
+      attemptId: 'attempt-1',
+      candidateId: 'candidate-1',
+      candidateName: 'Ada Student',
+      admissionNumber: 'STU-001',
+      assessmentName: 'Final examination',
+      sittingLabel: '2026-12-22 · 09:00 · Mathematics',
+      paperName: 'Mathematics paper',
+      attemptNumber: 1,
+      attemptsUsed: 1,
+      attemptLimit: 3,
+      nextAttemptNumber: 2,
+      attemptStatus: 'SUBMITTED',
+      resultStatus: 'DRAFT',
+      deviceLeaseStatus: 'RELEASED',
+      secureReleaseConfirmed: true,
+      canReset: true,
+      deadlineAt: '2026-12-22T10:00:00Z',
+    }])
+    resetAttempt.mockResolvedValue()
+    const user = userEvent.setup()
+    renderPage()
+
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Assessment' }), 'assessment-1')
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Sitting' }), 'session-1')
+    await user.click(await screen.findByRole('button', { name: 'Reset for next attempt' }))
+    expect(screen.getByText(/next attempt 2 of 3/)).toBeInTheDocument()
+
+    const confirm = screen.getByRole('button', { name: 'Confirm reset' })
+    expect(confirm).toBeDisabled()
+    await user.type(screen.getByRole('textbox', { name: /Reason for reset/ }), 'Approved retake after illness')
+    expect(confirm).toBeEnabled()
+    await user.click(confirm)
+
+    await waitFor(() => expect(resetAttempt).toHaveBeenCalledWith(
+      'attempt-1', 'Approved retake after illness',
+    ))
+  })
+
+  it('does not expose reset operations without the dedicated permission', async () => {
+    permissionState.granted.delete('ASSESSMENT_ATTEMPT_RESET')
+    const user = userEvent.setup()
+    renderPage()
+
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Assessment' }), 'assessment-1')
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Sitting' }), 'session-1')
+
+    expect(await screen.findByText('The assessment-attempt reset permission is required to review retake eligibility.'))
+      .toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Reset for next attempt' })).not.toBeInTheDocument()
+    expect(getAttempts).not.toHaveBeenCalled()
+    expect(resetAttempt).not.toHaveBeenCalled()
   })
 })

@@ -37,6 +37,7 @@ class AssessmentAttemptResumeTest {
     @Mock private AssessmentAttemptRepository attemptRepository;
     @Mock private AssessmentAttemptAnswerRepository answerRepository;
     @Mock private AssessmentAttemptEventRepository eventRepository;
+    @Mock private AssessmentIncidentRepository incidentRepository;
     @Mock private AssessmentAttemptResultRepository resultRepository;
     @Mock private AssessmentAttemptResultMarkRepository markRepository;
     @Mock private AssessmentCandidatePaperRepository candidatePaperRepository;
@@ -53,14 +54,15 @@ class AssessmentAttemptResumeTest {
     @BeforeEach
     void setUp() {
         service = new AssessmentAttemptService(
-                attemptRepository, answerRepository, eventRepository, resultRepository, markRepository,
+                attemptRepository, answerRepository, eventRepository, incidentRepository,
+                resultRepository, markRepository,
                 candidatePaperRepository, candidateRepository, deviceLeaseRepository, deviceService,
                 objectiveMarker, assessmentAccess, access, audit, new ObjectMapper());
     }
 
     @Test
     void resumesTheLeaseBoundAttemptWithPersistedAnswersAndServerDeadline() {
-        OffsetDateTime deadline = OffsetDateTime.parse("2026-12-22T14:00:00Z");
+        OffsetDateTime deadline = OffsetDateTime.now().plusHours(1);
         AssessmentDeviceLease lease = mock(AssessmentDeviceLease.class);
         AssessmentSession session = mock(AssessmentSession.class);
         AssessmentCandidate candidate = mock(AssessmentCandidate.class);
@@ -76,7 +78,7 @@ class AssessmentAttemptResumeTest {
         when(lease.getCandidate()).thenReturn(candidate);
         when(session.getId()).thenReturn(SESSION_ID);
         when(candidate.getId()).thenReturn(CANDIDATE_ID);
-        when(attemptRepository.findFirstBySessionIdAndCandidateIdAndStatusOrderByAttemptNumberDesc(
+        when(attemptRepository.findActiveForUpdate(
                 SESSION_ID, CANDIDATE_ID, AssessmentAttemptStatus.IN_PROGRESS))
                 .thenReturn(Optional.of(attempt));
         when(attempt.getDeviceLeaseId()).thenReturn(LEASE_ID);
@@ -87,11 +89,12 @@ class AssessmentAttemptResumeTest {
         when(attempt.getCandidate()).thenReturn(candidate);
         when(attempt.getCandidatePaperId()).thenReturn(PAPER_ID);
         when(attempt.getAttemptNumber()).thenReturn(1);
+        when(attempt.getCurrentQuestionNumber()).thenReturn(2);
         when(attempt.getStatus()).thenReturn(AssessmentAttemptStatus.IN_PROGRESS);
         when(attempt.getStartedAt()).thenReturn(deadline.minusMinutes(30));
         when(attempt.getDeadlineAt()).thenReturn(deadline);
         when(candidatePaperRepository.findById(PAPER_ID)).thenReturn(Optional.of(paper));
-        when(paper.getPaperJson()).thenReturn("{\"sections\":[]}");
+        when(paper.getPaperJson()).thenReturn("{\"maxAttempts\":1,\"navigationMode\":\"FREE\",\"sections\":[]}");
         when(answerRepository.findByAttemptIdOrderByQuestionNumberAsc(ATTEMPT_ID))
                 .thenReturn(List.of(answer));
         when(answer.getAttemptId()).thenReturn(ATTEMPT_ID);
@@ -123,9 +126,11 @@ class AssessmentAttemptResumeTest {
         when(lease.getCandidate()).thenReturn(candidate);
         when(session.getId()).thenReturn(SESSION_ID);
         when(candidate.getId()).thenReturn(CANDIDATE_ID);
-        when(attemptRepository.findFirstBySessionIdAndCandidateIdAndStatusOrderByAttemptNumberDesc(
+        when(attemptRepository.findActiveForUpdate(
                 SESSION_ID, CANDIDATE_ID, AssessmentAttemptStatus.IN_PROGRESS))
                 .thenReturn(Optional.empty());
+        when(attemptRepository.findFirstBySessionIdAndCandidateIdOrderByAttemptNumberDesc(
+                SESSION_ID, CANDIDATE_ID)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.resume(CANDIDATE_TOKEN, DEVICE_TOKEN))
                 .isInstanceOf(ResourceNotFoundException.class)

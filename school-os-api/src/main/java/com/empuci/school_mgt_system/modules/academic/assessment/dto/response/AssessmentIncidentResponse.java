@@ -15,6 +15,9 @@ public record AssessmentIncidentResponse(
         String allegation,
         String outcome,
         UUID reportedBy,
+        UUID reportedByDeviceId,
+        UUID computerId,
+        UUID sourceAttemptEventId,
         OffsetDateTime occurredAt,
         OffsetDateTime resolvedAt
 ) {

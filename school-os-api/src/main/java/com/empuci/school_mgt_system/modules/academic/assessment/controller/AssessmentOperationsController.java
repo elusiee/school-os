@@ -5,6 +5,8 @@ import com.empuci.school_mgt_system.modules.academic.assessment.dto.request.Asse
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.request.AssessmentIncidentResolutionRequest;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentAttendanceResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentAttendanceRowResponse;
+import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentAttemptEventResponse;
+import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentAttemptOperationsResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentIncidentResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentOperationsSummaryResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentQuestionAnalyticsResponse;
@@ -67,6 +69,23 @@ public class AssessmentOperationsController {
     public ResponseEntity<List<AssessmentIncidentResponse>> incidents(
             @PathVariable UUID assessmentId, @PathVariable UUID sessionId) {
         return ResponseEntity.ok(operationsService.incidents(assessmentId, sessionId));
+    }
+
+    @GetMapping("/assessments/{assessmentId}/sessions/{sessionId}/attempts")
+    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ASSESSMENT_ATTEMPT_RESET')")
+    public ResponseEntity<List<AssessmentAttemptOperationsResponse>> attempts(
+            @PathVariable UUID assessmentId, @PathVariable UUID sessionId) {
+        return ResponseEntity.ok(operationsService.attempts(assessmentId, sessionId));
+    }
+
+    @GetMapping("/assessments/{assessmentId}/sessions/{sessionId}/attempts/{attemptId}/events")
+    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ASSESSMENT_VIEW')")
+    public ResponseEntity<List<AssessmentAttemptEventResponse>> attemptEvents(
+            @PathVariable UUID assessmentId,
+            @PathVariable UUID sessionId,
+            @PathVariable UUID attemptId) {
+        return ResponseEntity.ok(operationsService.attemptEvents(
+                assessmentId, sessionId, attemptId));
     }
 
     @PostMapping("/assessments/{assessmentId}/sessions/{sessionId}/incidents/{incidentId}/resolve")

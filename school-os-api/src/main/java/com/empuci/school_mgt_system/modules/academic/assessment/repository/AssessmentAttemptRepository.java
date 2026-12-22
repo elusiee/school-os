@@ -17,6 +17,10 @@ public interface AssessmentAttemptRepository extends JpaRepository<AssessmentAtt
             UUID id, UUID organizationId, UUID branchId);
     Optional<AssessmentAttempt> findFirstBySessionIdAndCandidateIdAndStatusOrderByAttemptNumberDesc(
             UUID sessionId, UUID candidateId, AssessmentAttemptStatus status);
+    Optional<AssessmentAttempt> findFirstBySessionIdAndCandidateIdOrderByAttemptNumberDesc(
+            UUID sessionId, UUID candidateId);
+    List<AssessmentAttempt> findTop100ByStatusAndDeadlineAtLessThanEqualOrderByDeadlineAtAsc(
+            AssessmentAttemptStatus status, java.time.OffsetDateTime deadlineAt);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""

@@ -153,7 +153,8 @@ class AssessmentPaperServiceTest {
                 List.of(fixedPool(List.of(questionId), 1)));
         var result = service.validate(assessmentId, versionId,
                 new AssessmentPaperRequest(AssessmentPaperBuildMode.MANUAL, null, "", 60,
-                        1, BigDecimal.valueOf(5), List.of(section)));
+                        1, com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentNavigationMode.FREE,
+                        BigDecimal.valueOf(5), List.of(section)));
 
         assertThat(result.valid()).isFalse();
         assertThat(result.errors()).extracting(issue -> issue.code())
@@ -169,6 +170,8 @@ class AssessmentPaperServiceTest {
             AssessmentPaperBuildMode mode, BigDecimal totalMarks, AssessmentPaperPoolRequest pool) {
         AssessmentPaperSectionRequest section = new AssessmentPaperSectionRequest(
                 subjectId, null, "Section A", "", null, 1, null, List.of(pool));
-        return new AssessmentPaperRequest(mode, null, "", 60, 1, totalMarks, List.of(section));
+        return new AssessmentPaperRequest(mode, null, "", 60, 1,
+                com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentNavigationMode.FREE,
+                totalMarks, List.of(section));
     }
 }

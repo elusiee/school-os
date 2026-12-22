@@ -32,9 +32,41 @@ export interface AssessmentIncident {
   observedFacts: string
   allegation?: string | null
   outcome?: string | null
-  reportedBy: string
+  reportedBy?: string | null
+  reportedByDeviceId?: string | null
+  computerId?: string | null
+  sourceAttemptEventId?: string | null
   occurredAt: string
   resolvedAt?: string | null
+}
+
+export interface AssessmentAttemptOperationsRow {
+  attemptId: string
+  candidateId: string
+  candidateName: string
+  admissionNumber: string
+  assessmentName: string
+  sittingLabel: string
+  paperName: string
+  attemptNumber: number
+  attemptsUsed: number
+  attemptLimit: number
+  nextAttemptNumber: number
+  attemptStatus: string
+  resultStatus?: string | null
+  deviceLeaseStatus?: string | null
+  secureReleaseConfirmed: boolean
+  canReset: boolean
+  resetBlockedReason?: string | null
+  deadlineAt: string
+}
+
+export interface AssessmentAttemptEventRow {
+  id: string
+  attemptId: string
+  eventType: string
+  details: Record<string, unknown>
+  occurredAt: string
 }
 
 export interface AssessmentAttendanceRow {
@@ -106,6 +138,32 @@ export function getAssessmentIncidents(
   return apiRequest({
     url: `/assessment-operations/assessments/${assessmentId}/sessions/${sessionId}/incidents`,
     method: 'GET',
+  })
+}
+
+export function getAssessmentAttemptOperations(
+  assessmentId: string, sessionId: string,
+): Promise<AssessmentAttemptOperationsRow[]> {
+  return apiRequest({
+    url: `/assessment-operations/assessments/${assessmentId}/sessions/${sessionId}/attempts`,
+    method: 'GET',
+  })
+}
+
+export function getAssessmentAttemptEvents(
+  assessmentId: string, sessionId: string, attemptId: string,
+): Promise<AssessmentAttemptEventRow[]> {
+  return apiRequest({
+    url: `/assessment-operations/assessments/${assessmentId}/sessions/${sessionId}/attempts/${attemptId}/events`,
+    method: 'GET',
+  })
+}
+
+export function resetAssessmentAttempt(attemptId: string, reason: string): Promise<void> {
+  return apiRequest({
+    url: `/assessment-results/${attemptId}/reset`,
+    method: 'POST',
+    data: { reason },
   })
 }
 

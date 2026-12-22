@@ -6,6 +6,8 @@ import com.empuci.school_mgt_system.modules.academic.assessment.dto.request.Asse
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.request.AssessmentIncidentResolutionRequest;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentAttendanceResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentAttendanceRowResponse;
+import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentAttemptEventResponse;
+import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentAttemptOperationsResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentIncidentResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentOperationsSummaryResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentQuestionAnalyticsResponse;
@@ -31,14 +33,97 @@ public class AssessmentOperationsService {
     private final AssessmentSessionRepository sessionRepository;
     private final AssessmentCandidateCheckInRepository checkInRepository;
     private final AssessmentAttemptRepository attemptRepository;
+    private final AssessmentAttemptEventRepository eventRepository;
     private final AssessmentAttemptResultRepository resultRepository;
     private final AssessmentAttemptResultMarkRepository markRepository;
     private final AssessmentAttendanceRepository attendanceRepository;
     private final AssessmentIncidentRepository incidentRepository;
     private final AssessmentCandidateRepository candidateRepository;
+    private final AssessmentCandidatePaperRepository candidatePaperRepository;
+    private final AssessmentDeviceLeaseRepository deviceLeaseRepository;
     private final AssessmentAccessService assessmentAccess;
     private final ScheduleAccessService access;
     private final AuditService audit;
+    private final tools.jackson.databind.ObjectMapper objectMapper;
+
+    @Transactional(readOnly = true)
+    public List<AssessmentAttemptOperationsResponse> attempts(UUID assessmentId, UUID sessionId) {
+        AssessmentSession session = requireSession(
+                assessmentId, sessionId, "ASSESSMENT_ATTEMPT_RESET");
+        AssessmentAccessService.SectionScope scope =
+                assessmentAccess.scope("ASSESSMENT_ATTEMPT_RESET");
+        Map<UUID, AssessmentCandidate> candidates = candidateRepository
+                .findDetailedBySessionId(sessionId).stream()
+                .filter(candidate -> Boolean.TRUE.equals(candidate.getIncluded()))
+                .filter(candidate -> assessmentAccess.isVisibleCandidate(candidate, scope))
+                .collect(Collectors.toMap(AssessmentCandidate::getId, candidate -> candidate));
+        List<AssessmentAttempt> attempts = attemptRepository.findBySessionId(sessionId).stream()
+                .filter(attempt -> !Boolean.TRUE.equals(attempt.getIsPractice()))
+                .filter(attempt -> candidates.containsKey(attempt.getCandidate().getId()))
+                .toList();
+        Map<UUID, Long> counts = attempts.stream().collect(Collectors.groupingBy(
+                attempt -> attempt.getCandidate().getId(), Collectors.counting()));
+        return attempts.stream().map(attempt -> {
+            AssessmentCandidate candidate = candidates.get(attempt.getCandidate().getId());
+            AssessmentAttemptResult result = resultRepository.findByAttemptId(attempt.getId()).orElse(null);
+            AssessmentCandidatePaper paper = candidatePaperRepository.findById(
+                    attempt.getCandidatePaperId()).orElse(null);
+            int limit = paper == null ? 1 : Math.max(1, readJson(paper.getPaperJson()).path("maxAttempts").asInt(1));
+            int used = Math.toIntExact(counts.getOrDefault(candidate.getId(), 0L));
+            AssessmentDeviceLease lease = attempt.getDeviceLeaseId() == null ? null
+                    : deviceLeaseRepository.findById(attempt.getDeviceLeaseId()).orElse(null);
+            boolean released = isSecurelyReleased(attempt, lease);
+            boolean protectedResult = result == null
+                    || result.getStatus() == AssessmentAttemptResultStatus.APPROVED
+                    || result.getStatus() == AssessmentAttemptResultStatus.PUBLISHED
+                    || result.getStatus() == AssessmentAttemptResultStatus.CORRECTED;
+            boolean completed = attempt.getStatus() == AssessmentAttemptStatus.SUBMITTED
+                    || attempt.getStatus() == AssessmentAttemptStatus.AUTO_SUBMITTED;
+            String blocked = !completed ? "Only a submitted attempt can be reset."
+                    : protectedResult ? (result == null ? "The attempt has no result to preserve."
+                    : "The result is approved, published or corrected.")
+                    : used >= limit ? "The configured attempt limit has been reached."
+                    : !released ? "Secure device release has not been confirmed."
+                    : null;
+            var student = candidate.getStudentProfile();
+            String candidateName = String.join(" ",
+                    student.getFirstName() == null ? "" : student.getFirstName(),
+                    student.getOtherNames() == null ? "" : student.getOtherNames(),
+                    student.getLastName() == null ? "" : student.getLastName())
+                    .replaceAll("\\s+", " ").trim();
+            return new AssessmentAttemptOperationsResponse(
+                    attempt.getId(), candidate.getId(), candidateName, student.getAdmissionNumber(),
+                    session.getVersion().getAssessment().getName(),
+                    session.getAssessmentDate() + " " + session.getStartTime() + " · "
+                            + session.getSubject().getName(),
+                    "Version " + session.getVersion().getVersionNumber(),
+                    attempt.getAttemptNumber(), used, limit, used < limit ? used + 1 : null,
+                    attempt.getStatus(), result == null ? null : result.getStatus(),
+                    lease == null ? null : lease.getStatus(), released, blocked == null, blocked,
+                    attempt.getDeadlineAt());
+        }).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<AssessmentAttemptEventResponse> attemptEvents(
+            UUID assessmentId, UUID sessionId, UUID attemptId) {
+        AssessmentSession session = requireSession(
+                assessmentId, sessionId, AssessmentAccessService.INVIGILATOR_PERMISSION);
+        AssessmentAttempt attempt = attemptRepository.findByIdAndOrganizationIdAndBranchId(
+                        attemptId, access.organizationId(), access.branchId())
+                .filter(value -> value.getSession().getId().equals(sessionId)
+                        && value.getSession().getId().equals(session.getId()))
+                .orElseThrow(() -> new ResourceNotFoundException("Assessment attempt not found."));
+        assessmentAccess.requireVisibleCandidate(
+                attempt.getCandidate(), AssessmentAccessService.INVIGILATOR_PERMISSION);
+        return eventRepository.findByAttemptIdOrderByOccurredAtAsc(attemptId).stream()
+                .map(event -> new AssessmentAttemptEventResponse(
+                        event.getId(), event.getAttemptId(), event.getEventType(),
+                        objectMapper.convertValue(readJson(event.getDetailsJson()),
+                                new tools.jackson.core.type.TypeReference<>() {}),
+                        event.getOccurredAt()))
+                .toList();
+    }
 
     @Transactional(readOnly = true)
     public List<AssessmentAttendanceRowResponse> attendance(UUID assessmentId, UUID sessionId) {
@@ -187,7 +272,6 @@ public class AssessmentOperationsService {
                         "Candidate and attempt identifiers do not match.");
             }
         }
-        incident.setId(UUID.randomUUID());
         incident.setOrganizationId(access.organizationId());
         incident.setBranchId(access.branchId());
         incident.setSessionId(sessionId);
@@ -305,6 +389,30 @@ public class AssessmentOperationsService {
                 incident.getId(), incident.getCandidateId(), incident.getAttemptId(),
                 incident.getIncidentType(), incident.getStatus(), incident.getObservedFacts(),
                 incident.getAllegation(), incident.getOutcome(), incident.getReportedBy(),
-                incident.getOccurredAt(), incident.getResolvedAt());
+                incident.getReportedByDeviceId(), incident.getComputerId(),
+                incident.getSourceAttemptEventId(), incident.getOccurredAt(), incident.getResolvedAt());
+    }
+
+    private boolean isSecurelyReleased(AssessmentAttempt attempt, AssessmentDeviceLease lease) {
+        return lease != null
+                && lease.getStatus() == AssessmentDeviceLeaseStatus.RELEASED
+                && lease.getSession().getId().equals(attempt.getSession().getId())
+                && lease.getCandidate().getId().equals(attempt.getCandidate().getId())
+                && lease.getOrganizationId().equals(attempt.getOrganizationId())
+                && lease.getBranchId().equals(attempt.getBranchId())
+                && attempt.getId().equals(lease.getSubmissionReference())
+                && lease.getSubmissionConfirmedAt() != null
+                && lease.getReleaseConfirmedAt() != null
+                && "SECURE_DEVICE_RELEASE".equals(lease.getReleaseReason())
+                && lease.getCandidateTokenHash() == null
+                && lease.getCandidateTokenExpiresAt() == null;
+    }
+
+    private tools.jackson.databind.JsonNode readJson(String value) {
+        try {
+            return objectMapper.readTree(value);
+        } catch (Exception exception) {
+            throw new IllegalStateException("Invalid assessment JSON.", exception);
+        }
     }
 }

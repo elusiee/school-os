@@ -44,6 +44,10 @@ public class AssessmentPaperConfig {
     @Column(name = "max_attempts", nullable = false)
     private int maxAttempts = 1;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "navigation_mode", nullable = false, length = 20)
+    private AssessmentNavigationMode navigationMode = AssessmentNavigationMode.FREE;
+
     @Column(name = "total_marks", nullable = false, precision = 10, scale = 2)
     private BigDecimal totalMarks;
 

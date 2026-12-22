@@ -2,6 +2,7 @@ package com.empuci.school_mgt_system.modules.academic.assessment.controller;
 
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.request.AssessmentAttemptAnswerRequest;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.request.AssessmentAttemptEventRequest;
+import com.empuci.school_mgt_system.modules.academic.assessment.dto.request.AssessmentAttemptNavigationRequest;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentAttemptAnswerResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentAttemptResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentAttemptResultResponse;
@@ -55,6 +56,18 @@ public class AssessmentAttemptClientController {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
                 .body(attemptService.saveAnswer(attemptId, request, candidateToken, deviceToken));
+    }
+
+    @PutMapping("/{attemptId}/navigation")
+    @PreAuthorize("permitAll()")
+    public ResponseEntity<AssessmentAttemptResponse> navigate(
+            @PathVariable UUID attemptId,
+            @Valid @RequestBody AssessmentAttemptNavigationRequest request,
+            @CookieValue(name = AssessmentDeviceService.CANDIDATE_COOKIE, required = false) String candidateToken,
+            @CookieValue(name = AssessmentDeviceService.DEVICE_COOKIE, required = false) String deviceToken) {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(attemptService.navigate(attemptId, request, candidateToken, deviceToken));
     }
 
     @PostMapping("/{attemptId}/events")

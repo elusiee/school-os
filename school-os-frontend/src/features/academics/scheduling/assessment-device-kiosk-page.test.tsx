@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/lib/api/errors'
@@ -7,9 +7,11 @@ import {
   assessmentKioskHeartbeat, enrollAssessmentKiosk, redeemKioskCandidateCredential,
 } from '@/lib/api/assessment-devices'
 import {
-  resumeAssessmentAttempt, saveAssessmentAttemptAnswer, startAssessmentAttempt,
+  navigateAssessmentAttempt, recordAssessmentAttemptEvent, resumeAssessmentAttempt,
+  saveAssessmentAttemptAnswer, startAssessmentAttempt,
   type AssessmentAttemptResume,
 } from '@/lib/api/assessment-attempts'
+import { writeBufferedAnswer } from '@/features/academics/cbt/attempt-answer-buffer'
 import { AssessmentDeviceKioskPage } from './assessment-device-kiosk-page'
 
 vi.mock('@/lib/api/assessment-devices', () => ({
@@ -23,6 +25,8 @@ vi.mock('@/lib/api/assessment-attempts', () => ({
   startAssessmentAttempt: vi.fn(),
   submitAssessmentAttempt: vi.fn(),
   saveAssessmentAttemptAnswer: vi.fn(),
+  navigateAssessmentAttempt: vi.fn(),
+  recordAssessmentAttemptEvent: vi.fn(),
 }))
 
 const heartbeat = vi.mocked(assessmentKioskHeartbeat)
@@ -31,6 +35,25 @@ const redeem = vi.mocked(redeemKioskCandidateCredential)
 const resume = vi.mocked(resumeAssessmentAttempt)
 const save = vi.mocked(saveAssessmentAttemptAnswer)
 const start = vi.mocked(startAssessmentAttempt)
+const navigate = vi.mocked(navigateAssessmentAttempt)
+const recordEvent = vi.mocked(recordAssessmentAttemptEvent)
+const TEST_NOW = Date.now()
+
+const activeAttemptDefaults = {
+  attemptId: 'attempt-1',
+  sessionId: 'session-1',
+  candidateId: 'candidate-1',
+  attemptNumber: 1,
+  attemptsUsed: 1,
+  maxAttempts: 1,
+  attemptsRemaining: 0,
+  status: 'IN_PROGRESS' as const,
+  navigationMode: 'FREE' as const,
+  currentQuestionNumber: 1,
+  startedAt: new Date(TEST_NOW).toISOString(),
+  deadlineAt: new Date(TEST_NOW + 60 * 60 * 1000).toISOString(),
+  serverNow: new Date(TEST_NOW).toISOString(),
+}
 
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -40,15 +63,15 @@ function renderPage() {
 describe('AssessmentDeviceKioskPage', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    sessionStorage.clear()
+    recordEvent.mockResolvedValue()
+    navigate.mockImplementation(async (_attemptId, questionNumber) => ({
+      ...activeAttemptDefaults,
+      currentQuestionNumber: questionNumber,
+      paperJson: JSON.stringify({ sections: [] }),
+    }))
     start.mockResolvedValue({
-      attemptId: 'attempt-1',
-      sessionId: 'session-1',
-      candidateId: 'candidate-1',
-      attemptNumber: 1,
-      status: 'IN_PROGRESS',
-      startedAt: '2026-12-19T10:00:00Z',
-      deadlineAt: '2026-12-19T11:00:00Z',
-      serverNow: '2026-12-19T10:00:00Z',
+      ...activeAttemptDefaults,
       paperJson: JSON.stringify({ sections: [] }),
     })
   })
@@ -121,14 +144,8 @@ describe('AssessmentDeviceKioskPage', () => {
     })
     const restored: AssessmentAttemptResume = {
       attempt: {
-        attemptId: 'attempt-1',
-        sessionId: 'session-1',
-        candidateId: 'candidate-1',
-        attemptNumber: 1,
-        status: 'IN_PROGRESS',
-        startedAt: '2026-12-19T10:00:00Z',
-        deadlineAt: '2026-12-19T11:00:00Z',
-        serverNow: '2026-12-19T10:15:00Z',
+        ...activeAttemptDefaults,
+        serverNow: new Date(TEST_NOW + 15 * 60 * 1000).toISOString(),
         paperJson: JSON.stringify({
           sections: [{
             title: 'Section A',
@@ -160,6 +177,61 @@ describe('AssessmentDeviceKioskPage', () => {
     expect(resume).toHaveBeenCalledTimes(1)
   })
 
+  it('restores and reconciles an attempt-bound buffered draft after reload', async () => {
+    heartbeat.mockResolvedValue({
+      computerId: 'computer-1',
+      computerCode: 'LAB-01',
+      displayName: 'Lab computer 1',
+      status: 'IN_USE',
+      serverTime: new Date(TEST_NOW + 15 * 60 * 1000).toISOString(),
+    })
+    const paperJson = JSON.stringify({
+      sections: [{
+        questions: [{
+          questionVersionId: 'question-version-1',
+          questionType: 'SHORT_ANSWER',
+          prompt: { blocks: [{ text: 'Name the capital city.' }] },
+          options: [],
+        }],
+      }],
+    })
+    resume.mockResolvedValue({
+      attempt: { ...activeAttemptDefaults, paperJson },
+      answers: [],
+    })
+    save.mockResolvedValue({
+      attemptId: 'attempt-1',
+      questionNumber: 1,
+      questionVersionId: 'question-version-1',
+      answer: { text: 'Kampala' },
+      syncVersion: 2,
+      updatedAt: '2026-12-19T10:15:02Z',
+    })
+    writeBufferedAnswer({
+      attemptId: 'attempt-1',
+      candidateId: 'candidate-1',
+      sessionId: 'session-1',
+      computerId: 'computer-1',
+      deadlineAt: activeAttemptDefaults.deadlineAt,
+    }, {
+      questionNumber: 1,
+      questionVersionId: 'question-version-1',
+      answer: { text: 'Kampala' },
+      syncVersion: 1,
+    }, TEST_NOW + 15 * 60 * 1000)
+
+    renderPage()
+
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Answer' })).toHaveValue('Kampala'))
+    expect(await screen.findByText('Answer saved on the school server.')).toBeInTheDocument()
+    expect(save).toHaveBeenCalledWith('attempt-1', expect.objectContaining({
+      questionNumber: 1,
+      questionVersionId: 'question-version-1',
+      answer: { text: 'Kampala' },
+      syncVersion: 1,
+    }))
+  })
+
   it('records multiple-choice responses as option identifiers for server-side marking', async () => {
     heartbeat.mockResolvedValue({
       computerId: 'computer-1',
@@ -174,14 +246,7 @@ describe('AssessmentDeviceKioskPage', () => {
       expiresAt: '2026-12-19T12:00:00Z',
     })
     start.mockResolvedValue({
-      attemptId: 'attempt-1',
-      sessionId: 'session-1',
-      candidateId: 'candidate-1',
-      attemptNumber: 1,
-      status: 'IN_PROGRESS',
-      startedAt: '2026-12-19T10:00:00Z',
-      deadlineAt: '2026-12-19T11:00:00Z',
-      serverNow: '2026-12-19T10:00:00Z',
+      ...activeAttemptDefaults,
       paperJson: JSON.stringify({
         sections: [{
           title: 'Section A',

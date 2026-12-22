@@ -15,6 +15,7 @@ import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.Ass
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.Assessment;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentCandidate;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentCandidatePaper;
+import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentNavigationMode;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentPaperBuildMode;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentPaperConfig;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentPaperPool;
@@ -137,6 +138,7 @@ public class AssessmentPaperService {
         config.setInstructions(blankToEmpty(request.instructions()));
         config.setDurationMinutes(request.durationMinutes());
         config.setMaxAttempts(effectiveMaxAttempts(request.maxAttempts()));
+        config.setNavigationMode(effectiveNavigationMode(request.navigationMode()));
         config.setTotalMarks(request.totalMarks());
         config.setUpdatedAt(OffsetDateTime.now());
         configRepository.save(config);
@@ -498,6 +500,7 @@ public class AssessmentPaperService {
         paper.put("instructions", config.getInstructions());
         paper.put("durationMinutes", config.getDurationMinutes());
         paper.put("maxAttempts", config.getMaxAttempts());
+        paper.put("navigationMode", config.getNavigationMode().name());
         paper.put("totalMarks", config.getTotalMarks());
         var template = config.getTemplateId() == null
                 ? templateRepository.findFirstByOrganizationIdAndDefaultTemplateTrueAndArchivedAtIsNull(
@@ -952,7 +955,8 @@ public class AssessmentPaperService {
                 .toList();
         return new AssessmentPaperResponse(versionId, request.buildMode(), request.templateId(),
                 blankToEmpty(request.instructions()), request.durationMinutes(),
-                effectiveMaxAttempts(request.maxAttempts()), request.totalMarks(), sections);
+                effectiveMaxAttempts(request.maxAttempts()),
+                effectiveNavigationMode(request.navigationMode()), request.totalMarks(), sections);
     }
 
     private AssessmentPaperResponse.Question questionResponse(QuestionBankVersion question) {
@@ -982,11 +986,16 @@ public class AssessmentPaperService {
                     section.getSectionOrder(), section.getRequiredAnswerCount(), pools));
         }
         return new AssessmentPaperRequest(config.getBuildMode(), config.getTemplateId(), config.getInstructions(),
-                config.getDurationMinutes(), config.getMaxAttempts(), config.getTotalMarks(), sections);
+                config.getDurationMinutes(), config.getMaxAttempts(), config.getNavigationMode(),
+                config.getTotalMarks(), sections);
     }
 
     private int effectiveMaxAttempts(Integer maxAttempts) {
         return maxAttempts == null ? 1 : maxAttempts;
+    }
+
+    private AssessmentNavigationMode effectiveNavigationMode(AssessmentNavigationMode navigationMode) {
+        return navigationMode == null ? AssessmentNavigationMode.FREE : navigationMode;
     }
 
     private AssessmentPaperTemplateResponse templateResponse(AssessmentPaperTemplate template) {

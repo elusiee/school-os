@@ -21,6 +21,7 @@ import com.empuci.school_mgt_system.modules.academic.scheduling.service.Schedule
 import com.empuci.school_mgt_system.security.BranchContext;
 import com.empuci.school_mgt_system.security.SecurityContextHelper;
 import com.empuci.school_mgt_system.security.TenantContext;
+import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -135,9 +136,32 @@ class AssessmentAttemptResetLifecyclePostgresIntegrationTest {
                         || !TEST_ROLE.equals(result.getString(2))
                         || !result.getString(3).startsWith("127.0.0.1")
                         || result.getBoolean(4)
-                        || !"108".equals(result.getString(5))) {
+                        || (!"108".equals(result.getString(5))
+                        && !"109".equals(result.getString(5)))) {
                     throw new IllegalStateException(
-                            "Refusing lifecycle test writes outside the verified isolated V108 database.");
+                            "Refusing lifecycle test writes outside the verified isolated V108/V109 database.");
+                }
+            }
+        }
+        Flyway.configure().dataSource(url, username, password)
+                .locations("classpath:db/migration").load().migrate();
+        try (var connection = DriverManager.getConnection(url, username, password)) {
+            connection.setReadOnly(true);
+            try (var statement = connection.createStatement();
+                 var result = statement.executeQuery("""
+                         SELECT current_database(), current_user, inet_server_addr()::text,
+                                (SELECT rolsuper FROM pg_roles WHERE rolname = current_user),
+                                (SELECT version FROM flyway_schema_history
+                                 WHERE success ORDER BY installed_rank DESC LIMIT 1)
+                         """)) {
+                if (!result.next()
+                        || !result.getString(1).matches("school_os_assessment_it_[0-9]{8}")
+                        || !TEST_ROLE.equals(result.getString(2))
+                        || !result.getString(3).startsWith("127.0.0.1")
+                        || result.getBoolean(4)
+                        || !"109".equals(result.getString(5))) {
+                    throw new IllegalStateException(
+                            "Refusing lifecycle test writes before verified isolated V109 schema.");
                 }
             }
         }

@@ -52,6 +52,7 @@ class AssessmentAttemptPolicyTest {
     @Mock private AssessmentAttemptRepository attemptRepository;
     @Mock private AssessmentAttemptAnswerRepository answerRepository;
     @Mock private AssessmentAttemptEventRepository eventRepository;
+    @Mock private AssessmentIncidentRepository incidentRepository;
     @Mock private AssessmentAttemptResultRepository resultRepository;
     @Mock private AssessmentAttemptResultMarkRepository markRepository;
     @Mock private AssessmentCandidatePaperRepository candidatePaperRepository;
@@ -68,7 +69,8 @@ class AssessmentAttemptPolicyTest {
     @BeforeEach
     void setUp() {
         service = new AssessmentAttemptService(
-                attemptRepository, answerRepository, eventRepository, resultRepository, markRepository,
+                attemptRepository, answerRepository, eventRepository, incidentRepository,
+                resultRepository, markRepository,
                 candidatePaperRepository, candidateRepository, deviceLeaseRepository, deviceService,
                 objectiveMarker, assessmentAccess, access, audit, new ObjectMapper());
     }
@@ -134,11 +136,11 @@ class AssessmentAttemptPolicyTest {
     void resetsOnlyWithinThePolicyAndPreservesPreviousAnswersAndResult() {
         var fixture = givenReset(AssessmentAttemptResultStatus.DRAFT, 1, 2);
 
-        service.resetAttempt(ATTEMPT_ID, "Approved retake");
+        service.resetAttempt(ATTEMPT_ID, "Approved candidate retake");
 
         assertThat(fixture.attempt().getStatus()).isEqualTo(AssessmentAttemptStatus.RESET);
         assertThat(fixture.attempt().getResetBy()).isEqualTo(ACTOR_ID);
-        assertThat(fixture.attempt().getResetReason()).isEqualTo("Approved retake");
+        assertThat(fixture.attempt().getResetReason()).isEqualTo("Approved candidate retake");
         assertThat(fixture.attempt().getResetAt()).isNotNull();
         assertThat(fixture.result().getStatus()).isEqualTo(AssessmentAttemptResultStatus.DRAFT);
         verify(attemptRepository).save(fixture.attempt());
@@ -149,16 +151,16 @@ class AssessmentAttemptPolicyTest {
                 ArgumentCaptor.forClass(AssessmentAttemptEvent.class);
         verify(eventRepository).save(eventCaptor.capture());
         assertThat(eventCaptor.getValue().getEventType()).isEqualTo("ATTEMPT_RESET");
-        assertThat(eventCaptor.getValue().getDetailsJson()).contains("Approved retake", ACTOR_ID.toString());
+        assertThat(eventCaptor.getValue().getDetailsJson()).contains("Approved candidate retake", ACTOR_ID.toString());
         verify(audit).record(any(User.class), eq(BRANCH_ID), eq("ASSESSMENT_ATTEMPT_RESET"),
-                eq("ASSESSMENT_ATTEMPT"), eq(ATTEMPT_ID), contains("Approved retake"));
+                eq("ASSESSMENT_ATTEMPT"), eq(ATTEMPT_ID), contains("Approved candidate retake"));
     }
 
     @Test
     void rejectsResetAfterTheConfiguredAttemptAllowanceIsConsumed() {
         givenReset(AssessmentAttemptResultStatus.DRAFT, 2, 2);
 
-        assertThatThrownBy(() -> service.resetAttempt(ATTEMPT_ID, "Retake"))
+        assertThatThrownBy(() -> service.resetAttempt(ATTEMPT_ID, "Approved candidate retake"))
                 .isInstanceOf(ConflictException.class)
                 .hasMessageContaining("attempt limit");
         verify(attemptRepository, never()).save(any());
@@ -169,7 +171,7 @@ class AssessmentAttemptPolicyTest {
     void rejectsResetWhenTheResultIsAlreadyApprovedOrPublished(AssessmentAttemptResultStatus status) {
         givenReset(status, 1, 2);
 
-        assertThatThrownBy(() -> service.resetAttempt(ATTEMPT_ID, "Retake"))
+        assertThatThrownBy(() -> service.resetAttempt(ATTEMPT_ID, "Approved candidate retake"))
                 .isInstanceOf(ConflictException.class)
                 .hasMessageContaining("approved or published");
         verify(attemptRepository, never()).save(any());
@@ -181,7 +183,7 @@ class AssessmentAttemptPolicyTest {
         ResetFixture fixture = givenReset(AssessmentAttemptResultStatus.DRAFT, 1, 2);
         when(fixture.lease().getStatus()).thenReturn(AssessmentDeviceLeaseStatus.SUBMITTED_PENDING_RELEASE);
 
-        assertThatThrownBy(() -> service.resetAttempt(ATTEMPT_ID, "Retake"))
+        assertThatThrownBy(() -> service.resetAttempt(ATTEMPT_ID, "Approved candidate retake"))
                 .isInstanceOf(ConflictException.class)
                 .hasMessageContaining("confirmed secure release");
         verify(attemptRepository, never()).save(any());
@@ -194,7 +196,7 @@ class AssessmentAttemptPolicyTest {
         when(attemptRepository.findByIdAndOrganizationIdAndBranchId(
                 ATTEMPT_ID, ORGANIZATION_ID, BRANCH_ID)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.resetAttempt(ATTEMPT_ID, "Retake"))
+        assertThatThrownBy(() -> service.resetAttempt(ATTEMPT_ID, "Approved candidate retake"))
                 .isInstanceOf(ResourceNotFoundException.class)
                 .hasMessageContaining("Assessment attempt not found");
         verifyNoInteractions(candidateRepository, assessmentAccess, resultRepository);
