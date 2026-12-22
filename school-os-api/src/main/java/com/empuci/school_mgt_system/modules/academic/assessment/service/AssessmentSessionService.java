@@ -143,6 +143,12 @@ public class AssessmentSessionService {
         session.setAssessmentDate(request.assessmentDate());
         session.setStartTime(request.startTime());
         session.setEndTime(request.endTime());
+        if (request.checkInOpensMinutesBefore() != null) {
+            session.setCheckInOpensMinutesBefore(request.checkInOpensMinutesBefore());
+        }
+        if (request.lateCheckInMinutesAfter() != null) {
+            session.setLateCheckInMinutesAfter(request.lateCheckInMinutesAfter());
+        }
         session.setVenue(request.venueId() == null ? null : access.venue(request.venueId()));
         session.setNotes(request.notes());
         replaceClasses(session, request.classSectionIds(), componentConfigs);
@@ -337,6 +343,10 @@ public class AssessmentSessionService {
                 .assessmentDate(request.assessmentDate())
                 .startTime(request.startTime())
                 .endTime(request.endTime())
+                .checkInOpensMinutesBefore(request.checkInOpensMinutesBefore() == null
+                        ? 30 : request.checkInOpensMinutesBefore())
+                .lateCheckInMinutesAfter(request.lateCheckInMinutesAfter() == null
+                        ? 15 : request.lateCheckInMinutesAfter())
                 .venue(request.venueId() == null ? null : access.venue(request.venueId()))
                 .notes(request.notes())
                 .build();
@@ -551,7 +561,9 @@ public class AssessmentSessionService {
                 candidates,
                 invigilators,
                 session.getStatusReason(),
-                session.getStatusChangedAt());
+                session.getStatusChangedAt(),
+                session.getCheckInOpensMinutesBefore(),
+                session.getLateCheckInMinutesAfter());
     }
 
     public static AssessmentInvigilatorResponse toInvigilatorResponse(AssessmentInvigilator invigilator) {

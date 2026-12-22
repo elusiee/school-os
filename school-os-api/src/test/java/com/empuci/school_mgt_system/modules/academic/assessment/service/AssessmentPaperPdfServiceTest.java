@@ -15,7 +15,36 @@ import static org.mockito.Mockito.mock;
 class AssessmentPaperPdfServiceTest {
 
     private final AssessmentPaperPdfService service =
-            new AssessmentPaperPdfService(new ObjectMapper(), mock(QuestionBankService.class));
+            new AssessmentPaperPdfService(
+                    new ObjectMapper(), mock(QuestionBankService.class), new LatexEquationRenderer());
+
+    @Test
+    void questionPaperTypesetsLatexAsAnImageInsteadOfPrintingSource() throws IOException {
+        AssessmentPaperService.RenderPaper source = new AssessmentPaperService.RenderPaper(
+                "Mathematics", 1, "c".repeat(64), """
+                {
+                  "organizationName":"Example School",
+                  "assessmentType":"Final",
+                  "durationMinutes":60,
+                  "totalMarks":2,
+                  "sections":[{"title":"Section A","questions":[{
+                    "number":1,
+                    "questionType":"SHORT_ANSWER",
+                    "maxMarks":2,
+                    "prompt":{"blocks":[{"type":"equation","latex":"\\\\frac{x^2}{2}"}]},
+                    "options":{}
+                  }]}]
+                }
+                """, "{\"questions\":[]}", UUID.randomUUID());
+
+        byte[] pdf = service.questionPaper(source);
+        try (PDDocument document = PDDocument.load(pdf)) {
+            assertThat(new PDFTextStripper().getText(document)).doesNotContain("\\frac{x^2}{2}");
+            assertThat(document.getPage(0).getResources().getXObjectNames())
+                    .anySatisfy(name -> assertThat(document.getPage(0).getResources().getXObject(name))
+                            .isInstanceOf(org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject.class));
+        }
+    }
 
     @Test
     void questionPaperOmitsAnswerKeyWhileMarkingSchemeIncludesIt() throws IOException {

@@ -1,0 +1,364 @@
+package com.empuci.school_mgt_system.modules.academic.assessment.service;
+
+import com.empuci.school_mgt_system.common.exception.ConflictException;
+import com.empuci.school_mgt_system.common.exception.ResourceNotFoundException;
+import com.empuci.school_mgt_system.modules.academic.assessment.dto.request.AssessmentAttemptAnswerRequest;
+import com.empuci.school_mgt_system.modules.academic.assessment.dto.request.AssessmentAttemptEventRequest;
+import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentAttemptAnswerResponse;
+import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentAttemptResponse;
+import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentAttemptResultResponse;
+import com.empuci.school_mgt_system.modules.academic.assessment.entity.*;
+import com.empuci.school_mgt_system.modules.academic.assessment.repository.*;
+import com.empuci.school_mgt_system.modules.academic.scheduling.service.ScheduleAccessService;
+import com.empuci.school_mgt_system.modules.audit.service.AuditService;
+import com.empuci.school_mgt_system.security.TenantContext;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.math.BigDecimal;
+import java.time.OffsetDateTime;
+import java.util.*;
+
+@Service
+@RequiredArgsConstructor
+public class AssessmentAttemptService {
+
+    private final AssessmentAttemptRepository attemptRepository;
+    private final AssessmentAttemptAnswerRepository answerRepository;
+    private final AssessmentAttemptEventRepository eventRepository;
+    private final AssessmentAttemptResultRepository resultRepository;
+    private final AssessmentAttemptResultMarkRepository markRepository;
+    private final AssessmentCandidatePaperRepository candidatePaperRepository;
+    private final AssessmentDeviceLeaseRepository deviceLeaseRepository;
+    private final AssessmentDeviceService deviceService;
+    private final AssessmentObjectiveMarkingService objectiveMarker;
+    private final ScheduleAccessService access;
+    private final AuditService audit;
+    private final ObjectMapper objectMapper;
+
+    @Transactional
+    public AssessmentAttemptResponse start(
+            UUID sessionId, String candidateToken, String deviceToken) {
+        AssessmentDeviceLease lease = deviceService.requireCandidateAccess(
+                candidateToken, deviceToken, sessionId);
+        UUID candidateId = lease.getCandidate().getId();
+        if (attemptRepository.findFirstBySessionIdAndCandidateIdAndStatusOrderByAttemptNumberDesc(
+                sessionId, candidateId, AssessmentAttemptStatus.IN_PROGRESS).isPresent()) {
+            AssessmentAttempt active = attemptRepository.findFirstBySessionIdAndCandidateIdAndStatusOrderByAttemptNumberDesc(
+                    sessionId, candidateId, AssessmentAttemptStatus.IN_PROGRESS).orElseThrow();
+            return response(active);
+        }
+        AssessmentCandidatePaper paper = candidatePaperRepository.findByCandidateId(candidateId)
+                .orElseThrow(() -> new ResourceNotFoundException("Candidate paper is not published."));
+        long count = attemptRepository.countBySessionIdAndCandidateId(sessionId, candidateId);
+        if (count >= 10) throw new ConflictException("The configured attempt limit has been reached.");
+        OffsetDateTime now = OffsetDateTime.now();
+        AssessmentAttempt attempt = new AssessmentAttempt();
+        attempt.setId(UUID.randomUUID());
+        attempt.setOrganizationId(lease.getOrganizationId());
+        attempt.setBranchId(lease.getBranchId());
+        attempt.setSession(lease.getSession());
+        attempt.setCandidate(lease.getCandidate());
+        attempt.setCandidatePaperId(paper.getId());
+        attempt.setDeviceLeaseId(lease.getId());
+        attempt.setAttemptNumber((short) (count + 1));
+        attempt.setStatus(AssessmentAttemptStatus.IN_PROGRESS);
+        attempt.setStartedAt(now);
+        attempt.setDeadlineAt(resolveDeadline(paper, now));
+        attempt = attemptRepository.save(attempt);
+        recordEvent(attempt, "ATTEMPT_STARTED", Map.of("attemptNumber", attempt.getAttemptNumber()));
+        deviceService.confirmAttemptStarted(candidateId, sessionId, lease.getComputer().getId());
+        return response(attempt);
+    }
+
+    @Transactional
+    public AssessmentAttemptAnswerResponse saveAnswer(
+            UUID attemptId, AssessmentAttemptAnswerRequest request,
+            String candidateToken, String deviceToken) {
+        AssessmentAttempt attempt = authorizedAttempt(attemptId, candidateToken, deviceToken);
+        if (attempt.getStatus() != AssessmentAttemptStatus.IN_PROGRESS) {
+            throw new ConflictException("Answers cannot be changed after attempt submission.");
+        }
+        enforceDeadline(attempt);
+        JsonNode paper = readJson(candidatePaperRepository.findById(attempt.getCandidatePaperId())
+                .orElseThrow().getPaperJson());
+        UUID questionVersionId = findQuestionVersion(paper, request.questionNumber());
+        if (!questionVersionId.equals(request.questionVersionId())) {
+            throw new ConflictException("The answer does not belong to this question number.");
+        }
+        AssessmentAttemptAnswer answer = answerRepository
+                .findForUpdate(attemptId, request.questionNumber())
+                .orElseGet(AssessmentAttemptAnswer::new);
+        if (answer.getId() != null && answer.getSyncVersion() > request.syncVersion()) {
+            throw new ConflictException("A newer answer version already exists.");
+        }
+        if (answer.getId() != null && answer.getSyncVersion() == request.syncVersion()) {
+            return answerResponse(answer);
+        }
+        if (answer.getId() == null) {
+            answer.setId(UUID.randomUUID());
+            answer.setAttemptId(attemptId);
+            answer.setQuestionNumber(request.questionNumber());
+            answer.setQuestionVersionId(questionVersionId);
+        }
+        answer.setAnswerJson(writeJson(request.answer()));
+        answer.setSyncVersion(request.syncVersion() + 1);
+        answer.setClientUpdatedAt(request.clientUpdatedAt());
+        answer = answerRepository.save(answer);
+        recordEvent(attempt, "ANSWER_SYNCED",
+                Map.of("questionNumber", request.questionNumber(), "syncVersion", answer.getSyncVersion()));
+        return answerResponse(answer);
+    }
+
+    @Transactional
+    public AssessmentAttemptResultResponse submit(
+            UUID attemptId, String candidateToken, String deviceToken) {
+        AssessmentAttempt attempt = authorizedAttempt(attemptId, candidateToken, deviceToken);
+        if (attempt.getStatus() != AssessmentAttemptStatus.IN_PROGRESS) {
+            return resultRepository.findByAttemptId(attemptId)
+                    .map(this::resultResponse)
+                    .orElseThrow(() -> new ConflictException("The submitted attempt has no result."));
+        }
+        OffsetDateTime now = OffsetDateTime.now();
+        boolean expired = !attempt.getDeadlineAt().isAfter(now);
+        attempt.setStatus(expired
+                ? AssessmentAttemptStatus.AUTO_SUBMITTED
+                : AssessmentAttemptStatus.SUBMITTED);
+        attempt.setSubmittedAt(now);
+        attempt = attemptRepository.save(attempt);
+
+        AssessmentCandidatePaper candidatePaper = candidatePaperRepository
+                .findById(attempt.getCandidatePaperId()).orElseThrow();
+        JsonNode paper = readJson(candidatePaper.getPaperJson());
+        JsonNode answerKey = readJson(candidatePaper.getAnswerKeyJson());
+        Map<Integer, AssessmentAttemptAnswer> answers = new HashMap<>();
+        answerRepository.findByAttemptIdOrderByQuestionNumberAsc(attemptId)
+                .forEach(answer -> answers.put(answer.getQuestionNumber(), answer));
+
+        AssessmentAttemptResult result = new AssessmentAttemptResult();
+        result.setId(UUID.randomUUID());
+        result.setOrganizationId(attempt.getOrganizationId());
+        result.setBranchId(attempt.getBranchId());
+        result.setAttemptId(attemptId);
+        result.setStatus(AssessmentAttemptResultStatus.DRAFT);
+        BigDecimal awarded = BigDecimal.ZERO.setScale(2);
+        BigDecimal maximum = BigDecimal.ZERO.setScale(2);
+        result = resultRepository.save(result);
+
+        for (JsonNode question : answerKey.path("questions")) {
+            int number = question.path("number").asInt();
+            UUID questionVersionId = UUID.fromString(question.path("questionVersionId").asText());
+            JsonNode paperQuestion = findPaperQuestion(paper, number);
+            JsonNode key = question.path("answerKey");
+            JsonNode markingRules = question.path("markingRules");
+            AssessmentAttemptAnswer answer = answers.get(number);
+            BigDecimal questionMax = decimal(paperQuestion.path("maxMarks"), BigDecimal.valueOf(1));
+            AssessmentMarkingOutcome outcome = markObjective(
+                    paperQuestion.path("questionType").asText(),
+                    key, markingRules, questionMax, answer == null ? null : readJson(answer.getAnswerJson()));
+            maximum = maximum.add(questionMax);
+
+            AssessmentAttemptResultMark mark = new AssessmentAttemptResultMark();
+            mark.setId(UUID.randomUUID());
+            mark.setResultId(result.getId());
+            mark.setQuestionNumber(number);
+            mark.setQuestionVersionId(questionVersionId);
+            mark.setMaximumMarks(outcome.maximumMarks());
+            mark.setMarkingStatus(outcome.status() == AssessmentMarkingStatus.AUTO_MARKED
+                    ? AssessmentAttemptMarkingStatus.AUTO_MARKED
+                    : AssessmentAttemptMarkingStatus.MANUAL_REVIEW_REQUIRED);
+            if (outcome.awardedMarks() != null) {
+                mark.setAwardedMarks(outcome.awardedMarks());
+                awarded = awarded.add(outcome.awardedMarks());
+            }
+            markRepository.save(mark);
+        }
+        result.setTotalAwarded(awarded.setScale(2));
+        result.setTotalMaximum(maximum.setScale(2));
+        result.setStatus(markRepository.findByResultIdOrderByQuestionNumberAsc(result.getId()).stream()
+                .anyMatch(mark -> mark.getMarkingStatus() == AssessmentAttemptMarkingStatus.MANUAL_REVIEW_REQUIRED)
+                ? AssessmentAttemptResultStatus.PENDING_MODERATION
+                : AssessmentAttemptResultStatus.DRAFT);
+        result = resultRepository.save(result);
+        recordEvent(attempt, expired ? "ATTEMPT_AUTO_SUBMITTED" : "ATTEMPT_SUBMITTED",
+                Map.of("submissionType", expired ? "DEADLINE" : "CANDIDATE"));
+        deviceService.confirmAttemptSubmission(
+                attempt.getCandidate().getId(), attempt.getSession().getId(),
+                leaseForAttempt(attempt).getComputer().getId(), attemptId);
+        return resultResponse(result);
+    }
+
+    @Transactional
+    public void recordEvent(UUID attemptId, AssessmentAttemptEventRequest request,
+                            String candidateToken, String deviceToken) {
+        AssessmentAttempt attempt = authorizedAttempt(attemptId, candidateToken, deviceToken);
+        recordEvent(attempt, request.eventType(), request.details() == null ? Map.of() : request.details());
+    }
+
+    private AssessmentAttempt authorizedAttempt(UUID attemptId, String candidateToken, String deviceToken) {
+        AssessmentAttempt attempt = attemptRepository.findById(attemptId)
+                .orElseThrow(() -> new ResourceNotFoundException("Assessment attempt not found."));
+        AssessmentDeviceLease lease = deviceService.requireCandidateAccess(
+                candidateToken, deviceToken, attempt.getSession().getId());
+        if (!lease.getCandidate().getId().equals(attempt.getCandidate().getId())
+                || attempt.getOrganizationId() == null
+                || !attempt.getOrganizationId().equals(TenantContext.getOrganizationId())) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,
+                    "The attempt does not belong to this candidate and device.");
+        }
+        return attempt;
+    }
+
+    private AssessmentAttemptResponse response(AssessmentAttempt attempt) {
+        AssessmentCandidatePaper paper = candidatePaperRepository
+                .findById(attempt.getCandidatePaperId()).orElseThrow();
+        OffsetDateTime now = OffsetDateTime.now();
+        return new AssessmentAttemptResponse(
+                attempt.getId(), attempt.getSession().getId(), attempt.getCandidate().getId(),
+                attempt.getAttemptNumber(), attempt.getStatus(), attempt.getStartedAt(),
+                attempt.getDeadlineAt(), now, paper.getPaperJson());
+    }
+
+    private AssessmentAttemptAnswerResponse answerResponse(AssessmentAttemptAnswer answer) {
+        Map<String, Object> answerMap = objectMapper.convertValue(
+                readJson(answer.getAnswerJson()), new com.fasterxml.jackson.core.type.TypeReference<>() {});
+        return new AssessmentAttemptAnswerResponse(
+                answer.getAttemptId(), answer.getQuestionNumber(),
+                answer.getQuestionVersionId(), answerMap,
+                answer.getSyncVersion(), answer.getUpdatedAt());
+    }
+
+    private AssessmentAttemptResultResponse resultResponse(AssessmentAttemptResult result) {
+        AssessmentAttempt attempt = attemptRepository.findById(result.getAttemptId()).orElseThrow();
+        return new AssessmentAttemptResultResponse(
+                result.getId(), result.getAttemptId(), result.getStatus(),
+                result.getTotalAwarded(), result.getTotalMaximum(),
+                attempt.getSubmittedAt(), result.getApprovedAt(), result.getPublishedAt());
+    }
+
+    private void enforceDeadline(AssessmentAttempt attempt) {
+        if (!attempt.getDeadlineAt().isAfter(OffsetDateTime.now())) {
+            throw new ResponseStatusException(HttpStatus.GONE,
+                    "The server-authoritative attempt deadline has expired.");
+        }
+    }
+
+    private OffsetDateTime resolveDeadline(AssessmentCandidatePaper candidatePaper, OffsetDateTime now) {
+        JsonNode paper = readJson(candidatePaper.getPaperJson());
+        int duration = paper.path("durationMinutes").asInt(0);
+        if (duration <= 0) {
+            throw new ConflictException("The published paper has no valid duration.");
+        }
+        return now.plusMinutes(duration);
+    }
+
+    private void recordEvent(AssessmentAttempt attempt, String type, Map<String, Object> details) {
+        AssessmentAttemptEvent event = new AssessmentAttemptEvent();
+        event.setId(UUID.randomUUID());
+        event.setOrganizationId(attempt.getOrganizationId());
+        event.setBranchId(attempt.getBranchId());
+        event.setAttemptId(attempt.getId());
+        event.setEventType(type);
+        event.setDetailsJson(writeJson(details));
+        eventRepository.save(event);
+    }
+
+    private AssessmentMarkingOutcome markObjective(
+            String questionType, JsonNode key, JsonNode markingRules,
+            BigDecimal maximumMarks, JsonNode answer) {
+        if ("ESSAY".equals(questionType)
+                || "MULTIPLE_CHOICE".equals(questionType)
+                || "FILL_IN_THE_BLANK".equals(questionType)
+                || "MATCHING".equals(questionType)
+                || "ORDERING".equals(questionType)) {
+            return objectiveMarker.manualReviewRequired(maximumMarks);
+        }
+        return switch (questionType) {
+            case "SINGLE_CHOICE" -> objectiveMarker.scoreSingleChoice(
+                    maximumMarks,
+                    UUID.fromString(key.path("correctOptionId").asText()),
+                    answer == null ? null : UUID.fromString(answer.path("optionId").asText()));
+            case "TRUE_FALSE" -> objectiveMarker.scoreTrueFalse(
+                    maximumMarks, key.path("value").asBoolean(), answer == null ? null : answer.path("value").asBoolean());
+            case "NUMERICAL" -> objectiveMarker.scoreNumerical(
+                    maximumMarks,
+                    decimal(key.path("value"), null),
+                    decimal(key.path("tolerance"), null),
+                    key.path("unit").isMissingNode() ? null : key.path("unit").asText(),
+                    answer == null ? null : decimal(answer.path("value"), null),
+                    answer == null ? null : answer.path("unit").asText());
+            case "SHORT_ANSWER" -> objectiveMarker.scoreShortAnswer(
+                    maximumMarks,
+                    toStrings(key.path("acceptedAnswers")),
+                    key.path("caseSensitive").asBoolean(false),
+                    key.path("manualReview").asBoolean(false),
+                    answer == null ? null : answer.path("text").asText());
+            default -> objectiveMarker.manualReviewRequired(maximumMarks);
+        };
+    }
+
+    private JsonNode findPaperQuestion(JsonNode paper, int number) {
+        for (JsonNode section : paper.path("sections")) {
+            for (JsonNode question : section.path("questions")) {
+                if (question.path("number").asInt() == number) return question;
+            }
+        }
+        throw new ConflictException("The submitted question is missing from the candidate paper.");
+    }
+
+    private UUID findQuestionVersion(JsonNode paper, int number) {
+        JsonNode question = findPaperQuestion(paper, number);
+        return UUID.fromString(question.path("questionVersionId").asText());
+    }
+
+    private AssessmentDeviceLease leaseForAttempt(AssessmentAttempt attempt) {
+        if (attempt.getDeviceLeaseId() == null) {
+            throw new ConflictException("The attempt is not bound to a registered computer.");
+        }
+        return deviceLeaseRepository.findById(attempt.getDeviceLeaseId())
+                .orElseThrow(() -> new ConflictException("The attempt computer lease is missing."));
+    }
+
+    private JsonNode readJson(String json) {
+        try {
+            return objectMapper.readTree(json);
+        } catch (Exception exception) {
+            throw new IllegalStateException("Invalid assessment JSON.", exception);
+        }
+    }
+
+    private String writeJson(Object value) {
+        try {
+            return objectMapper.writeValueAsString(value);
+        } catch (Exception exception) {
+            throw new IllegalStateException("Could not serialize assessment data.", exception);
+        }
+    }
+
+    private Map<String, Object> readJsonMap(JsonNode node) {
+        Map<String, Object> values = new LinkedHashMap<>();
+        node.properties().forEach(entry -> values.put(entry.getKey(), entry.getValue()));
+        return values;
+    }
+
+    private BigDecimal decimal(JsonNode node, BigDecimal fallback) {
+        if (node == null || node.isMissingNode() || node.isNull()) return fallback;
+        try {
+            return node.decimalValue();
+        } catch (Exception exception) {
+            return fallback;
+        }
+    }
+
+    private List<String> toStrings(JsonNode node) {
+        List<String> values = new ArrayList<>();
+        if (node != null && node.isArray()) node.forEach(value -> values.add(value.asText()));
+        return values;
+    }
+}

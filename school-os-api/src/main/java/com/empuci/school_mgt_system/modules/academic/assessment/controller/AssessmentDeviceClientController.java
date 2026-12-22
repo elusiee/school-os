@@ -1,0 +1,108 @@
+package com.empuci.school_mgt_system.modules.academic.assessment.controller;
+
+import com.empuci.school_mgt_system.modules.academic.assessment.dto.request.AssessmentCredentialRedeemRequest;
+import com.empuci.school_mgt_system.modules.academic.assessment.dto.request.AssessmentDeviceEnrollmentRequest;
+import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentCandidateAccessResponse;
+import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentComputerResponse;
+import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentDeviceHeartbeatResponse;
+import com.empuci.school_mgt_system.modules.academic.assessment.service.AssessmentDeviceService;
+import com.empuci.school_mgt_system.security.TenantContext;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseCookie;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.CacheControl;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.time.Duration;
+import java.time.OffsetDateTime;
+
+@RestController
+@RequestMapping("/public/assessment-device-client")
+@RequiredArgsConstructor
+public class AssessmentDeviceClientController {
+
+    private static final Duration DEVICE_COOKIE_LIFETIME = Duration.ofDays(365);
+    private final AssessmentDeviceService deviceService;
+
+    @PostMapping("/enroll")
+    @PreAuthorize("permitAll()")
+    public ResponseEntity<AssessmentComputerResponse> enroll(
+            @Valid @RequestBody AssessmentDeviceEnrollmentRequest request,
+            HttpServletRequest servletRequest) {
+        var enrollment = deviceService.enroll(TenantContext.getOrganizationId(), request.oneTimeCode());
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .header(HttpHeaders.SET_COOKIE, cookie(
+                        AssessmentDeviceService.DEVICE_COOKIE, enrollment.deviceToken(),
+                        DEVICE_COOKIE_LIFETIME, servletRequest).toString())
+                .body(enrollment.computer());
+    }
+
+    @PostMapping("/heartbeat")
+    @PreAuthorize("permitAll()")
+    public ResponseEntity<AssessmentDeviceHeartbeatResponse> heartbeat(
+            @CookieValue(name = AssessmentDeviceService.DEVICE_COOKIE, required = false) String deviceToken) {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(deviceService.heartbeat(deviceToken));
+    }
+
+    @PostMapping("/redeem")
+    @PreAuthorize("permitAll()")
+    public ResponseEntity<AssessmentCandidateAccessResponse> redeem(
+            @CookieValue(name = AssessmentDeviceService.DEVICE_COOKIE, required = false) String deviceToken,
+            @Valid @RequestBody AssessmentCredentialRedeemRequest request,
+            HttpServletRequest servletRequest) {
+        var redemption = deviceService.redeemCandidateCode(deviceToken, request.code());
+        if (!redemption.valid()) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED, "Candidate access code is invalid or expired.");
+        }
+        Duration lifetime = Duration.between(OffsetDateTime.now(), redemption.response().expiresAt());
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .header(HttpHeaders.SET_COOKIE, cookie(
+                        AssessmentDeviceService.CANDIDATE_COOKIE,
+                        redemption.token(), lifetime, servletRequest).toString())
+                .body(redemption.response());
+    }
+
+    @PostMapping("/release-confirmation")
+    @PreAuthorize("permitAll()")
+    public ResponseEntity<AssessmentDeviceHeartbeatResponse> release(
+            @CookieValue(name = AssessmentDeviceService.DEVICE_COOKIE, required = false) String deviceToken,
+            HttpServletRequest servletRequest) {
+        var response = deviceService.confirmSecureRelease(deviceToken);
+        ResponseCookie clearCandidate = cookie(
+                AssessmentDeviceService.CANDIDATE_COOKIE, "", Duration.ZERO, servletRequest);
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .header(HttpHeaders.SET_COOKIE, clearCandidate.toString())
+                .body(response);
+    }
+
+    private ResponseCookie cookie(
+            String name, String value, Duration maxAge, HttpServletRequest request) {
+        return ResponseCookie.from(name, value)
+                .httpOnly(true)
+                .secure(true)
+                .sameSite("None")
+                .path(deviceClientPath(request))
+                .maxAge(maxAge.isNegative() ? Duration.ZERO : maxAge)
+                .build();
+    }
+
+    private String deviceClientPath(HttpServletRequest request) {
+        String path = request.getRequestURI();
+        String endpoint = "/public/assessment-device-client";
+        int index = path == null ? -1 : path.indexOf(endpoint);
+        return index < 0 ? "/" : path.substring(0, index) + endpoint;
+    }
+
+}

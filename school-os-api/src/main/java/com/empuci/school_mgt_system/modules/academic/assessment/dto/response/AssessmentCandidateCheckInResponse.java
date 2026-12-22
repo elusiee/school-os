@@ -11,5 +11,7 @@ public record AssessmentCandidateCheckInResponse(
         String candidateName,
         UUID checkedInBy,
         OffsetDateTime checkedInAt,
-        int studentIdCardVersion
+        Integer studentIdCardVersion,
+        String verificationMethod,
+        String manualReason
 ) {}

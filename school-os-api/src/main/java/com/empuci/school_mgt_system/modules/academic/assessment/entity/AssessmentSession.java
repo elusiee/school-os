@@ -46,6 +46,14 @@ public class AssessmentSession {
     @Column(name = "end_time", nullable = false)
     private LocalTime endTime;
 
+    @Column(name = "check_in_opens_minutes_before", nullable = false)
+    @Builder.Default
+    private Integer checkInOpensMinutesBefore = 30;
+
+    @Column(name = "late_check_in_minutes_after", nullable = false)
+    @Builder.Default
+    private Integer lateCheckInMinutesAfter = 15;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "venue_id")
     @JsonIgnore

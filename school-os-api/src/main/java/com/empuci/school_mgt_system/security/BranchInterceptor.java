@@ -257,6 +257,8 @@ public class BranchInterceptor implements HandlerInterceptor {
                 || path.contains("/api/v1/children/")
                 || path.contains("/public/timetable")
                 || path.contains("/public/assessments")
+                || path.contains("/public/assessment-device-client/")
+                || path.contains("/public/assessment-attempts/")
                 || path.contains("/public/forms")
                 || path.contains("/finance/webhooks/")
                 || path.contains("/calendar-events")

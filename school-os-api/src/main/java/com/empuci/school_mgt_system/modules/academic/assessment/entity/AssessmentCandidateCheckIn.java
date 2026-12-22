@@ -3,6 +3,8 @@ package com.empuci.school_mgt_system.modules.academic.assessment.entity;
 import com.empuci.school_mgt_system.modules.identity.entity.User;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
@@ -41,8 +43,16 @@ public class AssessmentCandidateCheckIn {
     @JoinColumn(name = "checked_in_by", nullable = false)
     private User checkedInBy;
 
-    @Column(name = "student_id_card_version", nullable = false)
-    private int studentIdCardVersion;
+    @Column(name = "student_id_card_version")
+    private Integer studentIdCardVersion;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "verification_method", nullable = false, length = 24)
+    @Builder.Default
+    private AssessmentCheckInVerificationMethod verificationMethod = AssessmentCheckInVerificationMethod.ID_CARD;
+
+    @Column(name = "manual_reason", columnDefinition = "text")
+    private String manualReason;
 
     @Column(name = "checked_in_at", nullable = false)
     private OffsetDateTime checkedInAt;

@@ -21,6 +21,15 @@ public interface AssessmentCandidateRepository extends JpaRepository<AssessmentC
     @Query("""
         select c from AssessmentCandidate c
         where c.session.id = :sessionId
+          and c.id = :candidateId
+        """)
+    Optional<AssessmentCandidate> findForManualCheckIn(
+            @Param("sessionId") UUID sessionId, @Param("candidateId") UUID candidateId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+        select c from AssessmentCandidate c
+        where c.session.id = :sessionId
           and c.studentProfile.id = :studentProfileId
         """)
     Optional<AssessmentCandidate> findForCheckIn(

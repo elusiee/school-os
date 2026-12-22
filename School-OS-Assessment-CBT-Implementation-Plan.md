@@ -2,7 +2,7 @@
 
 **Document type:** Product and technical implementation plan  
 **Status:** Phases 0–1 COMPLETE; Phases 2–4 PARTIALLY COMPLETE; Phases 5–6 IN PROGRESS; Phases 7–9 NOT STARTED
-**Last consolidated:** 21 December 2026
+**Last consolidated:** 22 December 2026
 **Product:** School OS  
 **Repository:** `elusiee/school-os`  
 **Canonical file:** `School-OS-Assessment-CBT-Implementation-Plan.md`
@@ -987,20 +987,19 @@ This functionality must integrate with the existing examination attempt, identit
 ### Phase 5 - Web CBT attempt engine [IN PROGRESS — FOUNDATION ONLY]
 Candidate exam experience, timing, autosave, navigation, equations/drawing, connectivity recovery, security events and attempt lifecycle.
 
-- **Current slice:** Establish the client timing foundation using a server-provided deadline and monotonic elapsed time. The client clock is display-only; the server must enforce every attempt deadline.
-- **Security prerequisite:** Candidate access, credential issuance/redemption, attempt start and answer endpoints remain blocked until Phase 4 implements trusted-device identity and binds the candidate, device and sitting. Do not issue an unbound bearer credential.
-- **Initial implementation:** Added `school-os-frontend/src/features/academics/cbt/attempt-clock.ts`. It consumes a `serverNow`/`deadlineAt` snapshot, uses monotonic elapsed time for display, clamps expired deadlines to zero and rejects invalid timestamps. It is not connected to an API or attempt route; server-side enforcement remains mandatory.
-- **Validation:** `npm test -- src/features/academics/cbt/attempt-clock.test.ts` passed (3 tests); `npm run typecheck` and scoped `git diff --check` passed.
-- **Not yet implemented:** Candidate attempt UI, server-side attempt persistence/timing, answer autosave/idempotency, reconnect recovery, question navigation, focus/security-event reporting and submission.
+- **Current slice — PARTIALLY COMPLETE:** Added forward-only `V105__assessment_attempt_answers_and_results.sql` plus attempt, answer, event and result entities/repositories. Candidate-device-bound start, answer sync, security-event, deadline and submission endpoints are implemented; the kiosk UI starts/reconnects an attempt, shows the server deadline, navigates the published candidate paper and autosaves supported objective answers.
+- **Server-authoritative timing:** Attempt deadlines are calculated from the published candidate paper duration. The browser clock remains display-only and expired answers/submissions are rejected or auto-submitted by the server.
+- **Idempotency and immutability:** Answer sync uses monotonic `syncVersion` conflict handling. Attempt and answer rows are tenant/branch scoped, active-attempt uniqueness is enforced, and submission triggers prevent later answer mutation.
+- **Security boundary:** Candidate/device/sitting mismatches remain protected by the Phase 4 candidate credential and device lease boundary. The public attempt routes require both candidate and registered-device cookies and tenant resolution.
+- **Validation:** Backend Phase 5/6 attempt, migration-contract, objective-marking, check-in and device suites pass; frontend typecheck passes; CBT clock and kiosk flow tests pass. V105 remains unapplied and database/runtime integration is unverified.
+- **Remaining:** Full reconnect recovery UI, optional sequential navigation, local protected recovery, focus/tab event policy, technical-incident workflow, all answer question types, retake/reset operations and DB mutation validation.
 
 ### Phase 6 — Marking, moderation and result approval [IN PROGRESS — OBJECTIVE MARKING FOUNDATION]
 Objective marking, subjective marking, rubrics, moderation, approval, appeals and corrections.
 
-- **Current slice:** Added a stateless objective marker for single-choice, true/false, numerical-tolerance and exact short-answer responses. Numerical answers must match the configured unit exactly when one is required; unit conversion is not inferred. A configured short-answer manual-review flag returns a review-required outcome without assigning a provisional zero.
-- **Validation:** `AssessmentObjectiveMarkingServiceTest` passed (6 tests); no application server, database, migration or result record was used.
-- **Not yet implemented:** Attempt-linked marking persistence, manual marking UI, rubrics, moderation, approvals, publication, appeals, correction history and score transfer.
-- **Unresolved scoring policy:** The existing `partialCredit` rule is only a boolean; it does not define scoring for multiple-choice, matching or ordering answers. This slice deliberately does not score those types or apply configured negative marking. Define and test those rules before integration.
-- **Dependency boundary:** Phase 5 attempt/answer persistence and secure candidate access are incomplete. This pure scoring foundation is independent; no marking or candidate-result API is exposed until the attempt and authorization prerequisites are ready.
+- **Current slice — PARTIALLY COMPLETE:** Added attempt-linked result and per-question mark persistence. Submission creates a result, auto-marks single-choice, true/false, numerical-tolerance and exact short-answer responses, and sends essays plus unsupported unresolved types to manual review. Numerical answers require exact configured units; unit conversion is not inferred.
+- **Validation:** `AssessmentObjectiveMarkingServiceTest` and the Phase 5/6 backend suites pass. Migration contracts verify V105 result/mark structures and submitted-answer immutability.
+- **Remaining:** Manual teacher marking UI/API, rubrics, moderation decisions, approval/publish operations, appeals/correction history, partial-credit policy for multiple-choice/matching/ordering and negative-marking policy. No result has yet been approved or published.
 
 ### Phase 7 — Score-register transfer [PARTIALLY COMPLETE — INTEGRATION AUDIT]
 Idempotent draft transfer to existing `StudentScore` and teacher submission workflow.

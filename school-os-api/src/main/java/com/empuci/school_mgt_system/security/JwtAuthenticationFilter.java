@@ -51,6 +51,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 || path.contains("/finance/webhooks/")
                 || path.contains("/public/timetable")
                 || path.contains("/public/assessments")
+                || path.contains("/public/assessment-device-client/")
+                || path.contains("/public/assessment-attempts/")
                 || path.contains("/public/forms")
                 || path.contains("/v3/api-docs")
                 || path.contains("/swagger-ui")

@@ -13,4 +13,6 @@ export interface AssessmentSessionRequest {
   venueId?: string;
   classSectionIds?: string[];
   notes?: string;
+  checkInOpensMinutesBefore?: number;
+  lateCheckInMinutesAfter?: number;
 }

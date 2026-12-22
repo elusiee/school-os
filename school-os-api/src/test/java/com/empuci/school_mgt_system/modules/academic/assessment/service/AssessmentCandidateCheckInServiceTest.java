@@ -5,6 +5,7 @@ import com.empuci.school_mgt_system.common.exception.ResourceNotFoundException;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.Assessment;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentCandidate;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentCandidateCheckIn;
+import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentCheckInVerificationMethod;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentInvigilator;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentSession;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentSessionStatus;
@@ -32,6 +33,9 @@ import org.springframework.web.server.ResponseStatusException;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneOffset;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -192,11 +196,73 @@ class AssessmentCandidateCheckInServiceTest {
         verify(checkInRepository, never()).save(any());
     }
 
+    @Test
+    void manualExceptionRequiresAReasonAndNeverValidatesOrStoresACardToken() {
+        allowEligibleSession();
+        when(invigilatorRepository.findBySessionIdAndUserId(sessionId, actorId))
+                .thenReturn(Optional.of(new AssessmentInvigilator()));
+        when(candidateRepository.findForManualCheckIn(sessionId, candidateId))
+                .thenReturn(Optional.of(candidate));
+        when(checkInRepository.existsById(candidateId)).thenReturn(false);
+        when(checkInRepository.save(any(AssessmentCandidateCheckIn.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        var response = service.checkInManually(assessmentId, sessionId, candidateId, "Card unavailable");
+
+        assertThat(response.verificationMethod()).isEqualTo("MANUAL_EXCEPTION");
+        assertThat(response.studentIdCardVersion()).isNull();
+        assertThat(response.manualReason()).isEqualTo("Card unavailable");
+        verify(studentIdCardService, never()).verifyActiveCardToken(any(), any(), any());
+        verify(audit).record(actor, branchId, "ASSESSMENT_CANDIDATE_MANUAL_CHECK_IN",
+                "ASSESSMENT_CANDIDATE", candidateId,
+                "sessionId=" + sessionId + "; reason=Card unavailable");
+    }
+
+    @Test
+    void rejectsBlankManualExceptionReasonBeforeWriting() {
+        allowEligibleSession();
+        when(invigilatorRepository.findBySessionIdAndUserId(sessionId, actorId))
+                .thenReturn(Optional.of(new AssessmentInvigilator()));
+
+        assertThatThrownBy(() -> service.checkInManually(assessmentId, sessionId, candidateId, "  "))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("reason");
+
+        verify(checkInRepository, never()).save(any());
+    }
+
+    @Test
+    void listsOnlyVisibleIncludedCandidatesAndShowsVerificationMethod() {
+        allowEligibleSession();
+        when(invigilatorRepository.findBySessionIdAndUserId(sessionId, actorId))
+                .thenReturn(Optional.of(new AssessmentInvigilator()));
+        var scope = new AssessmentAccessService.SectionScope(true, Set.of());
+        when(accessControl.scope(AssessmentAccessService.INVIGILATOR_PERMISSION)).thenReturn(scope);
+        when(accessControl.isVisibleCandidate(candidate, scope)).thenReturn(true);
+        when(candidateRepository.findDetailedBySessionId(sessionId)).thenReturn(java.util.List.of(candidate));
+        var checkIn = AssessmentCandidateCheckIn.builder()
+                .candidate(candidate)
+                .checkedInBy(actor)
+                .verificationMethod(AssessmentCheckInVerificationMethod.MANUAL_EXCEPTION)
+                .manualReason("Card unavailable")
+                .checkedInAt(java.time.OffsetDateTime.now())
+                .build();
+        checkIn.setCandidateId(candidateId);
+        when(checkInRepository.findAllById(java.util.List.of(candidateId))).thenReturn(java.util.List.of(checkIn));
+
+        var statuses = service.listCheckInStatuses(assessmentId, sessionId);
+
+        assertThat(statuses).hasSize(1);
+        assertThat(statuses.getFirst().verificationStatus()).isEqualTo("CHECKED_IN");
+        assertThat(statuses.getFirst().verificationMethod()).isEqualTo("MANUAL_EXCEPTION");
+    }
+
     private void allowEligibleSession() {
         Organization organization = new Organization();
         organization.setId(organizationId);
         Branch branch = new Branch();
         branch.setId(branchId);
+        branch.setTimezone("UTC");
         Assessment assessment = new Assessment();
         assessment.setId(assessmentId);
         assessment.setOrganization(organization);
@@ -209,6 +275,9 @@ class AssessmentCandidateCheckInServiceTest {
         session.setId(sessionId);
         session.setVersion(version);
         session.setStatus(AssessmentSessionStatus.SCHEDULED);
+        session.setAssessmentDate(LocalDate.now(ZoneOffset.UTC));
+        session.setStartTime(LocalTime.now(ZoneOffset.UTC).minusMinutes(1));
+        session.setEndTime(session.getStartTime().plusHours(1));
         when(sessionRepository.findDetailedById(sessionId)).thenReturn(Optional.of(session));
         when(accessControl.scope(AssessmentAccessService.INVIGILATOR_PERMISSION))
                 .thenReturn(new AssessmentAccessService.SectionScope(true, Set.of()));

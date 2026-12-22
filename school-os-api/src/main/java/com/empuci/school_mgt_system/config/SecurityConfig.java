@@ -66,6 +66,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET,
                                 "/{schoolSlug}/api/v1/public/timetable",
                                 "/{schoolSlug}/api/v1/public/assessments").permitAll()
+                        .requestMatchers("/{schoolSlug}/api/v1/public/assessment-device-client/**").permitAll()
+                        .requestMatchers("/{schoolSlug}/api/v1/public/assessment-attempts/**").permitAll()
                         // Public forms: view and (where allowed) submit without authentication.
                         .requestMatchers(HttpMethod.GET, "/{schoolSlug}/api/v1/public/forms/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/{schoolSlug}/api/v1/public/forms/*/submissions").permitAll()

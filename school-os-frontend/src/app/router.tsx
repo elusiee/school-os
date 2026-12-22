@@ -73,6 +73,8 @@ import { VenuesPage } from '@/features/academics/scheduling/venues-page'
 import { AssessmentsPage } from '@/features/academics/scheduling/assessments-page'
 import { AssessmentDetailPage } from '@/features/academics/scheduling/assessment-detail-page'
 import { AssessmentCalendarPage } from '@/features/academics/scheduling/assessment-calendar-page'
+import { AssessmentDevicesPage } from '@/features/academics/scheduling/assessment-devices-page'
+import { AssessmentDeviceKioskPage } from '@/features/academics/scheduling/assessment-device-kiosk-page'
 import { QuestionBankPage } from '@/features/academics/question-bank/question-bank-page'
 import { SchedulePublicSettingsPage } from '@/features/academics/scheduling/schedule-public-settings-page'
 import { MySchedulePage } from '@/features/academics/scheduling/my-schedule-page'
@@ -189,6 +191,7 @@ const privacyRoute = createRoute({ getParentRoute: () => schoolRoute, path: 'pri
 // Published schedules are readable without signing in; the backend enforces the branch's public flags.
 const publicTimetableRoute = createRoute({ getParentRoute: () => schoolRoute, path: 'public/timetable', validateSearch: (s: Record<string, unknown>) => ({ branchId: typeof s.branchId === 'string' ? s.branchId : undefined, sessionId: typeof s.sessionId === 'string' ? s.sessionId : undefined, termId: typeof s.termId === 'string' ? s.termId : undefined }), component: function P() { const search = publicTimetableRoute.useSearch(); return <PublicTimetablePage slug={schoolRoute.useParams().schoolSlug} branchId={search.branchId} sessionId={search.sessionId} termId={search.termId} /> } })
 const publicAssessmentsRoute = createRoute({ getParentRoute: () => schoolRoute, path: 'public/assessments', validateSearch: (s: Record<string, unknown>) => ({ branchId: typeof s.branchId === 'string' ? s.branchId : undefined, sessionId: typeof s.sessionId === 'string' ? s.sessionId : undefined, termId: typeof s.termId === 'string' ? s.termId : undefined, assessmentId: typeof s.assessmentId === 'string' ? s.assessmentId : undefined }), component: function P() { const search = publicAssessmentsRoute.useSearch(); return <PublicAssessmentsPage slug={schoolRoute.useParams().schoolSlug} branchId={search.branchId} sessionId={search.sessionId} termId={search.termId} assessmentId={search.assessmentId} /> } })
+const assessmentDeviceKioskRoute = createRoute({ getParentRoute: () => schoolRoute, path: 'assessment-kiosk', component: AssessmentDeviceKioskPage })
 const publicFormRoute = createRoute({ getParentRoute: () => schoolRoute, path: 'public/forms/$formId', validateSearch: (s: Record<string, unknown>) => ({ branchId: typeof s.branchId === 'string' ? s.branchId : undefined }), component: function P() { return <PublicFormFillPage /> } })
 // The same pages without a school, for the registration screen.
 const rootPoliciesRoute = createRoute({ getParentRoute: () => root, path: 'policies', component: () => <PoliciesPage /> })
@@ -223,6 +226,7 @@ const BUILT: Record<string, ComponentType> = {
   '/academics/sessions': SessionsPage, '/academics/classes': ClassesPage, '/academics/subjects': SubjectsPage, '/calendar': CalendarPage,
   '/academics/timetables': TimetablesPage, '/academics/timetable-periods': TimetablePeriodsPage, '/academics/venues': VenuesPage,
   '/academics/assessments': AssessmentsPage, '/academics/assessment-calendar': AssessmentCalendarPage,
+  '/academics/assessment-devices': AssessmentDevicesPage,
   '/academics/question-bank': QuestionBankPage,
   '/academics/schedule-public-settings': SchedulePublicSettingsPage,
   '/my-schedule': MySchedulePage, '/children': MyChildrenPage, '/child-safety': ChildSafetyPage, '/child-schedule': ChildSchedulePage,
@@ -320,7 +324,7 @@ const routeTree = root.addChildren([
   careersMyApplicationsRoute,
   careersProfileRoute,
   registerRoute, impersonateRoute, rootPoliciesRoute, rootPolicyRoute, rootPrivacyRoute, notFoundRoute, notFoundLoginRedirect, notFoundAnyRedirect,
-  schoolRoute.addChildren([loginRoute, forgotRoute, resetRoute, policiesRoute, policyRoute, privacyRoute, publicTimetableRoute, publicAssessmentsRoute, publicFormRoute, appRoute.addChildren([dashboardRoute, subscriptionCallbackRoute, studentDetailRoute, userDetailRoute, ticketDetailRoute, timetableDetailRoute, assessmentDetailRoute, assignmentDetailRoute, onboardingDetailRoute, formBuilderRoute, formFillRoute, formResponsesRoute, ...itemRoutes])]),
+  schoolRoute.addChildren([loginRoute, forgotRoute, resetRoute, policiesRoute, policyRoute, privacyRoute, publicTimetableRoute, publicAssessmentsRoute, assessmentDeviceKioskRoute, publicFormRoute, appRoute.addChildren([dashboardRoute, subscriptionCallbackRoute, studentDetailRoute, userDetailRoute, ticketDetailRoute, timetableDetailRoute, assessmentDetailRoute, assignmentDetailRoute, onboardingDetailRoute, formBuilderRoute, formFillRoute, formResponsesRoute, ...itemRoutes])]),
 ])
 
 export const router = createRouter({ routeTree, defaultPreload: 'intent', scrollRestoration: true })

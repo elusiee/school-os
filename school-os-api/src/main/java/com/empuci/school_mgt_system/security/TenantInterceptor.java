@@ -27,6 +27,8 @@ public class TenantInterceptor implements HandlerInterceptor {
     @Override
     public boolean preHandle(@NonNull HttpServletRequest request, @NonNull HttpServletResponse response, @NonNull Object handler) throws Exception {
         String path = request.getRequestURI();
+        boolean deviceClientRequest = path.contains("/public/assessment-device-client/");
+        boolean assessmentAttemptRequest = path.contains("/public/assessment-attempts/");
 
         // 1. PRODUCTION EXEMPTION FILTER: Whitelist public system endpoints
         // Note: Adjusted with wildcards (**) because public assets are now nested under the path variables prefix
@@ -80,13 +82,14 @@ public class TenantInterceptor implements HandlerInterceptor {
 
         // 3. AUTHENTICATION & SECURITY CROSS-CHECK: Verify JWT authenticity state context
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication == null || !authentication.isAuthenticated()) {
+        if ((authentication == null || !authentication.isAuthenticated())
+                && !deviceClientRequest && !assessmentAttemptRequest) {
             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
             return false;
         }
 
         // 4. CROSS-TENANT ATTACK PREVENTION: Confirm user's token claims match the URL path tenant
-        Object details = authentication.getDetails();
+        Object details = authentication == null ? null : authentication.getDetails();
         if (details instanceof Map<?, ?> claims) {
             Object tokenOrgIdObj = claims.get("organization_id");
 

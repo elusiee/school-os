@@ -48,6 +48,8 @@ const sessionSchema = z.object({
   venueId: z.string().optional(),
   classSectionIds: z.array(z.string()),
   notes: z.string().optional(),
+  checkInOpensMinutesBefore: z.number().int().min(0).max(1440),
+  lateCheckInMinutesAfter: z.number().int().min(0).max(120),
 }).refine((v) => !v.startTime || !v.endTime || v.endTime > v.startTime, { path: ['endTime'], message: 'The end time must be after the start time' })
 type SessionValues = z.infer<typeof sessionSchema>
 
@@ -69,7 +71,7 @@ function SessionDialog({ open, onOpenChange, assessmentId, session, defaultClass
   const { options: sectionOptions } = useSectionOptions(open)
   const { register, control, handleSubmit, reset, watch, setValue, formState: { errors, isSubmitting } } = useForm<SessionValues>({
     resolver: zodResolver(sessionSchema),
-    defaultValues: { subjectIds: [], assessmentDate: defaultDate, startTime: '09:00', endTime: '10:00', venueId: '', classSectionIds: defaultClassSectionIds, notes: '' },
+    defaultValues: { subjectIds: [], assessmentDate: defaultDate, startTime: '09:00', endTime: '10:00', venueId: '', classSectionIds: defaultClassSectionIds, notes: '', checkInOpensMinutesBefore: 30, lateCheckInMinutesAfter: 15 },
   })
   const subjectIds = watch('subjectIds')
   const classSectionIds = watch('classSectionIds')
@@ -84,6 +86,8 @@ function SessionDialog({ open, onOpenChange, assessmentId, session, defaultClass
       venueId: session?.venueId ?? '',
       classSectionIds: session ? (session.classSections ?? []).map((c) => c.id!).filter(Boolean) : defaultClassSectionIds,
       notes: session?.notes ?? '',
+      checkInOpensMinutesBefore: session?.checkInOpensMinutesBefore ?? 30,
+      lateCheckInMinutesAfter: session?.lateCheckInMinutesAfter ?? 15,
     })
   }, [open, session, defaultDate, defaultClassSectionIds, reset])
 
@@ -95,6 +99,8 @@ function SessionDialog({ open, onOpenChange, assessmentId, session, defaultClass
       venueId: values.venueId || undefined,
       classSectionIds: values.classSectionIds,
       notes: values.notes?.trim() || undefined,
+      checkInOpensMinutesBefore: values.checkInOpensMinutesBefore,
+      lateCheckInMinutesAfter: values.lateCheckInMinutesAfter,
     }
     const ok = await run(async () => {
       if (session?.id) {
@@ -161,6 +167,14 @@ function SessionDialog({ open, onOpenChange, assessmentId, session, defaultClass
         </Field>
 
         <Field id="ses-notes" label="Notes" hint="Optional. Shown to administrators only.">{(a) => <Input {...a} {...register('notes')} />}</Field>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field id="ses-checkin-opens" label="Check-in opens before start" hint="0 to 1440 minutes before the sitting.">
+            {(a) => <Input {...a} type="number" min={0} max={1440} step={1} {...register('checkInOpensMinutesBefore', { valueAsNumber: true })} />}
+          </Field>
+          <Field id="ses-late-checkin" label="Late check-in cutoff" hint="0 to 120 minutes after the sitting starts.">
+            {(a) => <Input {...a} type="number" min={0} max={120} step={1} {...register('lateCheckInMinutesAfter', { valueAsNumber: true })} />}
+          </Field>
+        </div>
       </form>
     </Modal>
   )

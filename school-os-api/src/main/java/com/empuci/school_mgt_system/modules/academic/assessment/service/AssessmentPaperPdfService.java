@@ -26,6 +26,7 @@ public class AssessmentPaperPdfService {
 
     private final ObjectMapper objectMapper;
     private final QuestionBankService questionBankService;
+    private final LatexEquationRenderer equationRenderer;
 
     public byte[] questionPaper(AssessmentPaperService.RenderPaper source) {
         JsonNode paper = objectMapper.readTree(source.paperJson());
@@ -64,7 +65,8 @@ public class AssessmentPaperPdfService {
                 .section { page-break-inside: avoid; }
                 .question { margin: 4mm 0; page-break-inside: avoid; }
                 .question-heading { font-weight: bold; color: #111827; }
-                .equation { margin: 2mm 0; padding: 2mm 3mm; border-left: 2px solid %s; background: #f8fafc; font-family: monospace; }
+                .equation { margin: 2mm 0; padding: 2mm 3mm; border-left: 2px solid %s; background: #f8fafc; }
+                .equation img { max-width: 150mm; max-height: 44mm; vertical-align: middle; }
                 .media { max-width: 150mm; max-height: 90mm; display: block; margin: 2mm auto; }
                 .caption { color: #64748b; font-size: 9pt; text-align: center; }
                 .marking { border-left: 2px solid %s; padding-left: 3mm; margin: 2mm 0 5mm; }
@@ -185,8 +187,9 @@ public class AssessmentPaperPdfService {
                             .append(markedText(block.path("text").asString(""), block.path("marks")))
                             .append("</h").append(level + 2).append(">");
                 }
-                case "equation" -> html.append("<div class=\"equation\">")
-                        .append(escape(block.path("latex").asString())).append("</div>");
+                case "equation" -> html.append("<div class=\"equation\"><img alt=\"Mathematical expression\" src=\"")
+                        .append(equationRenderer.renderDataUri(block.path("latex").asString()))
+                        .append("\" /></div>");
                 case "media" -> appendMedia(html, block, question, organizationId);
                 case "table" -> appendTable(html, block.path("rows"));
                 default -> throw new IllegalStateException("Unsupported published rich-text block: " + type);

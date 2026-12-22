@@ -7,6 +7,7 @@ import com.empuci.school_mgt_system.security.ratelimit.RateLimitProperties;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.Cookie;
 
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
@@ -18,8 +19,11 @@ import org.springframework.web.servlet.HandlerInterceptor;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.regex.Pattern;
 
@@ -28,6 +32,7 @@ public class RateLimitingInterceptor implements HandlerInterceptor {
 
     private static final Pattern DEVICE_ID_PATTERN =
             Pattern.compile("[A-Za-z0-9._-]{16,128}");
+    private static final String ASSESSMENT_DEVICE_COOKIE = "schoolos_exam_device";
 
     private final RateLimitProperties properties;
     private final RateLimitBucketStore bucketStore;
@@ -61,21 +66,27 @@ public class RateLimitingInterceptor implements HandlerInterceptor {
         List<RateLimitBucketStore.Bucket> buckets =
                 new ArrayList<>();
 
-        // 1. IP-based limit: applies to everyone.
-        addBucket(
-                buckets,
-                "ip:" + clientIp,
-                properties.getIp()
-        );
+        String assessmentDeviceToken = assessmentDeviceToken(request);
+        boolean trustedDeviceHeartbeat = isAssessmentDeviceHeartbeat(request)
+                && assessmentDeviceToken != null
+                && properties.getDevice().isEnabled();
 
-        // 2. Device-based limit: applies when a valid device ID is present.
+        // Enrolled kiosks heartbeat on one shared venue IP, so key that route by its
+        // HttpOnly device credential rather than applying the aggregate IP bucket.
+        if (!trustedDeviceHeartbeat) {
+            addBucket(
+                    buckets,
+                    "ip:" + clientIp,
+                    properties.getIp()
+            );
+        }
+
+        // Device-based limit: use the authenticated kiosk cookie for heartbeats,
+        // otherwise accept the configured device header.
         if (properties.getDevice().isEnabled()) {
-
-            String deviceHeader = properties.getDevice().getHeader();
-            if (deviceHeader == null || deviceHeader.isBlank()) {
-                deviceHeader = "X-Device-Id";
-            }
-            String deviceId = request.getHeader(deviceHeader);
+            String deviceId = trustedDeviceHeartbeat
+                    ? digest(assessmentDeviceToken)
+                    : deviceHeader(request);
 
             if (deviceId != null
                     && DEVICE_ID_PATTERN.matcher(deviceId).matches()) {
@@ -255,5 +266,42 @@ public class RateLimitingInterceptor implements HandlerInterceptor {
         }
 
         return name;
+    }
+
+    private boolean isAssessmentDeviceHeartbeat(HttpServletRequest request) {
+        return "POST".equalsIgnoreCase(request.getMethod())
+                && request.getRequestURI() != null
+                && request.getRequestURI().contains("/public/assessment-device-client/heartbeat");
+    }
+
+    private String assessmentDeviceToken(HttpServletRequest request) {
+        Cookie[] cookies = request.getCookies();
+        if (cookies == null) return null;
+        for (Cookie cookie : cookies) {
+            if (ASSESSMENT_DEVICE_COOKIE.equals(cookie.getName())
+                    && cookie.getValue() != null
+                    && DEVICE_ID_PATTERN.matcher(cookie.getValue()).matches()) {
+                return cookie.getValue();
+            }
+        }
+        return null;
+    }
+
+    private String deviceHeader(HttpServletRequest request) {
+        String deviceHeader = properties.getDevice().getHeader();
+        if (deviceHeader == null || deviceHeader.isBlank()) {
+            deviceHeader = "X-Device-Id";
+        }
+        String deviceId = request.getHeader(deviceHeader);
+        return deviceId != null && DEVICE_ID_PATTERN.matcher(deviceId).matches() ? deviceId : null;
+    }
+
+    private String digest(String value) {
+        try {
+            return HexFormat.of().formatHex(
+                    MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException exception) {
+            throw new IllegalStateException("SHA-256 is unavailable.", exception);
+        }
     }
 }

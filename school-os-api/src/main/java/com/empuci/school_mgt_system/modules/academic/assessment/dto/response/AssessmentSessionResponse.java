@@ -25,6 +25,8 @@ public record AssessmentSessionResponse(
         long candidateCount,
         List<AssessmentInvigilatorResponse> invigilators,
         String statusReason,
-        java.time.OffsetDateTime statusChangedAt
+        java.time.OffsetDateTime statusChangedAt,
+        Integer checkInOpensMinutesBefore,
+        Integer lateCheckInMinutesAfter
 ) {
 }

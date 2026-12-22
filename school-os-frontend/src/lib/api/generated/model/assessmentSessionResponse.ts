@@ -25,4 +25,6 @@ export interface AssessmentSessionResponse {
   classSections?: ClassSectionRefResponse[];
   candidateCount?: number;
   invigilators?: AssessmentInvigilatorResponse[];
+  checkInOpensMinutesBefore?: number;
+  lateCheckInMinutesAfter?: number;
 }

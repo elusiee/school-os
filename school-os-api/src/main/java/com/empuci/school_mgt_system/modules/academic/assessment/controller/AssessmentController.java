@@ -9,8 +9,10 @@ import com.empuci.school_mgt_system.modules.academic.assessment.dto.request.Crea
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.request.UpdateAssessmentRequest;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.request.AssessmentVersionCorrectionRequest;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.request.AssessmentSessionStatusChangeRequest;
+import com.empuci.school_mgt_system.modules.academic.assessment.dto.request.ManualAssessmentCandidateCheckInRequest;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentCandidateResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentCandidateCheckInResponse;
+import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentCandidateCheckInStatusResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentChangeResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentDetailResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentInvigilatorResponse;
@@ -220,6 +222,23 @@ public class AssessmentController {
             @Valid @RequestBody StudentIdCardScanRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(
                 candidateCheckInService.checkIn(assessmentId, sessionId, request.token()));
+    }
+
+    @GetMapping("/{assessmentId}/sessions/{sessionId}/check-ins")
+    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ASSESSMENT_MANAGE_INVIGILATORS')")
+    public ResponseEntity<List<AssessmentCandidateCheckInStatusResponse>> checkInStatuses(
+            @PathVariable UUID assessmentId, @PathVariable UUID sessionId) {
+        return ResponseEntity.ok(candidateCheckInService.listCheckInStatuses(assessmentId, sessionId));
+    }
+
+    @PostMapping("/{assessmentId}/sessions/{sessionId}/check-ins/manual")
+    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ASSESSMENT_MANAGE_VENUES')")
+    public ResponseEntity<AssessmentCandidateCheckInResponse> checkInCandidateManually(
+            @PathVariable UUID assessmentId,
+            @PathVariable UUID sessionId,
+            @Valid @RequestBody ManualAssessmentCandidateCheckInRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(candidateCheckInService.checkInManually(
+                assessmentId, sessionId, request.candidateId(), request.reason()));
     }
 
     @GetMapping("/{assessmentId}/sessions/{sessionId}/invigilators")
