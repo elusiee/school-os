@@ -19,6 +19,7 @@ public interface AssessmentAttemptRepository extends JpaRepository<AssessmentAtt
             UUID sessionId, UUID candidateId, AssessmentAttemptStatus status);
     List<AssessmentAttempt> findBySessionIdAndCandidateIdOrderByAttemptNumberDesc(
             UUID sessionId, UUID candidateId);
+    List<AssessmentAttempt> findBySessionId(UUID sessionId);
     long countBySessionIdAndCandidateId(UUID sessionId, UUID candidateId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

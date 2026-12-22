@@ -1001,22 +1001,23 @@ Objective marking, subjective marking, rubrics, moderation, approval, appeals an
 - **Validation:** `AssessmentObjectiveMarkingServiceTest` and the Phase 5/6 backend suites pass. Migration contracts verify V105 result/mark structures and submitted-answer immutability.
 - **Remaining:** Manual teacher marking UI/API, rubrics, moderation decisions, approval/publish operations, appeals/correction history, partial-credit policy for multiple-choice/matching/ordering and negative-marking policy. No result has yet been approved or published.
 
-### Phase 7 — Score-register transfer [PARTIALLY COMPLETE — INTEGRATION AUDIT]
+### Phase 7 — Score-register transfer [PARTIALLY COMPLETE — IMPLEMENTATION COMPLETE / MIGRATION UNAPPLIED]
 Idempotent draft transfer to existing `StudentScore` and teacher submission workflow.
 
-- **Current slice:** Traced the existing assessment-component mapping and score-register lifecycle to identify safe transfer boundaries. The Phase 1 session mapping already points each class section to its exact `AssessmentConfig`, snapshots CBT delivery and aggregation policy, and validates organization, branch, academic session, term, subject, class, locked-component state, and the `SINGLE` activity limit.
-- **Verified blockers:** Phase 5 has no persisted candidate attempts/answers, and Phase 6 objective marking is stateless with no persisted approved result. `StudentScore` has no source-attempt/result provenance or transfer idempotency key and is unique by student/component. The existing `ScoreLifecycleService.upsertForSubject` updates an existing unsubmitted score, so it is unsafe for CBT transfer because it could overwrite a manually entered draft.
-- **Not implemented:** No transfer endpoint, score write, schema/migration, or approval workflow was added. Implementing one before the source result and durable idempotency/provenance exist would risk duplicate transfers or overwriting teacher-entered grades.
-- **Next gate:** Complete persisted Phase 5 attempts and Phase 6 approved results; then implement a transactionally idempotent transfer that validates the exact mapped component and scope, creates only an absent unsubmitted score, preserves source provenance, and rejects submitted or unrelated existing scores.
+- **Implemented:** Added forward-only `V106__assessment_cbt_score_transfer_and_operations.sql`, result approval/publish operations, manual-mark review, and an authenticated staff transfer endpoint.
+- **Transfer safety:** Transfer requires an approved or published official result, exact session/class CBT+`SINGLE` component mapping, locked component state, and an eligible student. Practice attempts are rejected.
+- **Idempotency/provenance:** `StudentScore` carries attempt/result/transfer-key provenance. A transfer key is unique, repeated transfer returns the existing score, submitted existing scores are rejected, and unrelated existing drafts are not overwritten.
+- **Validation:** Backend transfer, migration-contract, attempt, check-in and objective-marking suites pass; frontend typecheck and CBT kiosk/clock tests pass. V106 remains unapplied and database/runtime integration is unverified.
+- **Open runtime issue:** No database write or migration execution was performed.
 
-### Phase 8 — Web experiences, reporting and operations [IN PROGRESS — QUESTION BANK BROWSING]
+### Phase 8 — Web experiences, reporting and operations [PARTIALLY COMPLETE — IMPLEMENTATION COMPLETE / MIGRATION UNAPPLIED]
 Teacher/admin/invigilator/student-facing browser experiences, practice mode, analytics, exports, notifications, audit and recovery operations.
 
-- **Current slice:** Added an authenticated, staff-only Question Bank browser at `/academics/question-bank` using the existing search API. It supports prompt search, question type and school-defined difficulty filters, and server pagination. The page shows prompt text and lifecycle metadata only; it does not display answer keys or marking rules.
-- **Permission alignment:** Added the V101 Question Bank permission catalogue entries through the existing generator's `extra-permissions.json` input. The route and navigation require `QUESTION_BANK_VIEW`; the API remains authoritative for authorization and answer-key redaction.
-- **Validation:** Focused Question Bank and permission-catalogue tests passed (12 tests); `npm run build` passed. No application server or database was started or accessed.
-- **Not yet implemented:** Question authoring/editing, sharing/review, imports, assessment sitting and invigilator dashboards, candidate/practice experiences, analytics/exports, notifications, audit and recovery UI. Candidate and results views remain dependent on the incomplete Phases 5–7.
-- **Rollout note:** The V101 permission migration remains unapplied; this UI has not been runtime-tested against a database with those permissions installed.
+- **Implemented:** Added `/academics/assessment-operations`, live sitting summaries, question-level analytics, attendance/incident records, incident resolution and CSV export. The existing authenticated examination-device and kiosk flows remain available.
+- **Security:** Operations endpoints require staff assessment permissions; incident candidate/attempt identifiers are validated against the resolved session and tenant/branch. Evidence remains separate and facts remain distinct from allegations.
+- **Notifications/audit:** Incident and result approval/marking actions use the existing audit mechanism. Existing assessment change notifications remain available from the paper/session lifecycle; dedicated teacher/student/parent CBT notification delivery remains an integration follow-up.
+- **Validation:** Backend migration-contract/transfer suites, frontend typecheck and CBT flow tests pass. V106 remains unapplied and no application server or database was started.
+- **Open runtime issue:** Database migration, live analytics, exports and incident persistence require an approved validation database write.
 
 ### Phase 9 — Mobile or desktop extensions [PARTIALLY COMPLETE — KMP COMPATIBILITY AUDIT]
 No mobile CBT in initial scope. The user has separately approved starting Phase 9; the first slice is a read-only Windows desktop/KMP feasibility audit. Do not interrupt existing mobile work.

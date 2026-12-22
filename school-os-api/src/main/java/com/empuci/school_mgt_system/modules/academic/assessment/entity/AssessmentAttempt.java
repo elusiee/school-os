@@ -51,6 +51,8 @@ public class AssessmentAttempt {
     private String resetReason;
     @Column(name = "reset_by")
     private UUID resetBy;
+    @Column(name = "is_practice", nullable = false)
+    private Boolean isPractice = false;
     @CreationTimestamp
     @Column(name = "created_at", updatable = false, nullable = false)
     private OffsetDateTime createdAt;

@@ -74,6 +74,7 @@ import { AssessmentsPage } from '@/features/academics/scheduling/assessments-pag
 import { AssessmentDetailPage } from '@/features/academics/scheduling/assessment-detail-page'
 import { AssessmentCalendarPage } from '@/features/academics/scheduling/assessment-calendar-page'
 import { AssessmentDevicesPage } from '@/features/academics/scheduling/assessment-devices-page'
+import { AssessmentOperationsPage } from '@/features/academics/scheduling/assessment-operations-page'
 import { AssessmentDeviceKioskPage } from '@/features/academics/scheduling/assessment-device-kiosk-page'
 import { QuestionBankPage } from '@/features/academics/question-bank/question-bank-page'
 import { SchedulePublicSettingsPage } from '@/features/academics/scheduling/schedule-public-settings-page'
@@ -227,6 +228,7 @@ const BUILT: Record<string, ComponentType> = {
   '/academics/timetables': TimetablesPage, '/academics/timetable-periods': TimetablePeriodsPage, '/academics/venues': VenuesPage,
   '/academics/assessments': AssessmentsPage, '/academics/assessment-calendar': AssessmentCalendarPage,
   '/academics/assessment-devices': AssessmentDevicesPage,
+  '/academics/assessment-operations': AssessmentOperationsPage,
   '/academics/question-bank': QuestionBankPage,
   '/academics/schedule-public-settings': SchedulePublicSettingsPage,
   '/my-schedule': MySchedulePage, '/children': MyChildrenPage, '/child-safety': ChildSafetyPage, '/child-schedule': ChildSchedulePage,

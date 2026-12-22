@@ -45,4 +45,13 @@ public class StudentScore {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "class_section_id", nullable = false)
     private ClassSection classSection;
+
+    @Column(name = "cbt_attempt_id")
+    private UUID cbtAttemptId;
+
+    @Column(name = "cbt_result_id")
+    private UUID cbtResultId;
+
+    @Column(name = "cbt_transfer_key", length = 64)
+    private String cbtTransferKey;
 }

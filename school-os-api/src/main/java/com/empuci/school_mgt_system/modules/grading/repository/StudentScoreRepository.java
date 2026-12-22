@@ -13,6 +13,8 @@ public interface StudentScoreRepository extends JpaRepository<StudentScore, UUID
     // Fetches a specific student score based student profile ID and branch_id in assessment_config and assessment configuration ID
     Optional<StudentScore> findByStudentProfileIdAndAssessmentConfigId(UUID studentProfileId, UUID assessmentConfigId);
 
+    Optional<StudentScore> findByCbtTransferKey(String cbtTransferKey);
+
     Optional<StudentScore> findByIdAndStudentProfileBranchId(UUID id, UUID branchId);
 
     // Fetches all individual component test scores for a student during a specific term

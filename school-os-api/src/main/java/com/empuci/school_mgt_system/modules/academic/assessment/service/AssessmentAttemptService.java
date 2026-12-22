@@ -24,6 +24,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.*;
+import java.math.RoundingMode;
 
 @Service
 @RequiredArgsConstructor
@@ -199,6 +200,126 @@ public class AssessmentAttemptService {
                             String candidateToken, String deviceToken) {
         AssessmentAttempt attempt = authorizedAttempt(attemptId, candidateToken, deviceToken);
         recordEvent(attempt, request.eventType(), request.details() == null ? Map.of() : request.details());
+    }
+
+    @Transactional
+    public AssessmentAttemptResultResponse approveResult(UUID attemptId) {
+        UUID organizationId = access.organizationId();
+        UUID branchId = access.branchId();
+        var actor = access.currentActor();
+        AssessmentAttempt attempt = attemptRepository
+                .findByIdAndOrganizationIdAndBranchId(attemptId, organizationId, branchId)
+                .orElseThrow(() -> new ResourceNotFoundException("Assessment attempt not found."));
+        AssessmentAttemptResult result = resultRepository.findByAttemptId(attemptId)
+                .orElseThrow(() -> new ResourceNotFoundException("Attempt result not found."));
+        if (attempt.getStatus() != AssessmentAttemptStatus.SUBMITTED
+                && attempt.getStatus() != AssessmentAttemptStatus.AUTO_SUBMITTED) {
+            throw new ConflictException("Only submitted attempts can be approved.");
+        }
+        if (result.getStatus() == AssessmentAttemptResultStatus.PUBLISHED) {
+            throw new ConflictException("A published result cannot be returned to approved state.");
+        }
+        if (result.getStatus() == AssessmentAttemptResultStatus.APPROVED) {
+            return resultResponse(result);
+        }
+        boolean unresolved = markRepository.findByResultIdOrderByQuestionNumberAsc(result.getId()).stream()
+                .anyMatch(mark -> mark.getMarkingStatus() == AssessmentAttemptMarkingStatus.MANUAL_REVIEW_REQUIRED
+                        || (mark.getMarkingStatus() == AssessmentAttemptMarkingStatus.MANUAL_MARKED
+                        && mark.getAwardedMarks() == null));
+        if (unresolved) {
+            throw new ConflictException("Manual-review questions must be marked before approval.");
+        }
+        OffsetDateTime now = OffsetDateTime.now();
+        result.setStatus(AssessmentAttemptResultStatus.APPROVED);
+        result.setApprovedBy(actor.getId());
+        result.setApprovedAt(now);
+        result = resultRepository.save(result);
+        audit.record(actor, branchId, "ASSESSMENT_ATTEMPT_RESULT_APPROVED",
+                "ASSESSMENT_ATTEMPT_RESULT", result.getId(),
+                "attemptId=" + attemptId + "; awarded=" + result.getTotalAwarded());
+        recordEvent(attempt, "RESULT_APPROVED", Map.of("resultId", result.getId().toString()));
+        return resultResponse(result);
+    }
+
+    @Transactional
+    public AssessmentAttemptResultMark markManually(
+            UUID attemptId, int questionNumber, BigDecimal awardedMarks,
+            String reason) {
+        UUID organizationId = access.organizationId();
+        UUID branchId = access.branchId();
+        var actor = access.currentActor();
+        AssessmentAttempt attempt = attemptRepository
+                .findByIdAndOrganizationIdAndBranchId(attemptId, organizationId, branchId)
+                .orElseThrow(() -> new ResourceNotFoundException("Assessment attempt not found."));
+        AssessmentAttemptResult result = resultRepository.findByAttemptId(attemptId)
+                .orElseThrow(() -> new ResourceNotFoundException("Attempt result not found."));
+        if (result.getStatus() == AssessmentAttemptResultStatus.APPROVED
+                || result.getStatus() == AssessmentAttemptResultStatus.PUBLISHED
+                || result.getStatus() == AssessmentAttemptResultStatus.CORRECTED) {
+            throw new ConflictException("Published or approved marks cannot be changed silently.");
+        }
+        AssessmentAttemptResultMark mark = markRepository
+                .findByResultIdAndQuestionNumber(result.getId(), questionNumber)
+                .orElseThrow(() -> new ResourceNotFoundException("Question mark not found."));
+        if (reason == null || reason.isBlank() || reason.trim().length() > 500) {
+            throw new IllegalArgumentException("A manual marking reason between 1 and 500 characters is required.");
+        }
+        awardedMarks = awardedMarks == null ? null : awardedMarks.setScale(2, RoundingMode.HALF_UP);
+        if (awardedMarks == null
+                || awardedMarks.signum() < 0
+                || awardedMarks.compareTo(mark.getMaximumMarks()) > 0) {
+            throw new IllegalArgumentException(
+                    "Awarded marks must be between zero and the question maximum.");
+        }
+        mark.setMarkingStatus(AssessmentAttemptMarkingStatus.MANUAL_MARKED);
+        mark.setAwardedMarks(awardedMarks);
+        mark.setReviewerId(actor.getId());
+        mark.setReviewedAt(OffsetDateTime.now());
+        mark.setReviewReason(reason.trim());
+        mark = markRepository.save(mark);
+
+        BigDecimal awarded = markRepository.findByResultIdOrderByQuestionNumberAsc(result.getId()).stream()
+                .filter(value -> value.getAwardedMarks() != null)
+                .map(AssessmentAttemptResultMark::getAwardedMarks)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        result.setTotalAwarded(awarded.setScale(2, RoundingMode.HALF_UP));
+        boolean unresolved = markRepository.findByResultIdOrderByQuestionNumberAsc(result.getId()).stream()
+                .anyMatch(value -> value.getMarkingStatus() == AssessmentAttemptMarkingStatus.MANUAL_REVIEW_REQUIRED);
+        result.setStatus(unresolved
+                ? AssessmentAttemptResultStatus.PENDING_MODERATION
+                : AssessmentAttemptResultStatus.DRAFT);
+        resultRepository.save(result);
+        audit.record(actor, branchId, "ASSESSMENT_ATTEMPT_MARK_REVIEWED",
+                "ASSESSMENT_ATTEMPT_RESULT_MARK", mark.getId(),
+                "attemptId=" + attemptId + "; question=" + questionNumber
+                        + "; awarded=" + awardedMarks);
+        recordEvent(attempt, "MARK_REVIEWED",
+                Map.of("questionNumber", questionNumber, "awardedMarks", awardedMarks.toPlainString()));
+        return mark;
+    }
+
+    @Transactional
+    public AssessmentAttemptResultResponse publishResult(UUID attemptId) {
+        UUID organizationId = access.organizationId();
+        UUID branchId = access.branchId();
+        var actor = access.currentActor();
+        AssessmentAttempt attempt = attemptRepository
+                .findByIdAndOrganizationIdAndBranchId(attemptId, organizationId, branchId)
+                .orElseThrow(() -> new ResourceNotFoundException("Assessment attempt not found."));
+        AssessmentAttemptResult result = resultRepository.findByAttemptId(attemptId)
+                .orElseThrow(() -> new ResourceNotFoundException("Attempt result not found."));
+        if (result.getStatus() != AssessmentAttemptResultStatus.APPROVED) {
+            throw new ConflictException("Only an approved result can be published.");
+        }
+        OffsetDateTime now = OffsetDateTime.now();
+        result.setStatus(AssessmentAttemptResultStatus.PUBLISHED);
+        result.setPublishedAt(now);
+        result = resultRepository.save(result);
+        audit.record(actor, branchId, "ASSESSMENT_ATTEMPT_RESULT_PUBLISHED",
+                "ASSESSMENT_ATTEMPT_RESULT", result.getId(),
+                "attemptId=" + attemptId);
+        recordEvent(attempt, "RESULT_PUBLISHED", Map.of("resultId", result.getId().toString()));
+        return resultResponse(result);
     }
 
     private AssessmentAttempt authorizedAttempt(UUID attemptId, String candidateToken, String deviceToken) {
