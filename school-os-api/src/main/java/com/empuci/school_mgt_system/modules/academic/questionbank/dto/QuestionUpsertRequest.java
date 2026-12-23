@@ -28,5 +28,27 @@ public record QuestionUpsertRequest(
         @Size(max = 20) List<@Valid QuestionMediaReferenceRequest> media,
         QuestionShareScope shareScope,
         UUID branchId,
-        boolean publishShared
-) {}
+        boolean publishShared,
+        @Valid CurriculumQuestionContextRequest curriculumContext
+) {
+    public QuestionUpsertRequest(
+            QuestionType questionType,
+            UUID subjectId,
+            UUID classId,
+            BigDecimal maxMarks,
+            String difficulty,
+            JsonNode prompt,
+            JsonNode options,
+            JsonNode answerKey,
+            JsonNode markingRules,
+            Set<String> tags,
+            Set<UUID> topicIds,
+            List<QuestionMediaReferenceRequest> media,
+            QuestionShareScope shareScope,
+            UUID branchId,
+            boolean publishShared
+    ) {
+        this(questionType, subjectId, classId, maxMarks, difficulty, prompt, options, answerKey,
+                markingRules, tags, topicIds, media, shareScope, branchId, publishShared, null);
+    }
+}

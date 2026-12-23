@@ -4,13 +4,26 @@ import com.empuci.school_mgt_system.common.antivirus.VirusScanner;
 import com.empuci.school_mgt_system.common.exception.ResourceNotFoundException;
 import com.empuci.school_mgt_system.common.service.AuthorizationService;
 import com.empuci.school_mgt_system.modules.academic.entity.Subject;
+import com.empuci.school_mgt_system.modules.academic.curriculum.entity.CurriculumItemType;
+import com.empuci.school_mgt_system.modules.academic.curriculum.entity.CurriculumSchemeRevision;
+import com.empuci.school_mgt_system.modules.academic.curriculum.entity.CurriculumSchemeStatus;
+import com.empuci.school_mgt_system.modules.academic.curriculum.entity.CurriculumSchemeWeek;
+import com.empuci.school_mgt_system.modules.academic.curriculum.entity.CurriculumSchemeItem;
+import com.empuci.school_mgt_system.modules.academic.curriculum.repository.CurriculumSchemeItemRepository;
+import com.empuci.school_mgt_system.modules.academic.curriculum.repository.CurriculumSchemeRevisionRepository;
+import com.empuci.school_mgt_system.modules.academic.curriculum.repository.CurriculumSchemeWeekRepository;
+import com.empuci.school_mgt_system.modules.academic.curriculum.service.CurriculumSchemeService;
+import com.empuci.school_mgt_system.modules.academic.questionbank.dto.CurriculumQuestionContextRequest;
 import com.empuci.school_mgt_system.modules.academic.questionbank.dto.QuestionUpsertRequest;
 import com.empuci.school_mgt_system.modules.academic.questionbank.dto.QuestionReviewRequest;
 import com.empuci.school_mgt_system.modules.academic.questionbank.dto.QuestionImportConfirmRequest;
 import com.empuci.school_mgt_system.modules.academic.questionbank.dto.QuestionImportDecision;
+import com.empuci.school_mgt_system.modules.academic.questionbank.dto.QuestionTopicRequest;
 import com.empuci.school_mgt_system.modules.academic.questionbank.entity.QuestionBankQuestion;
+import com.empuci.school_mgt_system.modules.academic.questionbank.entity.QuestionBankTopic;
 import com.empuci.school_mgt_system.modules.academic.questionbank.entity.QuestionBankVersion;
 import com.empuci.school_mgt_system.modules.academic.questionbank.enums.QuestionShareScope;
+import com.empuci.school_mgt_system.modules.academic.questionbank.enums.QuestionTopicKind;
 import com.empuci.school_mgt_system.modules.academic.questionbank.enums.QuestionType;
 import com.empuci.school_mgt_system.modules.academic.questionbank.enums.QuestionVersionStatus;
 import com.empuci.school_mgt_system.modules.academic.questionbank.repository.*;
@@ -72,6 +85,8 @@ class QuestionBankServiceTest {
     private static final UUID PREVIOUS_VERSION_ID = UUID.fromString("09551395-ef5e-43c6-bfb1-c640a9e80d5c");
     private static final UUID NEW_VERSION_ID = UUID.fromString("edcf90c2-262b-4a2d-bfd5-49a161f1efad");
     private static final UUID SUBJECT_ID = UUID.fromString("d2050360-b93b-40cb-b596-b22db4a2316d");
+    private static final UUID SESSION_ID = UUID.fromString("57aa0587-0016-4fa9-8ed9-a21e05fe79ac");
+    private static final UUID TERM_ID = UUID.fromString("ad0fe121-4f17-4cb7-9e10-cfe3735844a3");
     private static final UUID ACTIVE_BRANCH_ID = UUID.fromString("ca841e79-10c3-492c-aaf8-3d3ee6e3cb4d");
     private static final UUID OTHER_BRANCH_ID = UUID.fromString("1774e771-7a13-496e-a83d-918e3ba44264");
 
@@ -79,6 +94,10 @@ class QuestionBankServiceTest {
     @Mock QuestionBankVersionRepository versionRepository;
     @Mock QuestionBankTopicRepository topicRepository;
     @Mock QuestionBankDifficultyRepository difficultyRepository;
+    @Mock CurriculumSchemeRevisionRepository curriculumRevisionRepository;
+    @Mock CurriculumSchemeWeekRepository curriculumWeekRepository;
+    @Mock CurriculumSchemeItemRepository curriculumItemRepository;
+    @Mock CurriculumSchemeService curriculumSchemeService;
     @Mock SubjectRepository subjectRepository;
     @Mock ClassesRepository classesRepository;
     @Mock BranchRepository branchRepository;
@@ -104,7 +123,7 @@ class QuestionBankServiceTest {
                 .thenReturn(new AuthenticatedUser(USER_ID, ORGANIZATION_ID, "teacher@example.test"));
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken("test-user", "n/a"));
-        when(authorizationEvaluator.hasPermission(any(), anyString())).thenReturn(true);
+        lenient().when(authorizationEvaluator.hasPermission(any(), anyString())).thenReturn(true);
     }
 
     @AfterEach
@@ -124,7 +143,234 @@ class QuestionBankServiceTest {
                 () -> service.search(foreignSubjectId, null, null, null, null, null, PageRequest.of(0, 20)));
         verify(questionRepository, never()).searchVisible(
                 any(), any(), any(), anyBoolean(), anyBoolean(), anyCollection(),
-                any(), any(), any(), any(), any(), anyBoolean(), any(), any());
+                any(), any(), any(), any(), any(), any(), any(), any(), any(), any(),
+                anyBoolean(), anyBoolean(), any(), any());
+    }
+
+    @Test
+    void rejectsNewQuestionAssociationsToStandaloneTopics() {
+        QuestionUpsertRequest request = new QuestionUpsertRequest(
+                QuestionType.TRUE_FALSE, SUBJECT_ID, null, BigDecimal.ONE,
+                null, json("{\"format\":\"assessment-richtext-v1\",\"blocks\":[{\"type\":\"paragraph\",\"text\":\"Question\"}]}"),
+                json("[]"), json("{\"value\":true}"), json("{}"),
+                Set.of(), Set.of(UUID.randomUUID()), List.of(), QuestionShareScope.PRIVATE, null, false);
+
+        assertThrows(org.springframework.security.access.AccessDeniedException.class,
+                () -> service.create(request));
+        verify(questionRepository, never()).saveAndFlush(any(QuestionBankQuestion.class));
+    }
+
+    @Test
+    void deniesStandaloneTopicCreationAndArchivingEvenForLegacyManagers() {
+        when(authorizationEvaluator.hasOrganizationPermission(any(), eq("QUESTION_BANK_TOPIC_MANAGE")))
+                .thenReturn(true);
+
+        assertThrows(org.springframework.security.access.AccessDeniedException.class,
+                () -> service.createTopic(new QuestionTopicRequest("New topic", QuestionTopicKind.CUSTOM, null, null)));
+        assertThrows(org.springframework.security.access.AccessDeniedException.class,
+                () -> service.archiveTopic(UUID.randomUUID()));
+
+        verify(topicRepository, never()).saveAndFlush(any(QuestionBankTopic.class));
+        verify(topicRepository, never()).save(any(QuestionBankTopic.class));
+    }
+
+    @Test
+    void deniesStandaloneTopicArchivingWithoutOrganizationPermission() {
+        assertThrows(org.springframework.security.access.AccessDeniedException.class,
+                () -> service.archiveTopic(UUID.randomUUID()));
+        verify(topicRepository, never()).save(any(QuestionBankTopic.class));
+    }
+
+    @Test
+    void listsArchivedTopicsForHistoricalCompatibility() {
+        QuestionBankTopic active = new QuestionBankTopic();
+        active.setId(UUID.randomUUID());
+        active.setOrganizationId(ORGANIZATION_ID);
+        active.setName("Legacy active");
+        active.setTopicKind(QuestionTopicKind.CUSTOM);
+        QuestionBankTopic archived = new QuestionBankTopic();
+        archived.setId(UUID.randomUUID());
+        archived.setOrganizationId(ORGANIZATION_ID);
+        archived.setName("Legacy archived");
+        archived.setTopicKind(QuestionTopicKind.CURRICULUM);
+        archived.setArchivedAt(Instant.now());
+        when(topicRepository.findByOrganizationIdOrderByNameAsc(ORGANIZATION_ID))
+                .thenReturn(List.of(active, archived));
+
+        var result = service.topics(null);
+
+        assertEquals(List.of("Legacy active", "Legacy archived"), result.stream().map(row -> row.name()).toList());
+        assertFalse(result.getFirst().archived());
+        assertTrue(result.getLast().archived());
+    }
+
+    @Test
+    void filtersQuestionSearchByTheSelectedPublishedCurriculumRevision() {
+        UUID revisionId = UUID.randomUUID();
+        CurriculumSchemeRevision revision = new CurriculumSchemeRevision();
+        revision.setId(revisionId);
+        revision.setOrganizationId(ORGANIZATION_ID);
+        revision.setSubjectId(SUBJECT_ID);
+        revision.setClassId(UUID.randomUUID());
+        revision.setStatus(CurriculumSchemeStatus.PUBLISHED);
+        Subject subject = new Subject();
+        subject.setId(SUBJECT_ID);
+        when(subjectRepository.findByIdAndOrganizationId(SUBJECT_ID, ORGANIZATION_ID))
+                .thenReturn(Optional.of(subject));
+        when(curriculumRevisionRepository.findByIdAndOrganizationId(revisionId, ORGANIZATION_ID))
+                .thenReturn(Optional.of(revision));
+        when(authorizationService.getAccessibleResourceIds(
+                eq(USER_ID), eq(ORGANIZATION_ID), isNull(),
+                eq("QUESTION_BANK_VIEW"), eq(ResourceType.QUESTION_BANK_QUESTION)))
+                .thenReturn(new ResourceAccess(false, Set.of()));
+        when(questionRepository.searchVisible(
+                eq(ORGANIZATION_ID), eq(USER_ID), isNull(), anyBoolean(), anyBoolean(),
+                anyCollection(), eq(SUBJECT_ID), isNull(), isNull(), isNull(), isNull(),
+                isNull(), isNull(), eq(revisionId), isNull(), isNull(), eq(true), eq(true), eq("%"), any()))
+                .thenReturn(Page.empty());
+        when(versionRepository.findByQuestionIdInAndOrganizationIdOrderByVersionNumberDesc(
+                anyCollection(), eq(ORGANIZATION_ID))).thenReturn(List.of());
+
+        service.search(SUBJECT_ID, null, null, null, null, revisionId, null, null,
+                null, PageRequest.of(0, 20));
+
+        verify(questionRepository).searchVisible(
+                eq(ORGANIZATION_ID), eq(USER_ID), isNull(), anyBoolean(), anyBoolean(),
+                anyCollection(), eq(SUBJECT_ID), isNull(), isNull(), isNull(), isNull(),
+                isNull(), isNull(), eq(revisionId), isNull(), isNull(), eq(true), eq(true), eq("%"), any());
+    }
+
+    @Test
+    void questionSearchAppliesAcademicSessionAndTermTogether() {
+        when(authorizationService.getAccessibleResourceIds(
+                eq(USER_ID), eq(ORGANIZATION_ID), isNull(),
+                eq("QUESTION_BANK_VIEW"), eq(ResourceType.QUESTION_BANK_QUESTION)))
+                .thenReturn(new ResourceAccess(false, Set.of()));
+        when(questionRepository.searchVisible(
+                eq(ORGANIZATION_ID), eq(USER_ID), isNull(), anyBoolean(), anyBoolean(),
+                anyCollection(), isNull(), isNull(), isNull(), isNull(), isNull(),
+                eq(SESSION_ID), eq(TERM_ID), isNull(), isNull(), isNull(),
+                eq(true), eq(true), eq("%"), any()))
+                .thenReturn(Page.empty());
+        when(versionRepository.findByQuestionIdInAndOrganizationIdOrderByVersionNumberDesc(
+                anyCollection(), eq(ORGANIZATION_ID))).thenReturn(List.of());
+
+        service.search(null, null, null, null, null, SESSION_ID, TERM_ID,
+                null, null, null, null, PageRequest.of(0, 20));
+
+        verify(questionRepository).searchVisible(
+                eq(ORGANIZATION_ID), eq(USER_ID), isNull(), anyBoolean(), anyBoolean(),
+                anyCollection(), isNull(), isNull(), isNull(), isNull(), isNull(),
+                eq(SESSION_ID), eq(TERM_ID), isNull(), isNull(), isNull(),
+                eq(true), eq(true), eq("%"), any());
+    }
+
+    @Test
+    void questionSearchRejectsTermWithoutAcademicSession() {
+        assertThrows(IllegalArgumentException.class, () -> service.search(
+                null, null, null, null, null, null, TERM_ID,
+                null, null, null, null, PageRequest.of(0, 20)));
+        verify(questionRepository, never()).searchVisible(
+                any(), any(), any(), anyBoolean(), anyBoolean(), anyCollection(),
+                any(), any(), any(), any(), any(), any(), any(), any(), any(),
+                any(), anyBoolean(), anyBoolean(), any(), any());
+    }
+
+    @Test
+    void curriculumBlueprintFiltersOnlyApprovedQuestionsFromTheSelectedPublishedRevision() {
+        UUID revisionId = UUID.randomUUID();
+        CurriculumSchemeRevision revision = new CurriculumSchemeRevision();
+        revision.setId(revisionId);
+        revision.setOrganizationId(ORGANIZATION_ID);
+        revision.setSubjectId(SUBJECT_ID);
+        revision.setAcademicSessionId(SESSION_ID);
+        revision.setTermId(TERM_ID);
+        revision.setStatus(CurriculumSchemeStatus.PUBLISHED);
+        Subject subject = new Subject();
+        subject.setId(SUBJECT_ID);
+        when(subjectRepository.findByIdAndOrganizationId(SUBJECT_ID, ORGANIZATION_ID))
+                .thenReturn(Optional.of(subject));
+        when(curriculumRevisionRepository.findByIdAndOrganizationId(revisionId, ORGANIZATION_ID))
+                .thenReturn(Optional.of(revision));
+        when(versionRepository.findApprovedCandidatesForPaperCurriculum(
+                eq(ORGANIZATION_ID), eq(SUBJECT_ID), isNull(), isNull(), isNull(),
+                isNull(), isNull(), eq(revisionId), isNull(), isNull(), any()))
+                .thenReturn(Page.empty());
+
+        assertTrue(service.findApprovedVersionsForAssessment(
+                SUBJECT_ID, null, List.of(), null, null, null, null,
+                revisionId, null, null, SESSION_ID, TERM_ID).isEmpty());
+
+        verify(versionRepository).findApprovedCandidatesForPaperCurriculum(
+                eq(ORGANIZATION_ID), eq(SUBJECT_ID), isNull(), isNull(), isNull(),
+                isNull(), isNull(), eq(revisionId), isNull(), isNull(), any());
+        verify(versionRepository, never()).findApprovedCandidatesForPaper(
+                any(), any(), any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void archivedLegacyTopicRemainsValidForAssessmentBlueprintFiltering() {
+        UUID legacyTopicId = UUID.randomUUID();
+        Subject subject = new Subject();
+        subject.setId(SUBJECT_ID);
+        QuestionBankTopic legacyTopic = new QuestionBankTopic();
+        legacyTopic.setId(legacyTopicId);
+        legacyTopic.setOrganizationId(ORGANIZATION_ID);
+        legacyTopic.setName("Historical topic");
+        legacyTopic.setTopicKind(QuestionTopicKind.CUSTOM);
+        legacyTopic.setArchivedAt(Instant.now());
+        when(subjectRepository.findByIdAndOrganizationId(SUBJECT_ID, ORGANIZATION_ID))
+                .thenReturn(Optional.of(subject));
+        when(topicRepository.findByIdAndOrganizationId(legacyTopicId, ORGANIZATION_ID))
+                .thenReturn(Optional.of(legacyTopic));
+        when(versionRepository.findApprovedCandidatesForPaper(
+                eq(ORGANIZATION_ID), eq(SUBJECT_ID), isNull(), isNull(), isNull(),
+                isNull(), isNull(), any()))
+                .thenReturn(Page.empty());
+
+        assertTrue(service.findApprovedVersionsForAssessment(
+                SUBJECT_ID, null, List.of(legacyTopicId), null, null, null, null).isEmpty());
+
+        verify(versionRepository).findApprovedCandidatesForPaper(
+                eq(ORGANIZATION_ID), eq(SUBJECT_ID), isNull(), isNull(), isNull(),
+                isNull(), isNull(), any());
+    }
+
+    @Test
+    void rejectsCurriculumBlueprintFromAnotherAssessmentTerm() {
+        UUID revisionId = UUID.randomUUID();
+        CurriculumSchemeRevision revision = new CurriculumSchemeRevision();
+        revision.setId(revisionId);
+        revision.setOrganizationId(ORGANIZATION_ID);
+        revision.setSubjectId(SUBJECT_ID);
+        revision.setAcademicSessionId(SESSION_ID);
+        revision.setTermId(UUID.randomUUID());
+        revision.setStatus(CurriculumSchemeStatus.PUBLISHED);
+        Subject subject = new Subject();
+        subject.setId(SUBJECT_ID);
+        when(subjectRepository.findByIdAndOrganizationId(SUBJECT_ID, ORGANIZATION_ID))
+                .thenReturn(Optional.of(subject));
+        when(curriculumRevisionRepository.findByIdAndOrganizationId(revisionId, ORGANIZATION_ID))
+                .thenReturn(Optional.of(revision));
+
+        assertThrows(IllegalArgumentException.class, () -> service.findApprovedVersionsForAssessment(
+                SUBJECT_ID, null, List.of(), null, null, null, null,
+                revisionId, null, null, SESSION_ID, TERM_ID));
+        verify(versionRepository, never()).findApprovedCandidatesForPaperCurriculum(
+                any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void rejectsCurriculumBlueprintWithoutItsRevision() {
+        Subject subject = new Subject();
+        subject.setId(SUBJECT_ID);
+        when(subjectRepository.findByIdAndOrganizationId(SUBJECT_ID, ORGANIZATION_ID))
+                .thenReturn(Optional.of(subject));
+        assertThrows(IllegalArgumentException.class, () -> service.findApprovedVersionsForAssessment(
+                SUBJECT_ID, null, List.of(), null, null, null, null,
+                null, UUID.randomUUID(), null));
+        verify(versionRepository, never()).findApprovedCandidatesForPaperCurriculum(
+                any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any());
     }
 
     @Test
@@ -136,7 +382,8 @@ class QuestionBankServiceTest {
         when(questionRepository.searchVisible(
                 eq(ORGANIZATION_ID), eq(USER_ID), isNull(), anyBoolean(), anyBoolean(),
                 anyCollection(), isNull(), isNull(), isNull(), eq("medium"),
-                isNull(), eq(true), eq("%"), any()))
+                isNull(), isNull(), isNull(), isNull(), isNull(), isNull(),
+                eq(false), eq(true), eq("%"), any()))
                 .thenReturn(Page.empty());
         when(versionRepository.findByQuestionIdInAndOrganizationIdOrderByVersionNumberDesc(
                 anyCollection(), eq(ORGANIZATION_ID)))
@@ -147,7 +394,8 @@ class QuestionBankServiceTest {
         verify(questionRepository).searchVisible(
                 eq(ORGANIZATION_ID), eq(USER_ID), isNull(), anyBoolean(), anyBoolean(),
                 anyCollection(), isNull(), isNull(), isNull(), eq("medium"),
-                isNull(), eq(true), eq("%"), any());
+                isNull(), isNull(), isNull(), isNull(), isNull(), isNull(),
+                eq(false), eq(true), eq("%"), any());
     }
 
     @Test
@@ -159,7 +407,8 @@ class QuestionBankServiceTest {
         when(questionRepository.searchVisible(
                 eq(ORGANIZATION_ID), eq(USER_ID), isNull(), anyBoolean(), anyBoolean(),
                 anyCollection(), isNull(), isNull(), isNull(), isNull(),
-                isNull(), eq(false), eq("%biology%"), any()))
+                isNull(), isNull(), isNull(), isNull(), isNull(), isNull(),
+                eq(false), eq(false), eq("%biology%"), any()))
                 .thenReturn(Page.empty());
         when(versionRepository.findByQuestionIdInAndOrganizationIdOrderByVersionNumberDesc(
                 anyCollection(), eq(ORGANIZATION_ID)))
@@ -170,14 +419,15 @@ class QuestionBankServiceTest {
         verify(questionRepository).searchVisible(
                 eq(ORGANIZATION_ID), eq(USER_ID), isNull(), anyBoolean(), anyBoolean(),
                 anyCollection(), isNull(), isNull(), isNull(), isNull(),
-                isNull(), eq(false), eq("%biology%"), any());
+                isNull(), isNull(), isNull(), isNull(), isNull(), isNull(),
+                eq(false), eq(false), eq("%biology%"), any());
     }
 
     @Test
-    void importTemplatesUseTheSameHeadersAcceptedByTheParser() throws Exception {
+    void importTemplatesOmitStandaloneTopicsAndIncludeCurriculumContext() throws Exception {
         List<String> expected = List.of(
                 "questionType", "subjectId", "classId", "maxMarks", "difficulty", "promptJson",
-                "optionsJson", "answerKeyJson", "markingRulesJson", "tagsJson", "topicIdsJson", "mediaJson");
+                "optionsJson", "answerKeyJson", "markingRulesJson", "tagsJson", "mediaJson", "curriculumContextJson");
 
         assertEquals(String.join(",", expected) + "\r\n",
                 new String(service.csvImportTemplate(), java.nio.charset.StandardCharsets.UTF_8));
@@ -228,6 +478,169 @@ class QuestionBankServiceTest {
         assertEquals(QuestionShareScope.PRIVATE, response.shareScope());
         assertEquals(QuestionVersionStatus.APPROVED, response.versionStatus());
         assertEquals(QuestionVersionStatus.APPROVED, savedVersion.get().getStatus());
+    }
+
+    @Test
+    void questionCurriculumContextMustMatchSelectedSessionAndTerm() {
+        UUID classId = UUID.randomUUID();
+        UUID revisionId = UUID.randomUUID();
+        UUID weekId = UUID.randomUUID();
+        UUID itemId = UUID.randomUUID();
+        UUID mismatchedSessionId = UUID.randomUUID();
+        CurriculumSchemeRevision revision = new CurriculumSchemeRevision();
+        revision.setId(revisionId);
+        revision.setOrganizationId(ORGANIZATION_ID);
+        revision.setClassId(classId);
+        revision.setSubjectId(SUBJECT_ID);
+        revision.setAcademicSessionId(SESSION_ID);
+        revision.setTermId(TERM_ID);
+        revision.setStatus(CurriculumSchemeStatus.PUBLISHED);
+        Subject subject = new Subject();
+        subject.setId(SUBJECT_ID);
+        when(subjectRepository.findByIdAndOrganizationId(SUBJECT_ID, ORGANIZATION_ID))
+                .thenReturn(Optional.of(subject));
+        when(classesRepository.findByIdAndOrganizationId(classId, ORGANIZATION_ID))
+                .thenReturn(Optional.of(new com.empuci.school_mgt_system.modules.academic.entity.Classes()));
+        when(authorizationService.hasResourceAccess(
+                USER_ID, ORGANIZATION_ID, null, "QUESTION_BANK_CREATE", ResourceType.SUBJECT, SUBJECT_ID))
+                .thenReturn(true);
+        when(authorizationService.hasResourceAccess(
+                USER_ID, ORGANIZATION_ID, null, "QUESTION_BANK_CREATE", ResourceType.CLASS, classId))
+                .thenReturn(true);
+        when(curriculumRevisionRepository.findByIdAndOrganizationId(revisionId, ORGANIZATION_ID))
+                .thenReturn(Optional.of(revision));
+
+        QuestionUpsertRequest request = new QuestionUpsertRequest(
+                QuestionType.TRUE_FALSE, SUBJECT_ID, classId, new BigDecimal("1.00"),
+                null, json("{\"format\":\"assessment-richtext-v1\",\"blocks\":[{\"type\":\"paragraph\",\"text\":\"Context check\"}]}"),
+                json("[]"), json("{\"value\":true}"), json("{}"),
+                Set.of(), Set.of(), List.of(), QuestionShareScope.PRIVATE, null, false,
+                new CurriculumQuestionContextRequest(revisionId, weekId, itemId, mismatchedSessionId, TERM_ID));
+
+        assertThrows(IllegalArgumentException.class, () -> service.create(request));
+        verify(questionRepository, never()).saveAndFlush(any(QuestionBankQuestion.class));
+    }
+
+    @Test
+    void linkedQuestionVersionStoresSessionAndTermFromThePublishedRevision() {
+        UUID classId = UUID.randomUUID();
+        UUID revisionId = UUID.randomUUID();
+        UUID weekId = UUID.randomUUID();
+        UUID itemId = UUID.randomUUID();
+        CurriculumSchemeRevision revision = new CurriculumSchemeRevision();
+        revision.setId(revisionId);
+        revision.setOrganizationId(ORGANIZATION_ID);
+        revision.setClassId(classId);
+        revision.setSubjectId(SUBJECT_ID);
+        revision.setAcademicSessionId(SESSION_ID);
+        revision.setTermId(TERM_ID);
+        revision.setStatus(CurriculumSchemeStatus.PUBLISHED);
+        CurriculumSchemeWeek week = new CurriculumSchemeWeek();
+        week.setId(weekId);
+        CurriculumSchemeItem item = new CurriculumSchemeItem();
+        item.setId(itemId);
+        item.setRevisionId(revisionId);
+        item.setWeekId(weekId);
+        item.setItemType(CurriculumItemType.TOPIC);
+        Subject subject = new Subject();
+        subject.setId(SUBJECT_ID);
+        when(subjectRepository.findByIdAndOrganizationId(SUBJECT_ID, ORGANIZATION_ID))
+                .thenReturn(Optional.of(subject));
+        when(classesRepository.findByIdAndOrganizationId(classId, ORGANIZATION_ID))
+                .thenReturn(Optional.of(new com.empuci.school_mgt_system.modules.academic.entity.Classes()));
+        when(authorizationService.hasResourceAccess(
+                USER_ID, ORGANIZATION_ID, null, "QUESTION_BANK_CREATE", ResourceType.SUBJECT, SUBJECT_ID))
+                .thenReturn(true);
+        when(authorizationService.hasResourceAccess(
+                USER_ID, ORGANIZATION_ID, null, "QUESTION_BANK_CREATE", ResourceType.CLASS, classId))
+                .thenReturn(true);
+        when(curriculumRevisionRepository.findByIdAndOrganizationId(revisionId, ORGANIZATION_ID))
+                .thenReturn(Optional.of(revision));
+        when(curriculumWeekRepository.findByOrganizationIdAndRevisionIdOrderByWeekOrder(ORGANIZATION_ID, revisionId))
+                .thenReturn(List.of(week));
+        when(curriculumItemRepository.findByIdAndOrganizationId(itemId, ORGANIZATION_ID))
+                .thenReturn(Optional.of(item));
+        when(questionRepository.saveAndFlush(any(QuestionBankQuestion.class))).thenAnswer(invocation -> {
+            QuestionBankQuestion question = invocation.getArgument(0);
+            question.setId(QUESTION_ID);
+            return question;
+        });
+        AtomicReference<QuestionBankVersion> savedVersion = new AtomicReference<>();
+        when(versionRepository.saveAndFlush(any(QuestionBankVersion.class))).thenAnswer(invocation -> {
+            QuestionBankVersion saved = invocation.getArgument(0);
+            saved.setId(NEW_VERSION_ID);
+            savedVersion.set(saved);
+            return saved;
+        });
+        when(userRepository.findByIdAndOrganizationId(USER_ID, ORGANIZATION_ID))
+                .thenReturn(Optional.of(new User()));
+        doReturn(List.of()).when(jdbcTemplate)
+                .queryForList(anyString(), eq(UUID.class), any(Object[].class));
+
+        QuestionUpsertRequest request = new QuestionUpsertRequest(
+                QuestionType.TRUE_FALSE, SUBJECT_ID, classId, new BigDecimal("1.00"),
+                null, json("{\"format\":\"assessment-richtext-v1\",\"blocks\":[{\"type\":\"paragraph\",\"text\":\"Linked context\"}]}"),
+                json("[]"), json("{\"value\":true}"), json("{}"),
+                Set.of(), Set.of(), List.of(), QuestionShareScope.PRIVATE, null, false,
+                new CurriculumQuestionContextRequest(revisionId, weekId, itemId, SESSION_ID, TERM_ID));
+
+        service.create(request);
+
+        assertEquals(SESSION_ID, savedVersion.get().getAcademicSessionId());
+        assertEquals(TERM_ID, savedVersion.get().getTermId());
+        assertEquals(revisionId, savedVersion.get().getCurriculumSchemeRevisionId());
+        assertEquals(weekId, savedVersion.get().getCurriculumWeekId());
+        assertEquals(itemId, savedVersion.get().getCurriculumItemId());
+    }
+
+    @Test
+    void rejectsCurriculumItemFromAnotherSchemeRevision() {
+        UUID classId = UUID.randomUUID();
+        UUID revisionId = UUID.randomUUID();
+        UUID weekId = UUID.randomUUID();
+        UUID itemId = UUID.randomUUID();
+        CurriculumSchemeRevision revision = new CurriculumSchemeRevision();
+        revision.setId(revisionId);
+        revision.setOrganizationId(ORGANIZATION_ID);
+        revision.setClassId(classId);
+        revision.setSubjectId(SUBJECT_ID);
+        revision.setAcademicSessionId(SESSION_ID);
+        revision.setTermId(TERM_ID);
+        revision.setStatus(CurriculumSchemeStatus.PUBLISHED);
+        CurriculumSchemeWeek week = new CurriculumSchemeWeek();
+        week.setId(weekId);
+        CurriculumSchemeItem item = new CurriculumSchemeItem();
+        item.setId(itemId);
+        item.setRevisionId(UUID.randomUUID());
+        item.setWeekId(weekId);
+        Subject subject = new Subject();
+        subject.setId(SUBJECT_ID);
+        when(subjectRepository.findByIdAndOrganizationId(SUBJECT_ID, ORGANIZATION_ID))
+                .thenReturn(Optional.of(subject));
+        when(classesRepository.findByIdAndOrganizationId(classId, ORGANIZATION_ID))
+                .thenReturn(Optional.of(new com.empuci.school_mgt_system.modules.academic.entity.Classes()));
+        when(authorizationService.hasResourceAccess(
+                USER_ID, ORGANIZATION_ID, null, "QUESTION_BANK_CREATE", ResourceType.SUBJECT, SUBJECT_ID))
+                .thenReturn(true);
+        when(authorizationService.hasResourceAccess(
+                USER_ID, ORGANIZATION_ID, null, "QUESTION_BANK_CREATE", ResourceType.CLASS, classId))
+                .thenReturn(true);
+        when(curriculumRevisionRepository.findByIdAndOrganizationId(revisionId, ORGANIZATION_ID))
+                .thenReturn(Optional.of(revision));
+        when(curriculumWeekRepository.findByOrganizationIdAndRevisionIdOrderByWeekOrder(ORGANIZATION_ID, revisionId))
+                .thenReturn(List.of(week));
+        when(curriculumItemRepository.findByIdAndOrganizationId(itemId, ORGANIZATION_ID))
+                .thenReturn(Optional.of(item));
+
+        QuestionUpsertRequest request = new QuestionUpsertRequest(
+                QuestionType.TRUE_FALSE, SUBJECT_ID, classId, new BigDecimal("1.00"),
+                null, json("{\"format\":\"assessment-richtext-v1\",\"blocks\":[{\"type\":\"paragraph\",\"text\":\"Invalid item\"}]}"),
+                json("[]"), json("{\"value\":true}"), json("{}"),
+                Set.of(), Set.of(), List.of(), QuestionShareScope.PRIVATE, null, false,
+                new CurriculumQuestionContextRequest(revisionId, weekId, itemId, SESSION_ID, TERM_ID));
+
+        assertThrows(IllegalArgumentException.class, () -> service.create(request));
+        verify(questionRepository, never()).saveAndFlush(any(QuestionBankQuestion.class));
     }
 
     @Test
@@ -554,6 +967,35 @@ class QuestionBankServiceTest {
     }
 
     @Test
+    void refusesChangesToExistingStandaloneTopicAssociationsOnRevision() {
+        QuestionBankQuestion question = question(QUESTION_ID, USER_ID, QuestionShareScope.PRIVATE, null);
+        QuestionBankVersion approved = new QuestionBankVersion();
+        approved.setId(PREVIOUS_VERSION_ID);
+        approved.setOrganizationId(ORGANIZATION_ID);
+        approved.setQuestionId(QUESTION_ID);
+        approved.setVersionNumber(1);
+        approved.setStatus(QuestionVersionStatus.APPROVED);
+        UUID existingTopicId = UUID.randomUUID();
+        UUID requestedTopicId = UUID.randomUUID();
+        when(questionRepository.findByIdAndOrganizationId(QUESTION_ID, ORGANIZATION_ID))
+                .thenReturn(Optional.of(question));
+        when(versionRepository.findByQuestionIdOrderByVersionNumberDesc(QUESTION_ID))
+                .thenReturn(List.of(approved));
+        doReturn(List.of(existingTopicId)).when(jdbcTemplate)
+                .queryForList(contains("FROM question_bank_version_topics"), eq(UUID.class), any(Object[].class));
+
+        QuestionUpsertRequest edit = new QuestionUpsertRequest(
+                QuestionType.TRUE_FALSE, SUBJECT_ID, null, BigDecimal.ONE,
+                null, json("{\"format\":\"assessment-richtext-v1\",\"blocks\":[{\"type\":\"paragraph\",\"text\":\"Updated\"}]}"),
+                json("[]"), json("{\"value\":true}"), json("{}"),
+                Set.of(), Set.of(requestedTopicId), List.of(), QuestionShareScope.PRIVATE, null, false);
+
+        assertThrows(org.springframework.security.access.AccessDeniedException.class,
+                () -> service.createVersion(QUESTION_ID, edit));
+        verify(versionRepository, never()).saveAndFlush(any(QuestionBankVersion.class));
+    }
+
+    @Test
     void editingAnApprovedPrivateQuestionCreatesANewImmutableApprovedVersion() {
         AtomicReference<QuestionBankVersion> savedVersion = new AtomicReference<>();
         QuestionBankQuestion question = new QuestionBankQuestion();
@@ -570,6 +1012,7 @@ class QuestionBankServiceTest {
         approved.setVersionNumber(4);
         approved.setStatus(QuestionVersionStatus.APPROVED);
         approved.setCreatedBy(USER_ID);
+        UUID legacyTopicId = UUID.randomUUID();
 
         Subject subject = new Subject();
         subject.setId(SUBJECT_ID);
@@ -590,7 +1033,7 @@ class QuestionBankServiceTest {
             savedVersion.set(version);
             return version;
         });
-        doReturn(List.of()).when(jdbcTemplate)
+        doReturn(List.of(legacyTopicId)).when(jdbcTemplate)
                 .queryForList(anyString(), eq(UUID.class), any(Object[].class));
         doReturn(List.of()).when(jdbcTemplate)
                 .query(anyString(), any(RowMapper.class), any(Object[].class));
@@ -604,7 +1047,7 @@ class QuestionBankServiceTest {
                 json("[]"),
                 json("{\"value\":true}"),
                 json("{}"),
-                Set.of("science"), Set.of(), List.of(), QuestionShareScope.PRIVATE, null, false);
+                Set.of("science"), Set.of(legacyTopicId), List.of(), QuestionShareScope.PRIVATE, null, false);
 
         var response = service.createVersion(QUESTION_ID, edit);
 
@@ -616,6 +1059,8 @@ class QuestionBankServiceTest {
         assertEquals(QuestionShareScope.PRIVATE, question.getShareScope());
         verify(auditService).record(any(User.class), any(), eq("QUESTION_VERSION_CREATED"),
                 eq("QUESTION_BANK_VERSION"), eq(NEW_VERSION_ID), contains("version=5"));
+        verify(jdbcTemplate).update(contains("INSERT INTO question_bank_version_topics"),
+                eq(ORGANIZATION_ID), eq(NEW_VERSION_ID), eq(legacyTopicId));
     }
 
     private static tools.jackson.databind.JsonNode json(String text) {

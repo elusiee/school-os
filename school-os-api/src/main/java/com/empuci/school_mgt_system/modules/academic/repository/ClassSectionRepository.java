@@ -74,4 +74,33 @@ public interface ClassSectionRepository extends BranchScopedRepository<ClassSect
 
     @Query("select count(c) from ClassSection c where c.organization.id = :organizationId and c.isActive = true")
     long countActiveByOrganizationId(@Param("organizationId") UUID organizationId);
+
+    @Query("""
+            select c.id from ClassSection c
+            where c.organization.id = :organizationId
+              and c.academicSession.id = :sessionId
+              and c.classes.id = :classId
+              and c.isActive = true
+              and (:branchId is null or c.branch.id = :branchId)
+            """)
+    List<UUID> findActiveIdsInAcademicContext(
+            @Param("organizationId") UUID organizationId,
+            @Param("sessionId") UUID sessionId,
+            @Param("classId") UUID classId,
+            @Param("branchId") UUID branchId);
+
+    @Query("""
+            select c from ClassSection c
+            where c.organization.id = :organizationId
+              and c.academicSession.id = :sessionId
+              and c.classes.id = :classId
+              and c.isActive = true
+              and (:branchId is null or c.branch.id = :branchId)
+            order by c.name
+            """)
+    List<ClassSection> findActiveInAcademicContext(
+            @Param("organizationId") UUID organizationId,
+            @Param("sessionId") UUID sessionId,
+            @Param("classId") UUID classId,
+            @Param("branchId") UUID branchId);
 }

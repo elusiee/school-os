@@ -41,6 +41,11 @@ export interface QuestionBankQuestion {
   reviewedBy?: string | null
   reviewedAt?: string | null
   reviewNote?: string | null
+  academicSessionId?: string | null
+  termId?: string | null
+  curriculumSchemeRevisionId?: string | null
+  curriculumWeekId?: string | null
+  curriculumItemId?: string | null
 }
 
 export interface QuestionMediaReference {
@@ -65,6 +70,13 @@ export interface QuestionUpsertRequest {
   shareScope?: 'PRIVATE' | 'BRANCH' | 'ORGANIZATION'
   branchId?: string | null
   publishShared?: boolean
+  curriculumContext?: {
+    revisionId: string
+    weekId: string
+    itemId: string
+    academicSessionId?: string
+    termId?: string
+  } | null
 }
 
 export interface QuestionTopic {
@@ -74,6 +86,7 @@ export interface QuestionTopic {
   name: string
   kind: 'CURRICULUM' | 'CUSTOM'
   createdAt?: string
+  archived: boolean
 }
 
 export interface QuestionDifficulty {
@@ -130,6 +143,11 @@ export interface QuestionBankSearch {
   subjectId?: string
   classId?: string
   topicId?: string
+  academicSessionId?: string
+  termId?: string
+  curriculumRevisionId?: string
+  curriculumWeekId?: string
+  curriculumItemId?: string
   page: number
   size: number
 }
@@ -145,6 +163,11 @@ export async function searchQuestionBankQuestions(filters: QuestionBankSearch) {
   if (filters.subjectId) params.subjectId = filters.subjectId
   if (filters.classId) params.classId = filters.classId
   if (filters.topicId) params.topicId = filters.topicId
+  if (filters.academicSessionId) params.academicSessionId = filters.academicSessionId
+  if (filters.termId) params.termId = filters.termId
+  if (filters.curriculumRevisionId) params.curriculumRevisionId = filters.curriculumRevisionId
+  if (filters.curriculumWeekId) params.curriculumWeekId = filters.curriculumWeekId
+  if (filters.curriculumItemId) params.curriculumItemId = filters.curriculumItemId
 
   const response = await api.get<QuestionBankPage>('/question-bank/questions', { params })
   return response.data
@@ -224,21 +247,6 @@ export async function listQuestionBankTopics(subjectId?: string) {
   const response = await api.get<QuestionTopic[]>('/question-bank/topics', {
     params: subjectId ? { subjectId } : undefined,
   })
-  return response.data
-}
-
-export async function createQuestionBankTopic(data: {
-  name: string
-  kind?: 'CURRICULUM' | 'CUSTOM'
-  subjectId?: string | null
-  branchId?: string | null
-}) {
-  const response = await api.post<QuestionTopic>('/question-bank/topics', data)
-  return response.data
-}
-
-export async function archiveQuestionBankTopic(topicId: string) {
-  const response = await api.post<QuestionTopic>(`/question-bank/topics/${topicId}/archive`)
   return response.data
 }
 

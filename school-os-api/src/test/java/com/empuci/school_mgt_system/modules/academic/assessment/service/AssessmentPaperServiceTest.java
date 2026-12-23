@@ -10,8 +10,16 @@ import com.empuci.school_mgt_system.modules.academic.assessment.entity.Assessmen
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentPaperConfig;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentPaperBuildMode;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentPaperSelectionStrategy;
+import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentPaperSection;
+import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentPaperPool;
+import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentPaperPoolQuestion;
+import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentPaperSnapshot;
+import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentPaperSnapshotQuestion;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentType;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentVersion;
+import com.empuci.school_mgt_system.modules.academic.entity.AcademicSession;
+import com.empuci.school_mgt_system.modules.academic.entity.Subject;
+import com.empuci.school_mgt_system.modules.academic.entity.Term;
 import com.empuci.school_mgt_system.modules.academic.assessment.repository.*;
 import com.empuci.school_mgt_system.modules.academic.repository.ClassesRepository;
 import com.empuci.school_mgt_system.modules.academic.questionbank.entity.QuestionBankVersion;
@@ -32,6 +40,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
 import tools.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
@@ -79,6 +88,8 @@ class AssessmentPaperServiceTest {
     private final UUID branchId = UUID.randomUUID();
     private final UUID subjectId = UUID.randomUUID();
     private final UUID questionId = UUID.randomUUID();
+    private final UUID academicSessionId = UUID.randomUUID();
+    private final UUID termId = UUID.randomUUID();
     private Assessment assessment;
     private AssessmentVersion version;
     private QuestionBankVersion question;
@@ -88,7 +99,10 @@ class AssessmentPaperServiceTest {
         Organization organization = Organization.builder().id(organizationId)
                 .name("Example School").slug("example").build();
         Branch branch = Branch.builder().id(branchId).name("Main").organization(organization).build();
+        AcademicSession academicSession = AcademicSession.builder().id(academicSessionId).build();
+        Term term = Term.builder().id(termId).build();
         assessment = Assessment.builder().id(assessmentId).organization(organization).branch(branch)
+                .academicSession(academicSession).term(term)
                 .name("Final Examination").assessmentType(AssessmentType.FINAL_EXAMINATION)
                 .startDate(LocalDate.of(2026, 11, 20)).endDate(LocalDate.of(2026, 11, 25)).build();
         version = AssessmentVersion.builder().id(versionId).assessment(assessment).versionNumber(1).build();
@@ -143,6 +157,95 @@ class AssessmentPaperServiceTest {
     }
 
     @Test
+    void publishedPaperSnapshotKeepsQuestionVersionContentSeparateFromCurriculumContext() {
+        UUID revisionId = UUID.randomUUID();
+        UUID weekId = UUID.randomUUID();
+        UUID itemId = UUID.randomUUID();
+        question.setCurriculumSchemeRevisionId(revisionId);
+        question.setCurriculumWeekId(weekId);
+        question.setCurriculumItemId(itemId);
+        question.setAcademicSessionId(academicSessionId);
+        question.setTermId(termId);
+        question.setPromptJson("{\"blocks\":[{\"text\":\"What is 2 + 2?\"}]}");
+
+        AssessmentPaperConfig config = new AssessmentPaperConfig();
+        config.setVersionId(versionId);
+        config.setOrganizationId(organizationId);
+        config.setBuildMode(AssessmentPaperBuildMode.MANUAL);
+        config.setInstructions("Read each question carefully.");
+        config.setDurationMinutes(60);
+        config.setMaxAttempts(1);
+        config.setNavigationMode(AssessmentNavigationMode.FREE);
+        config.setTotalMarks(new BigDecimal("5.00"));
+        when(configRepository.findByVersionId(versionId)).thenReturn(Optional.of(config));
+
+        UUID sectionId = UUID.randomUUID();
+        UUID poolId = UUID.randomUUID();
+        AssessmentPaperSection section = new AssessmentPaperSection();
+        section.setId(sectionId);
+        section.setVersionId(versionId);
+        section.setSubjectId(subjectId);
+        section.setTitle("Mathematics");
+        section.setInstructions("");
+        section.setSectionOrder(1);
+        AssessmentPaperPool pool = new AssessmentPaperPool();
+        pool.setId(poolId);
+        pool.setSectionId(sectionId);
+        pool.setPoolOrder(1);
+        pool.setLabel("Fixed questions");
+        pool.setSelectionStrategy(AssessmentPaperSelectionStrategy.FIXED);
+        pool.setSelectionCount(1);
+        pool.setShuffleQuestions(false);
+        pool.setShuffleOptions(false);
+        AssessmentPaperPoolQuestion selectedQuestion = new AssessmentPaperPoolQuestion();
+        selectedQuestion.setPoolId(poolId);
+        selectedQuestion.setQuestionVersionId(questionId);
+        selectedQuestion.setQuestionOrder(1);
+        when(sectionRepository.findByVersionIdOrderBySectionOrder(versionId)).thenReturn(List.of(section));
+        when(poolRepository.findBySectionIdOrderByPoolOrder(sectionId)).thenReturn(List.of(pool));
+        when(poolQuestionRepository.findByPoolIdOrderByQuestionOrder(poolId)).thenReturn(List.of(selectedQuestion));
+        when(questionBankService.requireApprovedVersionForAssessment(questionId, subjectId, null))
+                .thenReturn(question);
+        when(snapshotRepository.findByVersionId(versionId)).thenReturn(Optional.empty());
+        AtomicReference<AssessmentPaperSnapshot> savedSnapshot = new AtomicReference<>();
+        when(snapshotRepository.saveAndFlush(any(AssessmentPaperSnapshot.class))).thenAnswer(invocation -> {
+            AssessmentPaperSnapshot value = invocation.getArgument(0);
+            value.setId(UUID.randomUUID());
+            savedSnapshot.set(value);
+            return value;
+        });
+        AtomicReference<AssessmentPaperSnapshotQuestion> snapshotQuestion = new AtomicReference<>();
+        when(snapshotQuestionRepository.save(any(AssessmentPaperSnapshotQuestion.class))).thenAnswer(invocation -> {
+            AssessmentPaperSnapshotQuestion value = invocation.getArgument(0);
+            snapshotQuestion.set(value);
+            return value;
+        });
+        when(candidateRepository.findByVersionId(versionId)).thenReturn(List.of());
+        when(candidatePaperRepository.countBySnapshotId(any())).thenReturn(0L);
+        when(templateRepository.findFirstByOrganizationIdAndDefaultTemplateTrueAndArchivedAtIsNull(organizationId))
+                .thenReturn(Optional.empty());
+        Subject subject = new Subject();
+        subject.setId(subjectId);
+        subject.setName("Mathematics");
+        when(scheduleAccess.subject(subjectId)).thenReturn(subject);
+        when(jdbcTemplate.query(anyString(), any(RowMapper.class), eq(organizationId), eq(questionId)))
+                .thenReturn(List.of());
+        when(securityContextHelper.getAuthenticatedUser())
+                .thenReturn(new com.empuci.school_mgt_system.security.AuthenticatedUser(
+                        UUID.randomUUID(), organizationId, "publisher@example.test"));
+
+        service.publishSnapshot(assessment, version);
+
+        assertThat(savedSnapshot.get()).isNotNull();
+        assertThat(savedSnapshot.get().getPaperJson())
+                .contains(questionId.toString(), "What is 2 + 2?")
+                .doesNotContain(revisionId.toString(), weekId.toString(), itemId.toString(),
+                        "curriculumSchemeRevisionId", "curriculumWeekId", "curriculumItemId");
+        assertThat(snapshotQuestion.get().getQuestionVersionId()).isEqualTo(questionId);
+        assertThat(snapshotQuestion.get().getSnapshotId()).isEqualTo(savedSnapshot.get().getId());
+    }
+
+    @Test
     void fixedPaperValidationTotalsQuestionMarks() {
         when(questionBankService.requireApprovedVersionForAssessment(questionId, subjectId, null))
                 .thenReturn(question);
@@ -164,7 +267,8 @@ class AssessmentPaperServiceTest {
         alternate.setQuestionType(QuestionType.SINGLE_CHOICE);
         alternate.setMaxMarks(new BigDecimal("3.00"));
         when(questionBankService.findApprovedVersionsForAssessment(
-                eq(subjectId), isNull(), anyList(), isNull(), isNull(), isNull(), isNull()))
+                eq(subjectId), isNull(), anyList(), isNull(), isNull(), isNull(), isNull(),
+                isNull(), isNull(), isNull(), eq(academicSessionId), eq(termId)))
                 .thenReturn(List.of(question, alternate));
 
         AssessmentPaperPoolRequest pool = new AssessmentPaperPoolRequest(

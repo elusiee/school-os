@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus, Upload } from 'lucide-react'
+import { Link, useParams } from '@tanstack/react-router'
 import { usePermissions } from '@/lib/permissions/use-permissions'
 import { useListSubjects, useListClasses } from '@/lib/api/generated/endpoints/classroom-structure-controller/classroom-structure-controller'
 import { Badge, Card, Field, Input, Textarea } from '@/components/ui/primitives'
@@ -17,7 +18,6 @@ import {
   createQuestionBankDifficulty,
   createQuestionBankQuestion,
   createQuestionBankRevision,
-  createQuestionBankTopic,
   downloadQuestionBankImportTemplate,
   getQuestionBankQuestion,
   getQuestionBankReviewQueue,
@@ -38,6 +38,8 @@ import {
   type QuestionType,
 } from './question-bank-api'
 import { questionPromptPreview, questionStatusTone, questionTypeLabel } from './question-bank-model'
+import { curriculumKeys, listPublishedCurriculumSchemes } from '@/features/academics/curriculum/curriculum-api'
+import { useListSessions, useListTerms } from '@/lib/api/generated/endpoints/academic-controller/academic-controller'
 
 const PAGE_SIZE = 20
 
@@ -107,10 +109,12 @@ function initialDraft(type: QuestionType = 'SINGLE_CHOICE'): QuestionUpsertReque
     shareScope: 'PRIVATE',
     branchId: null,
     publishShared: false,
+    curriculumContext: null,
   }
 }
 
 export function QuestionBankPage() {
+  const { schoolSlug } = useParams({ strict: false }) as { schoolSlug: string }
   const { has } = usePermissions()
   const queryClient = useQueryClient()
   const [tab, setTab] = useState<Tab>('browse')
@@ -120,6 +124,11 @@ export function QuestionBankPage() {
   const [subjectId, setSubjectId] = useState('')
   const [classId, setClassId] = useState('')
   const [topicId, setTopicId] = useState('')
+  const [filterSessionId, setFilterSessionId] = useState('')
+  const [filterTermId, setFilterTermId] = useState('')
+  const [filterRevisionId, setFilterRevisionId] = useState('')
+  const [filterWeekId, setFilterWeekId] = useState('')
+  const [filterItemId, setFilterItemId] = useState('')
   const [page, setPage] = useState(0)
 
   const canView = has('QUESTION_BANK_VIEW')
@@ -132,13 +141,17 @@ export function QuestionBankPage() {
   const canArchive = has('QUESTION_BANK_ARCHIVE')
   const canRestore = has('QUESTION_BANK_RESTORE')
   const canImport = has('QUESTION_BANK_IMPORT')
-  const canManageTopics = has('QUESTION_BANK_TOPIC_MANAGE')
   const canManageDifficulties = has('QUESTION_BANK_DIFFICULTY_MANAGE')
 
   const [detail, setDetail] = useState<QuestionBankQuestion | null>(null)
   const [versions, setVersions] = useState<QuestionBankQuestion[]>([])
   const [editorOpen, setEditorOpen] = useState(false)
   const [draft, setDraft] = useState<QuestionUpsertRequest>(initialDraft())
+  const [curriculumRevisionId, setCurriculumRevisionId] = useState('')
+  const [curriculumWeekId, setCurriculumWeekId] = useState('')
+  const [curriculumItemId, setCurriculumItemId] = useState('')
+  const [curriculumSessionId, setCurriculumSessionId] = useState('')
+  const [curriculumTermId, setCurriculumTermId] = useState('')
   const [editingQuestion, setEditingQuestion] = useState<QuestionBankQuestion | null>(null)
   const [editorError, setEditorError] = useState('')
 
@@ -150,25 +163,76 @@ export function QuestionBankPage() {
   const [importDecisions, setImportDecisions] = useState<Record<number, ImportDecision['decision']>>({})
   const [importError, setImportError] = useState('')
 
-  const [topicName, setTopicName] = useState('')
-  const [topicSubjectId, setTopicSubjectId] = useState('')
   const [difficultyName, setDifficultyName] = useState('')
 
   const subjects = useListSubjects(undefined, { query: { enabled: canView } })
   const classes = useListClasses(undefined, { query: { enabled: canView } })
+  const curriculumSessions = useListSessions({ includeArchived: false }, {
+    query: { enabled: editorOpen || (tab === 'browse' && canView) },
+  })
+  const activeCurriculumSessionId = editorOpen ? curriculumSessionId : filterSessionId
+  const curriculumTerms = useListTerms(activeCurriculumSessionId, { includeArchived: false }, {
+    query: { enabled: (editorOpen || (tab === 'browse' && canView)) && !!activeCurriculumSessionId },
+  })
   const topics = useQuery({
-    queryKey: ['question-bank-topics', subjectId],
-    queryFn: () => listQuestionBankTopics(subjectId || undefined),
+    queryKey: ['question-bank-topics'],
+    queryFn: () => listQuestionBankTopics(),
     enabled: canView,
   })
+  const legacyTopicsForSubject = (topics.data ?? []).filter((item) =>
+    !item.subjectId || !subjectId || item.subjectId === subjectId)
   const difficulties = useQuery({
     queryKey: ['question-bank-difficulties'],
     queryFn: listQuestionBankDifficulties,
     enabled: canView,
   })
+  const curriculum = useQuery({
+    queryKey: curriculumKeys.publishedSchemes({
+      sessionId: curriculumSessionId || undefined,
+      termId: curriculumTermId || undefined,
+      classId: draft.classId ?? undefined,
+      subjectId: draft.subjectId || undefined,
+    }),
+    queryFn: () => listPublishedCurriculumSchemes({
+      sessionId: curriculumSessionId || undefined,
+      termId: curriculumTermId || undefined,
+      classId: draft.classId ?? undefined,
+      subjectId: draft.subjectId || undefined,
+    }),
+    enabled: editorOpen && !!draft.classId && !!draft.subjectId && !!curriculumSessionId && !!curriculumTermId,
+    retry: false,
+  })
+  const curriculumScheme = curriculum.data?.find((scheme) =>
+    scheme.revisionId === curriculumRevisionId && scheme.status === 'PUBLISHED')
+  const curriculumWeek = curriculumScheme?.weeks.find((week) => week.id === curriculumWeekId)
+  const curriculumTopic = curriculumWeek?.topics.find((topic) =>
+    topic.id === curriculumItemId || topic.subtopics.some((subtopic) => subtopic.id === curriculumItemId))
+  const curriculumSubtopic = curriculumTopic?.subtopics.find((subtopic) => subtopic.id === curriculumItemId)
+  const browseCurriculum = useQuery({
+    queryKey: curriculumKeys.publishedSchemes({
+      sessionId: filterSessionId || undefined,
+      termId: filterTermId || undefined,
+      classId: classId || undefined,
+      subjectId: subjectId || undefined,
+    }),
+    queryFn: () => listPublishedCurriculumSchemes({
+      sessionId: filterSessionId || undefined,
+      termId: filterTermId || undefined,
+      classId: classId || undefined,
+      subjectId: subjectId || undefined,
+    }),
+    enabled: tab === 'browse' && canView && !!filterSessionId && !!filterTermId,
+    retry: false,
+  })
+  const browseScheme = browseCurriculum.data?.find((scheme) => scheme.revisionId === filterRevisionId)
+  const browseWeek = browseScheme?.weeks.find((week) => week.id === filterWeekId)
+  const browseTopic = browseWeek?.topics.find((topic) =>
+    topic.id === filterItemId || topic.subtopics.some((subtopic) => subtopic.id === filterItemId))
+  const browseSubtopic = browseTopic?.subtopics.find((subtopic) => subtopic.id === filterItemId)
 
   const questionsQuery = useQuery({
-    queryKey: ['question-bank', 'questions', search, type, difficulty, subjectId, classId, topicId, page],
+    queryKey: ['question-bank', 'questions', search, type, difficulty, subjectId, classId, topicId,
+      filterSessionId, filterTermId, filterRevisionId, filterWeekId, filterItemId, page],
     queryFn: () => searchQuestionBankQuestions({
       q: search.trim() || undefined,
       type: type || undefined,
@@ -176,6 +240,11 @@ export function QuestionBankPage() {
       subjectId: subjectId || undefined,
       classId: classId || undefined,
       topicId: topicId || undefined,
+      academicSessionId: filterSessionId || undefined,
+      termId: filterTermId || undefined,
+      curriculumRevisionId: filterRevisionId || undefined,
+      curriculumWeekId: filterWeekId || undefined,
+      curriculumItemId: filterItemId || undefined,
       page,
       size: PAGE_SIZE,
     }),
@@ -247,17 +316,6 @@ export function QuestionBankPage() {
     },
   })
 
-  const createTopicMutation = useMutation({
-    mutationFn: () => createQuestionBankTopic({
-      name: topicName.trim(),
-      kind: 'CUSTOM',
-      subjectId: topicSubjectId || null,
-    }),
-    onSuccess: async () => {
-      setTopicName('')
-      await topics.refetch()
-    },
-  })
   const createDifficultyMutation = useMutation({
     mutationFn: () => createQuestionBankDifficulty(difficultyName.trim()),
     onSuccess: async () => {
@@ -298,6 +356,11 @@ export function QuestionBankPage() {
     if (!question) {
       setEditingQuestion(null)
       setDraft(initialDraft())
+      setCurriculumRevisionId('')
+      setCurriculumWeekId('')
+      setCurriculumItemId('')
+      setCurriculumSessionId('')
+      setCurriculumTermId('')
       setEditorOpen(true)
       return
     }
@@ -320,7 +383,19 @@ export function QuestionBankPage() {
         shareScope: full.shareScope ?? 'PRIVATE',
         branchId: full.branchId ?? null,
         publishShared: false,
+        curriculumContext: full.curriculumSchemeRevisionId && full.curriculumWeekId && full.curriculumItemId
+          ? {
+            revisionId: full.curriculumSchemeRevisionId,
+            weekId: full.curriculumWeekId,
+            itemId: full.curriculumItemId,
+          }
+          : null,
       })
+      setCurriculumRevisionId(full.curriculumSchemeRevisionId ?? '')
+      setCurriculumWeekId(full.curriculumWeekId ?? '')
+      setCurriculumItemId(full.curriculumItemId ?? '')
+      setCurriculumSessionId(full.academicSessionId ?? '')
+      setCurriculumTermId(full.termId ?? '')
       setEditorOpen(true)
     } catch (error) {
       setEditorError(error instanceof Error ? error.message : 'Question details could not be loaded.')
@@ -707,7 +782,7 @@ export function QuestionBankPage() {
             {item === 'browse' ? 'Browse'
               : item === 'review' ? 'Review queue'
                 : item === 'import' ? 'Import'
-                  : 'Topics & difficulties'}
+                  : 'Legacy topics & difficulties'}
           </Button>
         ))}
       </div>
@@ -738,7 +813,15 @@ export function QuestionBankPage() {
               <Field id="question-bank-subject" label="Subject">
                 {(attributes) => (
                   <Select {...attributes} value={subjectId}
-                    onChange={(event) => { setSubjectId(event.target.value); setPage(0) }}>
+                    onChange={(event) => {
+                      setSubjectId(event.target.value)
+                      setFilterSessionId('')
+                      setFilterTermId('')
+                      setFilterRevisionId('')
+                      setFilterWeekId('')
+                      setFilterItemId('')
+                      setPage(0)
+                    }}>
                     <option value="">All subjects</option>
                     {subjectOptions.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
                   </Select>
@@ -747,21 +830,106 @@ export function QuestionBankPage() {
               <Field id="question-bank-class" label="Class">
                 {(attributes) => (
                   <Select {...attributes} value={classId}
-                    onChange={(event) => { setClassId(event.target.value); setPage(0) }}>
+                    onChange={(event) => {
+                      setClassId(event.target.value)
+                      setFilterSessionId('')
+                      setFilterTermId('')
+                      setFilterRevisionId('')
+                      setFilterWeekId('')
+                      setFilterItemId('')
+                      setPage(0)
+                    }}>
                     <option value="">All classes</option>
                     {classOptions.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
                   </Select>
                 )}
               </Field>
-              <Field id="question-bank-topic" label="Topic">
+              <Field id="question-bank-topic" label="Legacy topic">
                 {(attributes) => (
                   <Select {...attributes} value={topicId}
                     onChange={(event) => { setTopicId(event.target.value); setPage(0) }}>
-                    <option value="">All topics</option>
-                    {(topics.data ?? []).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                    <option value="">All legacy topics</option>
+                    {legacyTopicsForSubject.map((item) => <option key={item.id} value={item.id}>
+                      {item.name}{item.archived ? ' (archived)' : ''}
+                    </option>)}
                   </Select>
                 )}
               </Field>
+            </div>
+            <div className="mt-4 border-t border-line pt-4">
+              <p className="mb-3 text-sm font-medium text-ink">Scheme of Work filters <span className="font-normal text-ink-3">(optional)</span></p>
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+                <Field id="question-bank-curriculum-session" label="Academic session">
+                  {(attributes) => <Select {...attributes} value={filterSessionId} onChange={(event) => {
+                    setFilterSessionId(event.target.value)
+                    setFilterTermId('')
+                    setFilterRevisionId('')
+                    setFilterWeekId('')
+                    setFilterItemId('')
+                    setPage(0)
+                  }} placeholder="All sessions">
+                    {(curriculumSessions.data ?? []).filter((item) => item.id)
+                      .map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                  </Select>}
+                </Field>
+                <Field id="question-bank-curriculum-term" label="Term">
+                  {(attributes) => <Select {...attributes} value={filterTermId} disabled={!filterSessionId}
+                    onChange={(event) => {
+                      setFilterTermId(event.target.value)
+                      setFilterRevisionId('')
+                      setFilterWeekId('')
+                      setFilterItemId('')
+                      setPage(0)
+                    }} placeholder="All terms">
+                    {(curriculumTerms.data ?? []).filter((item) => item.id)
+                      .map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                  </Select>}
+                </Field>
+                <Field id="question-bank-curriculum-revision" label="Published scheme">
+                  {(attributes) => <Select {...attributes} value={filterRevisionId}
+                    disabled={!filterSessionId || !filterTermId}
+                    onChange={(event) => {
+                      setFilterRevisionId(event.target.value)
+                      setFilterWeekId('')
+                      setFilterItemId('')
+                      setPage(0)
+                    }} placeholder="All revisions">
+                    {(browseCurriculum.data ?? []).filter((scheme) => scheme.status === 'PUBLISHED')
+                      .map((scheme) => <option key={scheme.revisionId} value={scheme.revisionId}>
+                        Rev. {scheme.revisionNumber} · {scheme.classId.slice(0, 8)}
+                      </option>)}
+                  </Select>}
+                </Field>
+                <Field id="question-bank-curriculum-week" label="Week">
+                  {(attributes) => <Select {...attributes} value={filterWeekId} disabled={!browseScheme}
+                    onChange={(event) => { setFilterWeekId(event.target.value); setFilterItemId(''); setPage(0) }}
+                    placeholder="All weeks">
+                    {(browseScheme?.weeks ?? []).map((week) => <option key={week.id} value={week.id}>{week.label}</option>)}
+                  </Select>}
+                </Field>
+                <Field id="question-bank-curriculum-topic" label="Scheme of Work topic">
+                  {(attributes) => <Select {...attributes}
+                    value={browseSubtopic ? browseTopic?.id ?? '' : filterItemId}
+                    disabled={!browseWeek}
+                    onChange={(event) => { setFilterItemId(event.target.value); setPage(0) }}
+                    placeholder="All topics">
+                    {(browseWeek?.topics ?? []).filter((item) => item.id)
+                      .map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
+                  </Select>}
+                </Field>
+                <Field id="question-bank-curriculum-subtopic" label="Scheme of Work subtopic">
+                  {(attributes) => <Select {...attributes} value={browseSubtopic?.id ?? ''}
+                    disabled={!browseTopic}
+                    onChange={(event) => {
+                      setFilterItemId(event.target.value || browseTopic?.id || '')
+                      setPage(0)
+                    }} placeholder="All subtopics">
+                    {(browseTopic?.subtopics ?? []).filter((item) => item.id)
+                      .map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
+                  </Select>}
+                </Field>
+              </div>
+              {browseCurriculum.isError && <p role="status" className="mt-2 text-sm text-ink-3">Published curriculum filters are unavailable for this account.</p>}
             </div>
           </Card>
 
@@ -900,34 +1068,28 @@ export function QuestionBankPage() {
       {tab === 'classification' && (
         <div className="grid gap-4 lg:grid-cols-2">
           <Card className="p-4">
-            <h2 className="mb-3 font-semibold text-ink">Topics</h2>
-            {canManageTopics ? (
-              <div className="space-y-3">
-                <Field id="question-topic-name" label="Custom topic">
-                  {(attributes) => <Input {...attributes} value={topicName}
-                    onChange={(event) => setTopicName(event.target.value)} />}
-                </Field>
-                <Field id="question-topic-subject" label="Subject">
-                  {(attributes) => (
-                    <Select {...attributes} value={topicSubjectId}
-                      onChange={(event) => setTopicSubjectId(event.target.value)}>
-                      <option value="">All subjects</option>
-                      {subjectOptions.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
-                    </Select>
-                  )}
-                </Field>
-                <Button loading={createTopicMutation.isPending}
-                  disabled={!topicName.trim()}
-                  onClick={() => createTopicMutation.mutate()}>Create topic</Button>
-              </div>
-            ) : <p className="text-sm text-ink-2">Topic management permission is required.</p>}
+            <h2 className="mb-2 font-semibold text-ink">Legacy Question Bank topics</h2>
+            <p className="text-sm text-ink-2">
+              Existing standalone topics are read-only and retained for historical question compatibility.
+              Create and organise current curriculum topics in Scheme of Work.
+            </p>
+            <Link to={`/${schoolSlug}/academics/scheme-of-work` as never}
+              className="mt-3 inline-flex text-sm font-medium text-brand hover:underline">
+              Open Scheme of Work
+            </Link>
             <div className="mt-4 divide-y divide-line">
               {(topics.data ?? []).map((item) => (
                 <div key={item.id} className="flex items-center justify-between py-2 text-sm">
                   <span className="text-ink">{item.name}</span>
-                  <Badge tone="neutral">{item.kind.toLowerCase()}</Badge>
+                  <span className="flex gap-2">
+                    <Badge tone="neutral">legacy</Badge>
+                    {item.archived && <Badge tone="neutral">archived</Badge>}
+                  </span>
                 </div>
               ))}
+              {topics.isSuccess && topics.data.length === 0 && (
+                <p className="py-3 text-sm text-ink-3">No legacy topics are available in this scope.</p>
+              )}
             </div>
           </Card>
           <Card className="p-4">
@@ -980,21 +1142,35 @@ export function QuestionBankPage() {
                 value={draft.maxMarks}
                 onChange={(event) => setDraft((current) => ({ ...current, maxMarks: Number(event.target.value) }))} />}
             </Field>
-            <Field id="question-editor-subject" label="Subject" required>
-              {(attributes) => (
-                <Select {...attributes} value={draft.subjectId}
-                  onChange={(event) => setDraft((current) => ({ ...current, subjectId: event.target.value }))}>
-                  <option value="">Choose a subject</option>
-                  {subjectOptions.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
-                </Select>
-              )}
-            </Field>
             <Field id="question-editor-class" label="Class" hint="Optional. Leave unset for school-wide subject use.">
               {(attributes) => (
                 <Select {...attributes} value={draft.classId ?? ''}
-                  onChange={(event) => setDraft((current) => ({ ...current, classId: event.target.value || null }))}>
+                  onChange={(event) => {
+                    setDraft((current) => ({ ...current, classId: event.target.value || null, curriculumContext: null }))
+                    setCurriculumRevisionId('')
+                    setCurriculumWeekId('')
+                    setCurriculumItemId('')
+                    setCurriculumSessionId('')
+                    setCurriculumTermId('')
+                  }}>
                   <option value="">No class restriction</option>
                   {classOptions.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+                </Select>
+              )}
+            </Field>
+            <Field id="question-editor-subject" label="Subject" required>
+              {(attributes) => (
+                <Select {...attributes} value={draft.subjectId}
+                  onChange={(event) => {
+                    setDraft((current) => ({ ...current, subjectId: event.target.value, curriculumContext: null }))
+                    setCurriculumRevisionId('')
+                    setCurriculumWeekId('')
+                    setCurriculumItemId('')
+                    setCurriculumSessionId('')
+                    setCurriculumTermId('')
+                  }}>
+                  <option value="">Choose a subject</option>
+                  {subjectOptions.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
                 </Select>
               )}
             </Field>
@@ -1007,19 +1183,188 @@ export function QuestionBankPage() {
                 </Select>
               )}
             </Field>
-            <Field id="question-editor-topic" label="Topic" hint="One topic can be selected in this editor.">
-              {(attributes) => (
-                <Select {...attributes} value={(draft.topicIds ?? [])[0] ?? ''}
-                  onChange={(event) => setDraft((current) => ({
-                    ...current,
-                    topicIds: event.target.value ? [event.target.value] : [],
-                  }))}>
-                  <option value="">No topic</option>
-                  {(topics.data ?? []).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-                </Select>
-              )}
-            </Field>
+            {editingQuestion && (draft.topicIds ?? []).length > 0 && (
+              <Card className="p-3">
+                <p className="text-sm font-medium text-ink">Legacy topic associations (read-only)</p>
+                <p className="mt-1 text-xs text-ink-3">
+                  These historical links are preserved. Select current topics using the Scheme of Work fields below.
+                </p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {(draft.topicIds ?? []).map((id) => {
+                    const topic = topics.data?.find((item) => item.id === id)
+                    return <Badge key={id} tone="neutral">
+                      {topic?.name ?? 'Unavailable legacy topic'}{topic?.archived ? ' (archived)' : ''}
+                    </Badge>
+                  })}
+                </div>
+              </Card>
+            )}
           </div>
+          <Card className="space-y-3 p-3">
+            <div>
+              <p className="font-medium text-ink">Scheme of Work link <span className="font-normal text-ink-3">(optional)</span></p>
+              <p className="mt-1 text-xs text-ink-3">
+                Choose a class and subject above, then an academic session and term. Topics and subtopics come from the published Scheme of Work for that context; draft schemes are not selectable. Existing standalone topic associations stay read-only and are preserved.
+              </p>
+            </div>
+            {!draft.classId || !draft.subjectId || !curriculumSessionId || !curriculumTermId
+              ? <div className="grid gap-3 sm:grid-cols-2">
+                <Field id="question-curriculum-session" label="Academic session">
+                  {(attributes) => <Select {...attributes} value={curriculumSessionId} onChange={(event) => {
+                    setCurriculumSessionId(event.target.value)
+                    setCurriculumTermId('')
+                    setCurriculumRevisionId('')
+                    setCurriculumWeekId('')
+                    setCurriculumItemId('')
+                    setDraft((current) => ({ ...current, curriculumContext: null }))
+                  }} placeholder="Choose session">
+                    {(curriculumSessions.data ?? []).filter((item) => item.id)
+                      .map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                  </Select>}
+                </Field>
+                <Field id="question-curriculum-term" label="Term">
+                  {(attributes) => <Select {...attributes} value={curriculumTermId} disabled={!curriculumSessionId}
+                    onChange={(event) => {
+                      setCurriculumTermId(event.target.value)
+                      setCurriculumRevisionId('')
+                      setCurriculumWeekId('')
+                      setCurriculumItemId('')
+                      setDraft((current) => ({ ...current, curriculumContext: null }))
+                    }} placeholder="Choose term">
+                    {(curriculumTerms.data ?? []).filter((item) => item.id)
+                      .map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                  </Select>}
+                </Field>
+                <p className="sm:col-span-2 text-sm text-ink-3">Choose a class, subject, academic session and term to browse published schemes.</p>
+              </div>
+              : curriculum.isError
+                ? <p role="status" className="text-sm text-ink-3">Published scheme links are unavailable for this account; the question can still be saved without one.</p>
+                : <div className="grid gap-3 sm:grid-cols-3">
+                  <Field id="question-curriculum-session" label="Academic session">
+                    {(attributes) => <Select {...attributes} value={curriculumSessionId} onChange={(event) => {
+                      setCurriculumSessionId(event.target.value)
+                      setCurriculumTermId('')
+                      setCurriculumRevisionId('')
+                      setCurriculumWeekId('')
+                      setCurriculumItemId('')
+                      setDraft((current) => ({ ...current, curriculumContext: null }))
+                    }}>
+                      {(curriculumSessions.data ?? []).filter((item) => item.id)
+                        .map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                    </Select>}
+                  </Field>
+                  <Field id="question-curriculum-term" label="Term">
+                    {(attributes) => <Select {...attributes} value={curriculumTermId} onChange={(event) => {
+                      setCurriculumTermId(event.target.value)
+                      setCurriculumRevisionId('')
+                      setCurriculumWeekId('')
+                      setCurriculumItemId('')
+                      setDraft((current) => ({ ...current, curriculumContext: null }))
+                    }}>
+                      {(curriculumTerms.data ?? []).filter((item) => item.id)
+                        .map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                    </Select>}
+                  </Field>
+                  <Field id="question-curriculum-revision" label="Published revision">
+                    {(attributes) => <Select {...attributes} value={curriculumRevisionId} onChange={(event) => {
+                      const revisionId = event.target.value
+                      setCurriculumRevisionId(revisionId)
+                      setCurriculumWeekId('')
+                      setCurriculumItemId('')
+                      setDraft((current) => ({ ...current, curriculumContext: null }))
+                    }} placeholder="No scheme link">
+                      {(curriculum.data ?? []).filter((scheme) => scheme.status === 'PUBLISHED')
+                        .map((scheme) => <option key={scheme.revisionId} value={scheme.revisionId}>
+                          Revision {scheme.revisionNumber} · term {scheme.termId.slice(0, 8)}
+                        </option>)}
+                    </Select>}
+                  </Field>
+                  <Field id="question-curriculum-week" label="Week">
+                    {(attributes) => <Select {...attributes} value={curriculumWeekId} disabled={!curriculumScheme}
+                      onChange={(event) => {
+                        setCurriculumWeekId(event.target.value)
+                        setCurriculumItemId('')
+                        setDraft((current) => ({ ...current, curriculumContext: null }))
+                      }} placeholder="Choose week">
+                      {(curriculumScheme?.weeks ?? []).map((week) => <option key={week.id} value={week.id}>{week.label}</option>)}
+                    </Select>}
+                  </Field>
+                  <Field id="question-curriculum-topic" label="Scheme of Work topic">
+                    {(attributes) => <Select {...attributes}
+                      value={curriculumSubtopic ? curriculumTopic?.id ?? '' : curriculumItemId}
+                      disabled={!curriculumWeek}
+                      onChange={(event) => {
+                        const itemId = event.target.value
+                        setCurriculumItemId(itemId)
+                        setDraft((current) => ({
+                          ...current,
+                          curriculumContext: itemId && curriculumRevisionId && curriculumWeekId
+                            ? {
+                              revisionId: curriculumRevisionId,
+                              weekId: curriculumWeekId,
+                              itemId,
+                              academicSessionId: curriculumSessionId,
+                              termId: curriculumTermId,
+                            }
+                            : null,
+                        }))
+                      }} placeholder="Choose topic">
+                      {(curriculumWeek?.topics ?? []).filter((item) => item.id)
+                        .map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
+                    </Select>}
+                  </Field>
+                  <Field id="question-curriculum-subtopic" label="Scheme of Work subtopic">
+                    {(attributes) => <Select {...attributes} value={curriculumSubtopic?.id ?? ''}
+                      disabled={!curriculumTopic}
+                      onChange={(event) => {
+                        const itemId = event.target.value || curriculumTopic?.id || ''
+                        setCurriculumItemId(itemId)
+                        setDraft((current) => ({
+                          ...current,
+                          curriculumContext: itemId && curriculumRevisionId && curriculumWeekId
+                            ? {
+                              revisionId: curriculumRevisionId,
+                              weekId: curriculumWeekId,
+                              itemId,
+                              academicSessionId: curriculumSessionId,
+                              termId: curriculumTermId,
+                            }
+                            : null,
+                        }))
+                      }} placeholder="Optional subtopic">
+                      {(curriculumTopic?.subtopics ?? []).filter((item) => item.id)
+                        .map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
+                    </Select>}
+                  </Field>
+                </div>}
+            {draft.classId && draft.subjectId && curriculumSessionId && curriculumTermId && curriculum.isPending && (
+              <p role="status" className="text-sm text-ink-3">Loading published Scheme of Work topics…</p>
+            )}
+            {draft.classId && draft.subjectId && curriculumSessionId && curriculumTermId
+              && curriculum.isSuccess && curriculum.data.length === 0 && (
+                <div role="status" className="flex flex-wrap items-center gap-2 text-sm text-ink-2">
+                  <span>
+                    No published Scheme of Work is available to your account for this class, subject, session and term.
+                    If you expected one, confirm it is published and available to you.
+                  </span>
+                  <Link to={`/${schoolSlug}/academics/scheme-of-work` as never}
+                    className="font-medium text-brand hover:underline">
+                    Open Scheme of Work
+                  </Link>
+                </div>
+              )}
+            {curriculumItemId && !curriculumScheme && !curriculum.isPending && (
+              <p role="status" className="mt-2 text-sm text-ink-2">
+                This saved curriculum link is not in the currently published scheme.
+                <Button variant="ghost" size="sm" onClick={() => {
+                  setCurriculumRevisionId('')
+                  setCurriculumWeekId('')
+                  setCurriculumItemId('')
+                  setDraft((current) => ({ ...current, curriculumContext: null }))
+                }}>Clear link</Button>
+              </p>
+            )}
+          </Card>
 
           <Field id="question-editor-prompt" label="Question prompt" required>
             {(attributes) => <Textarea {...attributes} rows={6}
@@ -1169,6 +1514,24 @@ export function QuestionBankPage() {
               <p className="text-sm text-ink-2">Marks: {String(detail.maxMarks)}</p>
               <p className="text-sm text-ink-2">Difficulty: {String(detail.difficulty ?? 'Not set')}</p>
             </div>
+            {detail.curriculumSchemeRevisionId && (
+              <p className="text-sm text-ink-2">
+                Current curriculum association: <Badge tone="brand">Scheme of Work</Badge>
+              </p>
+            )}
+            {(detail.topicIds ?? []).length > 0 && (
+              <div>
+                <p className="text-xs font-medium uppercase tracking-wide text-ink-3">Legacy topic associations</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {(detail.topicIds ?? []).map((id) => {
+                    const topic = topics.data?.find((item) => item.id === id)
+                    return <Badge key={id} tone="neutral">
+                      {topic?.name ?? 'Unavailable legacy topic'}{topic?.archived ? ' (archived)' : ''}
+                    </Badge>
+                  })}
+                </div>
+              </div>
+            )}
             {detail.answerKey != null && typeof detail.answerKey === 'object' && (
               <div>
                 <p className="text-xs font-medium uppercase tracking-wide text-ink-3">Answer key</p>
@@ -1183,6 +1546,15 @@ export function QuestionBankPage() {
                     <span className="font-medium text-ink">Version {item.versionNumber}</span>
                     <span className="ml-2 text-ink-3">{item.versionStatus}</span>
                     {item.reviewNote && <span className="ml-2 text-ink-3">· {item.reviewNote}</span>}
+                    {item.curriculumSchemeRevisionId && (
+                      <span className="ml-2 text-brand">· Scheme of Work</span>
+                    )}
+                    {(item.topicIds ?? []).length > 0 && (
+                      <span className="ml-2 text-ink-3">
+                        · Legacy topics: {(item.topicIds ?? []).map((id) =>
+                          topics.data?.find((topic) => topic.id === id)?.name ?? 'Unavailable').join(', ')}
+                      </span>
+                    )}
                   </div>
                 ))}
               </div>

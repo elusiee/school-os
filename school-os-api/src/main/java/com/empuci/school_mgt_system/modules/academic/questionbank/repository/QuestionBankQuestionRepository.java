@@ -94,6 +94,25 @@ public interface QuestionBankQuestionRepository extends JpaRepository<QuestionBa
                         (select max(v3.versionNumber) from QuestionBankVersion v3 where v3.questionId = q.id))
                 )
           ))
+          and (:hasCurriculumFilters = false or exists (
+              select v.id from QuestionBankVersion v
+              where v.questionId = q.id
+                and (:subjectId is null or v.subjectId = :subjectId)
+                and (:classId is null or v.classId = :classId)
+                and (:academicSessionId is null or v.academicSessionId = :academicSessionId)
+                and (:termId is null or v.termId = :termId)
+                and (:curriculumRevisionId is null or v.curriculumSchemeRevisionId = :curriculumRevisionId)
+                and (:curriculumWeekId is null or v.curriculumWeekId = :curriculumWeekId)
+                and (:curriculumItemId is null or v.curriculumItemId = :curriculumItemId)
+                and (
+                    (v.status = com.empuci.school_mgt_system.modules.academic.questionbank.enums.QuestionVersionStatus.APPROVED
+                     and v.versionNumber = (select max(v2.versionNumber) from QuestionBankVersion v2
+                                            where v2.questionId = q.id
+                                              and v2.status = com.empuci.school_mgt_system.modules.academic.questionbank.enums.QuestionVersionStatus.APPROVED))
+                    or (q.ownerUserId = :userId and v.versionNumber =
+                        (select max(v3.versionNumber) from QuestionBankVersion v3 where v3.questionId = q.id))
+                )
+          ))
           and (:searchDisabled = true or exists (
               select v.id from QuestionBankVersion v
               where v.questionId = q.id
@@ -122,6 +141,12 @@ public interface QuestionBankQuestionRepository extends JpaRepository<QuestionBa
             @Param("questionType") com.empuci.school_mgt_system.modules.academic.questionbank.enums.QuestionType questionType,
             @Param("difficulty") String difficulty,
             @Param("topicId") UUID topicId,
+            @Param("academicSessionId") UUID academicSessionId,
+            @Param("termId") UUID termId,
+            @Param("curriculumRevisionId") UUID curriculumRevisionId,
+            @Param("curriculumWeekId") UUID curriculumWeekId,
+            @Param("curriculumItemId") UUID curriculumItemId,
+            @Param("hasCurriculumFilters") boolean hasCurriculumFilters,
             @Param("searchDisabled") boolean searchDisabled,
             @Param("searchPattern") String searchPattern,
             Pageable pageable);

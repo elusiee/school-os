@@ -65,6 +65,7 @@ import { ParentsPage } from '@/features/parents/parents-page'
 import { SessionsPage } from '@/features/academics/sessions-page'
 import { ClassesPage } from '@/features/academics/classes-page'
 import { SubjectsPage } from '@/features/academics/subjects-page'
+import { SchemeOfWorkPage } from '@/features/academics/curriculum/scheme-of-work-page'
 import { CalendarPage } from '@/features/academics/calendar-page'
 import { TimetablesPage } from '@/features/academics/scheduling/timetables-page'
 import { TimetableDetailPage } from '@/features/academics/scheduling/timetable-detail-page'
@@ -84,6 +85,7 @@ import { AssignmentsPage } from '@/features/assignments/assignments-page'
 import { AssignmentDetailPage } from '@/features/assignments/assignment-detail-page'
 import { ChildAssignmentsPage } from '@/features/assignments/child-assignments-page'
 import { MyChildrenPage } from '@/features/parents/my-children-page'
+import { ChildCurriculumPage } from '@/features/parents/child-curriculum-page'
 import { ChildSafetyPage } from '@/features/parents/child-safety-page'
 import { PublicAssessmentsPage, PublicTimetablePage } from '@/features/academics/scheduling/public-schedule-pages'
 import { PublicFormFillPage } from '@/features/forms/public-form-fill-page'
@@ -225,13 +227,14 @@ const BUILT: Record<string, ComponentType> = {
   '/organization-overview': OrganizationDashboardPage,
   '/students': StudentsPage, '/parents': ParentsPage, '/staff': StaffPage,
   '/academics/sessions': SessionsPage, '/academics/classes': ClassesPage, '/academics/subjects': SubjectsPage, '/calendar': CalendarPage,
+  '/academics/scheme-of-work': SchemeOfWorkPage,
   '/academics/timetables': TimetablesPage, '/academics/timetable-periods': TimetablePeriodsPage, '/academics/venues': VenuesPage,
   '/academics/assessments': AssessmentsPage, '/academics/assessment-calendar': AssessmentCalendarPage,
   '/academics/assessment-devices': AssessmentDevicesPage,
   '/academics/assessment-operations': AssessmentOperationsPage,
   '/academics/question-bank': QuestionBankPage,
   '/academics/schedule-public-settings': SchedulePublicSettingsPage,
-  '/my-schedule': MySchedulePage, '/children': MyChildrenPage, '/child-safety': ChildSafetyPage, '/child-schedule': ChildSchedulePage,
+  '/my-schedule': MySchedulePage, '/children': MyChildrenPage, '/child-curriculum': ChildCurriculumPage, '/child-safety': ChildSafetyPage, '/child-schedule': ChildSchedulePage,
   '/assignments': AssignmentsPage, '/child-assignments': ChildAssignmentsPage,
   '/report-cards': ReportCardsPage, '/report-card-designer': ReportCardDesignerPage, '/attendance': AttendancePage, '/gate': GatePage, '/student-safety': StudentSafetyPage, '/grading': GradingPage,
   '/finance/fees': FeesPage, '/finance/bills': BillsPage, '/finance/payments': PaymentsPage, '/finance/reports': FinancialReportsPage,

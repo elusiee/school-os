@@ -6,6 +6,11 @@ import com.empuci.school_mgt_system.common.service.AuthorizationService;
 import com.empuci.school_mgt_system.modules.audit.service.AuditService;
 import com.empuci.school_mgt_system.modules.academic.entity.Classes;
 import com.empuci.school_mgt_system.modules.academic.entity.Subject;
+import com.empuci.school_mgt_system.modules.academic.curriculum.entity.CurriculumSchemeStatus;
+import com.empuci.school_mgt_system.modules.academic.curriculum.repository.CurriculumSchemeItemRepository;
+import com.empuci.school_mgt_system.modules.academic.curriculum.repository.CurriculumSchemeRevisionRepository;
+import com.empuci.school_mgt_system.modules.academic.curriculum.repository.CurriculumSchemeWeekRepository;
+import com.empuci.school_mgt_system.modules.academic.curriculum.service.CurriculumSchemeService;
 import com.empuci.school_mgt_system.modules.academic.questionbank.dto.*;
 import com.empuci.school_mgt_system.modules.academic.questionbank.entity.*;
 import com.empuci.school_mgt_system.modules.academic.questionbank.enums.*;
@@ -82,15 +87,25 @@ import java.util.stream.Collectors;
 public class QuestionBankService {
 
     private static final Set<String> STANDARD_DIFFICULTIES = Set.of("EASY", "MEDIUM", "HARD");
+    private static final String LEGACY_TOPIC_MANAGEMENT_DISABLED =
+            "Standalone Question Bank topics are read-only. Manage curriculum topics in Scheme of Work.";
     private static final List<String> IMPORT_HEADERS = List.of(
             "questionType", "subjectId", "classId", "maxMarks", "difficulty", "promptJson",
-            "optionsJson", "answerKeyJson", "markingRulesJson", "tagsJson", "topicIdsJson", "mediaJson");
+            "optionsJson", "answerKeyJson", "markingRulesJson", "tagsJson", "topicIdsJson", "mediaJson",
+            "curriculumContextJson");
+    private static final List<String> IMPORT_TEMPLATE_HEADERS = IMPORT_HEADERS.stream()
+            .filter(header -> !"topicIdsJson".equals(header))
+            .toList();
     private static final UUID EMPTY_SCOPE_SENTINEL = new UUID(0L, 0L);
 
     private final QuestionBankQuestionRepository questionRepository;
     private final QuestionBankVersionRepository versionRepository;
     private final QuestionBankTopicRepository topicRepository;
     private final QuestionBankDifficultyRepository difficultyRepository;
+    private final CurriculumSchemeRevisionRepository curriculumRevisionRepository;
+    private final CurriculumSchemeWeekRepository curriculumWeekRepository;
+    private final CurriculumSchemeItemRepository curriculumItemRepository;
+    private final CurriculumSchemeService curriculumSchemeService;
     private final SubjectRepository subjectRepository;
     private final ClassesRepository classesRepository;
     private final BranchRepository branchRepository;
@@ -112,7 +127,7 @@ public class QuestionBankService {
 
     public byte[] csvImportTemplate() {
         requirePermission("QUESTION_BANK_IMPORT");
-        return (String.join(",", IMPORT_HEADERS) + "\r\n").getBytes(StandardCharsets.UTF_8);
+        return (String.join(",", IMPORT_TEMPLATE_HEADERS) + "\r\n").getBytes(StandardCharsets.UTF_8);
     }
 
     @Transactional(readOnly = true)
@@ -138,22 +153,71 @@ public class QuestionBankService {
             QuestionType questionType,
             BigDecimal minimumMarks,
             BigDecimal maximumMarks) {
+        return findApprovedVersionsForAssessment(subjectId, classId, topicIds, difficulty,
+                questionType, minimumMarks, maximumMarks, null, null, null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<QuestionBankVersion> findApprovedVersionsForAssessment(
+            UUID subjectId,
+            UUID classId,
+            List<UUID> topicIds,
+            String difficulty,
+            QuestionType questionType,
+            BigDecimal minimumMarks,
+            BigDecimal maximumMarks,
+            UUID curriculumRevisionId,
+            UUID curriculumWeekId,
+            UUID curriculumItemId) {
+        return findApprovedVersionsForAssessment(subjectId, classId, topicIds, difficulty,
+                questionType, minimumMarks, maximumMarks, curriculumRevisionId,
+                curriculumWeekId, curriculumItemId, null, null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<QuestionBankVersion> findApprovedVersionsForAssessment(
+            UUID subjectId,
+            UUID classId,
+            List<UUID> topicIds,
+            String difficulty,
+            QuestionType questionType,
+            BigDecimal minimumMarks,
+            BigDecimal maximumMarks,
+            UUID curriculumRevisionId,
+            UUID curriculumWeekId,
+            UUID curriculumItemId,
+            UUID expectedAcademicSessionId,
+            UUID expectedTermId) {
         Caller caller = caller();
         requirePermission("QUESTION_BANK_VIEW");
         requireTenantSubject(subjectId);
         if (classId != null) requireTenantClass(classId);
+        if ((curriculumRevisionId == null && (curriculumWeekId != null || curriculumItemId != null))
+                || (curriculumWeekId == null && curriculumItemId != null)) {
+            throw new IllegalArgumentException("Curriculum blueprint filters must follow revision, week, then item.");
+        }
         if (minimumMarks != null && maximumMarks != null
                 && minimumMarks.compareTo(maximumMarks) > 0) {
             throw new IllegalArgumentException("minimumMarks cannot exceed maximumMarks.");
+        }
+        if (curriculumRevisionId != null) {
+            validateCurriculumBlueprintContext(
+                    caller.organizationId(), curriculumRevisionId, curriculumWeekId,
+                    curriculumItemId, subjectId, classId, expectedAcademicSessionId, expectedTermId);
         }
         List<UUID> requestedTopics = topicIds == null ? List.of() : topicIds.stream().distinct().toList();
         for (UUID topicId : requestedTopics) {
             requireTopic(topicId);
         }
-        Page<QuestionBankVersion> page = versionRepository.findApprovedCandidatesForPaper(
-                caller.organizationId(), subjectId, classId, questionType,
-                normalizeDifficultyFilter(difficulty),
-                minimumMarks, maximumMarks, PageRequest.of(0, 1001));
+        Page<QuestionBankVersion> page = curriculumRevisionId == null
+                ? versionRepository.findApprovedCandidatesForPaper(
+                        caller.organizationId(), subjectId, classId, questionType,
+                        normalizeDifficultyFilter(difficulty), minimumMarks, maximumMarks,
+                        PageRequest.of(0, 1001))
+                : versionRepository.findApprovedCandidatesForPaperCurriculum(
+                        caller.organizationId(), subjectId, classId, questionType,
+                        normalizeDifficultyFilter(difficulty), minimumMarks, maximumMarks,
+                        curriculumRevisionId, curriculumWeekId, curriculumItemId, PageRequest.of(0, 1001));
         if (page.getTotalElements() > 1000) {
             throw new IllegalArgumentException(
                     "Blueprint matches more than 1000 questions; narrow its criteria.");
@@ -170,6 +234,34 @@ public class QuestionBankService {
                     }
                 })
                 .toList();
+    }
+
+    private void validateCurriculumBlueprintContext(
+            UUID organizationId, UUID revisionId, UUID weekId, UUID itemId, UUID subjectId, UUID classId,
+            UUID expectedAcademicSessionId, UUID expectedTermId) {
+        curriculumSchemeService.requirePublishedRevisionAccess(revisionId);
+        var revision = curriculumRevisionRepository.findByIdAndOrganizationId(revisionId, organizationId)
+                .filter(value -> value.getStatus() == CurriculumSchemeStatus.PUBLISHED)
+                .filter(value -> value.getSubjectId().equals(subjectId)
+                        && (classId == null || value.getClassId().equals(classId))
+                        && (expectedAcademicSessionId == null
+                            || value.getAcademicSessionId().equals(expectedAcademicSessionId))
+                        && (expectedTermId == null || value.getTermId().equals(expectedTermId)))
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Curriculum blueprint context must reference a published scheme for this assessment session, term, subject, and class."));
+        if (weekId != null && curriculumWeekRepository
+                .findByOrganizationIdAndRevisionIdOrderByWeekOrder(organizationId, revisionId).stream()
+                .noneMatch(week -> week.getId().equals(weekId))) {
+            throw new IllegalArgumentException("The selected curriculum week is outside the scheme revision.");
+        }
+        if (itemId != null) {
+            var item = curriculumItemRepository.findByIdAndOrganizationId(itemId, organizationId)
+                    .orElseThrow(() -> new IllegalArgumentException("The selected curriculum item was not found."));
+            if (!revisionId.equals(item.getRevisionId())
+                    || weekId != null && !weekId.equals(item.getWeekId())) {
+                throw new IllegalArgumentException("The selected curriculum item is outside the selected context.");
+            }
+        }
     }
 
     private void requireApprovedPaperAccess(
@@ -207,8 +299,8 @@ public class QuestionBankService {
         try (Workbook workbook = new XSSFWorkbook(); ByteArrayOutputStream output = new ByteArrayOutputStream()) {
             Sheet sheet = workbook.createSheet("Questions");
             Row header = sheet.createRow(0);
-            for (int i = 0; i < IMPORT_HEADERS.size(); i++) {
-                header.createCell(i).setCellValue(IMPORT_HEADERS.get(i));
+            for (int i = 0; i < IMPORT_TEMPLATE_HEADERS.size(); i++) {
+                header.createCell(i).setCellValue(IMPORT_TEMPLATE_HEADERS.get(i));
                 sheet.setColumnWidth(i, 22 * 256);
             }
             workbook.write(output);
@@ -471,7 +563,9 @@ public class QuestionBankService {
         List<String> headers = source.stream().map(value -> value == null ? "" : value.trim())
                 .map(value -> value.toLowerCase(Locale.ROOT).replaceAll("[^a-z]", ""))
                 .toList();
-        if (headers.size() > 12) throw new IllegalArgumentException("An import may contain at most 12 columns.");
+        if (headers.size() > IMPORT_HEADERS.size()) {
+            throw new IllegalArgumentException("An import contains too many columns.");
+        }
         if (new HashSet<>(headers).size() != headers.size()) {
             throw new IllegalArgumentException("Import headers must be unique.");
         }
@@ -520,9 +614,44 @@ public class QuestionBankService {
         Set<UUID> topicIds = readUuidSet(readOptionalJsonCell(row.get("topicidsjson"), "topicIdsJson"), "topicIdsJson");
         List<QuestionMediaReferenceRequest> media = readMediaJson(
                 readOptionalJsonCell(row.get("mediajson"), "mediaJson"));
+        CurriculumQuestionContextRequest curriculumContext = readCurriculumContext(
+                readOptionalJsonCell(row.get("curriculumcontextjson"), "curriculumContextJson"));
         return new QuestionUpsertRequest(type, subjectId, classId, maxMarks,
                 emptyToNull(row.get("difficulty")), prompt, options, answerKey, markingRules,
-                tags, topicIds, media, QuestionShareScope.PRIVATE, null, false);
+                tags, topicIds, media, QuestionShareScope.PRIVATE, null, false, curriculumContext);
+    }
+
+    private CurriculumQuestionContextRequest readCurriculumContext(JsonNode node) {
+        if (node == null || node.isNull()) return null;
+        if (!node.isObject()) {
+            throw new IllegalArgumentException(
+                    "curriculumContextJson must be an object with revisionId, weekId and itemId.");
+        }
+        return new CurriculumQuestionContextRequest(
+                parseUuidCell(requiredJsonString(node, "revisionId"), "curriculumContextJson.revisionId"),
+                parseUuidCell(requiredJsonString(node, "weekId"), "curriculumContextJson.weekId"),
+                parseUuidCell(requiredJsonString(node, "itemId"), "curriculumContextJson.itemId"),
+                optionalJsonUuid(node, "academicSessionId"),
+                optionalJsonUuid(node, "termId"));
+    }
+
+    private UUID optionalJsonUuid(JsonNode node, String field) {
+        JsonNode value = node.get(field);
+        if (value == null || value.isNull()) return null;
+        if (!value.isString() || value.asString().isBlank()) {
+            throw new IllegalArgumentException(
+                    "curriculumContextJson." + field + " must be a UUID when provided.");
+        }
+        return parseUuidCell(value.asString(), "curriculumContextJson." + field);
+    }
+
+    private String requiredJsonString(JsonNode node, String field) {
+        JsonNode value = node.get(field);
+        if (value == null || !value.isString() || value.asString().isBlank()) {
+            throw new IllegalArgumentException(
+                    "curriculumContextJson must contain a UUID " + field + ".");
+        }
+        return value.asString();
     }
 
     private Set<String> readStringSet(JsonNode node, String field) {
@@ -776,8 +905,10 @@ public class QuestionBankService {
     public QuestionResponse create(QuestionUpsertRequest request) {
         Caller caller = caller();
         requirePermission("QUESTION_BANK_CREATE");
+        requireNoNewLegacyTopicAssociations(request.topicIds());
         QuestionShareScope requestedScope = resolveShareScope(request.shareScope(), request.branchId());
         validateAcademicScope(request.subjectId(), request.classId(), "QUESTION_BANK_CREATE");
+        validateCurriculumContext(caller.organizationId(), request);
         QuestionBankContentValidator.ValidatedContent content = validateContent(request);
         boolean directPublish = request.publishShared();
         if (directPublish) {
@@ -810,7 +941,8 @@ public class QuestionBankService {
             version.setReviewedAt(Instant.now());
         }
         version = versionRepository.saveAndFlush(version);
-        persistAssociations(caller.organizationId(), version.getId(), normalizedRequest, content, requestedScope);
+        persistAssociations(
+                caller.organizationId(), version.getId(), normalizedRequest, content, requestedScope, Set.of());
         audit(question, directPublish ? "QUESTION_SHARED_PUBLISHED" : "QUESTION_CREATED",
                 "QUESTION_BANK_QUESTION", question.getId(), "version=" + version.getVersionNumber());
         return toResponse(question, version);
@@ -825,11 +957,67 @@ public class QuestionBankService {
             UUID topicId,
             String query,
             Pageable pageable) {
+        return search(subjectId, classId, questionType, difficulty, topicId,
+                null, null, null, null, null, query, pageable);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<QuestionResponse> search(
+            UUID subjectId,
+            UUID classId,
+            QuestionType questionType,
+            String difficulty,
+            UUID topicId,
+            UUID curriculumRevisionId,
+            UUID curriculumWeekId,
+            UUID curriculumItemId,
+            String query,
+            Pageable pageable) {
+        return search(subjectId, classId, questionType, difficulty, topicId,
+                null, null, curriculumRevisionId, curriculumWeekId, curriculumItemId, query, pageable);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<QuestionResponse> search(
+            UUID subjectId,
+            UUID classId,
+            QuestionType questionType,
+            String difficulty,
+            UUID topicId,
+            UUID academicSessionId,
+            UUID termId,
+            UUID curriculumRevisionId,
+            UUID curriculumWeekId,
+            UUID curriculumItemId,
+            String query,
+            Pageable pageable) {
         Caller caller = caller();
         requirePermission("QUESTION_BANK_VIEW");
         if (subjectId != null) requireTenantSubject(subjectId);
         if (classId != null) requireTenantClass(classId);
         if (topicId != null) requireTopic(topicId);
+        if (termId != null && academicSessionId == null) {
+            throw new IllegalArgumentException("Select an academic session before filtering by term.");
+        }
+        if (curriculumRevisionId == null && (curriculumWeekId != null || curriculumItemId != null)
+                || curriculumWeekId == null && curriculumItemId != null) {
+            throw new IllegalArgumentException("Curriculum filters must follow revision, week, then item.");
+        }
+        if (curriculumRevisionId != null) {
+            curriculumSchemeService.requireCurrentPublishedRevisionAccess(curriculumRevisionId);
+            var revision = curriculumRevisionRepository.findByIdAndOrganizationId(
+                    curriculumRevisionId, caller.organizationId())
+                    .filter(value -> value.getStatus() == CurriculumSchemeStatus.PUBLISHED)
+                    .orElseThrow(() -> new ResourceNotFoundException("Published curriculum revision not found."));
+            if (subjectId != null && !subjectId.equals(revision.getSubjectId())
+                    || classId != null && !classId.equals(revision.getClassId())
+                    || academicSessionId != null && !academicSessionId.equals(revision.getAcademicSessionId())
+                    || termId != null && !termId.equals(revision.getTermId())) {
+                throw new ResourceNotFoundException("Published curriculum revision not found.");
+            }
+            validateCurriculumBlueprintContext(caller.organizationId(), curriculumRevisionId,
+                    curriculumWeekId, curriculumItemId, revision.getSubjectId(), revision.getClassId(), null, null);
+        }
 
         ResourceAccess scopes = authorizationService.getAccessibleResourceIds(
                 caller.userId(), caller.organizationId(), caller.branchId(),
@@ -842,7 +1030,11 @@ public class QuestionBankService {
                 hasOrganizationPermission("QUESTION_BANK_VIEW"),
                 !scopes.resourceIds().isEmpty(), scopeIds,
                 subjectId, classId, questionType, normalizeDifficultyFilter(difficulty),
-                topicId, normalizedSearch == null,
+                topicId, academicSessionId, termId,
+                curriculumRevisionId, curriculumWeekId, curriculumItemId,
+                academicSessionId != null || termId != null || curriculumRevisionId != null
+                        || curriculumWeekId != null || curriculumItemId != null,
+                normalizedSearch == null,
                 normalizedSearch == null ? "%" : "%" + normalizedSearch.toLowerCase(Locale.ROOT) + "%",
                 pageable);
         List<UUID> ids = questions.getContent().stream().map(QuestionBankQuestion::getId).toList();
@@ -896,6 +1088,12 @@ public class QuestionBankService {
                 || previous.getStatus() == QuestionVersionStatus.SUBMITTED) {
             throw new ConflictException("Resolve the current draft or review submission before creating another version.");
         }
+        Set<UUID> previousTopicIds = readTopicIds(caller.organizationId(), previous.getId());
+        Set<UUID> requestedTopicIds = request.topicIds() == null
+                ? Set.of() : new java.util.LinkedHashSet<>(request.topicIds());
+        if (!requestedTopicIds.equals(previousTopicIds)) {
+            throw new AccessDeniedException(LEGACY_TOPIC_MANAGEMENT_DISABLED);
+        }
 
         if (request.publishShared()) {
             throw new ConflictException(
@@ -910,6 +1108,7 @@ public class QuestionBankService {
                     request.branchId());
         }
         validateAcademicScope(request.subjectId(), request.classId(), "QUESTION_BANK_UPDATE");
+        validateCurriculumContext(caller.organizationId(), request);
         QuestionBankContentValidator.ValidatedContent content = validateContent(request);
         QuestionUpsertRequest normalizedRequest = withScope(
                 request, requestedScope, requestedScope == QuestionShareScope.BRANCH
@@ -927,7 +1126,8 @@ public class QuestionBankService {
             version.setReviewedAt(Instant.now());
         }
         version = versionRepository.saveAndFlush(version);
-        persistAssociations(caller.organizationId(), version.getId(), normalizedRequest, content, requestedScope);
+        persistAssociations(
+                caller.organizationId(), version.getId(), normalizedRequest, content, requestedScope, previousTopicIds);
         questionRepository.save(question);
         audit(question, "QUESTION_VERSION_CREATED",
                 "QUESTION_BANK_VERSION", version.getId(), "version=" + version.getVersionNumber());
@@ -1096,45 +1296,26 @@ public class QuestionBankService {
         requirePermission("QUESTION_BANK_VIEW");
         if (subjectId != null) requireTenantSubject(subjectId);
         UUID activeBranch = caller.branchId();
-        return topicRepository.findByOrganizationIdAndArchivedAtIsNullOrderByNameAsc(caller.organizationId()).stream()
+        return topicRepository.findByOrganizationIdOrderByNameAsc(caller.organizationId()).stream()
                 .filter(topic -> topic.getBranchId() == null || topic.getBranchId().equals(activeBranch)
                         || activeBranch == null && hasOrganizationPermission("QUESTION_BANK_VIEW"))
                 .filter(topic -> subjectId == null || topic.getSubjectId() == null
                         || subjectId.equals(topic.getSubjectId()))
                 .map(topic -> new QuestionTopicResponse(topic.getId(), topic.getBranchId(), topic.getSubjectId(),
-                        topic.getName(), topic.getTopicKind(), topic.getCreatedAt()))
+                        topic.getName(), topic.getTopicKind(), topic.getCreatedAt(), topic.getArchivedAt() != null))
                 .toList();
     }
 
     @Transactional
     public QuestionTopicResponse createTopic(QuestionTopicRequest request) {
         requireOrganizationPermission("QUESTION_BANK_TOPIC_MANAGE");
-        Caller caller = caller();
-        String name = request.name().trim();
-        if (request.subjectId() != null) requireTenantSubject(request.subjectId());
-        if (request.branchId() != null) requireTenantBranch(request.branchId());
-        QuestionBankTopic topic = new QuestionBankTopic();
-        topic.setOrganizationId(caller.organizationId());
-        topic.setName(name);
-        topic.setTopicKind(request.kind() == null ? QuestionTopicKind.CUSTOM : request.kind());
-        topic.setSubjectId(request.subjectId());
-        topic.setBranchId(request.branchId());
-        topic.setCreatedBy(caller.userId());
-        topic = topicRepository.saveAndFlush(topic);
-        audit(null, "QUESTION_TOPIC_CREATED", "QUESTION_BANK_TOPIC", topic.getId(), "name=" + name);
-        return toTopicResponse(topic);
+        throw new AccessDeniedException(LEGACY_TOPIC_MANAGEMENT_DISABLED);
     }
 
     @Transactional
     public QuestionTopicResponse archiveTopic(UUID topicId) {
         requireOrganizationPermission("QUESTION_BANK_TOPIC_MANAGE");
-        QuestionBankTopic topic = requireTopic(topicId);
-        if (topic.getArchivedAt() == null) {
-            topic.setArchivedAt(Instant.now());
-            topicRepository.save(topic);
-            audit(null, "QUESTION_TOPIC_ARCHIVED", "QUESTION_BANK_TOPIC", topic.getId(), null);
-        }
-        return toTopicResponse(topic);
+        throw new AccessDeniedException(LEGACY_TOPIC_MANAGEMENT_DISABLED);
     }
 
     @Transactional(readOnly = true)
@@ -1279,6 +1460,16 @@ public class QuestionBankService {
         version.setQuestionType(request.questionType());
         version.setSubjectId(request.subjectId());
         version.setClassId(request.classId());
+        if (request.curriculumContext() != null) {
+            version.setCurriculumSchemeRevisionId(request.curriculumContext().revisionId());
+            version.setCurriculumWeekId(request.curriculumContext().weekId());
+            version.setCurriculumItemId(request.curriculumContext().itemId());
+            var revision = curriculumRevisionRepository.findByIdAndOrganizationId(
+                            request.curriculumContext().revisionId(), question.getOrganizationId())
+                    .orElseThrow(() -> new IllegalArgumentException("The selected curriculum revision was not found."));
+            version.setAcademicSessionId(revision.getAcademicSessionId());
+            version.setTermId(revision.getTermId());
+        }
         version.setMaxMarks(request.maxMarks());
         version.setDifficulty(normalizeDifficulty(request.difficulty(), question.getOrganizationId()));
         version.setPromptJson(content.prompt().toString());
@@ -1303,8 +1494,9 @@ public class QuestionBankService {
             UUID versionId,
             QuestionUpsertRequest request,
             QuestionBankContentValidator.ValidatedContent content,
-            QuestionShareScope shareScope) {
-        validateQuestionReferences(organizationId, request, content, shareScope);
+            QuestionShareScope shareScope,
+            Set<UUID> preservedLegacyTopicIds) {
+        validateQuestionReferences(organizationId, request, content, shareScope, preservedLegacyTopicIds);
         Set<UUID> topicIds = request.topicIds() == null ? Set.of() : request.topicIds();
         for (UUID topicId : topicIds) {
             jdbcTemplate.update("""
@@ -1312,7 +1504,6 @@ public class QuestionBankService {
                     VALUES (?, ?, ?)
                     """, organizationId, versionId, topicId);
         }
-
         List<QuestionMediaReferenceRequest> media = request.media() == null ? List.of() : request.media();
         for (QuestionMediaReferenceRequest reference : media) {
             jdbcTemplate.update("""
@@ -1323,22 +1514,52 @@ public class QuestionBankService {
         }
     }
 
+    private void validateCurriculumContext(UUID organizationId, QuestionUpsertRequest request) {
+        if (request.curriculumContext() == null) return;
+        var context = request.curriculumContext();
+        curriculumSchemeService.requireCurrentPublishedRevisionAccess(context.revisionId());
+        var revision = curriculumRevisionRepository
+                .findByIdAndOrganizationId(context.revisionId(), organizationId)
+                .filter(value -> value.getStatus() == CurriculumSchemeStatus.PUBLISHED)
+                .filter(value -> value.getClassId().equals(request.classId())
+                        && value.getSubjectId().equals(request.subjectId())
+                        && (context.academicSessionId() == null
+                            || context.academicSessionId().equals(value.getAcademicSessionId()))
+                        && (context.termId() == null || context.termId().equals(value.getTermId())))
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Curriculum context must reference the published scheme for the selected class, subject, session and term."));
+        boolean weekInRevision = curriculumWeekRepository
+                .findByOrganizationIdAndRevisionIdOrderByWeekOrder(organizationId, revision.getId())
+                .stream().anyMatch(week -> week.getId().equals(context.weekId()));
+        if (!weekInRevision) {
+            throw new IllegalArgumentException("The selected curriculum week is outside the scheme revision.");
+        }
+        var item = curriculumItemRepository.findByIdAndOrganizationId(context.itemId(), organizationId)
+                .orElseThrow(() -> new IllegalArgumentException("The selected curriculum item was not found."));
+        if (!revision.getId().equals(item.getRevisionId())
+                || !context.weekId().equals(item.getWeekId())) {
+            throw new IllegalArgumentException("The selected curriculum item is outside the selected week.");
+        }
+    }
+
     private void validateQuestionReferences(
             UUID organizationId,
             QuestionUpsertRequest request,
             QuestionBankContentValidator.ValidatedContent content,
             QuestionShareScope shareScope) {
+        validateQuestionReferences(organizationId, request, content, shareScope, Set.of());
+    }
+
+    private void validateQuestionReferences(
+            UUID organizationId,
+            QuestionUpsertRequest request,
+            QuestionBankContentValidator.ValidatedContent content,
+            QuestionShareScope shareScope,
+            Set<UUID> preservedLegacyTopicIds) {
         Set<UUID> topicIds = request.topicIds() == null ? Set.of() : request.topicIds();
         if (topicIds.size() > 20) throw new IllegalArgumentException("A question may have at most 20 topics.");
-        for (UUID topicId : topicIds) {
-            QuestionBankTopic topic = requireTopic(topicId);
-            if (topic.getBranchId() != null && !topic.getBranchId().equals(BranchContext.getBranchId())
-                    && !hasOrganizationPermission("QUESTION_BANK_VIEW")) {
-                throw new AccessDeniedException("The topic is outside the active branch.");
-            }
-            if (topic.getSubjectId() != null && !topic.getSubjectId().equals(request.subjectId())) {
-                throw new IllegalArgumentException("A question topic is limited to a different subject.");
-            }
+        if (!topicIds.equals(preservedLegacyTopicIds)) {
+            throw new AccessDeniedException(LEGACY_TOPIC_MANAGEMENT_DISABLED);
         }
 
         List<QuestionMediaReferenceRequest> media = request.media() == null ? List.of() : request.media();
@@ -1419,7 +1640,7 @@ public class QuestionBankService {
                 request.questionType(), request.subjectId(), request.classId(), request.maxMarks(),
                 request.difficulty(), request.prompt(), request.options(), request.answerKey(),
                 request.markingRules(), request.tags(), request.topicIds(), request.media(),
-                scope, branchId, request.publishShared());
+                scope, branchId, request.publishShared(), request.curriculumContext());
     }
 
     private void validateAcademicScope(UUID subjectId, UUID classId, String permission) {
@@ -1442,8 +1663,14 @@ public class QuestionBankService {
     }
 
     private QuestionBankTopic requireTopic(UUID topicId) {
-        return topicRepository.findByIdAndOrganizationIdAndArchivedAtIsNull(topicId, caller().organizationId())
+        return topicRepository.findByIdAndOrganizationId(topicId, caller().organizationId())
                 .orElseThrow(() -> new ResourceNotFoundException("Question topic not found"));
+    }
+
+    private static void requireNoNewLegacyTopicAssociations(Set<UUID> topicIds) {
+        if (topicIds != null && !topicIds.isEmpty()) {
+            throw new AccessDeniedException(LEGACY_TOPIC_MANAGEMENT_DISABLED);
+        }
     }
 
     private void requireTenantBranch(UUID branchId) {
@@ -1728,7 +1955,9 @@ public class QuestionBankService {
                 readMedia(question.getOrganizationId(), version.getId()), version.getStatus(),
                 version.getCreatedBy(), version.getSubmittedBy(), version.getSubmittedAt(),
                 version.getReviewedBy(), version.getReviewedAt(), version.getReviewNote(),
-                question.getCreatedAt(), question.getUpdatedAt());
+                question.getCreatedAt(), question.getUpdatedAt(), version.getAcademicSessionId(),
+                version.getTermId(), version.getCurriculumSchemeRevisionId(), version.getCurriculumWeekId(),
+                version.getCurriculumItemId());
     }
 
     private JsonNode readJson(String value) {
@@ -1780,7 +2009,7 @@ public class QuestionBankService {
 
     private QuestionTopicResponse toTopicResponse(QuestionBankTopic topic) {
         return new QuestionTopicResponse(topic.getId(), topic.getBranchId(), topic.getSubjectId(),
-                topic.getName(), topic.getTopicKind(), topic.getCreatedAt());
+                topic.getName(), topic.getTopicKind(), topic.getCreatedAt(), topic.getArchivedAt() != null);
     }
 
     private void audit(QuestionBankQuestion question, String action, String entityType, UUID entityId, String details) {

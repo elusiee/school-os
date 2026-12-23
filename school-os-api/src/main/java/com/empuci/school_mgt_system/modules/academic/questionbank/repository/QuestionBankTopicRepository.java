@@ -11,9 +11,13 @@ import org.springframework.data.repository.query.Param;
 
 public interface QuestionBankTopicRepository extends JpaRepository<QuestionBankTopic, UUID> {
 
+    Optional<QuestionBankTopic> findByIdAndOrganizationId(UUID id, UUID organizationId);
+
     Optional<QuestionBankTopic> findByIdAndOrganizationIdAndArchivedAtIsNull(UUID id, UUID organizationId);
 
     List<QuestionBankTopic> findByOrganizationIdAndArchivedAtIsNullOrderByNameAsc(UUID organizationId);
+
+    List<QuestionBankTopic> findByOrganizationIdOrderByNameAsc(UUID organizationId);
 
     @Query("""
         select count(t) > 0 from QuestionBankVersionTopic vt, QuestionBankTopic t

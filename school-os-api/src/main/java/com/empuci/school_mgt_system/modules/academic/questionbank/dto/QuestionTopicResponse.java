@@ -11,5 +11,6 @@ public record QuestionTopicResponse(
         UUID subjectId,
         String name,
         QuestionTopicKind kind,
-        Instant createdAt
+        Instant createdAt,
+        boolean archived
 ) {}

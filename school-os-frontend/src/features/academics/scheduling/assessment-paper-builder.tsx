@@ -17,6 +17,7 @@ import { Select } from '@/components/ui/controls'
 import { EmptyState, ErrorState } from '@/components/ui/states'
 import { Modal } from '@/components/ui/dialog'
 import { useRun } from '@/features/shared/actions'
+import { curriculumKeys, listPublishedCurriculumSchemes } from '@/features/academics/curriculum/curriculum-api'
 
 const QUESTION_TYPES = [
   'SINGLE_CHOICE', 'MULTIPLE_CHOICE', 'TRUE_FALSE', 'SHORT_ANSWER', 'ESSAY',
@@ -74,10 +75,12 @@ function promptLabel(prompt?: { blocks?: Array<{ text?: string; latex?: string }
   return (prompt?.blocks ?? []).map((block) => block.text ?? block.latex ?? '').filter(Boolean).join(' ').slice(0, 180)
 }
 
-export function AssessmentPaperBuilder({ assessmentId, versionId, canEdit }: {
+export function AssessmentPaperBuilder({ assessmentId, versionId, canEdit, academicSessionId, termId }: {
   assessmentId: string
   versionId: string
   canEdit: boolean
+  academicSessionId: string
+  termId: string
 }) {
   const run = useRun()
   const queryClient = useQueryClient()
@@ -243,13 +246,37 @@ export function AssessmentPaperBuilder({ assessmentId, versionId, canEdit }: {
             <div className="grid gap-4 sm:grid-cols-2">
               <Field id={`paper-section-subject-${sectionIndex}`} label="Subject" required>
                 {(a) => <Select {...a} disabled={!canEdit} value={section.subjectId}
-                  onChange={(event) => updateSection(sectionIndex, { subjectId: event.target.value })}>
+                  onChange={(event) => {
+                    updateSection(sectionIndex, {
+                      subjectId: event.target.value,
+                      pools: section.pools.map((pool) => ({
+                        ...pool,
+                        blueprint: pool.blueprint ? {
+                          ...pool.blueprint,
+                          curriculumRevisionId: null,
+                          curriculumWeekId: null,
+                          curriculumItemId: null,
+                        } : null,
+                      })),
+                    })
+                  }}>
                   {(subjects.data ?? []).filter((subject) => subject.id).map((subject) => <option key={subject.id} value={subject.id}>{subject.name ?? 'Subject'}</option>)}
                 </Select>}
               </Field>
               <Field id={`paper-section-class-${sectionIndex}`} label="Class" hint="Optional. Leave unset for all classes in the subject.">
                 {(a) => <Select {...a} disabled={!canEdit} value={section.classId ?? ''}
-                  onChange={(event) => updateSection(sectionIndex, { classId: event.target.value || null })}>
+                  onChange={(event) => updateSection(sectionIndex, {
+                    classId: event.target.value || null,
+                    pools: section.pools.map((pool) => ({
+                      ...pool,
+                      blueprint: pool.blueprint ? {
+                        ...pool.blueprint,
+                        curriculumRevisionId: null,
+                        curriculumWeekId: null,
+                        curriculumItemId: null,
+                      } : null,
+                    })),
+                  })}>
                   <option value="">All classes</option>
                   {(classes.data ?? []).filter((value) => value.id).map((value) => <option key={value.id} value={value.id}>{value.name ?? 'Class'}</option>)}
                 </Select>}
@@ -272,7 +299,9 @@ export function AssessmentPaperBuilder({ assessmentId, versionId, canEdit }: {
             <div className="mt-4 space-y-3">
               {section.pools.map((pool, poolIndex) => (
                 <PaperPoolEditor key={`${pool.poolOrder}-${poolIndex}`} pool={pool} sectionIndex={sectionIndex}
-                  poolIndex={poolIndex} subjectId={section.subjectId} classes={classes.data ?? []}
+                  poolIndex={poolIndex} subjectId={section.subjectId} sectionClassId={section.classId ?? null}
+                  academicSessionId={academicSessionId} termId={termId}
+                  classes={classes.data ?? []}
                   topics={topics.data ?? []} difficulties={difficulties.data ?? []} canEdit={canEdit}
                   onChange={(patch) => updatePool(sectionIndex, poolIndex, patch)}
                   onRemove={() => updateSection(sectionIndex, { pools: section.pools.filter((_, index) => index !== poolIndex) })}
@@ -321,13 +350,16 @@ export function AssessmentPaperBuilder({ assessmentId, versionId, canEdit }: {
   )
 }
 
-function PaperPoolEditor({ pool, sectionIndex, poolIndex, subjectId, classes, topics, difficulties, canEdit, onChange, onRemove, onPickQuestions }: {
+function PaperPoolEditor({ pool, sectionIndex, poolIndex, subjectId, sectionClassId, academicSessionId, termId, classes, topics, difficulties, canEdit, onChange, onRemove, onPickQuestions }: {
   pool: AssessmentPaperPoolRequest
   sectionIndex: number
   poolIndex: number
   subjectId: string
+  sectionClassId: string | null
+  academicSessionId: string
+  termId: string
   classes: Array<{ id?: string; name?: string }>
-  topics: Array<{ id: string; name: string; subjectId?: string | null }>
+  topics: Array<{ id: string; name: string; subjectId?: string | null; archived?: boolean }>
   difficulties: Array<{ id?: string | null; label: string }>
   canEdit: boolean
   onChange: (patch: Partial<AssessmentPaperPoolRequest>) => void
@@ -335,6 +367,27 @@ function PaperPoolEditor({ pool, sectionIndex, poolIndex, subjectId, classes, to
   onPickQuestions: () => void
 }) {
   const blueprint = pool.blueprint ?? {}
+  const curriculumClassId = blueprint.classId || sectionClassId
+  const curriculumFilters = {
+    sessionId: academicSessionId || undefined,
+    termId: termId || undefined,
+    classId: curriculumClassId ?? undefined,
+    subjectId,
+  }
+  const curriculum = useQuery({
+    queryKey: curriculumKeys.publishedSchemes(curriculumFilters),
+    queryFn: () => listPublishedCurriculumSchemes(curriculumFilters),
+    enabled: pool.selectionStrategy === 'BLUEPRINT'
+      && !!academicSessionId && !!termId && !!curriculumClassId && !!subjectId,
+    retry: false,
+  })
+  const curriculumScheme = curriculum.data?.find((scheme) =>
+    scheme.revisionId === blueprint.curriculumRevisionId && scheme.status === 'PUBLISHED')
+  const curriculumWeek = curriculumScheme?.weeks.find((week) => week.id === blueprint.curriculumWeekId)
+  const curriculumItems = curriculumWeek?.topics.flatMap((topic) => [
+    { id: topic.id ?? '', title: topic.title },
+    ...topic.subtopics.map((subtopic) => ({ id: subtopic.id ?? '', title: `— ${subtopic.title}` })),
+  ]).filter((item) => item.id) ?? []
   return (
     <div className="space-y-3 rounded-lg border border-line bg-surface-2 p-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -377,7 +430,13 @@ function PaperPoolEditor({ pool, sectionIndex, poolIndex, subjectId, classes, to
         <div className="grid gap-3 sm:grid-cols-2">
           <Field id={`paper-blueprint-class-${sectionIndex}-${poolIndex}`} label="Blueprint class" hint="Optional.">
             {(a) => <Select {...a} disabled={!canEdit} value={blueprint.classId ?? ''}
-              onChange={(event) => onChange({ blueprint: { ...blueprint, classId: event.target.value || null } })}>
+              onChange={(event) => onChange({ blueprint: {
+                ...blueprint,
+                classId: event.target.value || null,
+                curriculumRevisionId: null,
+                curriculumWeekId: null,
+                curriculumItemId: null,
+              } })}>
               <option value="">Any class</option>
               {classes.filter((value) => value.id).map((value) => <option key={value.id} value={value.id}>{value.name ?? 'Class'}</option>)}
             </Select>}
@@ -389,6 +448,49 @@ function PaperPoolEditor({ pool, sectionIndex, poolIndex, subjectId, classes, to
               {QUESTION_TYPES.map((type) => <option key={type} value={type}>{type.replaceAll('_', ' ')}</option>)}
             </Select>}
           </Field>
+          <div className="sm:col-span-2 rounded-lg border border-line p-3">
+            <p className="mb-1 text-sm font-medium text-ink">Scheme of Work filters <span className="font-normal text-ink-3">(optional)</span></p>
+            <p className="mb-3 text-xs text-ink-3">Only published revisions for the selected blueprint class and subject are available. Legacy topic filters remain supported.</p>
+            {!curriculumClassId
+              ? <p className="text-sm text-ink-3">Choose a class for this section or blueprint to browse published schemes.</p>
+              : curriculum.isError
+                ? <p role="status" className="text-sm text-ink-3">Published scheme filters are unavailable for this account.</p>
+                : <div className="grid gap-3 sm:grid-cols-3">
+                  <Field id={`paper-blueprint-curriculum-revision-${sectionIndex}-${poolIndex}`} label="Published revision">
+                    {(a) => <Select {...a} disabled={!canEdit} value={blueprint.curriculumRevisionId ?? ''}
+                      onChange={(event) => onChange({ blueprint: {
+                        ...blueprint,
+                        curriculumRevisionId: event.target.value || null,
+                        curriculumWeekId: null,
+                        curriculumItemId: null,
+                      } })}>
+                      <option value="">No scheme filter</option>
+                      {(curriculum.data ?? []).filter((scheme) => scheme.status === 'PUBLISHED')
+                        .map((scheme) => <option key={scheme.revisionId} value={scheme.revisionId}>
+                          Revision {scheme.revisionNumber} · term {scheme.termId.slice(0, 8)}
+                        </option>)}
+                    </Select>}
+                  </Field>
+                  <Field id={`paper-blueprint-curriculum-week-${sectionIndex}-${poolIndex}`} label="Week">
+                    {(a) => <Select {...a} disabled={!canEdit || !curriculumScheme} value={blueprint.curriculumWeekId ?? ''}
+                      onChange={(event) => onChange({ blueprint: {
+                        ...blueprint,
+                        curriculumWeekId: event.target.value || null,
+                        curriculumItemId: null,
+                      } })}>
+                      <option value="">Any week</option>
+                      {(curriculumScheme?.weeks ?? []).map((week) => <option key={week.id} value={week.id}>{week.label}</option>)}
+                    </Select>}
+                  </Field>
+                  <Field id={`paper-blueprint-curriculum-item-${sectionIndex}-${poolIndex}`} label="Topic or subtopic">
+                    {(a) => <Select {...a} disabled={!canEdit || !curriculumWeek} value={blueprint.curriculumItemId ?? ''}
+                      onChange={(event) => onChange({ blueprint: { ...blueprint, curriculumItemId: event.target.value || null } })}>
+                      <option value="">Any item</option>
+                      {curriculumItems.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
+                    </Select>}
+                  </Field>
+                </div>}
+          </div>
           <Field id={`paper-blueprint-difficulty-${sectionIndex}-${poolIndex}`} label="Difficulty" hint="Optional.">
             {(a) => <Select {...a} disabled={!canEdit} value={blueprint.difficulty ?? ''}
               onChange={(event) => onChange({ blueprint: { ...blueprint, difficulty: event.target.value || null } })}>
@@ -407,22 +509,26 @@ function PaperPoolEditor({ pool, sectionIndex, poolIndex, subjectId, classes, to
             </Field>
           </div>
           <div className="sm:col-span-2">
-            <p className="mb-2 text-xs font-medium text-ink-2">Topics</p>
+            <p className="mb-1 text-xs font-medium text-ink-2">Legacy Question Bank topic filters</p>
+            <p className="mb-2 text-xs text-ink-3">
+              Retained for questions and blueprints using historical standalone topics. Use Scheme of Work filters for current curriculum.
+            </p>
             <div className="flex flex-wrap gap-3">
               {topics.filter((topic) => !topic.subjectId || topic.subjectId === subjectId).map((topic) => {
                 const selected = blueprint.topicIds?.includes(topic.id) ?? false
                 return <label key={topic.id} className="flex items-center gap-2 text-sm text-ink-2">
-                  <input type="checkbox" checked={selected} disabled={!canEdit}
+                  <input type="checkbox" checked={selected}
+                    disabled={!canEdit || (topic.archived === true && !selected)}
                     onChange={(event) => onChange({ blueprint: {
                       ...blueprint,
                       topicIds: event.target.checked
                         ? [...(blueprint.topicIds ?? []), topic.id]
                         : (blueprint.topicIds ?? []).filter((id) => id !== topic.id),
                     } })} />
-                  {topic.name}
+                  {topic.name}{topic.archived ? ' (archived legacy)' : ' (legacy)'}
                 </label>
               })}
-              {topics.length === 0 && <p className="text-sm text-ink-3">No curriculum topics are configured yet.</p>}
+              {topics.length === 0 && <p className="text-sm text-ink-3">No legacy Question Bank topics are available.</p>}
             </div>
           </div>
         </div>

@@ -40,5 +40,10 @@ public record QuestionResponse(
         Instant reviewedAt,
         String reviewNote,
         Instant createdAt,
-        Instant updatedAt
+        Instant updatedAt,
+        UUID academicSessionId,
+        UUID termId,
+        UUID curriculumSchemeRevisionId,
+        UUID curriculumWeekId,
+        UUID curriculumItemId
 ) {}

@@ -499,6 +499,7 @@ export function AssessmentDetailPage() {
 
       {paperOpen && versionId && <AssessmentPaperBuilder
         assessmentId={assessmentId} versionId={versionId} canEdit={canEdit}
+        academicSessionId={assessment.academicSessionId ?? ''} termId={assessment.termId ?? ''}
       />}
 
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">

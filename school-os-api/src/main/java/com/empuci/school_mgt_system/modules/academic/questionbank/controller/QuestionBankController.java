@@ -36,10 +36,17 @@ public class QuestionBankController {
             @RequestParam(required = false) QuestionType type,
             @RequestParam(required = false) String difficulty,
             @RequestParam(required = false) UUID topicId,
+            @RequestParam(required = false) UUID academicSessionId,
+            @RequestParam(required = false) UUID termId,
+            @RequestParam(required = false) UUID curriculumRevisionId,
+            @RequestParam(required = false) UUID curriculumWeekId,
+            @RequestParam(required = false) UUID curriculumItemId,
             @RequestParam(required = false) String q,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        return questionBankService.search(subjectId, classId, type, difficulty, topicId, q, pageRequest(page, size));
+        return questionBankService.search(subjectId, classId, type, difficulty, topicId,
+                academicSessionId, termId,
+                curriculumRevisionId, curriculumWeekId, curriculumItemId, q, pageRequest(page, size));
     }
 
     @PostMapping("/questions")

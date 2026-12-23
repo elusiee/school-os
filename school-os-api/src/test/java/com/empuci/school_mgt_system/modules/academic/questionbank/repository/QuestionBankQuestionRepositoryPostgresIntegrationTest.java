@@ -27,10 +27,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 @ActiveProfiles("questionbank-postgres-it")
 @EnabledIfEnvironmentVariable(
         named = "SCHOOL_OS_QUESTION_BANK_IT_DB_URL",
-        matches = "jdbc:postgresql://127\\.0\\.0\\.1:5432/school_os_assessment_it_[0-9]{8}")
+        matches = "jdbc:postgresql://127\\.0\\.0\\.1:5432/(?:school_os_assessment_it_[0-9]{8}|school_os_curriculum_validation_20261223)")
 class QuestionBankQuestionRepositoryPostgresIntegrationTest {
 
     private static final String TEST_ROLE = "school_os_flyway_test";
+    private static final String ALLOWED_DATABASES =
+            "jdbc:postgresql://127\\.0\\.0\\.1:5432/(?:school_os_assessment_it_[0-9]{8}|school_os_curriculum_validation_20261223)";
 
     @Autowired
     private QuestionBankQuestionRepository questionRepository;
@@ -44,7 +46,7 @@ class QuestionBankQuestionRepositoryPostgresIntegrationTest {
         String username = requiredEnvironmentVariable("SCHOOL_OS_QUESTION_BANK_IT_DB_USERNAME");
         String password = requiredEnvironmentVariable("SCHOOL_OS_QUESTION_BANK_IT_DB_PASSWORD");
 
-        if (!url.matches("jdbc:postgresql://127\\.0\\.0\\.1:5432/school_os_assessment_it_[0-9]{8}")) {
+        if (!url.matches(ALLOWED_DATABASES)) {
             throw new IllegalStateException("Question Bank PostgreSQL test requires its isolated loopback database.");
         }
         if (!TEST_ROLE.equals(username)) {
@@ -64,7 +66,7 @@ class QuestionBankQuestionRepositoryPostgresIntegrationTest {
     @Transactional(readOnly = true)
     void executesSearchWithPostgresTextColumns() {
         assertThat(jdbcTemplate.queryForObject("select current_database()", String.class))
-                .matches("school_os_assessment_it_[0-9]{8}");
+                .matches("school_os_(assessment_it_[0-9]{8}|curriculum_validation_20261223)");
         assertThat(jdbcTemplate.queryForObject("select current_user", String.class)).isEqualTo(TEST_ROLE);
 
         Page<QuestionBankQuestion> result = search(
@@ -110,6 +112,12 @@ class QuestionBankQuestionRepositoryPostgresIntegrationTest {
                 questionType,
                 difficulty,
                 topicId,
+                null,
+                null,
+                null,
+                null,
+                null,
+                false,
                 false,
                 searchPattern,
                 PageRequest.of(0, 20));

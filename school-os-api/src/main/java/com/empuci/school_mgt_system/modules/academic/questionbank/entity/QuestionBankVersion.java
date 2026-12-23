@@ -47,6 +47,21 @@ public class QuestionBankVersion {
     @Column(name = "class_id", updatable = false)
     private UUID classId;
 
+    @Column(name = "academic_session_id", updatable = false)
+    private UUID academicSessionId;
+
+    @Column(name = "term_id", updatable = false)
+    private UUID termId;
+
+    @Column(name = "curriculum_scheme_revision_id", updatable = false)
+    private UUID curriculumSchemeRevisionId;
+
+    @Column(name = "curriculum_week_id", updatable = false)
+    private UUID curriculumWeekId;
+
+    @Column(name = "curriculum_item_id", updatable = false)
+    private UUID curriculumItemId;
+
     @Column(name = "max_marks", nullable = false, updatable = false, precision = 8, scale = 2)
     private BigDecimal maxMarks;
 

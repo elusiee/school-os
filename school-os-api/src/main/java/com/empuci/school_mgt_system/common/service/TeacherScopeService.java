@@ -67,6 +67,10 @@ public class TeacherScopeService {
             "LESSON_NOTE_VIEW", "LESSON_NOTE_CREATE", "LESSON_NOTE_UPDATE", "LESSON_NOTE_SUBMIT",
             "LESSON_NOTE_REVIEW", "LESSON_NOTE_APPROVE",
             "CURRICULUM_VIEW",
+            "SCHEME_OF_WORK_VIEW",
+            "CURRICULUM_PROGRESS_VIEW",
+            "CURRICULUM_PROGRESS_UPDATE",
+            "CURRICULUM_PROGRESS_HISTORY_VIEW",
             "CLASS_VIEW", "CLASS_SECTION_VIEW"
     );
 

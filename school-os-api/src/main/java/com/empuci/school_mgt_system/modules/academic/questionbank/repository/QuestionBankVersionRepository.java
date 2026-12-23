@@ -89,4 +89,35 @@ public interface QuestionBankVersionRepository extends JpaRepository<QuestionBan
             @Param("minimumMarks") java.math.BigDecimal minimumMarks,
             @Param("maximumMarks") java.math.BigDecimal maximumMarks,
             Pageable pageable);
+
+    @Query("""
+        select v from QuestionBankVersion v, QuestionBankQuestion q
+        where v.organizationId = :organizationId
+          and q.organizationId = :organizationId
+          and q.id = v.questionId
+          and q.archivedAt is null
+          and v.status = com.empuci.school_mgt_system.modules.academic.questionbank.enums.QuestionVersionStatus.APPROVED
+          and v.subjectId = :subjectId
+          and (:classId is null or v.classId is null or v.classId = :classId)
+          and (:questionType is null or v.questionType = :questionType)
+          and (:difficulty is null or lower(v.difficulty) = :difficulty)
+          and (:minimumMarks is null or v.maxMarks >= :minimumMarks)
+          and (:maximumMarks is null or v.maxMarks <= :maximumMarks)
+          and v.curriculumSchemeRevisionId = :curriculumRevisionId
+          and (:curriculumWeekId is null or v.curriculumWeekId = :curriculumWeekId)
+          and (:curriculumItemId is null or v.curriculumItemId = :curriculumItemId)
+        order by v.createdAt desc, v.id
+        """)
+    Page<QuestionBankVersion> findApprovedCandidatesForPaperCurriculum(
+            @Param("organizationId") UUID organizationId,
+            @Param("subjectId") UUID subjectId,
+            @Param("classId") UUID classId,
+            @Param("questionType") QuestionType questionType,
+            @Param("difficulty") String difficulty,
+            @Param("minimumMarks") java.math.BigDecimal minimumMarks,
+            @Param("maximumMarks") java.math.BigDecimal maximumMarks,
+            @Param("curriculumRevisionId") UUID curriculumRevisionId,
+            @Param("curriculumWeekId") UUID curriculumWeekId,
+            @Param("curriculumItemId") UUID curriculumItemId,
+            Pageable pageable);
 }

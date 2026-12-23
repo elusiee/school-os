@@ -14,6 +14,19 @@ public record AssessmentPaperBlueprintRequest(
         @Size(max = 80) String difficulty,
         QuestionType questionType,
         @DecimalMin("0.01") BigDecimal minimumMarks,
-        @DecimalMin("0.01") BigDecimal maximumMarks
+        @DecimalMin("0.01") BigDecimal maximumMarks,
+        UUID curriculumRevisionId,
+        UUID curriculumWeekId,
+        UUID curriculumItemId
 ) {
+    public AssessmentPaperBlueprintRequest(
+            UUID classId,
+            List<UUID> topicIds,
+            String difficulty,
+            QuestionType questionType,
+            BigDecimal minimumMarks,
+            BigDecimal maximumMarks
+    ) {
+        this(classId, topicIds, difficulty, questionType, minimumMarks, maximumMarks, null, null, null);
+    }
 }

@@ -782,7 +782,8 @@ public class AssessmentPaperService {
                                 "sections.pools.blueprint"));
                         candidates = List.of();
                     } else {
-                        candidates = resolveBlueprintQuestions(sectionRequest, poolRequest, errors);
+                        candidates = resolveBlueprintQuestions(
+                                version.getAssessment(), sectionRequest, poolRequest, errors);
                     }
                 }
                 if (candidates.size() < poolRequest.selectionCount()) {
@@ -887,6 +888,7 @@ public class AssessmentPaperService {
     }
 
     private List<QuestionBankVersion> resolveBlueprintQuestions(
+            Assessment assessment,
             AssessmentPaperSectionRequest section,
             AssessmentPaperPoolRequest pool,
             List<ValidationIssueResponse> errors) {
@@ -908,7 +910,10 @@ public class AssessmentPaperService {
                     section.subjectId(), classId,
                     blueprint.topicIds() == null ? List.of() : blueprint.topicIds(),
                     blueprint.difficulty(), blueprint.questionType(),
-                    blueprint.minimumMarks(), blueprint.maximumMarks());
+                    blueprint.minimumMarks(), blueprint.maximumMarks(),
+                    blueprint.curriculumRevisionId(), blueprint.curriculumWeekId(),
+                    blueprint.curriculumItemId(),
+                    assessment.getAcademicSession().getId(), assessment.getTerm().getId());
         } catch (AccessDeniedException exception) {
             throw exception;
         } catch (IllegalArgumentException | ResourceNotFoundException exception) {

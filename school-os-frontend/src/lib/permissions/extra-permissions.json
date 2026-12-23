@@ -113,5 +113,45 @@
     "code": "ASSESSMENT_CBT_RECONCILE",
     "name": "Reconcile CBT Gradebook Transfer",
     "module": "ASSESSMENTS"
+  },
+  {
+    "code": "ASSESSMENT_ATTEMPT_RESET",
+    "name": "Authorize Assessment Attempt Retakes",
+    "module": "ASSESSMENTS"
+  },
+  {
+    "code": "ASSESSMENT_PAPER_TEMPLATE_MANAGE",
+    "name": "Manage Assessment Paper Templates",
+    "module": "ASSESSMENTS"
+  },
+  {
+    "code": "SCHEME_OF_WORK_VIEW",
+    "name": "View Scheme of Work",
+    "module": "ACADEMICS"
+  },
+  {
+    "code": "SCHEME_OF_WORK_MANAGE",
+    "name": "Manage Scheme of Work",
+    "module": "ACADEMICS"
+  },
+  {
+    "code": "SCHEME_OF_WORK_PUBLISH",
+    "name": "Publish Scheme of Work",
+    "module": "ACADEMICS"
+  },
+  {
+    "code": "CURRICULUM_PROGRESS_VIEW",
+    "name": "View Curriculum Progress",
+    "module": "ACADEMICS"
+  },
+  {
+    "code": "CURRICULUM_PROGRESS_UPDATE",
+    "name": "Update Curriculum Progress",
+    "module": "ACADEMICS"
+  },
+  {
+    "code": "CURRICULUM_PROGRESS_HISTORY_VIEW",
+    "name": "View Curriculum Progress History",
+    "module": "ACADEMICS"
   }
 ]

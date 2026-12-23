@@ -11,6 +11,9 @@ export interface AssessmentPaperBlueprint {
   questionType?: string | null
   minimumMarks?: number | null
   maximumMarks?: number | null
+  curriculumRevisionId?: string | null
+  curriculumWeekId?: string | null
+  curriculumItemId?: string | null
 }
 
 export interface AssessmentPaperPoolRequest {
@@ -158,7 +161,12 @@ export function searchAssessmentPaperQuestions(
   })
 }
 
-export function listAssessmentPaperTopics(): Promise<Array<{ id: string; name: string; subjectId?: string | null }>> {
+export function listAssessmentPaperTopics(): Promise<Array<{
+  id: string
+  name: string
+  subjectId?: string | null
+  archived?: boolean
+}>> {
   return apiRequest({ url: '/question-bank/topics', method: 'GET' })
 }
 

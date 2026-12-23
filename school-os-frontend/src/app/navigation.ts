@@ -56,6 +56,7 @@ export const NAV: NavGroup[] = [
       { label: 'Parents & guardians', path: '/parents', icon: Users, entitlement: ENTITLEMENTS.GUARDIAN_RECORDS, rule: all('USER_VIEW', 'PARENT_VIEW') },
       { label: 'Staff', path: '/staff', icon: UserCog, entitlement: ENTITLEMENTS.USER_MANAGEMENT, rule: any('STAFF_VIEW') },
       { label: 'My children', path: '/children', icon: Baby, entitlement: ENTITLEMENTS.PARENT_PORTAL, rule: any('PARENT_PORTAL_VIEW'), audience: 'parent', purpose: 'The children linked to your account, across every campus of this school.' },
+      { label: "Children's learning", path: '/child-curriculum', icon: BookOpen, entitlement: ENTITLEMENTS.PARENT_PORTAL, rule: any('PARENT_PORTAL_VIEW'), audience: 'parent', purpose: 'Published schemes and teaching progress for your linked children.' },
       { label: 'Child safety & pickup', path: '/child-safety', icon: ShieldCheck, entitlement: ENTITLEMENTS.PARENT_PORTAL, rule: any('PARENT_PORTAL_VIEW'), audience: 'parent', purpose: 'Review school-day movements and manage temporary pickup authorizations for your linked children.' },
       { label: 'Child schedule', path: '/child-schedule', icon: CalendarClock, entitlement: ENTITLEMENTS.PARENT_PORTAL, rule: any('TIMETABLE_VIEW', 'ASSESSMENT_SCHEDULE_VIEW'), audience: 'parent', purpose: 'Published timetable and assessment dates for one linked child.' },
       { label: 'Assignments', path: '/child-assignments', entitlement: ENTITLEMENTS.PARENT_PORTAL, icon: BookOpen, audience: 'parent', purpose: 'Assignments, marks and feedback for each linked child.' },
@@ -88,6 +89,7 @@ export const NAV: NavGroup[] = [
     label: 'Teaching',
     items: [
       { label: 'My schedule', path: '/my-schedule', icon: CalendarClock, entitlement: ENTITLEMENTS.TIMETABLES, rule: any('TIMETABLE_VIEW', 'ASSESSMENT_SCHEDULE_VIEW'), audience: 'staff' },
+      { label: 'Scheme of Work', path: '/academics/scheme-of-work', icon: BookOpen, entitlement: ENTITLEMENTS.ACADEMIC_SESSIONS, rule: any('SCHEME_OF_WORK_VIEW', 'CURRICULUM_PROGRESS_UPDATE'), audience: 'staff', purpose: 'View published curriculum and record teaching progress for assigned class sections.' },
       { label: 'Attendance', path: '/attendance', icon: ClipboardCheck, entitlement: ENTITLEMENTS.ATTENDANCE, rule: any('ATTENDANCE_VIEW', 'ATTENDANCE_MARK', 'ATTENDANCE_REPORT'), purpose: 'Record daily and subject attendance, review reports.' },
       { label: 'Gate', path: '/gate', icon: DoorOpen, entitlement: ENTITLEMENTS.GATE, rule: any('GATE_DASHBOARD_VIEW', 'GATE_ARRIVAL_RECORD', 'GATE_DEPARTURE_RECORD', 'PICKUP_VERIFY'), audience: 'staff', purpose: 'Record arrivals and departures, scan student ID cards and release verified pickups.' },
       { label: 'Student safety', path: '/student-safety', icon: ShieldCheck, entitlement: ENTITLEMENTS.GATE, rule: any('GATE_CAMPUS_VIEW', 'GATE_HISTORY_VIEW', 'GATE_REPORT_VIEW'), audience: 'staff', purpose: 'Read-only presence, late arrivals and movement history for the students in your care.' },
