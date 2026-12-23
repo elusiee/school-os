@@ -100,6 +100,59 @@ Added across **V66, V69–V71** and fully wired in `school-os-frontend`. Mobile 
 
 ---
 
+### New Gap 3A — Assessment Question Bank — **Missing, Scope Decision Required**
+
+The backend and web Question Bank implementation exists for staff workflows, but the mobile app has no Question Bank API client, data model, route or screen.
+
+- **Backend available:** `/{schoolSlug}/api/v1/question-bank/**` search/detail/version/share/review/archive/import/topic/difficulty/media operations.
+- **Web available:** `/academics/question-bank` currently provides permission-gated browse/search/list only. Authoring and governance UI are not complete.
+- **Mobile status:** MISSING. No `QUESTION_BANK_*` permission references or Question Bank routes/models/API calls are present.
+- **Scope decision:** Keep Question Bank authoring in the existing staff web workflow unless mobile parity is explicitly approved. If approved, begin with read-only search/detail parity and then authoring/sharing/import only after the web contract is complete.
+- **Do not implement now:** this audit does not authorize Question Bank mobile work, and no mobile source was changed.
+- **Related gap evidence:** backend support is substantial, but real database-backed visibility/import/archive/snapshot verification is incomplete.
+
+---
+
+### New Gap 3B — Assessment Builder and CBT Publication — **Deferred**
+
+The web assessment builder and publication workflow are the Phase 3 mobile-scope boundary. The mobile app has assessment scheduling APIs/screens but no paper-builder or publication UI.
+
+- **Deferred:** mobile Question Bank authoring, paper composition, blueprint selection, immutable snapshot review and CBT publication.
+- **Reason:** the approved initial scope prioritizes the authenticated web builder and publication workflow; mobile parity may be considered only after Phase 3 is verified and approved.
+- **Backend dependencies for future mobile work:** existing paper save/validate/preview/snapshot APIs, Question Bank approved-version search and assessment publish permissions.
+
+---
+
+### New Gap 3C — Assessment Sittings, Candidate and Device Operations — **Deferred**
+
+The web assessment detail and device operations workflow is the Phase 4 scope boundary. The mobile app does not need candidate, invigilator, device, kiosk or check-in operations until a separate mobile workflow is approved.
+
+- **Deferred:** mobile sitting/candidate roster management, invigilator assignment, examination device inventory, kiosk assignment/recovery and visual check-in UI.
+- **Reason:** initial CBT operations are web/invigilator-supervised and must preserve tenant, branch and device-security boundaries.
+- **Backend contracts available for later integration:** assessment sessions/candidates/invigilators, check-in, computer status/lease, credential issuance/recovery and secure release.
+
+---
+
+### New Gap 3D — Assessment Marking and Result Moderation — **Deferred**
+
+Phase 6 now defines separate marking, moderation, approval, publication and correction permissions and web operations. Mobile marking is not implemented.
+
+- **Deferred:** marker work queue, subjective marking, moderation return/approval, publication and correction.
+- **Reason:** marking is currently a staff web workflow with resource scope and audit requirements; mobile implementation would require a separate approved UX and offline-sync decision.
+- **Backend contracts available for later integration:** marking workspace, mark submission, moderation submission/return, approval, publication and correction endpoints.
+
+---
+
+### New Gap 3E — CBT Gradebook Transfer and Reconciliation — **Deferred**
+
+Phase 7 uses the existing StudentScore/gradebook workflow. Mobile gradebook transfer UI is not implemented.
+
+- **Deferred:** transfer status, retry/reconcile controls and transfer audit visibility.
+- **Reason:** gradebook entry/submission remains a school web workflow with resource scope and lock protection; mobile parity should reuse the existing score register.
+- **Backend contracts available for later integration:** transfer status, eligible transfer, and authorized corrected-result reconciliation endpoints.
+
+---
+
 ### New Gap 3 — Missing Endpoints in Already-Built Modules (Backend + Web Wired, Mobile Missing)
 
 | Module | Endpoint(s) Missing in Mobile | Web Usage | Priority |

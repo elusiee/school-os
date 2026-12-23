@@ -88,6 +88,18 @@ public class AssessmentDeviceLease {
     @Column(name = "release_reason", columnDefinition = "text")
     private String releaseReason;
 
+    @Column(name = "cleanup_nonce_hash", length = 64)
+    private String cleanupNonceHash;
+
+    @Column(name = "cleanup_nonce_expires_at")
+    private OffsetDateTime cleanupNonceExpiresAt;
+
+    @Column(name = "cleanup_required_at")
+    private OffsetDateTime cleanupRequiredAt;
+
+    @Column(name = "cleanup_completed_at")
+    private OffsetDateTime cleanupCompletedAt;
+
     @Column(name = "last_heartbeat_at")
     private OffsetDateTime lastHeartbeatAt;
 

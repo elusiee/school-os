@@ -97,6 +97,39 @@ class QuestionBankContentValidatorTest {
     }
 
     @Test
+    void acceptsExplicitPartialCreditAwardsAndRejectsBooleanOrUnsupportedRules() {
+        JsonNode partial = json("""
+                {"partialCredit":{
+                  "enabled":true,
+                  "awards":[
+                    {"answer":{"optionIds":["991b2c7d-836c-41d8-9732-9cdf1604d8c0"]},"marks":2.50}
+                  ]
+                }}
+                """);
+        assertDoesNotThrow(() -> validator.validate(request(
+                QuestionType.MULTIPLE_CHOICE,
+                prompt("Select"),
+                options(QuestionType.MULTIPLE_CHOICE),
+                json("{\"correctOptionIds\":[\"991b2c7d-836c-41d8-9732-9cdf1604d8c0\",\"3aa6413e-d3c9-4b9d-9e73-17632e4653be\"]}"),
+                partial)));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> validator.validate(request(
+                        QuestionType.TRUE_FALSE,
+                        prompt("True?"),
+                        emptyArray(),
+                        json("{\"value\":true}"),
+                        json("{\"partialCredit\":{\"enabled\":true,\"awards\":[]}}"))));
+        assertThrows(IllegalArgumentException.class,
+                () -> validator.validate(request(
+                        QuestionType.MULTIPLE_CHOICE,
+                        prompt("Select"),
+                        options(QuestionType.MULTIPLE_CHOICE),
+                        json("{\"correctOptionIds\":[\"991b2c7d-836c-41d8-9732-9cdf1604d8c0\",\"3aa6413e-b73b-4eab-9c44-327a9817761a\"]}"),
+                        json("{\"partialCredit\":true}"))));
+    }
+
+    @Test
     void rejectsMarksThatWouldBeRoundedOrOverflowTheDatabaseColumn() {
         QuestionUpsertRequest fractionalMarks = new QuestionUpsertRequest(
                 QuestionType.TRUE_FALSE, SUBJECT_ID, null, new BigDecimal("1.001"),

@@ -1,0 +1,18 @@
+### Phase 5 — Attempt Engine: Implementation substantially complete; acceptance testing deferred
+
+The core Attempt Engine implementation has been completed to the extent recorded in the implementation history, including attempt lifecycle, candidate/device binding, answer synchronization, timing, submission, retake controls and V109 functionality.
+
+**Decision:** Defer the remaining acceptance and verification work until after the outstanding implementation phases have been addressed.
+
+**Outstanding verification register:**
+1. Execute V109 against a dedicated PostgreSQL test database.
+2. Verify migration execution, constraints, indexes and Hibernate schema validation.
+3. Execute PostgreSQL-backed persisted lifecycle, transaction, rollback and isolation tests.
+4. Perform real-browser testing of the complete candidate examination experience.
+5. Verify all supported question-response types through the complete browser-to-database workflow.
+6. Perform concurrency and realistic examination-load testing.
+7. Complete the security and acceptance checklist, including tenant/branch isolation, candidate/device binding, timing integrity, submission immutability, retake controls and secure device release.
+
+**Current status:** PARTIALLY COMPLETE — implementation substantially complete; acceptance testing deferred.
+
+**Important:** Do not treat the outstanding tests as passed. Do not remove these requirements. Return to this verification register before declaring Phase 5 complete.

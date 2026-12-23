@@ -125,7 +125,7 @@ public class AssessmentCandidateService {
 
         if (request.addStudentProfileIds() != null) {
             for (UUID studentId : request.addStudentProfileIds().stream().distinct().toList()) {
-                StudentProfile student = requireStudent(studentId, candidateScope);
+                StudentProfile student = requireStudent(studentId, candidateScope, session);
                 AssessmentCandidate candidate = byStudent.get(studentId);
                 if (candidate == null) {
                     candidate = candidateRepository.save(AssessmentCandidate.builder()
@@ -205,15 +205,38 @@ public class AssessmentCandidateService {
         }
     }
 
-    private StudentProfile requireStudent(UUID studentId, AssessmentAccessService.SectionScope scope) {
+    private StudentProfile requireStudent(
+            UUID studentId, AssessmentAccessService.SectionScope scope, AssessmentSession session) {
         StudentProfile student = studentProfileRepository.findByIdAndBranchId(
                         studentId, access.branchId())
                 .orElseThrow(() -> new ResourceNotFoundException("Student not found on this branch."));
         if (student.getOrganization() == null
                 || !access.organizationId().equals(student.getOrganization().getId())
+                || student.getEnrollmentStatus() != EnrollmentStatus.ACTIVE
+                || Boolean.TRUE.equals(student.getIsArchived())
                 || !scope.allows(student.getCurrentClassSection() == null
                         ? null : student.getCurrentClassSection().getId())) {
-            throw new ResourceNotFoundException("Student not found on this branch.");
+            throw new ResourceNotFoundException(
+                    "Student is not eligible or not found on this branch.");
+        }
+        if (student.getCurrentClassSection() == null
+                || student.getCurrentClassSection().getAcademicSession() == null
+                || session.getVersion() == null
+                || session.getVersion().getAssessment() == null
+                || session.getVersion().getAssessment().getAcademicSession() == null
+                || !student.getCurrentClassSection().getAcademicSession().getId()
+                    .equals(session.getVersion().getAssessment().getAcademicSession().getId())) {
+            throw new ResourceNotFoundException(
+                    "Student is not enrolled in the assessment academic session.");
+        }
+        boolean assignedToSession = session.getClassSections() != null
+                && session.getClassSections().stream()
+                    .anyMatch(link -> link.getClassSection() != null
+                        && link.getClassSection().getId()
+                            .equals(student.getCurrentClassSection().getId()));
+        if (!assignedToSession) {
+            throw new ResourceNotFoundException(
+                    "Student's class section is not assigned to this assessment session.");
         }
         return student;
     }

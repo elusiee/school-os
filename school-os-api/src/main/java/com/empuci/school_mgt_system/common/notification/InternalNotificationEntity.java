@@ -56,6 +56,9 @@ public class InternalNotificationEntity {
     @Column(name = "target_permission", length = 100)
     private String targetPermission;
 
+    @Column(name = "idempotency_key", length = 128)
+    private String idempotencyKey;
+
     @PrePersist
     protected void onCreate() {
         this.createdAt = Instant.now();

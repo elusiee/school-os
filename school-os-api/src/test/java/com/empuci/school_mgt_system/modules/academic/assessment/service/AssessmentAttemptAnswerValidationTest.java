@@ -69,7 +69,7 @@ class AssessmentAttemptAnswerValidationTest {
     void setUp() {
         service = new AssessmentAttemptService(
                 attemptRepository, answerRepository, eventRepository, incidentRepository,
-                resultRepository, markRepository, candidatePaperRepository, candidateRepository,
+                resultRepository, markRepository, null, null, candidatePaperRepository, candidateRepository,
                 deviceLeaseRepository, deviceService, objectiveMarker, assessmentAccess,
                 access, audit, new ObjectMapper());
         scenario = scenario("SINGLE_CHOICE",
@@ -174,6 +174,27 @@ class AssessmentAttemptAnswerValidationTest {
     }
 
     @Test
+    void allowsLegitimateNextUpdateAtTheServerVersionAndRejectsFutureVersions() {
+        AssessmentAttemptAnswer existing = new AssessmentAttemptAnswer();
+        existing.setAttemptId(ATTEMPT_ID);
+        existing.setQuestionNumber(1);
+        existing.setQuestionVersionId(QUESTION_ID);
+        existing.setAnswerJson("{\"optionId\":\"option-a\"}");
+        existing.setSyncVersion(3);
+        when(answerRepository.findForUpdate(ATTEMPT_ID, 1)).thenReturn(Optional.of(existing));
+
+        assertThatThrownBy(() -> service.saveAnswer(ATTEMPT_ID,
+                request(Map.of("optionId", "option-a"), 99), CANDIDATE_TOKEN, DEVICE_TOKEN))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("newer than the server");
+        var updated = service.saveAnswer(ATTEMPT_ID,
+                request(Map.of("optionId", "option-b"), 3), CANDIDATE_TOKEN, DEVICE_TOKEN);
+        assertThat(updated.answer()).containsEntry("optionId", "option-b");
+        assertThat(updated.syncVersion()).isEqualTo(4);
+        verify(answerRepository).save(existing);
+    }
+
+    @Test
     void refusesStaleOrConflictingAnswerVersionsWithoutOverwritingServerState() {
         scenario = scenario("SINGLE_CHOICE",
                 "[{\"id\":\"option-a\"},{\"id\":\"option-b\"}]", "{}");
@@ -194,6 +215,32 @@ class AssessmentAttemptAnswerValidationTest {
                 .isInstanceOf(ConflictException.class)
                 .hasMessageContaining("newer answer version");
         verify(answerRepository, never()).save(any());
+    }
+
+    @Test
+    void concurrentConflictingUpdatesSerializeAndTheSecondRequestCannotOverwrite() {
+        scenario = scenario("SINGLE_CHOICE",
+                "[{\"id\":\"option-a\"},{\"id\":\"option-b\"}]", "{}");
+        AssessmentAttemptAnswer existing = new AssessmentAttemptAnswer();
+        existing.setAttemptId(ATTEMPT_ID);
+        existing.setQuestionNumber(1);
+        existing.setQuestionVersionId(QUESTION_ID);
+        existing.setAnswerJson("{\"optionId\":\"option-a\"}");
+        existing.setSyncVersion(3);
+        when(answerRepository.findForUpdate(ATTEMPT_ID, 1))
+                .thenReturn(Optional.of(existing));
+        when(answerRepository.save(existing)).thenAnswer(invocation -> invocation.getArgument(0));
+
+        var first = service.saveAnswer(ATTEMPT_ID,
+                request(Map.of("optionId", "option-b"), 3), CANDIDATE_TOKEN, DEVICE_TOKEN);
+        assertThat(first.syncVersion()).isEqualTo(4);
+
+        assertThatThrownBy(() -> service.saveAnswer(ATTEMPT_ID,
+                request(Map.of("optionId", "option-a"), 3), CANDIDATE_TOKEN, DEVICE_TOKEN))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("newer answer version");
+        assertThat(existing.getAnswerJson()).isEqualTo("{\"optionId\":\"option-b\"}");
+        verify(answerRepository, times(1)).save(existing);
     }
 
     @Test
@@ -307,6 +354,8 @@ class AssessmentAttemptAnswerValidationTest {
         when(computer.getId()).thenReturn(UUID.randomUUID());
         when(candidatePaperRepository.findById(PAPER_ID)).thenReturn(Optional.of(paper));
         when(attemptRepository.countBySessionIdAndCandidateId(SESSION_ID, CANDIDATE_ID)).thenReturn(1L);
+        when(attemptRepository.countBySessionIdAndCandidateIdAndIsPracticeFalse(
+                SESSION_ID, CANDIDATE_ID)).thenReturn(1L);
         when(answerRepository.findForUpdate(ATTEMPT_ID, 1)).thenReturn(Optional.empty());
         when(answerRepository.save(any(AssessmentAttemptAnswer.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));

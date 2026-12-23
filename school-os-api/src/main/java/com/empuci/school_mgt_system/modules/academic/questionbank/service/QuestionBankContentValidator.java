@@ -54,7 +54,7 @@ public class QuestionBankContentValidator {
 
         Set<String> optionIds = validateOptions(request.questionType(), options);
         validateAnswerKey(request.questionType(), answerKey, optionIds, options);
-        validateMarkingRules(request.questionType(), markingRules, request.maxMarks());
+        validateMarkingRules(request.questionType(), markingRules, request.maxMarks(), options);
 
         String promptText = extractPromptText(prompt).toLowerCase(Locale.ROOT).replaceAll("\\s+", " ").trim();
         if (request.questionType() == QuestionType.FILL_IN_THE_BLANK
@@ -307,6 +307,135 @@ public class QuestionBankContentValidator {
         }
     }
 
+    private static void validatePartialCredit(
+            QuestionType type, JsonNode partialCredit, JsonNode options, BigDecimal maxMarks) {
+        if (partialCredit == null || partialCredit.isNull()) return;
+        if (partialCredit.isBoolean()) {
+            if (partialCredit.asBoolean()) {
+                throw new IllegalArgumentException(
+                        "Partial credit must define explicit answer awards; a boolean partialCredit=true is not supported.");
+            }
+            return;
+        }
+        if (!partialCredit.isObject()) {
+            throw new IllegalArgumentException("partialCredit must be false or an explicit award object.");
+        }
+        if (!Set.of(QuestionType.MULTIPLE_CHOICE,
+                QuestionType.MATCHING, QuestionType.ORDERING).contains(type)) {
+            throw new IllegalArgumentException(
+                    "Partial credit is supported only for multiple-choice, matching and ordering questions.");
+        }
+        rejectUnknown(partialCredit, Set.of("enabled", "awards"), "partialCredit");
+        JsonNode enabled = partialCredit.get("enabled");
+        if (enabled == null || !enabled.isBoolean()) {
+            throw new IllegalArgumentException("partialCredit.enabled must be boolean.");
+        }
+        JsonNode awards = partialCredit.get("awards");
+        if (awards == null || !awards.isArray()) {
+            throw new IllegalArgumentException("partialCredit.awards must be an array.");
+        }
+        if (enabled.asBoolean() && awards.isEmpty()) {
+            throw new IllegalArgumentException("Enabled partial credit needs at least one explicit award.");
+        }
+        if (awards.size() > 100) {
+            throw new IllegalArgumentException("Partial-credit award tables may contain at most 100 entries.");
+        }
+
+        Set<String> knownOptionIds = optionIdSet(options);
+        Set<String> canonicalAnswers = new HashSet<>();
+        for (JsonNode award : awards) {
+            if (!award.isObject()) {
+                throw new IllegalArgumentException("Each partial-credit award must be an object.");
+            }
+            rejectUnknown(award, Set.of("answer", "marks"), "partialCredit award");
+            JsonNode answer = award.get("answer");
+            if (!answer.isObject()) {
+                throw new IllegalArgumentException("A partial-credit award answer must be an object.");
+            }
+            validateExplicitPartialAnswer(type, answer, options, knownOptionIds);
+            String canonical = canonicalAnswer(answer);
+            if (!canonicalAnswers.add(canonical)) {
+                throw new IllegalArgumentException("Partial-credit award answers must be unique.");
+            }
+            JsonNode marks = award.get("marks");
+            if (marks == null || !marks.isNumber()
+                    || marks.decimalValue().signum() <= 0
+                    || marks.decimalValue().compareTo(maxMarks) >= 0
+                    || marks.decimalValue().scale() > 2) {
+                throw new IllegalArgumentException(
+                        "Partial-credit marks must be positive, below maxMarks and have at most two decimal places.");
+            }
+        }
+    }
+
+    private static void validateExplicitPartialAnswer(
+            QuestionType type, JsonNode answer, JsonNode options, Set<String> knownOptionIds) {
+        switch (type) {
+            case MULTIPLE_CHOICE -> {
+                rejectUnknown(answer, Set.of("optionIds"), "partial-credit answer");
+                Set<String> selected = readUuidArray(
+                        answer.get("optionIds"), "partial-credit optionIds", 1, 20);
+                if (!knownOptionIds.containsAll(selected)) {
+                    throw new IllegalArgumentException(
+                            "A partial-credit answer must reference defined multiple-choice options.");
+                }
+            }
+            case MATCHING -> {
+                rejectUnknown(answer, Set.of("pairs"), "partial-credit answer");
+                JsonNode pairs = answer.get("pairs");
+                if (pairs == null || !pairs.isArray() || pairs.isEmpty()) {
+                    throw new IllegalArgumentException("A partial-credit matching answer needs pairs.");
+                }
+                Set<String> leftItems = itemIdSet(options.get("leftItems"));
+                Set<String> rightItems = itemIdSet(options.get("rightItems"));
+                Set<String> left = new HashSet<>();
+                Set<String> right = new HashSet<>();
+                for (JsonNode pair : pairs) {
+                    if (!pair.isObject()) throw new IllegalArgumentException("Each matching partial answer must be an object.");
+                    rejectUnknown(pair, Set.of("leftId", "rightId"), "matching partial answer");
+                    String leftId = uuidText(pair, "leftId", "matching partial answer");
+                    String rightId = uuidText(pair, "rightId", "matching partial answer");
+                    if (!leftItems.contains(leftId) || !rightItems.contains(rightId)
+                            || !left.add(leftId) || !right.add(rightId)) {
+                        throw new IllegalArgumentException("Matching partial answers contain invalid or repeated pairs.");
+                    }
+                }
+            }
+            case ORDERING -> {
+                rejectUnknown(answer, Set.of("order"), "partial-credit answer");
+                Set<String> order = readUuidArray(answer.get("order"), "partial-credit order", 2, 20);
+                if (!itemIdSet(options.get("items")).equals(order)) {
+                    throw new IllegalArgumentException(
+                            "A partial-credit ordering answer must contain each ordering item exactly once.");
+                }
+            }
+            default -> throw new IllegalArgumentException(
+                    "Partial credit is not supported for this question type.");
+        }
+    }
+
+    private static Set<String> optionIdSet(JsonNode options) {
+        Set<String> ids = new HashSet<>();
+        if (options == null || !options.isArray()) return ids;
+        for (JsonNode option : options) {
+            if (option.isObject()) ids.add(uuidText(option, "id", "option"));
+        }
+        return ids;
+    }
+
+    private static Set<String> itemIdSet(JsonNode values) {
+        Set<String> ids = new HashSet<>();
+        if (values == null || !values.isArray()) return ids;
+        for (JsonNode value : values) {
+            if (value.isObject()) ids.add(uuidText(value, "id", "item"));
+        }
+        return ids;
+    }
+
+    private static String canonicalAnswer(JsonNode answer) {
+        return answer.toString();
+    }
+
     private static void validateAcceptedAnswers(JsonNode key, Set<String> allowedFields) {
         rejectUnknown(key, allowedFields, "answerKey");
         readStringArray(key.get("acceptedAnswers"), "acceptedAnswers", 1, 50);
@@ -314,14 +443,11 @@ public class QuestionBankContentValidator {
         optionalBoolean(key, "manualReview");
     }
 
-    private static void validateMarkingRules(QuestionType type, JsonNode rules, BigDecimal maxMarks) {
+    private static void validateMarkingRules(
+            QuestionType type, JsonNode rules, BigDecimal maxMarks, JsonNode options) {
         if (!rules.isObject()) throw new IllegalArgumentException("markingRules must be an object");
         rejectUnknown(rules, Set.of("partialCredit", "negativeMarking", "rubric"), "markingRules");
-        optionalBoolean(rules, "partialCredit");
-        if (rules.path("partialCredit").asBoolean(false)
-                && !Set.of(QuestionType.MULTIPLE_CHOICE, QuestionType.MATCHING, QuestionType.ORDERING).contains(type)) {
-            throw new IllegalArgumentException("Partial credit is supported only for multiple-choice, matching and ordering questions.");
-        }
+        validatePartialCredit(type, rules.get("partialCredit"), options, maxMarks);
         JsonNode negative = rules.get("negativeMarking");
         if (negative != null && !negative.isNull()
                 && (!negative.isNumber() || negative.decimalValue().signum() < 0

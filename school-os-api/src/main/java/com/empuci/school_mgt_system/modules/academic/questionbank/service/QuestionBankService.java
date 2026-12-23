@@ -179,8 +179,10 @@ public class QuestionBankService {
                 || version.getStatus() != QuestionVersionStatus.APPROVED
                 || !subjectId.equals(version.getSubjectId())
                 || version.getClassId() != null && !version.getClassId().equals(classId)
-                || !canViewApprovedVersion(
+                || !(canViewApprovedVersion(
                     version.getRequestedShareScope(), version.getRequestedBranchId())
+                    || version.getRequestedShareScope() == QuestionShareScope.PRIVATE
+                        && canAccessQuestion(question, "QUESTION_BANK_VIEW"))
                 || !canAccessQuestion(question, "QUESTION_BANK_VIEW")) {
             throw new ResourceNotFoundException("Approved question version not found.");
         }
@@ -795,10 +797,15 @@ public class QuestionBankService {
                 ? resolveBranch(requestedScope, request.branchId()) : null);
         question = questionRepository.saveAndFlush(question);
 
+        QuestionVersionStatus initialStatus = directPublish
+                ? QuestionVersionStatus.APPROVED
+                : requestedScope == QuestionShareScope.PRIVATE
+                    ? QuestionVersionStatus.APPROVED
+                    : QuestionVersionStatus.DRAFT;
         QuestionBankVersion version = buildVersion(
                 question, null, 1, caller.userId(), normalizedRequest, requestedScope, content,
-                directPublish ? QuestionVersionStatus.APPROVED : QuestionVersionStatus.DRAFT);
-        if (directPublish) {
+                initialStatus);
+        if (initialStatus == QuestionVersionStatus.APPROVED) {
             version.setReviewedBy(caller.userId());
             version.setReviewedAt(Instant.now());
         }
@@ -890,33 +897,39 @@ public class QuestionBankService {
             throw new ConflictException("Resolve the current draft or review submission before creating another version.");
         }
 
-        QuestionShareScope requestedScope = resolveShareScope(
-                request.shareScope() == null ? question.getShareScope() : request.shareScope(),
-                request.branchId() == null ? question.getBranchId() : request.branchId());
+        if (request.publishShared()) {
+            throw new ConflictException(
+                    "Editing an approved question creates a revision that must go through approval.");
+        }
+        QuestionShareScope requestedScope;
+        if (question.getShareScope() != QuestionShareScope.PRIVATE) {
+            requestedScope = question.getShareScope();
+        } else {
+            requestedScope = resolveShareScope(
+                    request.shareScope() == null ? QuestionShareScope.PRIVATE : request.shareScope(),
+                    request.branchId());
+        }
         validateAcademicScope(request.subjectId(), request.classId(), "QUESTION_BANK_UPDATE");
         QuestionBankContentValidator.ValidatedContent content = validateContent(request);
-        boolean directPublish = request.publishShared();
-        if (directPublish) {
-            requireOrganizationPermission("QUESTION_BANK_PUBLISH_SHARED");
-            requireSharedScope(requestedScope);
-        }
         QuestionUpsertRequest normalizedRequest = withScope(
                 request, requestedScope, requestedScope == QuestionShareScope.BRANCH
                         ? resolveBranch(requestedScope,
                             request.branchId() == null ? question.getBranchId() : request.branchId()) : null);
+        QuestionVersionStatus revisionStatus = requestedScope == QuestionShareScope.PRIVATE
+                ? QuestionVersionStatus.APPROVED
+                : QuestionVersionStatus.DRAFT;
         QuestionBankVersion version = buildVersion(
                 question, previous.getId(), previous.getVersionNumber() + 1, caller.userId(),
                 normalizedRequest, requestedScope, content,
-                directPublish ? QuestionVersionStatus.APPROVED : QuestionVersionStatus.DRAFT);
-        if (directPublish) {
+                revisionStatus);
+        if (revisionStatus == QuestionVersionStatus.APPROVED) {
             version.setReviewedBy(caller.userId());
             version.setReviewedAt(Instant.now());
-            applyShareScope(question, requestedScope, normalizedRequest.branchId());
         }
         version = versionRepository.saveAndFlush(version);
         persistAssociations(caller.organizationId(), version.getId(), normalizedRequest, content, requestedScope);
         questionRepository.save(question);
-        audit(question, directPublish ? "QUESTION_VERSION_PUBLISHED" : "QUESTION_VERSION_CREATED",
+        audit(question, "QUESTION_VERSION_CREATED",
                 "QUESTION_BANK_VERSION", version.getId(), "version=" + version.getVersionNumber());
         return toResponse(question, version);
     }

@@ -55,6 +55,20 @@ public interface AssessmentDeviceLeaseRepository extends JpaRepository<Assessmen
             @Param("computerId") UUID computerId,
             @Param("released") AssessmentDeviceLeaseStatus released);
 
+    Optional<AssessmentDeviceLease> findFirstByComputerIdAndStatusOrderByAssignedAtDesc(
+            UUID computerId, AssessmentDeviceLeaseStatus status);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+        select l from AssessmentDeviceLease l
+        where l.computer.id = :computerId
+          and l.status in :statuses
+        order by l.assignedAt desc
+        """)
+    Optional<AssessmentDeviceLease> findCleanupLeaseForUpdate(
+            @Param("computerId") UUID computerId,
+            @Param("statuses") List<AssessmentDeviceLeaseStatus> statuses);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
         select l from AssessmentDeviceLease l

@@ -4,10 +4,10 @@ import { ShieldCheck } from 'lucide-react'
 import { ApiError } from '@/lib/api/errors'
 import {
   assessmentKioskHeartbeat, enrollAssessmentKiosk, redeemKioskCandidateCredential,
-  confirmAssessmentKioskRelease,
+  prepareAssessmentKioskRelease, confirmAssessmentKioskCleanup,
 } from '@/lib/api/assessment-devices'
 import {
-  resumeAssessmentAttempt, startAssessmentAttempt, submitAssessmentAttempt,
+  resumeAssessmentAttempt, startAssessmentAttempt, startPracticeAssessmentAttempt, submitAssessmentAttempt,
   saveAssessmentAttemptAnswer, navigateAssessmentAttempt, recordAssessmentAttemptEvent,
   type AssessmentAttempt, type AssessmentAttemptResume,
 } from '@/lib/api/assessment-attempts'
@@ -38,6 +38,7 @@ export function AssessmentDeviceKioskPage() {
   const queryClient = useQueryClient()
   const [enrollmentCode, setEnrollmentCode] = useState('')
   const [candidateCode, setCandidateCode] = useState('')
+  const [practiceMode, setPracticeMode] = useState(false)
   const [activeCandidate, setActiveCandidate] = useState<{ candidateId: string; sessionId: string; expiresAt: string } | null>(null)
   const [attempt, setAttempt] = useState<AssessmentAttempt | null>(null)
   const [submitted, setSubmitted] = useState(false)
@@ -104,12 +105,13 @@ export function AssessmentDeviceKioskPage() {
       setBufferedAnswers([])
       queryClient.removeQueries({ queryKey: ['assessment-attempt-resume'] })
       await queryClient.invalidateQueries({ queryKey: ['assessment-device-kiosk-heartbeat'] })
-      startAttempt.mutate(access.sessionId)
+      if (practiceMode) startPracticeAttempt.mutate(access.sessionId)
+      else startAttempt.mutate(access.sessionId)
     },
   })
   const release = useMutation({
-    mutationFn: confirmAssessmentKioskRelease,
-    onSuccess: async () => {
+    mutationFn: prepareAssessmentKioskRelease,
+    onSuccess: async (prepared) => {
       try { clearBufferedAnswers() } catch (error) {
         setBufferError(error instanceof Error ? error.message : 'The temporary answer buffer could not be cleared.')
       }
@@ -122,11 +124,30 @@ export function AssessmentDeviceKioskPage() {
       setAnswerDirty(false)
       setSubmitted(false)
       queryClient.removeQueries({ queryKey: ['assessment-attempt-resume'] })
+      try {
+        await confirmAssessmentKioskCleanup(prepared.cleanupNonce, prepared.attemptId)
+      } catch (error) {
+        setBufferError(error instanceof Error
+          ? `Candidate data was cleared locally, but secure release could not be confirmed: ${error.message}`
+          : 'Candidate data was cleared locally, but secure release could not be confirmed.')
+      }
       await queryClient.invalidateQueries({ queryKey: ['assessment-device-kiosk-heartbeat'] })
     },
   })
   const startAttempt = useMutation({
     mutationFn: (sessionId: string) => startAssessmentAttempt(sessionId),
+    onSuccess: (value) => {
+      autoSubmitTriggered.current = false
+      setAttempt(value)
+      setSavedAnswers({})
+      setCurrentQuestion(0)
+      setAnswerDraft({})
+      setAnswerDirty(false)
+      setSubmitted(false)
+    },
+  })
+  const startPracticeAttempt = useMutation({
+    mutationFn: (sessionId: string) => startPracticeAssessmentAttempt(sessionId),
     onSuccess: (value) => {
       autoSubmitTriggered.current = false
       setAttempt(value)
@@ -522,6 +543,10 @@ export function AssessmentDeviceKioskPage() {
                 <Field id="kiosk-candidate-code" label="Candidate access code" required>
                   {(a) => <Input {...a} value={candidateCode} onChange={(event) => setCandidateCode(event.target.value)} autoComplete="off" inputMode="text" maxLength={128} />}
                 </Field>
+                <label className="flex items-center gap-2 text-sm text-ink">
+                  <input type="checkbox" checked={practiceMode} onChange={(event) => setPracticeMode(event.target.checked)} />
+                  Start practice mode (no official attempt or score transfer)
+                </label>
                 {redeem.isError && <p role="alert" className="text-sm text-danger">{redeem.error.message}</p>}
                 <Button type="submit" loading={redeem.isPending} disabled={!candidateCode.trim()}>Start candidate sign-in</Button>
               </form>

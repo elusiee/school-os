@@ -2,6 +2,7 @@ package com.empuci.school_mgt_system.modules.academic.assessment.service;
 
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentMarkingStatus;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -14,6 +15,7 @@ class AssessmentObjectiveMarkingServiceTest {
 
     private static final BigDecimal MAXIMUM = new BigDecimal("5.00");
     private final AssessmentObjectiveMarkingService service = new AssessmentObjectiveMarkingService();
+    private final JsonMapper mapper = JsonMapper.builder().build();
 
     @Test
     void singleChoiceAwardsFullMarksOnlyForTheCorrectOption() {
@@ -70,6 +72,60 @@ class AssessmentObjectiveMarkingServiceTest {
         assertThat(outcome.status()).isEqualTo(AssessmentMarkingStatus.MANUAL_REVIEW_REQUIRED);
         assertThat(outcome.awardedMarks()).isNull();
         assertThat(outcome.maximumMarks()).isEqualByComparingTo("5.00");
+    }
+
+    @Test
+    void explicitPartialCreditAwardsOnlyExactlyConfiguredAnswers() {
+        var key = mapper.readTree("""
+                {"correctOptionIds":["991b2c7d-836c-41d8-9732-9cdf1604d8c0",
+                                     "3aa6413e-434a-4f5c-b7f5-ea1c9a2c6fc0"]}
+                """);
+        var rules = mapper.readTree("""
+                {"partialCredit":{
+                  "enabled":true,
+                  "awards":[
+                    {"answer":{"optionIds":["991b2c7d-836c-41d8-9732-9cdf1604d8c0"]},"marks":2.50}
+                  ]
+                }}
+                """);
+
+        assertThat(service.scoreMultipleChoice(
+                MAXIMUM, key, rules,
+                mapper.readTree("{\"optionIds\":[\"991b2c7d-836c-41d8-9732-9cdf1604d8c0\"]}")
+        ).awardedMarks()).isEqualByComparingTo("2.50");
+        assertThat(service.scoreMultipleChoice(
+                MAXIMUM, key, rules,
+                mapper.readTree("{\"optionIds\":[\"00000000-0000-4000-8000-000000000099\"]}")
+        ).awardedMarks()).isEqualByComparingTo("0.00");
+
+        var matchingKey = mapper.readTree("""
+                {"pairs":[
+                  {"leftId":"991b2c7d-836c-41d8-9732-9cdf1604d8c0","rightId":"03c1df93-434a-4f5c-b7f5-ea1c9a2c6fc0"},
+                  {"leftId":"3aa6413e-434a-4f5c-b7f5-ea1c9a2c6fc0","rightId":"b4b17ecf-08bf-45cd-8ac2-d55ae9fc938d"}
+                ]}
+                """);
+        var matchingRules = mapper.readTree("""
+                {"partialCredit":{"enabled":true,"awards":[
+                  {"answer":{"pairs":[
+                    {"leftId":"991b2c7d-836c-41d8-9732-9cdf1604d8c0","rightId":"03c1df93-434a-4f5c-b7f5-ea1c9a2c6fc0"}
+                  ]},"marks":1.50}
+                ]}}
+                """);
+        assertThat(service.scoreMatching(MAXIMUM, matchingKey, matchingRules,
+                mapper.readTree("{\"pairs\":[{\"leftId\":\"991b2c7d-836c-41d8-9732-9cdf1604d8c0\",\"rightId\":\"03c1df93-434a-4f5c-b7f5-ea1c9a2c6fc0\"}]}")
+        ).awardedMarks()).isEqualByComparingTo("1.50");
+
+        var orderingKey = mapper.readTree("""
+                {"correctOrder":["991b2c7d-836c-41d8-9732-9cdf1604d8c0","3aa6413e-434a-4f5c-b7f5-ea1c9a2c6fc0"]}
+                """);
+        var orderingRules = mapper.readTree("""
+                {"partialCredit":{"enabled":true,"awards":[
+                  {"answer":{"order":["991b2c7d-836c-41d8-9732-9cdf1604d8c0","3aa6413e-434a-4f5c-b7f5-ea1c9a2c6fc0"]},"marks":5.00}
+                ]}}
+                """);
+        assertThat(service.scoreOrdering(MAXIMUM, orderingKey, orderingRules,
+                mapper.readTree("{\"order\":[\"991b2c7d-836c-41d8-9732-9cdf1604d8c0\",\"3aa6413e-434a-4f5c-b7f5-ea1c9a2c6fc0\"]}")
+        ).awardedMarks()).isEqualByComparingTo("5.00");
     }
 
     @Test

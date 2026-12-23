@@ -9,6 +9,7 @@ import com.empuci.school_mgt_system.modules.academic.assessment.dto.request.Crea
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.request.UpdateAssessmentRequest;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.request.AssessmentVersionCorrectionRequest;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.request.AssessmentSessionStatusChangeRequest;
+import com.empuci.school_mgt_system.modules.academic.assessment.dto.request.AssessmentCandidateCheckInRequest;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.request.ManualAssessmentCandidateCheckInRequest;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentCandidateResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentCandidateCheckInResponse;
@@ -27,7 +28,6 @@ import com.empuci.school_mgt_system.modules.academic.assessment.service.Assessme
 import com.empuci.school_mgt_system.modules.academic.assessment.service.AssessmentService;
 import com.empuci.school_mgt_system.modules.academic.assessment.service.AssessmentSessionService;
 import com.empuci.school_mgt_system.modules.academic.scheduling.dto.response.ScheduleValidationResponse;
-import com.empuci.school_mgt_system.modules.gate.dto.request.StudentIdCardScanRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -219,9 +219,11 @@ public class AssessmentController {
     public ResponseEntity<AssessmentCandidateCheckInResponse> checkInCandidate(
             @PathVariable UUID assessmentId,
             @PathVariable UUID sessionId,
-            @Valid @RequestBody StudentIdCardScanRequest request) {
+            @Valid @RequestBody AssessmentCandidateCheckInRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(
-                candidateCheckInService.checkIn(assessmentId, sessionId, request.token()));
+                candidateCheckInService.checkIn(
+                        assessmentId, sessionId, request.studentCardToken(),
+                        Boolean.TRUE.equals(request.visualConfirmed())));
     }
 
     @GetMapping("/{assessmentId}/sessions/{sessionId}/check-ins")
@@ -232,7 +234,7 @@ public class AssessmentController {
     }
 
     @PostMapping("/{assessmentId}/sessions/{sessionId}/check-ins/manual")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ASSESSMENT_MANAGE_VENUES')")
+    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ASSESSMENT_MANAGE_INVIGILATORS')")
     public ResponseEntity<AssessmentCandidateCheckInResponse> checkInCandidateManually(
             @PathVariable UUID assessmentId,
             @PathVariable UUID sessionId,

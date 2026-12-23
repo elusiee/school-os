@@ -8,6 +8,8 @@ import com.empuci.school_mgt_system.modules.academic.assessment.controller.Asses
 import com.empuci.school_mgt_system.modules.audit.service.AuditService;
 import com.empuci.school_mgt_system.modules.academic.scheduling.service.ScheduleAccessService;
 import com.empuci.school_mgt_system.modules.identity.entity.User;
+import com.empuci.school_mgt_system.modules.organization.entity.Branch;
+import com.empuci.school_mgt_system.modules.organization.entity.Organization;
 import jakarta.persistence.LockModeType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.data.jpa.repository.Lock;
@@ -70,9 +72,42 @@ class AssessmentAttemptPolicyTest {
     void setUp() {
         service = new AssessmentAttemptService(
                 attemptRepository, answerRepository, eventRepository, incidentRepository,
-                resultRepository, markRepository,
+                resultRepository, markRepository, null, null,
                 candidatePaperRepository, candidateRepository, deviceLeaseRepository, deviceService,
                 objectiveMarker, assessmentAccess, access, audit, new ObjectMapper());
+    }
+
+    @Test
+    void rejectsStartWhenSessionIsCancelled() {
+        AssessmentSession session = mock(AssessmentSession.class);
+        AssessmentDeviceLease lease = mock(AssessmentDeviceLease.class);
+        AssessmentCandidate candidate = mock(AssessmentCandidate.class);
+        AssessmentVersion version = mock(AssessmentVersion.class);
+        com.empuci.school_mgt_system.modules.academic.assessment.entity.Assessment assessment =
+                mock(com.empuci.school_mgt_system.modules.academic.assessment.entity.Assessment.class);
+        Organization organization = mock(Organization.class);
+        Branch branch = mock(Branch.class);
+
+        when(deviceService.requireCandidateAccess(CANDIDATE_TOKEN, DEVICE_TOKEN, SESSION_ID))
+                .thenReturn(lease);
+        when(lease.getSession()).thenReturn(session);
+        when(lease.getCandidate()).thenReturn(candidate);
+        when(lease.getOrganizationId()).thenReturn(ORGANIZATION_ID);
+        when(lease.getBranchId()).thenReturn(BRANCH_ID);
+        when(session.getStatus()).thenReturn(AssessmentSessionStatus.CANCELLED);
+        when(session.getVersion()).thenReturn(version);
+        when(version.getStatus()).thenReturn(AssessmentVersionStatus.PUBLISHED);
+        when(version.getAssessment()).thenReturn(assessment);
+        when(assessment.getOrganization()).thenReturn(organization);
+        when(assessment.getBranch()).thenReturn(branch);
+        when(assessment.getIsActive()).thenReturn(true);
+        when(organization.getId()).thenReturn(ORGANIZATION_ID);
+        when(branch.getId()).thenReturn(BRANCH_ID);
+        when(candidate.getIncluded()).thenReturn(true);
+
+        assertThatThrownBy(() -> service.start(SESSION_ID, CANDIDATE_TOKEN, DEVICE_TOKEN))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("no longer published");
     }
 
     @Test
@@ -83,6 +118,34 @@ class AssessmentAttemptPolicyTest {
 
         assertThat(response.attemptNumber()).isEqualTo(1);
         verify(deviceService).confirmAttemptStarted(eq(CANDIDATE_ID), eq(SESSION_ID), any());
+    }
+
+    @Test
+    void practiceStartIsSeparatedFromOfficialAttemptLimits() {
+        givenStart(12, "{\"durationMinutes\":60,\"maxAttempts\":1,\"sections\":[]}");
+
+        var response = service.startPractice(SESSION_ID, CANDIDATE_TOKEN, DEVICE_TOKEN);
+
+        assertThat(response.isPractice()).isTrue();
+        assertThat(response.attemptNumber()).isEqualTo(1);
+        verify(attemptRepository).countBySessionIdAndCandidateIdAndIsPracticeFalse(
+                SESSION_ID, CANDIDATE_ID);
+    }
+
+    @Test
+    void practiceAttemptsCannotEnterOfficialMarkingWorkflow() {
+        when(access.organizationId()).thenReturn(ORGANIZATION_ID);
+        when(access.branchId()).thenReturn(BRANCH_ID);
+        AssessmentAttempt practice = new AssessmentAttempt();
+        practice.setIsPractice(true);
+        when(attemptRepository.findForUpdate(ATTEMPT_ID, ORGANIZATION_ID, BRANCH_ID))
+                .thenReturn(Optional.of(practice));
+
+        assertThatThrownBy(() -> service.markManually(
+                ATTEMPT_ID, 1, java.math.BigDecimal.ONE, "Practice review"))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("Practice attempts");
+        verifyNoInteractions(resultRepository);
     }
 
     @Test
@@ -279,6 +342,8 @@ class AssessmentAttemptPolicyTest {
         when(paper.getId()).thenReturn(PAPER_ID);
         when(paper.getPaperJson()).thenReturn(paperJson);
         when(attemptRepository.countBySessionIdAndCandidateId(SESSION_ID, CANDIDATE_ID)).thenReturn(attempts);
+        when(attemptRepository.countBySessionIdAndCandidateIdAndIsPracticeFalse(
+                SESSION_ID, CANDIDATE_ID)).thenReturn(attempts);
         when(attemptRepository.save(any(AssessmentAttempt.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
     }
@@ -327,6 +392,8 @@ class AssessmentAttemptPolicyTest {
                 PAPER_ID, CANDIDATE_ID, VERSION_ID)).thenReturn(Optional.of(paper));
         when(attemptRepository.countBySessionIdAndCandidateId(SESSION_ID, CANDIDATE_ID))
                 .thenReturn(attempts);
+        when(attemptRepository.countBySessionIdAndCandidateIdAndIsPracticeFalse(
+                SESSION_ID, CANDIDATE_ID)).thenReturn(attempts);
         when(attemptRepository.save(any(AssessmentAttempt.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
         when(deviceLeaseRepository.findForUpdate(LEASE_ID, ORGANIZATION_ID, BRANCH_ID))
@@ -348,9 +415,21 @@ class AssessmentAttemptPolicyTest {
     private AssessmentSession session() {
         AssessmentVersion version = mock(AssessmentVersion.class);
         AssessmentSession session = mock(AssessmentSession.class);
+        com.empuci.school_mgt_system.modules.academic.assessment.entity.Assessment assessment =
+                mock(com.empuci.school_mgt_system.modules.academic.assessment.entity.Assessment.class);
+        Organization organization = mock(Organization.class);
+        Branch branch = mock(Branch.class);
         when(session.getId()).thenReturn(SESSION_ID);
         when(session.getVersion()).thenReturn(version);
+        when(session.getStatus()).thenReturn(AssessmentSessionStatus.SCHEDULED);
         when(version.getId()).thenReturn(VERSION_ID);
+        when(version.getStatus()).thenReturn(AssessmentVersionStatus.PUBLISHED);
+        when(version.getAssessment()).thenReturn(assessment);
+        when(assessment.getOrganization()).thenReturn(organization);
+        when(assessment.getBranch()).thenReturn(branch);
+        when(assessment.getIsActive()).thenReturn(true);
+        when(organization.getId()).thenReturn(ORGANIZATION_ID);
+        when(branch.getId()).thenReturn(BRANCH_ID);
         return session;
     }
 
@@ -359,6 +438,7 @@ class AssessmentAttemptPolicyTest {
         AssessmentSession session = session();
         when(candidate.getId()).thenReturn(CANDIDATE_ID);
         when(candidate.getSession()).thenReturn(session);
+        when(candidate.getIncluded()).thenReturn(true);
         return candidate;
     }
 

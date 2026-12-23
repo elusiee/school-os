@@ -13,6 +13,9 @@ import java.util.UUID;
 public interface InternalNotificationRepository
         extends JpaRepository<InternalNotificationEntity, UUID> {
 
+    Optional<InternalNotificationEntity> findByOrganizationIdAndIdempotencyKey(
+            UUID organizationId, String idempotencyKey);
+
     @Query("""
             SELECT n
             FROM InternalNotificationEntity n

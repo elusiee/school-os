@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/lib/api/errors'
 import {
   assessmentKioskHeartbeat, enrollAssessmentKiosk, redeemKioskCandidateCredential,
+  prepareAssessmentKioskRelease, confirmAssessmentKioskCleanup,
 } from '@/lib/api/assessment-devices'
 import {
   navigateAssessmentAttempt, recordAssessmentAttemptEvent, resumeAssessmentAttempt,
@@ -19,6 +20,8 @@ vi.mock('@/lib/api/assessment-devices', () => ({
   enrollAssessmentKiosk: vi.fn(),
   redeemKioskCandidateCredential: vi.fn(),
   confirmAssessmentKioskRelease: vi.fn(),
+  prepareAssessmentKioskRelease: vi.fn(),
+  confirmAssessmentKioskCleanup: vi.fn(),
 }))
 vi.mock('@/lib/api/assessment-attempts', () => ({
   resumeAssessmentAttempt: vi.fn(),
@@ -37,6 +40,8 @@ const save = vi.mocked(saveAssessmentAttemptAnswer)
 const start = vi.mocked(startAssessmentAttempt)
 const navigate = vi.mocked(navigateAssessmentAttempt)
 const recordEvent = vi.mocked(recordAssessmentAttemptEvent)
+const prepareRelease = vi.mocked(prepareAssessmentKioskRelease)
+const confirmCleanup = vi.mocked(confirmAssessmentKioskCleanup)
 const TEST_NOW = Date.now()
 
 const activeAttemptDefaults = {
@@ -48,6 +53,7 @@ const activeAttemptDefaults = {
   maxAttempts: 1,
   attemptsRemaining: 0,
   status: 'IN_PROGRESS' as const,
+  isPractice: false,
   navigationMode: 'FREE' as const,
   currentQuestionNumber: 1,
   startedAt: new Date(TEST_NOW).toISOString(),
@@ -64,6 +70,20 @@ describe('AssessmentDeviceKioskPage', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     sessionStorage.clear()
+    prepareRelease.mockResolvedValue({
+      attemptId: 'attempt-1',
+      leaseId: 'lease-1',
+      cleanupNonce: 'cleanup-nonce',
+      expiresAt: new Date(TEST_NOW + 10 * 60 * 1000).toISOString(),
+    })
+    confirmCleanup.mockResolvedValue({
+      computerId: 'computer-1',
+      computerCode: 'LAB-01',
+      displayName: 'Lab computer 1',
+      status: 'AVAILABLE',
+      leaseId: 'lease-1',
+      serverTime: new Date(TEST_NOW + 15 * 60 * 1000).toISOString(),
+    })
     recordEvent.mockResolvedValue()
     navigate.mockImplementation(async (_attemptId, questionNumber) => ({
       ...activeAttemptDefaults,
@@ -230,6 +250,26 @@ describe('AssessmentDeviceKioskPage', () => {
       answer: { text: 'Kampala' },
       syncVersion: 1,
     }))
+  })
+
+  it('clears local candidate state only through the two-step secure cleanup protocol', async () => {
+    heartbeat.mockResolvedValue({
+      computerId: 'computer-1',
+      computerCode: 'LAB-01',
+      displayName: 'Lab computer 1',
+      status: 'SUBMITTED_PENDING_RELEASE',
+      serverTime: new Date(TEST_NOW).toISOString(),
+    })
+
+    const user = userEvent.setup()
+    renderPage()
+
+    await user.click(await screen.findByRole('button', { name: 'Confirm secure release' }))
+
+    await waitFor(() => expect(prepareRelease).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(confirmCleanup).toHaveBeenCalledWith(
+      'cleanup-nonce', 'attempt-1',
+    ))
   })
 
   it('records multiple-choice responses as option identifiers for server-side marking', async () => {

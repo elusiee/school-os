@@ -46,6 +46,17 @@ public class AssessmentCandidateCheckInService {
     @Transactional
     public AssessmentCandidateCheckInResponse checkIn(
             UUID assessmentId, UUID sessionId, String studentCardToken) {
+        return checkIn(assessmentId, sessionId, studentCardToken, true);
+    }
+
+    @Transactional
+    public AssessmentCandidateCheckInResponse checkIn(
+            UUID assessmentId, UUID sessionId, String studentCardToken,
+            boolean visualConfirmed) {
+        if (!visualConfirmed) {
+            throw new IllegalArgumentException(
+                    "Invigilator visual confirmation is required for card check-in.");
+        }
         var actor = access.currentActor();
         AssessmentSession session = requireEligibleSession(assessmentId, sessionId, actor, true);
         UUID organizationId = access.organizationId();
@@ -73,7 +84,8 @@ public class AssessmentCandidateCheckInService {
                 .build());
         audit.record(actor, branchId, "ASSESSMENT_CANDIDATE_CHECKED_IN",
                 "ASSESSMENT_CANDIDATE", candidate.getId(),
-                "sessionId=" + sessionId + "; cardVersion=" + verifiedCard.cardVersion());
+                "sessionId=" + sessionId + "; cardVersion=" + verifiedCard.cardVersion()
+                        + "; visualConfirmed=true");
 
         return toResponse(candidate, checkIn, actor.getId(), sessionId);
     }

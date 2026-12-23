@@ -117,22 +117,21 @@ public class AssessmentOperationsController {
         var analytics = operationsService.questionAnalytics(assessmentId, sessionId);
         StringBuilder csv = new StringBuilder();
         csv.append("metric,value\n");
-        csv.append("sessionId,").append(summary.sessionId()).append('\n');
-        csv.append("candidateCount,").append(summary.candidateCount()).append('\n');
-        csv.append("checkedInCount,").append(summary.checkedInCount()).append('\n');
-        csv.append("inProgressCount,").append(summary.inProgressCount()).append('\n');
-        csv.append("submittedCount,").append(summary.submittedCount()).append('\n');
-        csv.append("absentCount,").append(summary.absentCount()).append('\n');
-        csv.append("incidentCount,").append(summary.incidentCount()).append('\n');
-        csv.append("openIncidentCount,").append(summary.openIncidentCount()).append('\n');
+        csvRow(csv, "sessionId", summary.sessionId().toString());
+        csvRow(csv, "candidateCount", String.valueOf(summary.candidateCount()));
+        csvRow(csv, "checkedInCount", String.valueOf(summary.checkedInCount()));
+        csvRow(csv, "inProgressCount", String.valueOf(summary.inProgressCount()));
+        csvRow(csv, "submittedCount", String.valueOf(summary.submittedCount()));
+        csvRow(csv, "absentCount", String.valueOf(summary.absentCount()));
+        csvRow(csv, "incidentCount", String.valueOf(summary.incidentCount()));
+        csvRow(csv, "openIncidentCount", String.valueOf(summary.openIncidentCount()));
         csv.append("\nquestionNumber,candidateCount,autoMarkedCount,manualReviewCount,averageAwarded,averageMaximum,percentageCorrect\n");
-        analytics.forEach(row -> csv.append(row.questionNumber()).append(',')
-                .append(row.candidateCount()).append(',')
-                .append(row.autoMarkedCount()).append(',')
-                .append(row.manualReviewCount()).append(',')
-                .append(row.averageAwarded()).append(',')
-                .append(row.averageMaximum()).append(',')
-                .append(row.percentageCorrect()).append('\n'));
+        analytics.forEach(row -> {
+            csvRowValues(csv,
+                    row.questionNumber(), row.candidateCount(), row.autoMarkedCount(),
+                    row.manualReviewCount(), row.averageAwarded(), row.averageMaximum(),
+                    row.percentageCorrect());
+        });
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType("text/csv"))
                 .header(HttpHeaders.CONTENT_DISPOSITION,
@@ -140,5 +139,32 @@ public class AssessmentOperationsController {
                                 + "-session-" + sessionId + "-analytics.csv\"")
                 .header(HttpHeaders.CACHE_CONTROL, "no-store")
                 .body(csv.toString().getBytes(StandardCharsets.UTF_8));
+    }
+
+    static void csvRow(StringBuilder csv, String name, String value) {
+        csvRowValues(csv, name, value);
+    }
+
+    static void csvRowValues(StringBuilder csv, Object... values) {
+        for (int i = 0; i < values.length; i++) {
+            if (i > 0) csv.append(',');
+            csv.append(csvEscape(values[i] == null ? "" : values[i].toString()));
+        }
+        csv.append('\n');
+    }
+
+    public static String csvEscape(String value) {
+        String normalized = value == null ? "" : value;
+        if (!normalized.isEmpty()
+                && "=+-@\t\r".indexOf(normalized.charAt(0)) >= 0) {
+            normalized = "'" + normalized;
+        }
+        if (normalized.indexOf(',') >= 0
+                || normalized.indexOf('"') >= 0
+                || normalized.indexOf('\n') >= 0
+                || normalized.indexOf('\r') >= 0) {
+            return '"' + normalized.replace("\"", "\"\"") + '"';
+        }
+        return normalized;
     }
 }

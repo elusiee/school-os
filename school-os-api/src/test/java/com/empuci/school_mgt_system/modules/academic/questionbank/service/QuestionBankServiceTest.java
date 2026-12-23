@@ -192,6 +192,68 @@ class QuestionBankServiceTest {
     }
 
     @Test
+    void creatingPrivateQuestionCreatesApprovedPrivateUsableVersion() {
+        Subject subject = new Subject();
+        subject.setId(SUBJECT_ID);
+        when(subjectRepository.findByIdAndOrganizationId(SUBJECT_ID, ORGANIZATION_ID))
+                .thenReturn(Optional.of(subject));
+        when(authorizationService.hasResourceAccess(
+                USER_ID, ORGANIZATION_ID, null, "QUESTION_BANK_CREATE", ResourceType.SUBJECT, SUBJECT_ID))
+                .thenReturn(true);
+        when(questionRepository.saveAndFlush(any(QuestionBankQuestion.class))).thenAnswer(invocation -> {
+            QuestionBankQuestion question = invocation.getArgument(0);
+            question.setId(QUESTION_ID);
+            return question;
+        });
+        AtomicReference<QuestionBankVersion> savedVersion = new AtomicReference<>();
+        when(versionRepository.saveAndFlush(any(QuestionBankVersion.class))).thenAnswer(invocation -> {
+            QuestionBankVersion version = invocation.getArgument(0);
+            version.setId(NEW_VERSION_ID);
+            savedVersion.set(version);
+            return version;
+        });
+        when(userRepository.findByIdAndOrganizationId(USER_ID, ORGANIZATION_ID))
+                .thenReturn(Optional.of(new User()));
+        doReturn(List.of()).when(jdbcTemplate)
+                .queryForList(anyString(), eq(UUID.class), any(Object[].class));
+
+        QuestionUpsertRequest create = new QuestionUpsertRequest(
+                QuestionType.TRUE_FALSE, SUBJECT_ID, null, new BigDecimal("5.00"),
+                null, json("{\"format\":\"assessment-richtext-v1\",\"blocks\":[{\"type\":\"paragraph\",\"text\":\"Private?\"}]}"),
+                json("[]"), json("{\"value\":true}"), json("{}"),
+                Set.of(), Set.of(), List.of(), QuestionShareScope.PRIVATE, null, false);
+
+        var response = service.create(create);
+
+        assertEquals(QuestionShareScope.PRIVATE, response.shareScope());
+        assertEquals(QuestionVersionStatus.APPROVED, response.versionStatus());
+        assertEquals(QuestionVersionStatus.APPROVED, savedVersion.get().getStatus());
+    }
+
+    @Test
+    void privateApprovedQuestionCanBeSelectedByItsOwnerForAssessment() {
+        QuestionBankQuestion question = question(
+                QUESTION_ID, USER_ID, QuestionShareScope.PRIVATE, null);
+        QuestionBankVersion approved = approvedVersion(
+                NEW_VERSION_ID, null, USER_ID, 1);
+        approved.setRequestedShareScope(QuestionShareScope.PRIVATE);
+        approved.setRequestedBranchId(null);
+        approved.setSubjectId(SUBJECT_ID);
+
+        Subject subject = new Subject();
+        subject.setId(SUBJECT_ID);
+        when(subjectRepository.findByIdAndOrganizationId(SUBJECT_ID, ORGANIZATION_ID))
+                .thenReturn(Optional.of(subject));
+        when(questionRepository.findByIdAndOrganizationId(QUESTION_ID, ORGANIZATION_ID))
+                .thenReturn(Optional.of(question));
+        when(versionRepository.findByIdAndOrganizationId(NEW_VERSION_ID, ORGANIZATION_ID))
+                .thenReturn(Optional.of(approved));
+
+        assertEquals(NEW_VERSION_ID,
+                service.requireApprovedVersionForAssessment(NEW_VERSION_ID, SUBJECT_ID, null).getId());
+    }
+
+    @Test
     void branchQuestionReadersCannotInspectVersionsSharedWithAnotherBranch() {
         UUID authorId = UUID.randomUUID();
         UUID activeBranchVersionId = UUID.randomUUID();
@@ -458,7 +520,41 @@ class QuestionBankServiceTest {
     }
 
     @Test
-    void editingAnApprovedQuestionCreatesANewImmutableDraftVersion() {
+    void sharedRevisionCannotBeDirectlyPublished() {
+        QuestionBankQuestion question = new QuestionBankQuestion();
+        question.setId(QUESTION_ID);
+        question.setOrganizationId(ORGANIZATION_ID);
+        question.setOwnerUserId(USER_ID);
+        question.setCreatedBy(USER_ID);
+        question.setShareScope(QuestionShareScope.ORGANIZATION);
+
+        QuestionBankVersion approved = new QuestionBankVersion();
+        approved.setId(PREVIOUS_VERSION_ID);
+        approved.setOrganizationId(ORGANIZATION_ID);
+        approved.setQuestionId(QUESTION_ID);
+        approved.setVersionNumber(1);
+        approved.setStatus(QuestionVersionStatus.APPROVED);
+        approved.setCreatedBy(USER_ID);
+
+        when(questionRepository.findByIdAndOrganizationId(QUESTION_ID, ORGANIZATION_ID))
+                .thenReturn(Optional.of(question));
+        when(versionRepository.findByQuestionIdOrderByVersionNumberDesc(QUESTION_ID))
+                .thenReturn(List.of(approved));
+
+        QuestionUpsertRequest edit = new QuestionUpsertRequest(
+                QuestionType.TRUE_FALSE, SUBJECT_ID, null, new BigDecimal("5.00"),
+                null, json("{\"format\":\"assessment-richtext-v1\",\"blocks\":[{\"type\":\"paragraph\",\"text\":\"Updated\"}]}"),
+                json("[]"), json("{\"value\":true}"), json("{}"),
+                Set.of(), Set.of(), List.of(), QuestionShareScope.ORGANIZATION, null, true);
+
+        assertThrows(com.empuci.school_mgt_system.common.exception.ConflictException.class,
+                () -> service.createVersion(QUESTION_ID, edit));
+        verify(versionRepository, never()).saveAndFlush(any());
+        verify(auditService, never()).record(any(), any(), anyString(), anyString(), any(), any());
+    }
+
+    @Test
+    void editingAnApprovedPrivateQuestionCreatesANewImmutableApprovedVersion() {
         AtomicReference<QuestionBankVersion> savedVersion = new AtomicReference<>();
         QuestionBankQuestion question = new QuestionBankQuestion();
         question.setId(QUESTION_ID);
@@ -515,7 +611,7 @@ class QuestionBankServiceTest {
         assertEquals(5, response.versionNumber());
         assertEquals(NEW_VERSION_ID, response.versionId());
         assertEquals(PREVIOUS_VERSION_ID, savedVersion.get().getPreviousVersionId());
-        assertEquals(QuestionVersionStatus.DRAFT, savedVersion.get().getStatus());
+        assertEquals(QuestionVersionStatus.APPROVED, savedVersion.get().getStatus());
         assertEquals(QuestionVersionStatus.APPROVED, approved.getStatus());
         assertEquals(QuestionShareScope.PRIVATE, question.getShareScope());
         verify(auditService).record(any(User.class), any(), eq("QUESTION_VERSION_CREATED"),

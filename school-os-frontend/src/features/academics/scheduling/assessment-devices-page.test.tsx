@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   getAssessmentComputerStatus, listAssessmentCheckIns, listAssessmentComputers,
+  checkInAssessmentCandidate, manualCheckInAssessmentCandidate,
 } from '@/lib/api/assessment-devices'
 import {
   listAssessmentSessions, useListAssessments, useListAssessmentCandidates,
@@ -35,6 +36,8 @@ vi.mock('@/lib/api/assessment-devices', () => ({
   recoverAssessmentAssignment: vi.fn(),
   updateAssessmentComputerStatus: vi.fn(),
   rotateAssessmentDeviceEnrollmentCode: vi.fn(),
+  checkInAssessmentCandidate: vi.fn(),
+  manualCheckInAssessmentCandidate: vi.fn(),
 }))
 
 const listAssessments = vi.mocked(useListAssessments)
@@ -43,6 +46,8 @@ const listSessions = vi.mocked(listAssessmentSessions)
 const listVenues = vi.mocked(useListVenues)
 const getDeviceStatus = vi.mocked(getAssessmentComputerStatus)
 const getCheckIns = vi.mocked(listAssessmentCheckIns)
+const cardCheckIn = vi.mocked(checkInAssessmentCandidate)
+const manualCheckIn = vi.mocked(manualCheckInAssessmentCandidate)
 
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -69,6 +74,8 @@ describe('AssessmentDevicesPage', () => {
       venueName: 'Exam hall',
     }] as Awaited<ReturnType<typeof listAssessmentSessions>>)
     getCheckIns.mockResolvedValue([])
+    cardCheckIn.mockResolvedValue({})
+    manualCheckIn.mockResolvedValue({})
     getDeviceStatus.mockResolvedValue([{
       computerId: 'computer-1',
       code: 'LAB-01',
@@ -88,6 +95,25 @@ describe('AssessmentDevicesPage', () => {
       lastHeartbeatAt: '2026-12-22T09:30:00Z',
       available: false,
     }])
+  })
+
+  it('requires visual confirmation before card check-in', async () => {
+    const user = userEvent.setup()
+    renderPage()
+
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'Assessment' }), 'assessment-1')
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'Sitting' }), 'session-1')
+    await user.type(await screen.findByRole('textbox', { name: /Student card QR token/ }), 'A'.repeat(44))
+
+    const confirm = screen.getByRole('button', { name: 'Confirm card check-in' })
+    expect(confirm).toBeDisabled()
+    await user.click(screen.getByRole('checkbox', { name: /visually confirmed/ }))
+    expect(confirm).toBeEnabled()
+    await user.click(confirm)
+
+    await vi.waitFor(() => expect(cardCheckIn).toHaveBeenCalledWith(
+      'assessment-1', 'session-1', 'A'.repeat(44), true,
+    ))
   })
 
   it('shows the submitted attempt while keeping its computer unavailable pending secure release', async () => {

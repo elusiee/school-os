@@ -46,6 +46,17 @@ public class AssessmentAttemptClientController {
                 .body(attemptService.start(sessionId, candidateToken, deviceToken));
     }
 
+    @PostMapping("/practice/sessions/{sessionId}/start")
+    @PreAuthorize("permitAll()")
+    public ResponseEntity<AssessmentAttemptResponse> startPractice(
+            @PathVariable UUID sessionId,
+            @CookieValue(name = AssessmentDeviceService.CANDIDATE_COOKIE, required = false) String candidateToken,
+            @CookieValue(name = AssessmentDeviceService.DEVICE_COOKIE, required = false) String deviceToken) {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(attemptService.startPractice(sessionId, candidateToken, deviceToken));
+    }
+
     @PutMapping("/{attemptId}/answers")
     @PreAuthorize("permitAll()")
     public ResponseEntity<AssessmentAttemptAnswerResponse> saveAnswer(

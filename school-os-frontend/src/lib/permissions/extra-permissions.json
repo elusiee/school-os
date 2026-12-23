@@ -83,5 +83,35 @@
     "code": "QUESTION_BANK_REASSIGN",
     "name": "Reassign Question Ownership",
     "module": "ASSESSMENTS"
+  },
+  {
+    "code": "ASSESSMENT_MARK_SUBMIT",
+    "name": "Submit Assessment Marking",
+    "module": "ASSESSMENTS"
+  },
+  {
+    "code": "ASSESSMENT_MODERATE_RESULTS",
+    "name": "Moderate Assessment Results",
+    "module": "ASSESSMENTS"
+  },
+  {
+    "code": "ASSESSMENT_APPROVE_RESULTS",
+    "name": "Approve Assessment Results",
+    "module": "ASSESSMENTS"
+  },
+  {
+    "code": "ASSESSMENT_PUBLISH_RESULTS",
+    "name": "Publish Assessment Results",
+    "module": "ASSESSMENTS"
+  },
+  {
+    "code": "ASSESSMENT_CORRECT_RESULTS",
+    "name": "Correct Assessment Results",
+    "module": "ASSESSMENTS"
+  },
+  {
+    "code": "ASSESSMENT_CBT_RECONCILE",
+    "name": "Reconcile CBT Gradebook Transfer",
+    "module": "ASSESSMENTS"
   }
 ]

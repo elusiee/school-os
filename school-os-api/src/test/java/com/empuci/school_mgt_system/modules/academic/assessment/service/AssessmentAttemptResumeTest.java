@@ -5,11 +5,15 @@ import com.empuci.school_mgt_system.modules.academic.assessment.entity.*;
 import com.empuci.school_mgt_system.modules.academic.assessment.repository.*;
 import com.empuci.school_mgt_system.modules.audit.service.AuditService;
 import com.empuci.school_mgt_system.modules.academic.scheduling.service.ScheduleAccessService;
+import com.empuci.school_mgt_system.modules.organization.entity.Branch;
+import com.empuci.school_mgt_system.modules.organization.entity.Organization;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import tools.jackson.databind.ObjectMapper;
 
 import java.time.OffsetDateTime;
@@ -22,6 +26,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.LENIENT)
 class AssessmentAttemptResumeTest {
 
     private static final UUID ORGANIZATION_ID = UUID.randomUUID();
@@ -55,9 +60,54 @@ class AssessmentAttemptResumeTest {
     void setUp() {
         service = new AssessmentAttemptService(
                 attemptRepository, answerRepository, eventRepository, incidentRepository,
-                resultRepository, markRepository,
+                resultRepository, markRepository, null, null,
                 candidatePaperRepository, candidateRepository, deviceLeaseRepository, deviceService,
                 objectiveMarker, assessmentAccess, access, audit, new ObjectMapper());
+    }
+
+    @Test
+    void rejectsResumeWhenThePublishedSessionIsNoLongerEligible() {
+        AssessmentDeviceLease lease = mock(AssessmentDeviceLease.class);
+        AssessmentSession session = mock(AssessmentSession.class);
+        AssessmentCandidate candidate = mock(AssessmentCandidate.class);
+        AssessmentAttempt attempt = mock(AssessmentAttempt.class);
+        AssessmentVersion assessmentVersion = mock(AssessmentVersion.class);
+        com.empuci.school_mgt_system.modules.academic.assessment.entity.Assessment assessment =
+                mock(com.empuci.school_mgt_system.modules.academic.assessment.entity.Assessment.class);
+        Organization organization = mock(Organization.class);
+        Branch branch = mock(Branch.class);
+
+        when(deviceService.requireCandidateAccess(CANDIDATE_TOKEN, DEVICE_TOKEN)).thenReturn(lease);
+        when(lease.getId()).thenReturn(LEASE_ID);
+        when(lease.getOrganizationId()).thenReturn(ORGANIZATION_ID);
+        when(lease.getBranchId()).thenReturn(BRANCH_ID);
+        when(lease.getSession()).thenReturn(session);
+        when(lease.getCandidate()).thenReturn(candidate);
+        when(session.getId()).thenReturn(SESSION_ID);
+        when(session.getStatus()).thenReturn(AssessmentSessionStatus.CANCELLED);
+        when(session.getVersion()).thenReturn(assessmentVersion);
+        when(assessmentVersion.getStatus()).thenReturn(AssessmentVersionStatus.PUBLISHED);
+        when(assessmentVersion.getAssessment()).thenReturn(assessment);
+        when(assessment.getOrganization()).thenReturn(organization);
+        when(assessment.getBranch()).thenReturn(branch);
+        when(assessment.getIsActive()).thenReturn(true);
+        when(organization.getId()).thenReturn(ORGANIZATION_ID);
+        when(branch.getId()).thenReturn(BRANCH_ID);
+        when(candidate.getId()).thenReturn(CANDIDATE_ID);
+        when(candidate.getIncluded()).thenReturn(true);
+        when(attemptRepository.findActiveForUpdate(
+                SESSION_ID, CANDIDATE_ID, AssessmentAttemptStatus.IN_PROGRESS))
+                .thenReturn(Optional.of(attempt));
+        when(attempt.getDeviceLeaseId()).thenReturn(LEASE_ID);
+        when(attempt.getOrganizationId()).thenReturn(ORGANIZATION_ID);
+        when(attempt.getBranchId()).thenReturn(BRANCH_ID);
+        when(attempt.getSession()).thenReturn(session);
+        when(attempt.getCandidate()).thenReturn(candidate);
+        when(attempt.getStatus()).thenReturn(AssessmentAttemptStatus.IN_PROGRESS);
+
+        assertThatThrownBy(() -> service.resume(CANDIDATE_TOKEN, DEVICE_TOKEN))
+                .isInstanceOf(com.empuci.school_mgt_system.common.exception.ConflictException.class)
+                .hasMessageContaining("no longer published");
     }
 
     @Test
@@ -69,6 +119,11 @@ class AssessmentAttemptResumeTest {
         AssessmentAttempt attempt = mock(AssessmentAttempt.class);
         AssessmentCandidatePaper paper = mock(AssessmentCandidatePaper.class);
         AssessmentAttemptAnswer answer = mock(AssessmentAttemptAnswer.class);
+        AssessmentVersion assessmentVersion = mock(AssessmentVersion.class);
+        com.empuci.school_mgt_system.modules.academic.assessment.entity.Assessment assessment =
+                mock(com.empuci.school_mgt_system.modules.academic.assessment.entity.Assessment.class);
+        Organization organization = mock(Organization.class);
+        Branch branch = mock(Branch.class);
 
         when(deviceService.requireCandidateAccess(CANDIDATE_TOKEN, DEVICE_TOKEN)).thenReturn(lease);
         when(lease.getId()).thenReturn(LEASE_ID);
@@ -77,7 +132,17 @@ class AssessmentAttemptResumeTest {
         when(lease.getSession()).thenReturn(session);
         when(lease.getCandidate()).thenReturn(candidate);
         when(session.getId()).thenReturn(SESSION_ID);
+        when(session.getStatus()).thenReturn(AssessmentSessionStatus.SCHEDULED);
+        when(session.getVersion()).thenReturn(assessmentVersion);
+        when(assessmentVersion.getStatus()).thenReturn(AssessmentVersionStatus.PUBLISHED);
+        when(assessmentVersion.getAssessment()).thenReturn(assessment);
+        when(assessment.getOrganization()).thenReturn(organization);
+        when(assessment.getBranch()).thenReturn(branch);
+        when(assessment.getIsActive()).thenReturn(true);
+        when(organization.getId()).thenReturn(ORGANIZATION_ID);
+        when(branch.getId()).thenReturn(BRANCH_ID);
         when(candidate.getId()).thenReturn(CANDIDATE_ID);
+        when(candidate.getIncluded()).thenReturn(true);
         when(attemptRepository.findActiveForUpdate(
                 SESSION_ID, CANDIDATE_ID, AssessmentAttemptStatus.IN_PROGRESS))
                 .thenReturn(Optional.of(attempt));

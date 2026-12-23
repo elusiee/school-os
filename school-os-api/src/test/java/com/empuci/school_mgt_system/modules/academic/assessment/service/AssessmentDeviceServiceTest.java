@@ -18,6 +18,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -33,10 +35,13 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.LENIENT)
 class AssessmentDeviceServiceTest {
 
     @Mock private AssessmentComputerRepository computerRepository;
@@ -198,6 +203,67 @@ class AssessmentDeviceServiceTest {
                 "candidate-secret", deviceToken, UUID.randomUUID()))
                 .isInstanceOfSatisfying(ResponseStatusException.class, exception ->
                         assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED));
+    }
+
+    @Test
+    void secureReleaseRequiresScopedNonceAndLeavesDeviceUnavailableWithoutConfirmation() {
+        UUID attemptId = UUID.randomUUID();
+        TenantContext.setOrganizationId(organizationId);
+        lease.setId(UUID.randomUUID());
+        lease.setOrganizationId(organizationId);
+        lease.setBranchId(branchId);
+        lease.setStatus(AssessmentDeviceLeaseStatus.SUBMITTED_PENDING_RELEASE);
+        lease.setSubmissionReference(attemptId);
+        lease.setSubmissionConfirmedAt(OffsetDateTime.now());
+
+        when(computerRepository.findForUpdateByDeviceTokenHash(anyString()))
+                .thenReturn(Optional.of(computer));
+        when(leaseRepository.findActiveForComputer(computerId, AssessmentDeviceLeaseStatus.RELEASED))
+                .thenReturn(Optional.of(lease));
+
+        var prepared = service.prepareSecureRelease(deviceToken, "stale-candidate-cookie");
+
+        assertThat(prepared.attemptId()).isEqualTo(attemptId);
+        assertThat(prepared.cleanupNonce()).isNotBlank();
+        assertThat(lease.getStatus()).isEqualTo(AssessmentDeviceLeaseStatus.SUBMITTED_PENDING_RELEASE);
+
+        when(leaseRepository.findCleanupLeaseForUpdate(
+                eq(computerId),
+                any(java.util.List.class))).thenReturn(Optional.of(lease));
+        assertThatThrownBy(() -> service.confirmSecureRelease(
+                deviceToken, "candidate-cookie", "wrong-nonce", attemptId))
+                .isInstanceOf(com.empuci.school_mgt_system.common.exception.ConflictException.class);
+        assertThat(lease.getStatus()).isEqualTo(AssessmentDeviceLeaseStatus.SUBMITTED_PENDING_RELEASE);
+    }
+
+    @Test
+    void secureReleaseIsIdempotentForTheSameVerifiedNonce() {
+        UUID attemptId = UUID.randomUUID();
+        TenantContext.setOrganizationId(organizationId);
+        lease.setId(UUID.randomUUID());
+        lease.setOrganizationId(organizationId);
+        lease.setBranchId(branchId);
+        lease.setStatus(AssessmentDeviceLeaseStatus.SUBMITTED_PENDING_RELEASE);
+        lease.setSubmissionReference(attemptId);
+        lease.setSubmissionConfirmedAt(OffsetDateTime.now());
+
+        when(computerRepository.findForUpdateByDeviceTokenHash(anyString()))
+                .thenReturn(Optional.of(computer));
+        when(leaseRepository.findActiveForComputer(computerId, AssessmentDeviceLeaseStatus.RELEASED))
+                .thenReturn(Optional.of(lease));
+        var prepared = service.prepareSecureRelease(deviceToken, null);
+        when(leaseRepository.findCleanupLeaseForUpdate(
+                eq(computerId), any(java.util.List.class))).thenReturn(Optional.of(lease));
+
+        var first = service.confirmSecureRelease(
+                deviceToken, null, prepared.cleanupNonce(), attemptId);
+        assertThat(first.status()).isEqualTo("AVAILABLE");
+        assertThat(lease.getStatus()).isEqualTo(AssessmentDeviceLeaseStatus.RELEASED);
+        assertThat(lease.getCleanupCompletedAt()).isNotNull();
+
+        var second = service.confirmSecureRelease(
+                deviceToken, null, prepared.cleanupNonce(), attemptId);
+        assertThat(second.status()).isEqualTo("AVAILABLE");
     }
 
     @Test

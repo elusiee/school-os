@@ -10,6 +10,7 @@ import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.Ass
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentAttemptResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentAttemptResultResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentAttemptResumeResponse;
+import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentMarkingWorkspaceResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.*;
 import com.empuci.school_mgt_system.modules.academic.assessment.repository.*;
 import com.empuci.school_mgt_system.modules.academic.scheduling.service.ScheduleAccessService;
@@ -48,6 +49,8 @@ public class AssessmentAttemptService {
     private final AssessmentIncidentRepository incidentRepository;
     private final AssessmentAttemptResultRepository resultRepository;
     private final AssessmentAttemptResultMarkRepository markRepository;
+    private final AssessmentAttemptResultMarkHistoryRepository markHistoryRepository;
+    private final AssessmentAttemptResultCorrectionRepository correctionRepository;
     private final AssessmentCandidatePaperRepository candidatePaperRepository;
     private final AssessmentCandidateRepository candidateRepository;
     private final AssessmentDeviceLeaseRepository deviceLeaseRepository;
@@ -61,8 +64,20 @@ public class AssessmentAttemptService {
     @Transactional
     public AssessmentAttemptResponse start(
             UUID sessionId, String candidateToken, String deviceToken) {
+        return startAttempt(sessionId, candidateToken, deviceToken, false);
+    }
+
+    @Transactional
+    public AssessmentAttemptResponse startPractice(
+            UUID sessionId, String candidateToken, String deviceToken) {
+        return startAttempt(sessionId, candidateToken, deviceToken, true);
+    }
+
+    private AssessmentAttemptResponse startAttempt(
+            UUID sessionId, String candidateToken, String deviceToken, boolean practice) {
         AssessmentDeviceLease lease = deviceService.requireCandidateAccess(
                 candidateToken, deviceToken, sessionId);
+        requireEligiblePublishedScheduledSession(lease);
         UUID candidateId = lease.getCandidate().getId();
         AssessmentCandidate candidate = candidateRepository.findForAttemptPolicy(
                         sessionId, candidateId, lease.getOrganizationId(), lease.getBranchId())
@@ -72,15 +87,23 @@ public class AssessmentAttemptService {
                 sessionId, candidateId, AssessmentAttemptStatus.IN_PROGRESS).orElse(null);
         if (active != null) {
             requireSameLease(active, lease);
+            if (practice && !Boolean.TRUE.equals(active.getIsPractice())) {
+                throw new ConflictException("A practice attempt cannot start while an official attempt is active.");
+            }
+            if (!practice && Boolean.TRUE.equals(active.getIsPractice())) {
+                throw new ConflictException("A practice attempt is active. Finish or abandon it before starting an official attempt.");
+            }
             return response(active);
         }
         AssessmentCandidatePaper paper = candidatePaperRepository
                 .findByCandidateIdAndSnapshotVersionId(
                         candidateId, candidate.getSession().getVersion().getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Candidate paper is not published."));
-        long count = attemptRepository.countBySessionIdAndCandidateId(sessionId, candidateId);
-        int maxAttempts = maxAttempts(paper);
-        if (count >= maxAttempts) {
+        long count = practice
+                ? 0
+                : attemptRepository.countBySessionIdAndCandidateIdAndIsPracticeFalse(sessionId, candidateId);
+        int maxAttempts = practice ? 1 : maxAttempts(paper);
+        if (!practice && count >= maxAttempts) {
             throw new ConflictException("The configured attempt limit has been reached.");
         }
         OffsetDateTime now = OffsetDateTime.now();
@@ -93,6 +116,7 @@ public class AssessmentAttemptService {
         attempt.setDeviceLeaseId(lease.getId());
         attempt.setAttemptNumber(Math.toIntExact(count + 1));
         attempt.setStatus(AssessmentAttemptStatus.IN_PROGRESS);
+        attempt.setIsPractice(practice);
         attempt.setStartedAt(now);
         attempt.setDeadlineAt(resolveDeadline(paper, now));
         attempt = attemptRepository.save(attempt);
@@ -131,6 +155,9 @@ public class AssessmentAttemptService {
                 && attempt.getStatus() != AssessmentAttemptStatus.AUTO_SUBMITTED) {
             throw new ConflictException("Only a completed attempt can be reset for a retake.");
         }
+        if (Boolean.TRUE.equals(attempt.getIsPractice())) {
+            throw new ConflictException("Practice attempts cannot be reset or converted into official retakes.");
+        }
 
         AssessmentAttemptResult result = resultRepository
                 .findByAttemptIdAndOrganizationIdAndBranchId(attemptId, organizationId, branchId)
@@ -146,7 +173,7 @@ public class AssessmentAttemptService {
                         attempt.getCandidatePaperId(), candidate.getId(),
                         candidate.getSession().getVersion().getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Candidate paper is not published."));
-        if (attemptRepository.countBySessionIdAndCandidateId(
+        if (attemptRepository.countBySessionIdAndCandidateIdAndIsPracticeFalse(
                 candidate.getSession().getId(), candidate.getId()) >= maxAttempts(paper)) {
             throw new ConflictException("The configured attempt limit has been reached.");
         }
@@ -188,6 +215,9 @@ public class AssessmentAttemptService {
                 || !lease.getSession().getId().equals(attempt.getSession().getId())) {
             throw new ResponseStatusException(
                     HttpStatus.UNAUTHORIZED, "The active attempt does not belong to this device lease.");
+        }
+        if (attempt.getStatus() == AssessmentAttemptStatus.IN_PROGRESS) {
+            requireEligiblePublishedScheduledSession(lease);
         }
         if (attempt.getStatus() == AssessmentAttemptStatus.IN_PROGRESS
                 && !attempt.getDeadlineAt().isAfter(OffsetDateTime.now())) {
@@ -233,6 +263,13 @@ public class AssessmentAttemptService {
                 return answerResponse(answer);
             }
             throw new ConflictException("A newer answer version already exists.");
+        }
+        if (answer != null && request.syncVersion() > answer.getSyncVersion()) {
+            throw new ConflictException("The client version is newer than the server answer version.");
+        }
+        if (answer != null && request.syncVersion() == answer.getSyncVersion()
+                && readJson(answer.getAnswerJson()).equals(readJson(answerJson))) {
+            return answerResponse(answer);
         }
         if (answer == null) {
             answer = new AssessmentAttemptAnswer();
@@ -391,8 +428,11 @@ public class AssessmentAttemptService {
         AssessmentAttempt attempt = attemptRepository
                 .findForUpdate(attemptId, organizationId, branchId)
                 .orElseThrow(() -> new ResourceNotFoundException("Assessment attempt not found."));
+        requireOfficialAttempt(attempt);
         AssessmentAttemptResult result = resultRepository.findByAttemptId(attemptId)
                 .orElseThrow(() -> new ResourceNotFoundException("Attempt result not found."));
+        assessmentAccess.requireVisibleCandidate(
+                attempt.getCandidate(), "ASSESSMENT_APPROVE_RESULTS");
         if (attempt.getStatus() != AssessmentAttemptStatus.SUBMITTED
                 && attempt.getStatus() != AssessmentAttemptStatus.AUTO_SUBMITTED) {
             throw new ConflictException("Only submitted attempts can be approved.");
@@ -432,12 +472,15 @@ public class AssessmentAttemptService {
         AssessmentAttempt attempt = attemptRepository
                 .findForUpdate(attemptId, organizationId, branchId)
                 .orElseThrow(() -> new ResourceNotFoundException("Assessment attempt not found."));
+        requireOfficialAttempt(attempt);
         AssessmentAttemptResult result = resultRepository.findByAttemptId(attemptId)
                 .orElseThrow(() -> new ResourceNotFoundException("Attempt result not found."));
         if (attempt.getStatus() != AssessmentAttemptStatus.SUBMITTED
                 && attempt.getStatus() != AssessmentAttemptStatus.AUTO_SUBMITTED) {
             throw new ConflictException("Only submitted attempts can be marked.");
         }
+        assessmentAccess.requireVisibleCandidate(
+                attempt.getCandidate(), "ASSESSMENT_MARK_SUBMIT");
         if (result.getStatus() == AssessmentAttemptResultStatus.APPROVED
                 || result.getStatus() == AssessmentAttemptResultStatus.PUBLISHED
                 || result.getStatus() == AssessmentAttemptResultStatus.CORRECTED) {
@@ -456,10 +499,31 @@ public class AssessmentAttemptService {
             throw new IllegalArgumentException(
                     "Awarded marks must be between zero and the question maximum.");
         }
+        OffsetDateTime reviewedAt = OffsetDateTime.now();
+        if (markHistoryRepository != null) {
+            AssessmentAttemptResultMarkHistory history = new AssessmentAttemptResultMarkHistory();
+            history.setOrganizationId(organizationId);
+            history.setBranchId(branchId);
+            history.setMarkId(mark.getId());
+            history.setResultId(result.getId());
+            history.setAttemptId(attemptId);
+            history.setQuestionNumber(questionNumber);
+            history.setPreviousMarkingStatus(mark.getMarkingStatus());
+            history.setPreviousAwardedMarks(mark.getAwardedMarks());
+            history.setPreviousReviewerId(mark.getReviewerId());
+            history.setPreviousReviewedAt(mark.getReviewedAt());
+            history.setPreviousReviewReason(mark.getReviewReason());
+            history.setNewMarkingStatus(AssessmentAttemptMarkingStatus.MANUAL_MARKED);
+            history.setNewAwardedMarks(awardedMarks);
+            history.setNewReviewerId(actor.getId());
+            history.setNewReviewedAt(reviewedAt);
+            history.setNewReviewReason(reason.trim());
+            markHistoryRepository.save(history);
+        }
         mark.setMarkingStatus(AssessmentAttemptMarkingStatus.MANUAL_MARKED);
         mark.setAwardedMarks(awardedMarks);
         mark.setReviewerId(actor.getId());
-        mark.setReviewedAt(OffsetDateTime.now());
+        mark.setReviewedAt(reviewedAt);
         mark.setReviewReason(reason.trim());
         mark = markRepository.save(mark);
 
@@ -483,6 +547,179 @@ public class AssessmentAttemptService {
         return mark;
     }
 
+    @Transactional(readOnly = true)
+    public AssessmentMarkingWorkspaceResponse markingWorkspace(UUID attemptId) {
+        UUID organizationId = access.organizationId();
+        UUID branchId = access.branchId();
+        AssessmentAttempt attempt = attemptRepository
+                .findForUpdate(attemptId, organizationId, branchId)
+                .orElseThrow(() -> new ResourceNotFoundException("Assessment attempt not found."));
+        assessmentAccess.requireVisibleCandidate(
+                attempt.getCandidate(), "ASSESSMENT_VIEW");
+        AssessmentAttemptResult result = resultRepository.findByAttemptId(attemptId)
+                .orElseThrow(() -> new ResourceNotFoundException("Attempt result not found."));
+        AssessmentCandidatePaper candidatePaper = candidatePaperRepository
+                .findById(attempt.getCandidatePaperId())
+                .orElseThrow(() -> new ResourceNotFoundException("Candidate paper not found."));
+        JsonNode paper = readJson(candidatePaper.getPaperJson());
+        JsonNode answerKey = readJson(candidatePaper.getAnswerKeyJson());
+        Map<Integer, AssessmentAttemptAnswer> answers = new HashMap<>();
+        answerRepository.findByAttemptIdOrderByQuestionNumberAsc(attemptId)
+                .forEach(answer -> answers.put(answer.getQuestionNumber(), answer));
+        Map<Integer, AssessmentAttemptResultMark> marks = new HashMap<>();
+        markRepository.findByResultIdOrderByQuestionNumberAsc(result.getId())
+                .forEach(mark -> marks.put(mark.getQuestionNumber(), mark));
+        List<AssessmentMarkingWorkspaceResponse.QuestionMark> rows = new ArrayList<>();
+        for (JsonNode question : paper.path("sections").isMissingNode()
+                ? List.<JsonNode>of()
+                : flattenPaperQuestions(paper)) {
+            int number = question.path("number").asInt();
+            AssessmentAttemptAnswer answer = answers.get(number);
+            AssessmentAttemptResultMark mark = marks.get(number);
+            if (mark == null) continue;
+            rows.add(new AssessmentMarkingWorkspaceResponse.QuestionMark(
+                    mark.getId(), number, mark.getQuestionVersionId(),
+                    question.path("prompt"), question.path("options"),
+                    answer == null ? objectMapper.createObjectNode() : readJson(answer.getAnswerJson()),
+                    answerKey.path("questions").isArray()
+                            ? findAnswerKeyQuestion(answerKey, number).path("markingRules")
+                            : objectMapper.createObjectNode(),
+                    mark.getMarkingStatus().name(),
+                    mark.getAwardedMarks(), mark.getMaximumMarks(),
+                    mark.getReviewerId(), mark.getReviewedAt(), mark.getReviewReason()));
+        }
+        var student = attempt.getCandidate().getStudentProfile();
+        String candidateName = String.join(" ",
+                        student.getFirstName() == null ? "" : student.getFirstName(),
+                        student.getOtherNames() == null ? "" : student.getOtherNames(),
+                        student.getLastName() == null ? "" : student.getLastName())
+                .replaceAll("\\s+", " ").trim();
+        return new AssessmentMarkingWorkspaceResponse(
+                attemptId, attempt.getCandidate().getId(), candidateName,
+                student.getAdmissionNumber(), result.getStatus(),
+                attempt.getSubmittedAt(), result.getTotalAwarded(),
+                result.getTotalMaximum(), List.copyOf(rows));
+    }
+
+    @Transactional
+    public AssessmentAttemptResultResponse submitForModeration(UUID attemptId) {
+        UUID organizationId = access.organizationId();
+        UUID branchId = access.branchId();
+        var actor = access.currentActor();
+        AssessmentAttempt attempt = attemptRepository
+                .findForUpdate(attemptId, organizationId, branchId)
+                .orElseThrow(() -> new ResourceNotFoundException("Assessment attempt not found."));
+        requireOfficialAttempt(attempt);
+        assessmentAccess.requireVisibleCandidate(
+                attempt.getCandidate(), "ASSESSMENT_MARK_SUBMIT");
+        AssessmentAttemptResult result = resultRepository.findByAttemptId(attemptId)
+                .orElseThrow(() -> new ResourceNotFoundException("Attempt result not found."));
+        if (result.getStatus() == AssessmentAttemptResultStatus.APPROVED
+                || result.getStatus() == AssessmentAttemptResultStatus.PUBLISHED
+                || result.getStatus() == AssessmentAttemptResultStatus.CORRECTED) {
+            throw new ConflictException("Approved or published results cannot be returned for marking.");
+        }
+        result.setStatus(AssessmentAttemptResultStatus.PENDING_MODERATION);
+        resultRepository.save(result);
+        audit.record(actor, branchId, "ASSESSMENT_ATTEMPT_MARKING_SUBMITTED",
+                "ASSESSMENT_ATTEMPT_RESULT", result.getId(),
+                "attemptId=" + attemptId);
+        recordEvent(attempt, "MARKING_SUBMITTED",
+                Map.of("resultStatus", "PENDING_MODERATION"));
+        return resultResponse(result);
+    }
+
+    @Transactional
+    public AssessmentAttemptResultResponse returnForCorrection(UUID attemptId, String reason) {
+        UUID organizationId = access.organizationId();
+        UUID branchId = access.branchId();
+        var actor = access.currentActor();
+        if (reason == null || reason.isBlank() || reason.trim().length() > 2000) {
+            throw new IllegalArgumentException("A moderation return reason between 1 and 2000 characters is required.");
+        }
+        AssessmentAttempt attempt = attemptRepository
+                .findForUpdate(attemptId, organizationId, branchId)
+                .orElseThrow(() -> new ResourceNotFoundException("Assessment attempt not found."));
+        requireOfficialAttempt(attempt);
+        assessmentAccess.requireVisibleCandidate(
+                attempt.getCandidate(), "ASSESSMENT_MODERATE_RESULTS");
+        AssessmentAttemptResult result = resultRepository.findByAttemptId(attemptId)
+                .orElseThrow(() -> new ResourceNotFoundException("Attempt result not found."));
+        if (result.getStatus() == AssessmentAttemptResultStatus.APPROVED
+                || result.getStatus() == AssessmentAttemptResultStatus.PUBLISHED
+                || result.getStatus() == AssessmentAttemptResultStatus.CORRECTED) {
+            throw new ConflictException("Approved or published results cannot be returned for marking.");
+        }
+        result.setStatus(AssessmentAttemptResultStatus.DRAFT);
+        resultRepository.save(result);
+        audit.record(actor, branchId, "ASSESSMENT_ATTEMPT_MARKING_RETURNED",
+                "ASSESSMENT_ATTEMPT_RESULT", result.getId(),
+                "attemptId=" + attemptId + "; reason=" + reason.trim());
+        recordEvent(attempt, "MARKING_RETURNED",
+                Map.of("reason", reason.trim()));
+        return resultResponse(result);
+    }
+
+    @Transactional
+    public AssessmentAttemptResultResponse correctResult(UUID attemptId, String reason,
+                                                        BigDecimal correctedTotalAwarded) {
+        UUID organizationId = access.organizationId();
+        UUID branchId = access.branchId();
+        var actor = access.currentActor();
+        if (reason == null || reason.isBlank() || reason.trim().length() > 2000) {
+            throw new IllegalArgumentException("A correction reason between 1 and 2000 characters is required.");
+        }
+        AssessmentAttempt attempt = attemptRepository
+                .findForUpdate(attemptId, organizationId, branchId)
+                .orElseThrow(() -> new ResourceNotFoundException("Assessment attempt not found."));
+        requireOfficialAttempt(attempt);
+        assessmentAccess.requireVisibleCandidate(
+                attempt.getCandidate(), "ASSESSMENT_CORRECT_RESULTS");
+        AssessmentAttemptResult result = resultRepository.findByAttemptId(attemptId)
+                .orElseThrow(() -> new ResourceNotFoundException("Attempt result not found."));
+        if (result.getStatus() != AssessmentAttemptResultStatus.APPROVED
+                && result.getStatus() != AssessmentAttemptResultStatus.PUBLISHED
+                && result.getStatus() != AssessmentAttemptResultStatus.CORRECTED) {
+            throw new ConflictException("Only approved, published or already corrected results can be corrected.");
+        }
+        BigDecimal corrected = correctedTotalAwarded == null
+                ? result.getTotalAwarded() : correctedTotalAwarded.setScale(2, RoundingMode.HALF_UP);
+        if (corrected.signum() < 0
+                || corrected.compareTo(result.getTotalMaximum()) > 0) {
+            throw new IllegalArgumentException("Corrected total must be between zero and total maximum.");
+        }
+        AssessmentAttemptResultStatus previousStatus = result.getStatus();
+        BigDecimal previousTotal = result.getTotalAwarded();
+        if (correctionRepository != null) {
+            AssessmentAttemptResultCorrection correction = new AssessmentAttemptResultCorrection();
+            correction.setOrganizationId(organizationId);
+            correction.setBranchId(branchId);
+            correction.setResultId(result.getId());
+            correction.setAttemptId(attemptId);
+            correction.setPreviousStatus(previousStatus);
+            correction.setCorrectedStatus(AssessmentAttemptResultStatus.CORRECTED);
+            correction.setPreviousTotalAwarded(previousTotal);
+            correction.setCorrectedTotalAwarded(corrected);
+            correction.setTotalMaximum(result.getTotalMaximum());
+            correction.setReason(reason.trim());
+            correction.setCorrectedBy(actor.getId());
+            correctionRepository.save(correction);
+        }
+        result.setStatus(AssessmentAttemptResultStatus.CORRECTED);
+        result.setTotalAwarded(corrected);
+        result.setCorrectionReason(reason.trim());
+        result.setCorrectedBy(actor.getId());
+        result.setCorrectedAt(OffsetDateTime.now());
+        resultRepository.save(result);
+        audit.record(actor, branchId, "ASSESSMENT_ATTEMPT_RESULT_CORRECTED",
+                "ASSESSMENT_ATTEMPT_RESULT", result.getId(),
+                "attemptId=" + attemptId + "; reason=" + reason.trim()
+                        + "; previous=" + previousTotal + "; corrected=" + corrected);
+        recordEvent(attempt, "RESULT_CORRECTED",
+                Map.of("reason", reason.trim(), "correctedTotal", corrected.toPlainString()));
+        return resultResponse(result);
+    }
+
     @Transactional
     public AssessmentAttemptResultResponse publishResult(UUID attemptId) {
         UUID organizationId = access.organizationId();
@@ -491,8 +728,14 @@ public class AssessmentAttemptService {
         AssessmentAttempt attempt = attemptRepository
                 .findForUpdate(attemptId, organizationId, branchId)
                 .orElseThrow(() -> new ResourceNotFoundException("Assessment attempt not found."));
+        requireOfficialAttempt(attempt);
         AssessmentAttemptResult result = resultRepository.findByAttemptId(attemptId)
                 .orElseThrow(() -> new ResourceNotFoundException("Attempt result not found."));
+        assessmentAccess.requireVisibleCandidate(
+                attempt.getCandidate(), "ASSESSMENT_PUBLISH_RESULTS");
+        if (result.getStatus() == AssessmentAttemptResultStatus.PUBLISHED) {
+            return resultResponse(result);
+        }
         if (result.getStatus() != AssessmentAttemptResultStatus.APPROVED) {
             throw new ConflictException("Only an approved result can be published.");
         }
@@ -509,6 +752,31 @@ public class AssessmentAttemptService {
                 "attemptId=" + attemptId);
         recordEvent(attempt, "RESULT_PUBLISHED", Map.of("resultId", result.getId().toString()));
         return resultResponse(result);
+    }
+
+    private void requireEligiblePublishedScheduledSession(AssessmentDeviceLease lease) {
+        AssessmentSession session = lease.getSession();
+        if (session == null
+                || session.getStatus() != AssessmentSessionStatus.SCHEDULED
+                || session.getVersion() == null
+                || session.getVersion().getStatus() != AssessmentVersionStatus.PUBLISHED
+                || session.getVersion().getAssessment() == null
+                || !Boolean.TRUE.equals(session.getVersion().getAssessment().getIsActive())
+                || !lease.getOrganizationId().equals(session.getVersion().getAssessment().getOrganization().getId())
+                || !lease.getBranchId().equals(session.getVersion().getAssessment().getBranch().getId())) {
+            throw new ConflictException(
+                    "The assessment session is no longer published, active and scheduled.");
+        }
+        if (!Boolean.TRUE.equals(lease.getCandidate().getIncluded())) {
+            throw new ConflictException("The candidate is no longer eligible for this session.");
+        }
+    }
+
+    private void requireOfficialAttempt(AssessmentAttempt attempt) {
+        if (Boolean.TRUE.equals(attempt.getIsPractice())) {
+            throw new ConflictException(
+                    "Practice attempts cannot enter official marking or result workflows.");
+        }
     }
 
     private AssessmentAttempt authorizedAttempt(UUID attemptId, String candidateToken, String deviceToken) {
@@ -536,14 +804,15 @@ public class AssessmentAttemptService {
                 .findById(attempt.getCandidatePaperId()).orElseThrow();
         JsonNode paperJson = readJson(paper.getPaperJson());
         int maxAttempts = maxAttempts(paper);
-        int attemptsUsed = Math.toIntExact(attemptRepository.countBySessionIdAndCandidateId(
+        int attemptsUsed = Math.toIntExact(attemptRepository.countBySessionIdAndCandidateIdAndIsPracticeFalse(
                 attempt.getSession().getId(), attempt.getCandidate().getId()));
         OffsetDateTime now = OffsetDateTime.now();
         return new AssessmentAttemptResponse(
                 attempt.getId(), attempt.getSession().getId(), attempt.getCandidate().getId(),
                 attempt.getAttemptNumber(), attemptsUsed, maxAttempts,
                 Math.max(0, maxAttempts - attemptsUsed), attempt.getStatus(),
-                navigationMode(paperJson), attempt.getCurrentQuestionNumber(), attempt.getStartedAt(),
+                Boolean.TRUE.equals(attempt.getIsPractice()), navigationMode(paperJson),
+                attempt.getCurrentQuestionNumber(), attempt.getStartedAt(),
                 attempt.getDeadlineAt(), now, paper.getPaperJson());
     }
 
@@ -837,13 +1106,17 @@ public class AssessmentAttemptService {
             String questionType, JsonNode key, JsonNode markingRules,
             BigDecimal maximumMarks, JsonNode answer) {
         if ("ESSAY".equals(questionType)
-                || "MULTIPLE_CHOICE".equals(questionType)
                 || "FILL_IN_THE_BLANK".equals(questionType)
-                || "MATCHING".equals(questionType)
-                || "ORDERING".equals(questionType)) {
+                    ) {
             return objectiveMarker.manualReviewRequired(maximumMarks);
         }
         return switch (questionType) {
+                case "MULTIPLE_CHOICE" -> objectiveMarker.scoreMultipleChoice(
+                        maximumMarks, key, markingRules, answer);
+                case "MATCHING" -> objectiveMarker.scoreMatching(
+                        maximumMarks, key, markingRules, answer);
+                case "ORDERING" -> objectiveMarker.scoreOrdering(
+                        maximumMarks, key, markingRules, answer);
             case "SINGLE_CHOICE" -> objectiveMarker.scoreSingleChoice(
                     maximumMarks,
                     UUID.fromString(key.path("correctOptionId").asText()),
@@ -874,6 +1147,23 @@ public class AssessmentAttemptService {
             }
         }
         throw new ConflictException("The submitted question is missing from the candidate paper.");
+    }
+
+    private List<JsonNode> flattenPaperQuestions(JsonNode paper) {
+        List<JsonNode> questions = new ArrayList<>();
+        for (JsonNode section : paper.path("sections")) {
+            for (JsonNode question : section.path("questions")) {
+                questions.add(question);
+            }
+        }
+        return questions;
+    }
+
+    private JsonNode findAnswerKeyQuestion(JsonNode answerKey, int number) {
+        for (JsonNode question : answerKey.path("questions")) {
+            if (question.path("number").asInt() == number) return question;
+        }
+        return objectMapper.createObjectNode();
     }
 
     private UUID findQuestionVersion(JsonNode paper, int number) {

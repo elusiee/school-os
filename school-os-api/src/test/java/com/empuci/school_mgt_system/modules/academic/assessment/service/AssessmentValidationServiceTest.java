@@ -155,6 +155,54 @@ class AssessmentValidationServiceTest {
     }
 
     @Test
+    void publicationValidationRequiresAtLeastOneInvigilator() {
+        AssessmentSession session = session(sectionA, LocalDate.of(2026, 11, 21),
+                "09:00", "11:00", null);
+        when(sessionRepository.findDetailedByVersionId(version.getId())).thenReturn(List.of(session));
+
+        ScheduleValidationResponse result = service.validate(assessment, version);
+
+        assertThat(result.errors()).extracting(ValidationIssueResponse::code)
+                .contains("NO_INVIGILATOR");
+    }
+
+    @Test
+    void inactiveOrArchivedCandidateIsRejected() {
+        AssessmentSession session = session(sectionA, LocalDate.of(2026, 11, 21),
+                "09:00", "11:00", null);
+        StudentProfile inactive = student("Inactive");
+        inactive.setEnrollmentStatus(EnrollmentStatus.SUSPENDED);
+        when(sessionRepository.findDetailedByVersionId(version.getId())).thenReturn(List.of(session));
+        when(candidateRepository.findByVersionId(version.getId()))
+                .thenReturn(List.of(candidate(session, inactive)));
+
+        ScheduleValidationResponse result = service.validate(assessment, version);
+
+        assertThat(result.errors()).extracting(ValidationIssueResponse::code)
+                .contains("CANDIDATE_INELIGIBLE");
+    }
+
+    @Test
+    void candidateMustBelongToTheAssessmentAcademicSession() {
+        AcademicSession assessmentSession = AcademicSession.builder().id(UUID.randomUUID()).name("2026").build();
+        AcademicSession otherSession = AcademicSession.builder().id(UUID.randomUUID()).name("2025").build();
+        assessment.setAcademicSession(assessmentSession);
+        sectionA.setAcademicSession(otherSession);
+        StudentProfile student = student("WrongSession");
+        student.getCurrentClassSection().setAcademicSession(otherSession);
+        AssessmentSession session = session(sectionA, LocalDate.of(2026, 11, 21),
+                "09:00", "11:00", null);
+        when(sessionRepository.findDetailedByVersionId(version.getId())).thenReturn(List.of(session));
+        when(candidateRepository.findByVersionId(version.getId()))
+                .thenReturn(List.of(candidate(session, student)));
+
+        ScheduleValidationResponse result = service.validate(assessment, version);
+
+        assertThat(result.errors()).extracting(ValidationIssueResponse::code)
+                .contains("CANDIDATE_ACADEMIC_SESSION");
+    }
+
+    @Test
     void candidatesCannotExceedVenueCapacity() {
         AssessmentSession session = session(sectionA, LocalDate.of(2026, 11, 21),
                 "09:00", "11:00", venue);

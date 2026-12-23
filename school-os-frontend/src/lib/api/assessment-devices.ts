@@ -100,6 +100,13 @@ export interface AssessmentDeviceHeartbeat {
   serverTime: string
 }
 
+export interface AssessmentDeviceCleanupPrepare {
+  attemptId: string
+  leaseId: string
+  cleanupNonce: string
+  expiresAt: string
+}
+
 export interface AssessmentComputerCreated {
   computer: AssessmentComputer
   oneTimeEnrollmentCode: string
@@ -185,6 +192,32 @@ export function listAssessmentCheckIns(assessmentId: string, sessionId: string):
   })
 }
 
+export function checkInAssessmentCandidate(
+  assessmentId: string,
+  sessionId: string,
+  studentCardToken: string,
+  visualConfirmed: boolean,
+): Promise<unknown> {
+  return apiRequest({
+    url: `/assessments/${assessmentId}/sessions/${sessionId}/check-ins`,
+    method: 'POST',
+    data: { studentCardToken, visualConfirmed },
+  })
+}
+
+export function manualCheckInAssessmentCandidate(
+  assessmentId: string,
+  sessionId: string,
+  candidateId: string,
+  reason: string,
+): Promise<unknown> {
+  return apiRequest({
+    url: `/assessments/${assessmentId}/sessions/${sessionId}/check-ins/manual`,
+    method: 'POST',
+    data: { candidateId, reason },
+  })
+}
+
 export function redeemKioskCandidateCredential(code: string): Promise<AssessmentCandidateAccess> {
   return apiRequest<AssessmentCandidateAccess>(
     { url: '/public/assessment-device-client/redeem', method: 'POST', data: { code }, withCredentials: true },
@@ -203,8 +236,21 @@ export function assessmentKioskHeartbeat(): Promise<AssessmentDeviceHeartbeat> {
   )
 }
 
-export function confirmAssessmentKioskRelease(): Promise<AssessmentDeviceHeartbeat> {
+export function prepareAssessmentKioskRelease(): Promise<AssessmentDeviceCleanupPrepare> {
+  return apiRequest<AssessmentDeviceCleanupPrepare>(
+    { url: '/public/assessment-device-client/release-preparation', method: 'POST', withCredentials: true },
+  )
+}
+
+export function confirmAssessmentKioskCleanup(
+  cleanupNonce: string, attemptId: string,
+): Promise<AssessmentDeviceHeartbeat> {
   return apiRequest<AssessmentDeviceHeartbeat>(
-    { url: '/public/assessment-device-client/release-confirmation', method: 'POST', withCredentials: true },
+    {
+      url: '/public/assessment-device-client/release-confirmation',
+      method: 'POST',
+      data: { cleanupNonce, attemptId },
+      withCredentials: true,
+    },
   )
 }

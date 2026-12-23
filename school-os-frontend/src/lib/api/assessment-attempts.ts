@@ -9,6 +9,7 @@ export interface AssessmentAttempt {
   maxAttempts: number
   attemptsRemaining: number
   status: 'IN_PROGRESS' | 'SUBMITTED' | 'AUTO_SUBMITTED' | 'ABANDONED' | 'RESET'
+  isPractice: boolean
   navigationMode: 'FREE' | 'SEQUENTIAL'
   currentQuestionNumber: number
   startedAt: string
@@ -61,6 +62,14 @@ export interface AssessmentAttemptEvent {
 export function startAssessmentAttempt(sessionId: string): Promise<AssessmentAttempt> {
   return apiRequest({
     url: `/public/assessment-attempts/sessions/${sessionId}/start`,
+    method: 'POST',
+    withCredentials: true,
+  })
+}
+
+export function startPracticeAssessmentAttempt(sessionId: string): Promise<AssessmentAttempt> {
+  return apiRequest({
+    url: `/public/assessment-attempts/practice/sessions/${sessionId}/start`,
     method: 'POST',
     withCredentials: true,
   })

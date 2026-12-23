@@ -14,6 +14,7 @@ public record AssessmentAttemptResponse(
         int maxAttempts,
         int attemptsRemaining,
         AssessmentAttemptStatus status,
+        boolean isPractice,
         AssessmentNavigationMode navigationMode,
         int currentQuestionNumber,
         OffsetDateTime startedAt,

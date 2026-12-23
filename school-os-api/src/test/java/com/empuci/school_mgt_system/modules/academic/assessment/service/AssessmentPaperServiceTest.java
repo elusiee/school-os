@@ -6,6 +6,8 @@ import com.empuci.school_mgt_system.modules.academic.assessment.dto.request.Asse
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.request.AssessmentPaperRequest;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.request.AssessmentPaperSectionRequest;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.Assessment;
+import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentNavigationMode;
+import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentPaperConfig;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentPaperBuildMode;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentPaperSelectionStrategy;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentType;
@@ -27,6 +29,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.jdbc.core.JdbcTemplate;
 import tools.jackson.databind.ObjectMapper;
 
@@ -35,12 +39,14 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.LENIENT)
 class AssessmentPaperServiceTest {
 
     @Mock private AssessmentRepository assessmentRepository;
@@ -103,6 +109,37 @@ class AssessmentPaperServiceTest {
                 .thenReturn(Optional.of(assessment));
         when(versionRepository.findByIdAndAssessmentId(versionId, assessmentId))
                 .thenReturn(Optional.of(version));
+    }
+
+    @Test
+    void copyingADraftPreservesNavigationAndAttemptPolicy() {
+        AssessmentPaperConfig source = new AssessmentPaperConfig();
+        source.setVersionId(versionId);
+        source.setOrganizationId(organizationId);
+        source.setBuildMode(AssessmentPaperBuildMode.MANUAL);
+        source.setInstructions("Use the source instructions.");
+        source.setDurationMinutes(90);
+        source.setMaxAttempts(3);
+        source.setNavigationMode(AssessmentNavigationMode.SEQUENTIAL);
+        source.setTotalMarks(new BigDecimal("25.00"));
+        when(configRepository.findByVersionId(versionId)).thenReturn(Optional.of(source));
+        AtomicReference<AssessmentPaperConfig> copied = new AtomicReference<>();
+        when(configRepository.save(any(AssessmentPaperConfig.class))).thenAnswer(invocation -> {
+            AssessmentPaperConfig value = invocation.getArgument(0);
+            copied.set(value);
+            return value;
+        });
+        UUID targetVersionId = UUID.randomUUID();
+        when(sectionRepository.findByVersionIdOrderBySectionOrder(versionId))
+                .thenReturn(List.of());
+
+        service.copyDraft(versionId, targetVersionId, organizationId);
+
+        assertThat(copied.get()).isNotNull();
+        assertThat(copied.get().getNavigationMode()).isEqualTo(AssessmentNavigationMode.SEQUENTIAL);
+        assertThat(copied.get().getMaxAttempts()).isEqualTo(3);
+        assertThat(copied.get().getDurationMinutes()).isEqualTo(90);
+        assertThat(copied.get().getVersionId()).isEqualTo(targetVersionId);
     }
 
     @Test

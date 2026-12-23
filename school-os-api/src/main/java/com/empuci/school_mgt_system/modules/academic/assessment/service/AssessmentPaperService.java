@@ -423,6 +423,7 @@ public class AssessmentPaperService {
         copyConfig.setInstructions(sourceConfig.getInstructions());
         copyConfig.setDurationMinutes(sourceConfig.getDurationMinutes());
         copyConfig.setMaxAttempts(sourceConfig.getMaxAttempts());
+        copyConfig.setNavigationMode(sourceConfig.getNavigationMode());
         copyConfig.setTotalMarks(sourceConfig.getTotalMarks());
         copyConfig.setUpdatedAt(OffsetDateTime.now());
         configRepository.save(copyConfig);
@@ -876,7 +877,7 @@ public class AssessmentPaperService {
             try {
                 questions.add(questionBankService.requireApprovedVersionForAssessment(
                         id, section.subjectId(), section.classId()));
-            } catch (ResourceNotFoundException exception) {
+            } catch (ResourceNotFoundException | AccessDeniedException exception) {
                 errors.add(issue("PAPER_QUESTION_NOT_AVAILABLE",
                         "A selected question is unavailable or outside the active question bank scope.",
                         "sections.pools.questionVersionIds"));

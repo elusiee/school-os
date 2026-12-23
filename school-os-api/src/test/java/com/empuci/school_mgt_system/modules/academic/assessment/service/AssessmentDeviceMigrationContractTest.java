@@ -44,4 +44,20 @@ class AssessmentDeviceMigrationContractTest {
                 "status <> 'SUBMITTED_PENDING_RELEASE'",
                 "release_confirmed_at IS NOT NULL");
     }
+
+    @Test
+    void secureCleanupMigrationAddsOnlyHashedNonceAndCompletionMetadata() throws IOException {
+        try (var input = new ClassPathResource(
+                "db/migration/V110__secure_assessment_device_cleanup_release.sql").getInputStream()) {
+            String sql = new String(input.readAllBytes(), StandardCharsets.UTF_8);
+            assertThat(sql).contains(
+                    "cleanup_nonce_hash VARCHAR(64)",
+                    "cleanup_nonce_expires_at TIMESTAMPTZ",
+                    "cleanup_required_at TIMESTAMPTZ",
+                    "cleanup_completed_at TIMESTAMPTZ",
+                    "chk_assessment_device_cleanup_nonce",
+                    "chk_assessment_device_cleanup_completion");
+            assertThat(sql).doesNotContain("cleanup_nonce TEXT", "cleanup_nonce_plain");
+        }
+    }
 }

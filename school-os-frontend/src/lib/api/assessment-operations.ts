@@ -69,6 +69,47 @@ export interface AssessmentAttemptEventRow {
   occurredAt: string
 }
 
+export interface AssessmentMarkingQuestion {
+  markId: string
+  questionNumber: number
+  questionVersionId: string
+  prompt: unknown
+  options: unknown
+  answer: unknown
+  markingRules: unknown
+  markingStatus: 'AUTO_MARKED' | 'MANUAL_REVIEW_REQUIRED' | 'MANUAL_MARKED'
+  awardedMarks?: number | null
+  maximumMarks: number
+  reviewerId?: string | null
+  reviewedAt?: string | null
+  reviewReason?: string | null
+}
+
+export interface AssessmentMarkingWorkspace {
+  attemptId: string
+  candidateId: string
+  candidateName: string
+  admissionNumber: string
+  resultStatus: 'DRAFT' | 'PENDING_MODERATION' | 'APPROVED' | 'PUBLISHED' | 'CORRECTED'
+  submittedAt: string
+  totalAwarded: number
+  totalMaximum: number
+  marks: AssessmentMarkingQuestion[]
+}
+
+export interface AssessmentCbtTransferStatus {
+  attemptId: string
+  resultId: string
+  status: 'ELIGIBLE' | 'TRANSFERRED' | 'RECONCILIATION_REQUIRED' | 'NOT_ELIGIBLE'
+  studentScoreId?: string | null
+  assessmentConfigId?: string | null
+  assessmentConfigName?: string | null
+  transferredScore?: number | null
+  configMaximum?: number | null
+  submitted?: boolean | null
+  transferredAt?: string | null
+}
+
 export interface AssessmentAttendanceRow {
   candidateId: string
   studentProfileId: string
@@ -156,6 +197,88 @@ export function getAssessmentAttemptEvents(
   return apiRequest({
     url: `/assessment-operations/assessments/${assessmentId}/sessions/${sessionId}/attempts/${attemptId}/events`,
     method: 'GET',
+  })
+}
+
+export function getAssessmentMarkingWorkspace(attemptId: string): Promise<AssessmentMarkingWorkspace> {
+  return apiRequest({
+    url: `/assessment-results/${attemptId}/marking`,
+    method: 'GET',
+  })
+}
+
+export function markAssessmentAttemptQuestion(
+  attemptId: string,
+  data: { questionNumber: number; awardedMarks: number; reason: string },
+): Promise<void> {
+  return apiRequest({
+    url: `/assessment-results/${attemptId}/marks`,
+    method: 'POST',
+    data,
+  })
+}
+
+export function submitAssessmentMarkingForModeration(attemptId: string): Promise<unknown> {
+  return apiRequest({
+    url: `/assessment-results/${attemptId}/submit-moderation`,
+    method: 'POST',
+  })
+}
+
+export function returnAssessmentMarking(attemptId: string, reason: string): Promise<unknown> {
+  return apiRequest({
+    url: `/assessment-results/${attemptId}/return-moderation`,
+    method: 'POST',
+    data: { reason },
+  })
+}
+
+export function approveAssessmentResult(attemptId: string): Promise<unknown> {
+  return apiRequest({
+    url: `/assessment-results/${attemptId}/approve`,
+    method: 'POST',
+  })
+}
+
+export function publishAssessmentResult(attemptId: string): Promise<unknown> {
+  return apiRequest({
+    url: `/assessment-results/${attemptId}/publish`,
+    method: 'POST',
+  })
+}
+
+export function correctAssessmentResult(
+  attemptId: string,
+  data: { reason: string; correctedTotalAwarded?: number },
+): Promise<unknown> {
+  return apiRequest({
+    url: `/assessment-results/${attemptId}/correct`,
+    method: 'POST',
+    data,
+  })
+}
+
+export function getAssessmentCbtTransferStatus(attemptId: string): Promise<AssessmentCbtTransferStatus> {
+  return apiRequest({
+    url: `/assessment-results/${attemptId}/transfer-status`,
+    method: 'GET',
+  })
+}
+
+export function transferAssessmentCbtResult(attemptId: string): Promise<unknown> {
+  return apiRequest({
+    url: `/assessment-results/${attemptId}/transfer`,
+    method: 'POST',
+  })
+}
+
+export function reconcileAssessmentCbtResult(
+  attemptId: string, reason: string,
+): Promise<unknown> {
+  return apiRequest({
+    url: `/assessment-results/${attemptId}/reconcile-transfer`,
+    method: 'POST',
+    data: { reason },
   })
 }
 

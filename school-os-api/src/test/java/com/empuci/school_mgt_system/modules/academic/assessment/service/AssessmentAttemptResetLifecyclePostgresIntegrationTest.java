@@ -137,9 +137,10 @@ class AssessmentAttemptResetLifecyclePostgresIntegrationTest {
                         || !result.getString(3).startsWith("127.0.0.1")
                         || result.getBoolean(4)
                         || (!"108".equals(result.getString(5))
-                        && !"109".equals(result.getString(5)))) {
+                        && !"109".equals(result.getString(5))
+                        && !"110".equals(result.getString(5)))) {
                     throw new IllegalStateException(
-                            "Refusing lifecycle test writes outside the verified isolated V108/V109 database.");
+                            "Refusing lifecycle test writes outside the verified isolated V108/V109/V110 database.");
                 }
             }
         }
@@ -159,9 +160,9 @@ class AssessmentAttemptResetLifecyclePostgresIntegrationTest {
                         || !TEST_ROLE.equals(result.getString(2))
                         || !result.getString(3).startsWith("127.0.0.1")
                         || result.getBoolean(4)
-                        || !"109".equals(result.getString(5))) {
+                        || !"110".equals(result.getString(5))) {
                     throw new IllegalStateException(
-                            "Refusing lifecycle test writes before verified isolated V109 schema.");
+                            "Refusing lifecycle test writes before verified isolated V110 schema.");
                 }
             }
         }

@@ -28,6 +28,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Optional;
@@ -40,11 +42,13 @@ import java.time.ZoneOffset;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.LENIENT)
 class AssessmentCandidateCheckInServiceTest {
 
     @Mock
@@ -122,7 +126,7 @@ class AssessmentCandidateCheckInServiceTest {
         verify(checkInRepository).save(any(AssessmentCandidateCheckIn.class));
         verify(audit).record(actor, branchId, "ASSESSMENT_CANDIDATE_CHECKED_IN",
                 "ASSESSMENT_CANDIDATE", candidateId,
-                "sessionId=" + sessionId + "; cardVersion=3");
+                "sessionId=" + sessionId + "; cardVersion=3; visualConfirmed=true");
     }
 
     @Test
@@ -216,6 +220,16 @@ class AssessmentCandidateCheckInServiceTest {
         verify(audit).record(actor, branchId, "ASSESSMENT_CANDIDATE_MANUAL_CHECK_IN",
                 "ASSESSMENT_CANDIDATE", candidateId,
                 "sessionId=" + sessionId + "; reason=Card unavailable");
+    }
+
+    @Test
+    void cardCheckInRequiresInvigilatorVisualConfirmation() {
+        assertThatThrownBy(() -> service.checkIn(
+                assessmentId, sessionId, "A".repeat(44), false))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("visual confirmation");
+        verify(studentIdCardService, never()).verifyActiveCardToken(anyString(), any(), any());
+        verify(checkInRepository, never()).save(any());
     }
 
     @Test

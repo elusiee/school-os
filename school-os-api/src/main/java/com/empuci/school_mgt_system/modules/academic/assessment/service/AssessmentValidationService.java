@@ -249,6 +249,14 @@ public class AssessmentValidationService {
                         "Every class section must belong to this branch.", sessionId,
                         "session.classSectionIds"));
             }
+            if (link.getClassSection().getAcademicSession() == null
+                    || assessment.getAcademicSession() == null
+                    || !link.getClassSection().getAcademicSession().getId()
+                        .equals(assessment.getAcademicSession().getId())) {
+                errors.add(issue("CLASS_SECTION_ACADEMIC_SESSION",
+                        "Every class section must belong to the assessment academic session.",
+                        sessionId, "session.classSectionIds"));
+            }
             validateComponentMapping(assessment, session, link, errors);
             if (session.getSubject() != null && !classSectionSubjectRepository
                     .existsByClassSectionIdAndSubjectId(link.getClassSection().getId(),
@@ -279,8 +287,8 @@ public class AssessmentValidationService {
         List<AssessmentInvigilator> invigilators = invigilatorsBySession
                 .getOrDefault(sessionId, List.of());
         if (invigilators.isEmpty()) {
-            warnings.add(issue("NO_INVIGILATOR",
-                    "No invigilator has been assigned to this session.", sessionId,
+            errors.add(issue("NO_INVIGILATOR",
+                    "At least one invigilator must be assigned before publication.", sessionId,
                     "invigilators"));
         }
         long chiefs = invigilators.stream()
@@ -421,16 +429,42 @@ public class AssessmentValidationService {
                     "The candidate does not belong to this organization and branch.",
                     session.getId(), "candidates"));
         }
+        if (candidate.getStudentProfile().getEnrollmentStatus()
+                != com.empuci.school_mgt_system.modules.student.entity.EnrollmentStatus.ACTIVE
+                || Boolean.TRUE.equals(candidate.getStudentProfile().getIsArchived())) {
+            errors.add(issue("CANDIDATE_INELIGIBLE",
+                    "The candidate is not actively enrolled.", session.getId(), "candidates"));
+        }
         if (candidate.getStudentProfile().getCurrentClassSection() == null) {
             errors.add(issue("CANDIDATE_CLASS_MISSING",
                     "The candidate has no current class section.", session.getId(), "candidates"));
-        } else if (session.getSubject() != null && !classSectionSubjectRepository
-                .existsByClassSectionIdAndSubjectId(
-                        candidate.getStudentProfile().getCurrentClassSection().getId(),
-                        session.getSubject().getId())) {
-            errors.add(issue("CANDIDATE_SUBJECT_ELIGIBILITY",
-                    "The candidate's class section does not study this subject.",
-                    session.getId(), "candidates"));
+        } else {
+            var currentSection = candidate.getStudentProfile().getCurrentClassSection();
+            if (currentSection.getAcademicSession() == null
+                    || assessment.getAcademicSession() == null
+                    || !currentSection.getAcademicSession().getId()
+                        .equals(assessment.getAcademicSession().getId())) {
+                errors.add(issue("CANDIDATE_ACADEMIC_SESSION",
+                        "The candidate is not enrolled in the assessment academic session.",
+                        session.getId(), "candidates"));
+            }
+            UUID currentSectionId = currentSection.getId();
+            boolean allocatedToSession = session.getClassSections() != null
+                    && session.getClassSections().stream()
+                        .anyMatch(link -> link.getClassSection() != null
+                            && link.getClassSection().getId().equals(currentSectionId));
+            if (!allocatedToSession) {
+                errors.add(issue("CANDIDATE_SECTION_NOT_IN_SESSION",
+                        "The candidate's current class section is not assigned to this session.",
+                        session.getId(), "candidates"));
+            }
+            if (session.getSubject() != null && !classSectionSubjectRepository
+                    .existsByClassSectionIdAndSubjectId(currentSectionId,
+                            session.getSubject().getId())) {
+                errors.add(issue("CANDIDATE_SUBJECT_ELIGIBILITY",
+                        "The candidate's class section does not study this subject.",
+                        session.getId(), "candidates"));
+            }
         }
     }
 

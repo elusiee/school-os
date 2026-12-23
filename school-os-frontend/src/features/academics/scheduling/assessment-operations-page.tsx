@@ -7,6 +7,12 @@ import {
   getAssessmentAttemptOperations, getAssessmentIncidents, getAssessmentOperationsSummary,
   getAssessmentQuestionAnalytics, recordAssessmentAttendance, recordAssessmentIncident,
   resetAssessmentAttempt, resolveAssessmentIncident,
+  getAssessmentMarkingWorkspace, markAssessmentAttemptQuestion,
+  submitAssessmentMarkingForModeration, returnAssessmentMarking,
+  approveAssessmentResult, publishAssessmentResult, correctAssessmentResult,
+  type AssessmentMarkingWorkspace,
+  getAssessmentCbtTransferStatus, transferAssessmentCbtResult, reconcileAssessmentCbtResult,
+  type AssessmentCbtTransferStatus,
 } from '@/lib/api/assessment-operations'
 import type { AssessmentAttemptOperationsRow } from '@/lib/api/assessment-operations'
 import { useListAssessments, listAssessmentSessions } from '@/lib/api/generated/endpoints/assessment-controller/assessment-controller'
@@ -29,6 +35,13 @@ export function AssessmentOperationsPage() {
   const canResolveIncidents = has('ASSESSMENT_CONFIG_MANAGE')
   const canResetAttempts = has('ASSESSMENT_ATTEMPT_RESET')
   const canViewAttemptEvents = has('ASSESSMENT_VIEW')
+  const canMark = has('ASSESSMENT_MARK_SUBMIT')
+  const canModerate = has('ASSESSMENT_MODERATE_RESULTS')
+  const canApprove = has('ASSESSMENT_APPROVE_RESULTS')
+  const canPublish = has('ASSESSMENT_PUBLISH_RESULTS')
+  const canCorrect = has('ASSESSMENT_CORRECT_RESULTS')
+  const canCbtReconcile = has('ASSESSMENT_CBT_RECONCILE')
+  const canTransferCbt = has('SCORE_CREATE')
   const [assessmentId, setAssessmentId] = useState('')
   const [sessionId, setSessionId] = useState('')
   const [incidentType, setIncidentType] = useState('')
@@ -44,6 +57,15 @@ export function AssessmentOperationsPage() {
   const [resetReason, setResetReason] = useState('')
   const [resetting, setResetting] = useState(false)
   const [eventsAttemptId, setEventsAttemptId] = useState('')
+  const [markingAttemptId, setMarkingAttemptId] = useState('')
+  const [markingWorkspace, setMarkingWorkspace] = useState<AssessmentMarkingWorkspace | null>(null)
+  const [markValues, setMarkValues] = useState<Record<number, string>>({})
+  const [markReasons, setMarkReasons] = useState<Record<number, string>>({})
+  const [moderationReason, setModerationReason] = useState('')
+  const [correctionReason, setCorrectionReason] = useState('')
+  const [correctionTotal, setCorrectionTotal] = useState('')
+  const [transferStatus, setTransferStatus] = useState<AssessmentCbtTransferStatus | null>(null)
+  const [reconcileReason, setReconcileReason] = useState('')
 
   const assessments = useListAssessments({})
   const sessions = useQuery({
@@ -123,6 +145,108 @@ export function AssessmentOperationsPage() {
       setResolutionOutcome('')
       await incidents.refetch()
     }, 'Assessment incident updated.')
+  }
+
+  const openMarking = async (attemptId: string) => {
+    if (markingAttemptId === attemptId) {
+      setMarkingAttemptId('')
+      setMarkingWorkspace(null)
+      return
+    }
+    await run(async () => {
+      const workspace = await getAssessmentMarkingWorkspace(attemptId)
+      setMarkingAttemptId(attemptId)
+      setMarkingWorkspace(workspace)
+      if (canTransferCbt || canCbtReconcile) {
+        setTransferStatus(await getAssessmentCbtTransferStatus(attemptId))
+      }
+      setMarkValues(Object.fromEntries(workspace.marks
+        .filter((mark) => mark.awardedMarks != null)
+        .map((mark) => [mark.questionNumber, String(mark.awardedMarks)])))
+      setMarkReasons(Object.fromEntries(workspace.marks
+        .filter((mark) => mark.reviewReason)
+        .map((mark) => [mark.questionNumber, mark.reviewReason ?? ''])))
+    }, 'Marking workspace opened.')
+  }
+
+  const saveMark = async (questionNumber: number, maximumMarks: number) => {
+    if (!markingAttemptId) return
+    const value = Number(markValues[questionNumber])
+    const reason = markReasons[questionNumber]?.trim() ?? ''
+    if (!Number.isFinite(value) || value < 0 || value > maximumMarks || reason.length < 1) return
+    await run(async () => {
+      await markAssessmentAttemptQuestion(markingAttemptId, {
+        questionNumber,
+        awardedMarks: value,
+        reason,
+      })
+      setMarkingWorkspace(await getAssessmentMarkingWorkspace(markingAttemptId))
+    }, 'Subjective mark saved.')
+  }
+
+  const submitModeration = async () => {
+    if (!markingAttemptId) return
+    await run(async () => {
+      await submitAssessmentMarkingForModeration(markingAttemptId)
+      setMarkingWorkspace(await getAssessmentMarkingWorkspace(markingAttemptId))
+    }, 'Marking submitted for moderation.')
+  }
+
+  const returnModeration = async () => {
+    if (!markingAttemptId || moderationReason.trim().length < 1) return
+    await run(async () => {
+      await returnAssessmentMarking(markingAttemptId, moderationReason.trim())
+      setModerationReason('')
+      setMarkingWorkspace(await getAssessmentMarkingWorkspace(markingAttemptId))
+    }, 'Marking returned for correction.')
+  }
+
+  const approveResult = async () => {
+    if (!markingAttemptId) return
+    await run(async () => {
+      await approveAssessmentResult(markingAttemptId)
+      setMarkingWorkspace(await getAssessmentMarkingWorkspace(markingAttemptId))
+    }, 'Assessment result approved.')
+  }
+
+  const publishResult = async () => {
+    if (!markingAttemptId) return
+    await run(async () => {
+      await publishAssessmentResult(markingAttemptId)
+      setMarkingWorkspace(await getAssessmentMarkingWorkspace(markingAttemptId))
+    }, 'Assessment result published.')
+  }
+
+  const correctResult = async () => {
+    if (!markingAttemptId || correctionReason.trim().length < 1) return
+    const corrected = correctionTotal.trim() === '' ? undefined : Number(correctionTotal)
+    if (corrected !== undefined && (!Number.isFinite(corrected) || corrected < 0)) return
+    await run(async () => {
+      await correctAssessmentResult(markingAttemptId, {
+        reason: correctionReason.trim(),
+        correctedTotalAwarded: corrected,
+      })
+      setCorrectionReason('')
+      setCorrectionTotal('')
+      setMarkingWorkspace(await getAssessmentMarkingWorkspace(markingAttemptId))
+    }, 'Assessment result corrected.')
+  }
+
+  const transferCbt = async () => {
+    if (!markingAttemptId) return
+    await run(async () => {
+      await transferAssessmentCbtResult(markingAttemptId)
+      setTransferStatus(await getAssessmentCbtTransferStatus(markingAttemptId))
+    }, 'CBT result transferred to the subject score register.')
+  }
+
+  const reconcileCbt = async () => {
+    if (!markingAttemptId || reconcileReason.trim().length < 1) return
+    await run(async () => {
+      await reconcileAssessmentCbtResult(markingAttemptId, reconcileReason.trim())
+      setReconcileReason('')
+      setTransferStatus(await getAssessmentCbtTransferStatus(markingAttemptId))
+    }, 'CBT result reconciled with the existing draft score.')
   }
 
   const resetAttempt = async () => {
@@ -246,6 +370,12 @@ export function AssessmentOperationsPage() {
                                 onClick={() => setEventsAttemptId(eventsAttemptId === row.attemptId ? '' : row.attemptId)}>
                                 {eventsAttemptId === row.attemptId ? 'Hide event history' : 'View event history'}
                               </Button>}
+                              {(canMark || canModerate || canApprove || canPublish || canCorrect)
+                                && ['SUBMITTED', 'AUTO_SUBMITTED'].includes(row.attemptStatus)
+                                && <Button size="sm" variant="secondary"
+                                  onClick={() => void openMarking(row.attemptId)}>
+                                  {markingAttemptId === row.attemptId ? 'Close marking workspace' : 'Open marking workspace'}
+                                </Button>}
                               {row.canReset && <Button size="sm" variant="danger"
                                 onClick={() => { setResetTarget(row); setResetReason('') }}>
                                 Reset for next attempt
@@ -265,6 +395,116 @@ export function AssessmentOperationsPage() {
                                       </li>
                                     ))}
                                   </ul>}
+                            </div>
+                          )}
+                          {markingAttemptId === row.attemptId && markingWorkspace && (
+                            <div className="rounded-lg border border-line bg-surface-2 p-4">
+                              <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+                                <div>
+                                  <p className="font-semibold text-ink">{markingWorkspace.candidateName} · {markingWorkspace.admissionNumber}</p>
+                                  <p className="text-sm text-ink-2">Result: {markingWorkspace.resultStatus} · {markingWorkspace.totalAwarded}/{markingWorkspace.totalMaximum} marks</p>
+                                </div>
+                                {canMark && markingWorkspace.resultStatus !== 'APPROVED'
+                                  && markingWorkspace.resultStatus !== 'PUBLISHED'
+                                  && markingWorkspace.resultStatus !== 'CORRECTED'
+                                  && <Button size="sm" onClick={() => void submitModeration()}>Submit for moderation</Button>}
+                              </div>
+                              {transferStatus && (
+                                <div className="mb-3 rounded-lg border border-line bg-surface p-3">
+                                  <p className="font-medium text-ink">Gradebook transfer: {transferStatus.status.replaceAll('_', ' ').toLowerCase()}</p>
+                                  {transferStatus.status === 'ELIGIBLE' && canTransferCbt
+                                    && <Button size="sm" className="mt-2" onClick={() => void transferCbt()}>Transfer draft score</Button>}
+                                  {transferStatus.status === 'RECONCILIATION_REQUIRED' && canCbtReconcile && (
+                                    <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_auto]">
+                                      <Field id="cbt-reconcile-reason" label="Reconciliation reason" required>
+                                        {(a) => <Textarea {...a} rows={2} maxLength={2000} value={reconcileReason}
+                                          onChange={(event) => setReconcileReason(event.target.value)} />}
+                                      </Field>
+                                      <div className="flex items-end">
+                                        <Button size="sm" variant="danger" disabled={reconcileReason.trim().length < 1}
+                                          onClick={() => void reconcileCbt()}>Reconcile draft score</Button>
+                                      </div>
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+                              <div className="space-y-3">
+                                {markingWorkspace.marks.map((mark) => (
+                                  <div key={mark.markId} className="grid gap-3 rounded-lg border border-line bg-surface p-3 sm:grid-cols-[1fr_8rem_2fr_auto]">
+                                    <div>
+                                      <p className="text-xs font-medium uppercase tracking-wide text-ink-3">Question {mark.questionNumber}</p>
+                                      <p className="mt-1 whitespace-pre-wrap text-sm text-ink">
+                                        {typeof mark.prompt === 'object' && mark.prompt && 'blocks' in mark.prompt
+                                          ? ((mark.prompt as { blocks?: Array<{ text?: string }> }).blocks ?? [])
+                                              .map((block) => block.text ?? '').join(' ')
+                                          : 'Candidate response'}
+                                      </p>
+                                      <p className="mt-1 text-xs text-ink-3">Submitted: {typeof mark.answer === 'string'
+                                        ? mark.answer
+                                        : JSON.stringify(mark.answer)}</p>
+                                      {mark.markingRules != null && <p className="mt-1 text-xs text-ink-3">Marking guide: {JSON.stringify(mark.markingRules)}</p>}
+                                    </div>
+                                    <Field id={`mark-awarded-${mark.markId}`} label="Awarded" hint={`Maximum ${mark.maximumMarks}`}>
+                                      {(a) => <Input {...a} type="number" min={0} max={mark.maximumMarks} step="0.01"
+                                        disabled={!canMark}
+                                        value={markValues[mark.questionNumber] ?? (mark.awardedMarks == null ? '' : String(mark.awardedMarks))}
+                                        onChange={(event) => setMarkValues((current) => ({
+                                          ...current, [mark.questionNumber]: event.target.value,
+                                        }))} />}
+                                    </Field>
+                                    <Field id={`mark-reason-${mark.markId}`} label="Reason / feedback" required>
+                                      {(a) => <Textarea {...a} rows={2} maxLength={500} disabled={!canMark}
+                                        value={markReasons[mark.questionNumber] ?? ''}
+                                        onChange={(event) => setMarkReasons((current) => ({
+                                          ...current, [mark.questionNumber]: event.target.value,
+                                        }))} />}
+                                    </Field>
+                                    <div className="flex items-end">
+                                      {canMark && <Button size="sm" disabled={
+                                        !markReasons[mark.questionNumber]?.trim()
+                                        || markValues[mark.questionNumber] === undefined
+                                        || markValues[mark.questionNumber] === ''
+                                      } onClick={() => void saveMark(mark.questionNumber, mark.maximumMarks)}>Save mark</Button>}
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                              {canModerate && markingWorkspace.resultStatus === 'PENDING_MODERATION' && (
+                                <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto]">
+                                  <Field id="moderation-return-reason" label="Moderation return reason" required>
+                                    {(a) => <Textarea {...a} rows={2} maxLength={2000} value={moderationReason}
+                                      onChange={(event) => setModerationReason(event.target.value)} />}
+                                  </Field>
+                                  <div className="flex items-end">
+                                    <Button size="sm" variant="danger" disabled={moderationReason.trim().length < 1}
+                                      onClick={() => void returnModeration()}>Return for correction</Button>
+                                  </div>
+                                </div>
+                              )}
+                              <div className="mt-4 flex flex-wrap gap-2">
+                                {canApprove && markingWorkspace.resultStatus !== 'APPROVED'
+                                  && markingWorkspace.resultStatus !== 'PUBLISHED'
+                                  && markingWorkspace.resultStatus !== 'CORRECTED'
+                                  && <Button size="sm" onClick={() => void approveResult()}>Approve result</Button>}
+                                {canPublish && markingWorkspace.resultStatus === 'APPROVED'
+                                  && <Button size="sm" onClick={() => void publishResult()}>Publish result</Button>}
+                                {canCorrect && ['APPROVED', 'PUBLISHED', 'CORRECTED'].includes(markingWorkspace.resultStatus) && (
+                                  <div className="grid w-full gap-3 sm:grid-cols-[1fr_12rem_auto]">
+                                    <Field id="result-correction-reason" label="Correction reason" required>
+                                      {(a) => <Textarea {...a} rows={2} maxLength={2000} value={correctionReason}
+                                        onChange={(event) => setCorrectionReason(event.target.value)} />}
+                                    </Field>
+                                    <Field id="result-correction-total" label="Corrected total" hint="Optional; keeps the existing total if blank.">
+                                      {(a) => <Input {...a} type="number" min={0} step="0.01" value={correctionTotal}
+                                        onChange={(event) => setCorrectionTotal(event.target.value)} />}
+                                    </Field>
+                                    <div className="flex items-end">
+                                      <Button size="sm" variant="danger" disabled={correctionReason.trim().length < 1}
+                                        onClick={() => void correctResult()}>Correct result</Button>
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
                             </div>
                           )}
                         </div>

@@ -8,6 +8,7 @@ import {
   issueAssessmentCandidateCredential, listAssessmentCheckIns, listAssessmentComputers,
   recoverAssessmentAssignment, updateAssessmentComputerStatus,
   rotateAssessmentDeviceEnrollmentCode,
+  checkInAssessmentCandidate, manualCheckInAssessmentCandidate,
   type AssessmentCandidateCredential, type AssessmentComputer, type AssessmentComputerCreated,
   type AssessmentComputerStatus, type AssessmentDeviceEnrollmentCode,
 } from '@/lib/api/assessment-devices'
@@ -42,6 +43,10 @@ export function AssessmentDevicesPage() {
   const [studentCardToken, setStudentCardToken] = useState('')
   const [recoveryReason, setRecoveryReason] = useState('')
   const [replacementComputerId, setReplacementComputerId] = useState('')
+  const [cardCheckInToken, setCardCheckInToken] = useState('')
+  const [visualConfirmed, setVisualConfirmed] = useState(false)
+  const [manualCandidateId, setManualCandidateId] = useState('')
+  const [manualReason, setManualReason] = useState('')
   const [issuedCredential, setIssuedCredential] = useState<AssessmentCandidateCredential | null>(null)
   const [enrollmentCredential, setEnrollmentCredential] = useState<AssessmentComputerCreated | AssessmentDeviceEnrollmentCode | null>(null)
 
@@ -133,6 +138,36 @@ export function AssessmentDevicesPage() {
       await refresh()
     }, `Candidate assigned to ${computer.code}.`)
     if (success) await queryClient.invalidateQueries({ queryKey: ['assessment-device-session-status', assessmentId, sessionId] })
+  }
+
+  const cardCheckIn = async () => {
+    if (!assessmentId || !sessionId || !cardCheckInToken.trim() || !visualConfirmed) return
+    const success = await run(async () => {
+      await checkInAssessmentCandidate(
+        assessmentId, sessionId, cardCheckInToken.trim(), visualConfirmed,
+      )
+      setCardCheckInToken('')
+      setVisualConfirmed(false)
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['assessment-device-checkins', assessmentId, sessionId] }),
+        queryClient.invalidateQueries({ queryKey: ['assessment-device-session-status', assessmentId, sessionId] }),
+      ])
+    }, 'Candidate identity verified and checked in.')
+  }
+
+  const manualCheckIn = async () => {
+    if (!assessmentId || !sessionId || !manualCandidateId || !manualReason.trim()) return
+    const success = await run(async () => {
+      await manualCheckInAssessmentCandidate(
+        assessmentId, sessionId, manualCandidateId, manualReason.trim(),
+      )
+      setManualCandidateId('')
+      setManualReason('')
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['assessment-device-checkins', assessmentId, sessionId] }),
+        queryClient.invalidateQueries({ queryKey: ['assessment-device-session-status', assessmentId, sessionId] }),
+      ])
+    }, 'Manual identity exception recorded and candidate checked in.')
   }
 
   const issueCandidateCode = async (leaseId: string) => {
@@ -254,6 +289,51 @@ export function AssessmentDevicesPage() {
           </div>
           {sessions.isError && <ErrorState error={sessions.error} onRetry={() => sessions.refetch()} />}
           {deviceStatus.isError && <ErrorState error={deviceStatus.error} onRetry={() => deviceStatus.refetch()} />}
+        </Card>
+      )}
+
+      {canManageInvigilators && sessionId && (
+        <Card className="mb-5 p-4">
+          <h2 className="mb-3 font-semibold text-ink">Candidate identity check-in</h2>
+          <p className="mb-4 text-sm text-ink-2">
+            Card check-in is separate from Gate attendance. The invigilator must visually confirm the person matches the card before confirming check-in.
+          </p>
+          <div className="grid gap-4 lg:grid-cols-2">
+            <div className="space-y-3 rounded-lg border border-line p-3">
+              <h3 className="font-medium text-ink">Active student ID card</h3>
+              <Field id="candidate-card-checkin-token" label="Student card QR token" required>
+                {(a) => <Input {...a} value={cardCheckInToken} onChange={(event) => setCardCheckInToken(event.target.value)} autoComplete="off" />}
+              </Field>
+              <label className="flex items-center gap-2 text-sm text-ink">
+                <input type="checkbox" checked={visualConfirmed} onChange={(event) => setVisualConfirmed(event.target.checked)} />
+                I visually confirmed this person matches the student card
+              </label>
+              <Button disabled={!cardCheckInToken.trim() || !visualConfirmed}
+                onClick={() => void cardCheckIn()}>
+                Confirm card check-in
+              </Button>
+            </div>
+            <div className="space-y-3 rounded-lg border border-line p-3">
+              <h3 className="font-medium text-ink">Manual exception</h3>
+              <Field id="manual-checkin-candidate" label="Allocated candidate" required>
+                {(a) => <Select {...a} value={manualCandidateId} onChange={(event) => setManualCandidateId(event.target.value)}>
+                  <option value="">Choose a candidate</option>
+                  {(candidates.data ?? []).filter((candidate) => candidate.included !== false).map((candidate) => (
+                    <option key={candidate.id} value={candidate.id}>
+                      {candidate.admissionNumber} · {[candidate.firstName, candidate.lastName].filter(Boolean).join(' ')}
+                    </option>
+                  ))}
+                </Select>}
+              </Field>
+              <Field id="manual-checkin-reason" label="Reason" required>
+                {(a) => <Input {...a} value={manualReason} onChange={(event) => setManualReason(event.target.value)} maxLength={500} />}
+              </Field>
+              <Button variant="secondary" disabled={!manualCandidateId || !manualReason.trim()}
+                onClick={() => void manualCheckIn()}>
+                Record manual check-in
+              </Button>
+            </div>
+          </div>
         </Card>
       )}
 

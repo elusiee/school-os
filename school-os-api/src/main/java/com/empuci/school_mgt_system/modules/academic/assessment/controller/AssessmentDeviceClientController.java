@@ -2,6 +2,7 @@ package com.empuci.school_mgt_system.modules.academic.assessment.controller;
 
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.request.AssessmentCredentialRedeemRequest;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.request.AssessmentDeviceEnrollmentRequest;
+import com.empuci.school_mgt_system.modules.academic.assessment.dto.request.AssessmentDeviceCleanupConfirmRequest;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentCandidateAccessResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentComputerResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentDeviceHeartbeatResponse;
@@ -73,12 +74,30 @@ public class AssessmentDeviceClientController {
                 .body(redemption.response());
     }
 
+    @PostMapping("/release-preparation")
+    @PreAuthorize("permitAll()")
+    public ResponseEntity<com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentDeviceCleanupPrepareResponse> prepareRelease(
+            @CookieValue(name = AssessmentDeviceService.DEVICE_COOKIE, required = false) String deviceToken,
+            @CookieValue(name = AssessmentDeviceService.CANDIDATE_COOKIE, required = false) String candidateToken,
+            HttpServletRequest servletRequest) {
+        var response = deviceService.prepareSecureRelease(deviceToken, candidateToken);
+        ResponseCookie clearCandidate = cookie(
+                AssessmentDeviceService.CANDIDATE_COOKIE, "", Duration.ZERO, servletRequest);
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .header(HttpHeaders.SET_COOKIE, clearCandidate.toString())
+                .body(response);
+    }
+
     @PostMapping("/release-confirmation")
     @PreAuthorize("permitAll()")
     public ResponseEntity<AssessmentDeviceHeartbeatResponse> release(
             @CookieValue(name = AssessmentDeviceService.DEVICE_COOKIE, required = false) String deviceToken,
+            @CookieValue(name = AssessmentDeviceService.CANDIDATE_COOKIE, required = false) String candidateToken,
+            @Valid @RequestBody AssessmentDeviceCleanupConfirmRequest request,
             HttpServletRequest servletRequest) {
-        var response = deviceService.confirmSecureRelease(deviceToken);
+        var response = deviceService.confirmSecureRelease(
+                deviceToken, candidateToken, request.cleanupNonce(), request.attemptId());
         ResponseCookie clearCandidate = cookie(
                 AssessmentDeviceService.CANDIDATE_COOKIE, "", Duration.ZERO, servletRequest);
         return ResponseEntity.ok()

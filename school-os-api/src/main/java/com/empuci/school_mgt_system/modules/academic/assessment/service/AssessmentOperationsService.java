@@ -44,6 +44,7 @@ public class AssessmentOperationsService {
     private final AssessmentAccessService assessmentAccess;
     private final ScheduleAccessService access;
     private final AuditService audit;
+    private final CbtNotificationService cbtNotifications;
     private final tools.jackson.databind.ObjectMapper objectMapper;
 
     @Transactional(readOnly = true)
@@ -288,6 +289,10 @@ public class AssessmentOperationsService {
         audit.record(actor, access.branchId(), "ASSESSMENT_INCIDENT_REPORTED",
                 "ASSESSMENT_INCIDENT", incident.getId(),
                 "sessionId=" + sessionId + "; type=" + request.incidentType());
+        cbtNotifications.notifyIncident(
+                session.getVersion().getAssessment().getOrganization(),
+                session.getVersion().getAssessment().getBranch(),
+                incident);
         return incidentResponse(incident);
     }
 
@@ -323,6 +328,11 @@ public class AssessmentOperationsService {
         audit.record(actor, access.branchId(), "ASSESSMENT_INCIDENT_RESOLVED",
                 "ASSESSMENT_INCIDENT", incident.getId(),
                 "sessionId=" + sessionId + "; status=" + request.status());
+        AssessmentSession session = sessionRepository.findDetailedById(sessionId).orElseThrow();
+        cbtNotifications.notifyIncidentResolved(
+                session.getVersion().getAssessment().getOrganization(),
+                session.getVersion().getAssessment().getBranch(),
+                incident);
         return incidentResponse(incident);
     }
 

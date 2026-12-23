@@ -11,6 +11,7 @@ import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.Ass
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentDeviceHeartbeatResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentDeviceEnrollmentCodeResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentDeviceLeaseResponse;
+import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentDeviceCleanupPrepareResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.Assessment;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentAttempt;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentCandidate;
@@ -464,12 +465,18 @@ public class AssessmentDeviceService {
         lease.setSubmissionConfirmedAt(now);
         lease.setCandidateTokenHash(null);
         lease.setCandidateTokenExpiresAt(null);
+        String cleanupNonce = newSecret();
+        lease.setCleanupNonceHash(hash(cleanupNonce));
+        lease.setCleanupRequiredAt(now);
+        lease.setCleanupNonceExpiresAt(now.plus(Duration.ofMinutes(10)));
+        lease.setCleanupCompletedAt(null);
         leaseRepository.save(lease);
         recordEvent(lease.getComputer(), lease, null, "SUBMISSION_LOCKED_PENDING_RELEASE", null);
     }
 
     @Transactional
-    public AssessmentDeviceHeartbeatResponse confirmSecureRelease(String deviceToken) {
+    public AssessmentDeviceCleanupPrepareResponse prepareSecureRelease(
+            String deviceToken, String candidateToken) {
         AssessmentComputer computer = requireDevice(deviceToken, true);
         AssessmentDeviceLease lease = leaseRepository
                 .findActiveForComputer(computer.getId(), AssessmentDeviceLeaseStatus.RELEASED)
@@ -480,9 +487,59 @@ public class AssessmentDeviceService {
             throw new ConflictException("A server-confirmed submission is required before computer release.");
         }
         OffsetDateTime now = OffsetDateTime.now();
+        String nonce = newSecret();
+        lease.setCleanupNonceHash(hash(nonce));
+        lease.setCleanupRequiredAt(now);
+        lease.setCleanupNonceExpiresAt(now.plus(Duration.ofMinutes(10)));
+        lease.setCleanupCompletedAt(null);
+        leaseRepository.save(lease);
+        recordEvent(computer, lease, null, "CANDIDATE_CLEANUP_REQUIRED",
+                lease.getSubmissionReference().toString());
+        return new AssessmentDeviceCleanupPrepareResponse(
+                lease.getSubmissionReference(), lease.getId(), nonce,
+                lease.getCleanupNonceExpiresAt());
+    }
+
+    @Transactional
+    public AssessmentDeviceHeartbeatResponse confirmSecureRelease(
+            String deviceToken, String candidateToken,
+            String cleanupNonce, UUID attemptId) {
+        AssessmentComputer computer = requireDevice(deviceToken, true);
+        AssessmentDeviceLease lease = leaseRepository.findCleanupLeaseForUpdate(
+                        computer.getId(), List.of(
+                                AssessmentDeviceLeaseStatus.SUBMITTED_PENDING_RELEASE,
+                                AssessmentDeviceLeaseStatus.RELEASED))
+                .orElseThrow(() -> new ConflictException("No submitted candidate session is awaiting release."));
+        if (candidateToken != null) {
+            throw new ConflictException("Candidate credentials must remain cleared until secure release.");
+        }
+        if (attemptId == null || !attemptId.equals(lease.getSubmissionReference())) {
+            throw new ConflictException("The cleanup confirmation does not belong to the submitted attempt.");
+        }
+        if (cleanupNonce == null || cleanupNonce.isBlank()
+                || lease.getCleanupNonceHash() == null
+                || !MessageDigest.isEqual(
+                        lease.getCleanupNonceHash().getBytes(StandardCharsets.US_ASCII),
+                        hash(cleanupNonce).getBytes(StandardCharsets.US_ASCII))) {
+            throw new ConflictException("The cleanup nonce is invalid or unrelated to this device.");
+        }
+        if (lease.getCleanupNonceExpiresAt() == null
+                || !lease.getCleanupNonceExpiresAt().isAfter(OffsetDateTime.now())) {
+            throw new ConflictException("The cleanup confirmation has expired.");
+        }
+        if (lease.getStatus() == AssessmentDeviceLeaseStatus.RELEASED) {
+            if (lease.getCleanupCompletedAt() == null) {
+                throw new ConflictException("The existing release is missing cleanup completion.");
+            }
+            return new AssessmentDeviceHeartbeatResponse(
+                    computer.getId(), computer.getCode(), computer.getDisplayName(),
+                    "AVAILABLE", lease.getId(), OffsetDateTime.now());
+        }
+        OffsetDateTime now = OffsetDateTime.now();
         lease.setStatus(AssessmentDeviceLeaseStatus.RELEASED);
         lease.setReleaseConfirmedAt(now);
         lease.setReleaseReason("SECURE_DEVICE_RELEASE");
+        lease.setCleanupCompletedAt(now);
         lease.setCandidateTokenHash(null);
         lease.setCandidateTokenExpiresAt(null);
         leaseRepository.save(lease);
