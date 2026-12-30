@@ -13,6 +13,16 @@ data class GateMovementRequest(
 )
 
 @Serializable
+data class GateDismissalPreviewRequest(val token: String)
+
+@Serializable
+data class GateDismissalConfirmRequest(
+    val token: String,
+    val gateLocationId: String? = null,
+    val notes: String? = null
+)
+
+@Serializable
 data class GateSettingsUpdateRequest(
     val arrivalStartTime: String? = null,
     val expectedArrivalTime: String? = null,
@@ -212,11 +222,35 @@ data class PickupCredentialDto(
     val studentProfileId: String? = null,
     val studentName: String? = null,
     val admissionNumber: String? = null,
+    val profilePhotoUrl: String? = null,
     val collectorName: String? = null,
     val collectorRelationship: String? = null,
     val classSectionName: String? = null,
     val authorizationId: String? = null,
     val authorizedCollectorId: String? = null
+)
+
+@Serializable
+data class GateDismissalDecisionDto(
+    val allowed: Boolean = false,
+    val code: String? = null,
+    val explanation: String? = null
+)
+
+@Serializable
+data class GateDismissalPreviewDto(
+    val qrType: String? = null,
+    val studentProfileId: String? = null,
+    val studentName: String? = null,
+    val admissionNumber: String? = null,
+    val branchId: String? = null,
+    val branchName: String? = null,
+    val className: String? = null,
+    val classSectionName: String? = null,
+    val profilePhotoUrl: String? = null,
+    val cardVersion: Int? = null,
+    val currentlyOnCampus: Boolean = false,
+    val decision: GateDismissalDecisionDto = GateDismissalDecisionDto()
 )
 
 @Serializable
@@ -293,10 +327,43 @@ data class StudentIdCardScanDto(
 @Serializable
 data class RevokedDto(val revoked: Boolean = false)
 
-/** Valid QR payload prefixes understood by the gate workflows. */
+/** Payloads accepted by the shared gate scanner, never credentials for staff access. */
 internal fun normalizeScannedValue(raw: String): String = raw.trim().removePrefix("SCHOOL-OS-ID:")
 
 internal fun isPickupQr(raw: String): Boolean {
     val parts = raw.trim().split(":")
     return parts.size == 3 && parts[0] == "PICKUP" && parts[1].isNotBlank() && parts[2].isNotBlank()
+}
+
+internal sealed interface GateQrPayload {
+    data class StudentCard(val token: String) : GateQrPayload
+    data class LegacyStudentLookup(val studentId: String) : GateQrPayload
+    data class PickupCredential(val code: String, val secret: String) : GateQrPayload
+    object Invalid : GateQrPayload
+}
+
+internal enum class GateQrContext { MOVEMENT, PICKUP }
+
+internal fun dispatchGateQr(raw: String, context: GateQrContext): GateQrPayload {
+    val value = raw.trim()
+    val parts = value.split(":")
+    if (parts.size == 3 && parts[0] == "PICKUP" && parts[1].isNotBlank() && parts[2].isNotBlank()) {
+        return GateQrPayload.PickupCredential(parts[1], parts[2])
+    }
+    if (context == GateQrContext.MOVEMENT && value.startsWith("GATE:")) {
+        val studentId = value.removePrefix("GATE:")
+        val uuid = Regex("[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
+        return if (uuid.matches(studentId)) GateQrPayload.LegacyStudentLookup(studentId) else GateQrPayload.Invalid
+    }
+
+    val token = when {
+        value.startsWith("SCHOOL-OS-ID:") -> value.removePrefix("SCHOOL-OS-ID:")
+        !value.contains(":") -> value
+        else -> return GateQrPayload.Invalid
+    }
+    return if (
+        context == GateQrContext.MOVEMENT &&
+        token.length in 40..64 &&
+        token.all { it.isLetterOrDigit() || it == '-' || it == '_' }
+    ) GateQrPayload.StudentCard(token) else GateQrPayload.Invalid
 }

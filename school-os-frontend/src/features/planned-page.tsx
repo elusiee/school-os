@@ -1,16 +1,17 @@
 import { Hammer } from 'lucide-react'
 import { Navigate } from '@tanstack/react-router'
-import { itemEntitlements, navItemApplies, type NavItem } from '@/app/navigation'
+import { itemEntitlements, navItemApplies, navItemPermissionAllowed, type NavItem } from '@/app/navigation'
 import { usePermissions } from '@/lib/permissions/use-permissions'
 import { useIsParentPortal } from '@/lib/permissions/use-parent-portal'
 import { useSchoolEntitlements } from '@/lib/api/subscription'
 import type { EntitlementCode } from '@/lib/permissions/entitlements'
 import { ForbiddenPage } from '@/components/layout/forbidden'
 import { SubscriptionRestrictedPage } from '@/features/subscription/plan-gate'
-import { PageHeader } from '@/components/ui/states'
+import { ErrorState, PageHeader } from '@/components/ui/states'
 import { Badge, Card, Skeleton } from '@/components/ui/primitives'
 import { useAuth } from '@/stores/auth'
 import { usePreloaderHold, usePreloaderOptional } from '@/features/settings/preloader-context'
+import { useMyAssessmentInvigilationSessions } from '@/lib/api/assessment-devices'
 
 /** Plan codes required by an item. Empty means the item is plan-independent. */
 function requiredCodes(item: NavItem): readonly EntitlementCode[] {
@@ -73,6 +74,12 @@ export function RouteGuard({ item, children }: { item: NavItem; children: React.
   const entitlements = useSchoolEntitlements()
   const preloader = usePreloaderOptional()
   const planStatusResult = planStatus(item, entitlements)
+  const hasItemPermission = item.audience === 'parent' || allows(item.rule)
+  const shouldCheckAssignedSessions = status === 'authenticated'
+    && item.assignedInvigilatorAccess === true
+    && !hasItemPermission
+    && planStatusResult !== 'restricted'
+  const assignedSessions = useMyAssessmentInvigilationSessions(shouldCheckAssignedSessions)
   usePreloaderHold('entitlements', planStatusResult === 'loading')
   if (status === 'anonymous') {
     const current = typeof window !== 'undefined' ? `${window.location.pathname}${window.location.search}${window.location.hash}` : ''
@@ -85,7 +92,16 @@ export function RouteGuard({ item, children }: { item: NavItem; children: React.
       />
     )
   }
-  const rbacAllowed = navItemApplies(item, isParentPortal) && (item.audience === 'parent' || allows(item.rule))
+  const rbacAllowed = navItemPermissionAllowed(
+    item,
+    isParentPortal,
+    allows,
+    (assignedSessions.data?.length ?? 0) > 0,
+  )
+  if (!rbacAllowed && shouldCheckAssignedSessions && assignedSessions.isPending) return <PlanLoading />
+  if (!rbacAllowed && shouldCheckAssignedSessions && assignedSessions.isError) {
+    return <ErrorState error={assignedSessions.error} onRetry={() => void assignedSessions.refetch()} />
+  }
   if (!rbacAllowed) return <ForbiddenPage />
   if (planStatusResult === 'loading') return preloader?.effective.enabled ? null : <PlanLoading />
   if (planStatusResult === 'restricted') return <SubscriptionRestrictedPage code={requiredCodes(item)[0]} />

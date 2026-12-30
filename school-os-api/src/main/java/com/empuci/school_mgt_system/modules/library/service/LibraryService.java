@@ -7,9 +7,11 @@ import com.empuci.school_mgt_system.modules.identity.repository.UserRepository;
 import com.empuci.school_mgt_system.modules.library.dto.*;
 import com.empuci.school_mgt_system.modules.library.entity.*;
 import com.empuci.school_mgt_system.modules.library.repository.*;
+import com.empuci.school_mgt_system.modules.gate.service.StudentIdCardService;
 import com.empuci.school_mgt_system.modules.organization.entity.Branch;
 import com.empuci.school_mgt_system.modules.organization.repository.BranchRepository;
 import com.empuci.school_mgt_system.modules.student.entity.StudentProfile;
+import com.empuci.school_mgt_system.modules.student.entity.EnrollmentStatus;
 import com.empuci.school_mgt_system.modules.student.repository.StudentProfileRepository;
 import com.empuci.school_mgt_system.security.*;
 import lombok.RequiredArgsConstructor;
@@ -34,6 +36,7 @@ public class LibraryService {
     private final SecurityContextHelper security;
     private final AuthorizationService authorization;
     private final AuditService audit;
+    private final StudentIdCardService studentIdCards;
 
     @Transactional(readOnly = true)
     public Page<BookResponse> listBooks(boolean includeArchived, Pageable pageable) {
@@ -187,6 +190,43 @@ public class LibraryService {
         long activeLoans = page.getContent().stream().mapToLong(b -> b.getTotalCopies() - b.getAvailableCopies()).sum();
         return new LibraryReportResponse(branchId, totalBooks, totalCopies, availableCopies,
                 activeLoans, loans.countOverdue(org(), branchId, LocalDate.now()), Instant.now());
+    }
+
+    @Transactional(readOnly = true)
+    public LibraryStudentScanResponse resolveStudentIdentifier(String rawIdentifier) {
+        UUID organizationId = org();
+        UUID branchId = BranchContext.getBranchId();
+        if (branchId == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Active branch is required");
+        String identifier = rawIdentifier == null ? "" : rawIdentifier.trim();
+        StudentProfile student;
+
+        if (identifier.matches("^SCHOOL-OS-ID:[A-Za-z0-9_-]{40,64}$")) {
+            String token = identifier.substring(identifier.indexOf(':') + 1);
+            student = studentIdCards.verifyActiveCardToken(token, organizationId, branchId).studentProfile();
+        } else if (identifier.matches("^GATE:[0-9A-Fa-f-]{36}$")) {
+            UUID studentId;
+            try {
+                studentId = UUID.fromString(identifier.substring("GATE:".length()));
+            } catch (IllegalArgumentException e) {
+                throw notFound("Student not found");
+            }
+            student = students.findByIdAndBranchIdAndOrganizationId(studentId, branchId, organizationId)
+                    .orElseThrow(() -> notFound("Student not found"));
+        } else {
+            student = students.findByBranchIdAndAdmissionNumber(branchId, identifier)
+                    .filter(s -> organizationId.equals(s.getOrganization().getId()))
+                    .orElseThrow(() -> notFound("Student not found"));
+        }
+
+        if (Boolean.TRUE.equals(student.getIsArchived()) || student.getEnrollmentStatus() != EnrollmentStatus.ACTIVE) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Student is not active");
+        }
+        return new LibraryStudentScanResponse(
+                student.getId(),
+                student.getFirstName(),
+                student.getLastName(),
+                student.getAdmissionNumber(),
+                student.getCurrentClassSection() == null ? null : student.getCurrentClassSection().getName());
     }
 
     private Book findBook(UUID id) {

@@ -120,6 +120,44 @@ class CareerEvaluationServiceTest {
     }
 
     @Test
+    void schoolOwnerCanSaveEvaluationDraftWithoutInterviewerAssignment() {
+        UUID orgId = UUID.randomUUID();
+        UUID userId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        UUID versionId = UUID.randomUUID();
+        TenantContext.setOrganizationId(orgId);
+        BranchContext.setBranchId(branchId);
+        CareerInterview i = interview(orgId, branchId);
+        i.setEvaluationTemplateVersionId(versionId);
+        when(interviewRepository.findByIdAndOrganizationIdForUpdate(i.getId(), orgId))
+                .thenReturn(Optional.of(i));
+        when(securityContextHelper.getAuthenticatedUserId()).thenReturn(userId);
+        when(authorizationService.hasPermission(
+                userId, orgId, branchId, CareerEvaluationService.EVAL_SUBMIT)).thenReturn(true);
+        when(authorizationService.isSchoolOwnerInOrganization(userId, orgId)).thenReturn(true);
+        CareerEvaluationTemplate template = CareerEvaluationTemplate.builder()
+                .id(UUID.randomUUID()).organization(i.getOrganization()).name("Template").status("ACTIVE").build();
+        CareerEvaluationTemplateVersion version = CareerEvaluationTemplateVersion.builder()
+                .id(versionId).template(template).versionNumber(1).status("LOCKED")
+                .scoringScaleMin(1).scoringScaleMax(5).build();
+        when(versionRepository.findById(versionId)).thenReturn(Optional.of(version));
+        when(evaluationRepository.findByInterviewIdAndAssessorUserId(i.getId(), userId))
+                .thenReturn(Optional.empty());
+        when(evaluationRepository.save(any(CareerInterviewEvaluation.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(criterionRepository.findByTemplateVersionIdOrderByDisplayOrderAsc(versionId))
+                .thenReturn(List.of());
+        when(scoreRepository.findByEvaluationId(any())).thenReturn(List.of());
+
+        assertDoesNotThrow(() -> service.saveDraft(i.getId(), new EvaluationDraftSaveRequest(List.of())));
+
+        verify(interviewerRepository, never()).existsByInterviewIdAndUserId(i.getId(), userId);
+        verify(evaluationRepository, atLeastOnce()).save(argThat(evaluation ->
+                userId.equals(evaluation.getAssessorUserId())
+                        && i.getId().equals(evaluation.getInterview().getId())));
+    }
+
+    @Test
     void interviewManageWithoutEvalViewCannotViewSummary() {
         UUID orgId = UUID.randomUUID();
         UUID userId = UUID.randomUUID();

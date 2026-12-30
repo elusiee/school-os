@@ -46,3 +46,15 @@ data class AttendanceDailyBatchRequest(
     val date: String,
     val records: List<AttendanceEntryRequest>
 )
+
+@Serializable
+data class AttendanceStudentCardScanRequest(
+    val token: String,
+    val classSectionId: String,
+    val subjectId: String? = null,
+)
+
+@Serializable
+data class AttendanceStudentCardScanResponse(
+    val studentProfileId: String,
+)

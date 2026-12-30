@@ -126,7 +126,9 @@ export function AssessmentsPage() {
   useEffect(() => { setTermId(st.termId) }, [st.termId])
 
   const params = { ...(academicSessionId ? { academicSessionId } : {}), ...(termId ? { termId } : {}) }
-  const list = useListAssessments(params)
+  const list = useListAssessments(params, {
+    query: { enabled: !st.loading && !!academicSessionId && !!termId },
+  })
   const rows = useMemo(() => {
     const q = search.trim().toLowerCase()
     return [...(list.data ?? [])]
@@ -180,7 +182,11 @@ export function AssessmentsPage() {
 
       <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div><label htmlFor="as-filter-session" className="mb-1 block text-xs font-medium text-ink-2">Session</label>
-          <Select id="as-filter-session" value={academicSessionId} onChange={(e) => { setAcademicSessionId(e.target.value); st.setSessionId(e.target.value) }}>
+          <Select id="as-filter-session" value={academicSessionId} onChange={(e) => {
+            setAcademicSessionId(e.target.value)
+            setTermId('')
+            st.setSessionId(e.target.value)
+          }}>
             <option value="">All sessions</option>
             {st.sessionOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </Select></div>

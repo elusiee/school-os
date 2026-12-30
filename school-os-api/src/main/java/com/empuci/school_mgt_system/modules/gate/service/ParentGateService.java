@@ -4,11 +4,17 @@ import com.empuci.school_mgt_system.common.service.ParentPortalAccessService;
 import com.empuci.school_mgt_system.modules.gate.dto.response.ParentGateAuthorizationResponse;
 import com.empuci.school_mgt_system.modules.gate.dto.response.ParentGateSummaryResponse;
 import com.empuci.school_mgt_system.modules.gate.dto.response.ParentGateTimelineItem;
+import com.empuci.school_mgt_system.modules.gate.dto.response.ParentPickupCredentialResponse;
 import com.empuci.school_mgt_system.modules.gate.entity.GateEvent;
 import com.empuci.school_mgt_system.modules.gate.entity.PickupAuthorization;
 import com.empuci.school_mgt_system.modules.gate.entity.PickupReleaseRecord;
+import com.empuci.school_mgt_system.modules.gate.entity.PickupCredential;
+import com.empuci.school_mgt_system.modules.gate.enums.PickupAuthorizationStatus;
+import com.empuci.school_mgt_system.modules.gate.enums.PickupCredentialStatus;
+import com.empuci.school_mgt_system.modules.gate.enums.PickupCredentialType;
 import com.empuci.school_mgt_system.modules.gate.repository.GateEventRepository;
 import com.empuci.school_mgt_system.modules.gate.repository.PickupAuthorizationRepository;
+import com.empuci.school_mgt_system.modules.gate.repository.PickupCredentialRepository;
 import com.empuci.school_mgt_system.modules.gate.repository.PickupReleaseRecordRepository;
 import com.empuci.school_mgt_system.modules.media.service.AssetService;
 import com.empuci.school_mgt_system.modules.organization.entity.Branch;
@@ -40,8 +46,10 @@ public class ParentGateService {
     private final StudentProfileRepository studentProfileRepository;
     private final GateEventRepository gateEventRepository;
     private final PickupAuthorizationRepository pickupAuthorizationRepository;
+    private final PickupCredentialRepository pickupCredentialRepository;
     private final PickupReleaseRecordRepository pickupReleaseRecordRepository;
     private final AssetService assetService;
+    private final PickupCredentialSecretCipher credentialSecretCipher;
 
     @Transactional(readOnly = true)
     public ParentGateSummaryResponse summary(UUID studentId, UUID parentUserId) {
@@ -160,17 +168,46 @@ public class ParentGateService {
         if (page < 0 || size < 1 || size > 100) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Page must be non-negative and size must be 1 to 100");
         }
+        UUID organizationId = organizationId();
+        Instant now = Instant.now();
         return pickupAuthorizationRepository
                 .findByOrganizationIdAndBranchIdAndParentUserIdAndStudentProfileIdOrderByCreatedAtDesc(
-                        organizationId(), student.getBranch().getId(), parentUserId, student.getId(),
+                        organizationId, student.getBranch().getId(), parentUserId, student.getId(),
                         PageRequest.of(page, size))
                 .map(authorization -> new ParentGateAuthorizationResponse(
                         authorization.getId(), student.getId(), authorization.getAuthorizationType().name(),
                         authorization.getCollectorName(), authorization.getCollectorRelationship(),
                         authorization.getCollectorPhone(), displayStatus(authorization),
                         authorization.getValidFrom(), authorization.getExpiresAt(), authorization.getCreatedAt(),
-                        authorization.getCancelledAt()))
+                        authorization.getCancelledAt(),
+                        pickupCredentialRepository.existsRecoverableForParent(
+                                authorization.getId(), organizationId, student.getBranch().getId(),
+                                parentUserId, student.getId(), PickupAuthorizationStatus.ACTIVE,
+                                PickupCredentialStatus.ACTIVE, PickupCredentialType.PICKUP_QR,
+                                now, GatePickupService.MAX_FAILED_ATTEMPTS)))
                 .getContent();
+    }
+
+    @Transactional
+    public ParentPickupCredentialResponse credential(
+            UUID studentId, UUID authorizationId, UUID parentUserId) {
+        StudentProfile student = requireLinkedStudent(studentId, parentUserId);
+        Branch branch = student.getBranch();
+        if (branch == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Pickup credential is unavailable");
+        }
+        UUID organizationId = organizationId();
+        PickupCredential credential = pickupCredentialRepository.findRecoverableForParent(
+                        authorizationId, organizationId, branch.getId(), parentUserId, student.getId(),
+                        PickupAuthorizationStatus.ACTIVE, PickupCredentialStatus.ACTIVE,
+                        PickupCredentialType.PICKUP_QR, Instant.now(), GatePickupService.MAX_FAILED_ATTEMPTS)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Pickup credential is unavailable"));
+        String associatedData = PickupCredentialSecretCipher.associatedData(
+                organizationId, branch.getId(), authorizationId, credential.getCredentialId());
+        String secret = credentialSecretCipher.decrypt(credential.getEncryptedSecret(), associatedData);
+        return new ParentPickupCredentialResponse(
+                credential.getCredentialId(), secret, credential.getExpiresAt());
     }
 
     @Transactional(readOnly = true)

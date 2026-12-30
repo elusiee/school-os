@@ -1,13 +1,16 @@
 package com.empuci.school_mgt_system.modules.academic.assessment.service;
 
+import com.empuci.school_mgt_system.common.exception.ConflictException;
 import com.empuci.school_mgt_system.common.exception.ResourceNotFoundException;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.request.CandidateAllocationRequest;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentCandidateResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.Assessment;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentCandidate;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentSession;
+import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentSessionStatus;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentSessionClass;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentVersion;
+import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentVersionStatus;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.CandidateSource;
 import com.empuci.school_mgt_system.modules.academic.assessment.repository.AssessmentCandidateRepository;
 import com.empuci.school_mgt_system.modules.academic.assessment.repository.AssessmentSessionRepository;
@@ -47,6 +50,7 @@ public class AssessmentCandidateService {
     private final ScheduleAccessService access;
     private final AuditService audit;
     private final AssessmentAccessService accessControl;
+    private final AssessmentInvigilatorAssignmentAccessService invigilatorAccess;
 
     @Transactional(readOnly = true)
     public List<AssessmentCandidateResponse> list(UUID assessmentId, UUID sessionId) {
@@ -58,9 +62,28 @@ public class AssessmentCandidateService {
         accessControl.requireVisibleSession(session, AssessmentAccessService.CANDIDATE_PERMISSION);
         return accessControl.visibleCandidates(
                         candidateRepository.findDetailedBySessionId(session.getId()),
-                        AssessmentAccessService.CANDIDATE_PERMISSION)
+                        AssessmentAccessService.CANDIDATE_PERMISSION, session)
                 .stream()
                 .map(AssessmentCandidateService::toResponse).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<AssessmentCandidateResponse> listForAssignedInvigilator(
+            UUID assessmentId, UUID sessionId) {
+        AssessmentSession session = invigilatorAccess.requireAssignedSession(
+                assessmentId, sessionId, access.currentActor());
+        AssessmentVersion version = session.getVersion();
+        Assessment assessment = version.getAssessment();
+        if (!Boolean.TRUE.equals(assessment.getIsActive())
+                || version.getStatus() != AssessmentVersionStatus.PUBLISHED
+                || session.getStatus() != AssessmentSessionStatus.SCHEDULED) {
+            throw new ConflictException(
+                    "Candidates can only be viewed for an active assessment with a published, scheduled session.");
+        }
+        return candidateRepository.findDetailedBySessionId(sessionId).stream()
+                .filter(candidate -> Boolean.TRUE.equals(candidate.getIncluded()))
+                .map(AssessmentCandidateService::toResponse)
+                .toList();
     }
 
     @Transactional
@@ -76,7 +99,8 @@ public class AssessmentCandidateService {
             AssessmentAccessService.SectionScope scope =
                     accessControl.scope(AssessmentAccessService.CANDIDATE_PERMISSION);
             accessControl.requireAllVisibleSessionSections(session, scope);
-            requireTargetSections(request.classSectionIds(), scope);
+            requireTargetSections(request.classSectionIds(), scope,
+                    session.getSubject() == null ? null : session.getSubject().getId());
             replaceClasses(session, request.classSectionIds());
             sessionRepository.save(session);
         }
@@ -159,12 +183,12 @@ public class AssessmentCandidateService {
 
         long included = candidateRepository.countBySessionIdAndIncludedTrue(sessionId);
         validationService.assertCandidateCapacity(session, included);
-        validationService.assertValid(assessment, version);
+        validationService.assertDraftValid(assessment, version);
         audit.record(access.currentActor(), "ALLOCATE_CANDIDATES", "ASSESSMENT_SESSION", sessionId,
                 included + " candidates allocated to " + assessment.getName() + ".");
         return accessControl.visibleCandidates(
                         candidateRepository.findDetailedBySessionId(sessionId),
-                        AssessmentAccessService.CANDIDATE_PERMISSION)
+                        AssessmentAccessService.CANDIDATE_PERMISSION, session)
                 .stream()
                 .map(AssessmentCandidateService::toResponse).toList();
     }
@@ -215,7 +239,8 @@ public class AssessmentCandidateService {
                 || student.getEnrollmentStatus() != EnrollmentStatus.ACTIVE
                 || Boolean.TRUE.equals(student.getIsArchived())
                 || !scope.allows(student.getCurrentClassSection() == null
-                        ? null : student.getCurrentClassSection().getId())) {
+                        ? null : student.getCurrentClassSection().getId(),
+                        session.getSubject() == null ? null : session.getSubject().getId())) {
             throw new ResourceNotFoundException(
                     "Student is not eligible or not found on this branch.");
         }
@@ -241,11 +266,14 @@ public class AssessmentCandidateService {
         return student;
     }
 
-    private void requireTargetSections(List<UUID> sectionIds, AssessmentAccessService.SectionScope scope) {
+    private void requireTargetSections(
+            List<UUID> sectionIds,
+            AssessmentAccessService.SectionScope scope,
+            UUID subjectId) {
         if (sectionIds == null || sectionIds.isEmpty()) {
             return;
         }
-        if (sectionIds.stream().distinct().anyMatch(sectionId -> !scope.allows(sectionId))) {
+        if (sectionIds.stream().distinct().anyMatch(sectionId -> !scope.allows(sectionId, subjectId))) {
             throw new ResourceNotFoundException("Class section not found on this branch.");
         }
     }

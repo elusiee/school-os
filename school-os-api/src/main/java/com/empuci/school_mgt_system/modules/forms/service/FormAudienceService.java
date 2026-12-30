@@ -169,6 +169,12 @@ public class FormAudienceService {
             }
             roleIds.add(role.getId());
         }
+        if (assignmentRepository.existsActiveSchoolOwner(userId, organizationId)) {
+            roleRepository.findByOrganizationIdAndActiveTrueOrderBySystemRoleDescNameAsc(organizationId)
+                    .stream()
+                    .filter(role -> role != null && role.getId() != null)
+                    .forEach(role -> roleIds.add(role.getId()));
+        }
         return roleIds;
     }
 

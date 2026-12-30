@@ -9,9 +9,18 @@ import { cn } from '@/lib/utils'
 /** Runs an action, then reports success or the server's own words. Returns whether it worked. */
 export function useRun() {
   const toast = useToasts((s) => s.push)
-  return useCallback(async (fn: () => Promise<unknown>, success?: string): Promise<boolean> => {
+  return useCallback(async (
+    fn: () => Promise<unknown>,
+    success?: string,
+    onError?: (error: ReturnType<typeof normalizeError>) => void,
+  ): Promise<boolean> => {
     try { await fn(); if (success) toast(success, 'ok'); return true }
-    catch (e) { toast(normalizeError(e).message, 'danger'); return false }
+    catch (e) {
+      const error = normalizeError(e)
+      onError?.(error)
+      toast(error.message, 'danger')
+      return false
+    }
   }, [toast])
 }
 

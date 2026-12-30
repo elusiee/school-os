@@ -79,6 +79,7 @@ class AssessmentAttemptResumeTest {
 
         when(deviceService.requireCandidateAccess(CANDIDATE_TOKEN, DEVICE_TOKEN)).thenReturn(lease);
         when(lease.getId()).thenReturn(LEASE_ID);
+        when(lease.getStatus()).thenReturn(AssessmentDeviceLeaseStatus.IN_USE);
         when(lease.getOrganizationId()).thenReturn(ORGANIZATION_ID);
         when(lease.getBranchId()).thenReturn(BRANCH_ID);
         when(lease.getSession()).thenReturn(session);
@@ -127,6 +128,7 @@ class AssessmentAttemptResumeTest {
 
         when(deviceService.requireCandidateAccess(CANDIDATE_TOKEN, DEVICE_TOKEN)).thenReturn(lease);
         when(lease.getId()).thenReturn(LEASE_ID);
+        when(lease.getStatus()).thenReturn(AssessmentDeviceLeaseStatus.IN_USE);
         when(lease.getOrganizationId()).thenReturn(ORGANIZATION_ID);
         when(lease.getBranchId()).thenReturn(BRANCH_ID);
         when(lease.getSession()).thenReturn(session);

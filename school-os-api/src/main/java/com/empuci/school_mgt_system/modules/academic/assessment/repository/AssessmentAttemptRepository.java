@@ -3,6 +3,7 @@ package com.empuci.school_mgt_system.modules.academic.assessment.repository;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentAttempt;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentAttemptStatus;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -36,6 +37,7 @@ public interface AssessmentAttemptRepository extends JpaRepository<AssessmentAtt
             @Param("status") AssessmentAttemptStatus status);
     List<AssessmentAttempt> findBySessionIdAndCandidateIdOrderByAttemptNumberDesc(
             UUID sessionId, UUID candidateId);
+    @EntityGraph(attributePaths = "candidate")
     List<AssessmentAttempt> findBySessionIdAndCandidateIdInOrderByAttemptNumberDesc(
             UUID sessionId, List<UUID> candidateIds);
     List<AssessmentAttempt> findBySessionId(UUID sessionId);

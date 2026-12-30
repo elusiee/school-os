@@ -31,6 +31,11 @@ export interface GateCampusEntryResponse {
   presenceStatus?: string | null
   photoUrl?: string | null
   classSectionName?: string | null
+  pickupVerificationRequired?: boolean
+  effectivePickupRequired?: boolean
+  ordinaryReleaseBlocked?: boolean
+  policyEvaluationAvailable?: boolean
+  policyExplanation?: string | null
 }
 
 export interface GateSettingsResponse {
@@ -43,6 +48,8 @@ export interface GateSettingsResponse {
   earlyDepartureMinutes?: number | null
   pickupVerificationRequired?: boolean | null
   pickupCredentialTtlMinutes?: number | null
+  pickupCredentialCodeLength?: number | null
+  pickupCredentialSecretLength?: number | null
   collectorVerificationRequired?: boolean | null
   parentNotificationsEnabled?: boolean | null
   exceptionalReleasePolicy?: string | null
@@ -59,6 +66,8 @@ export interface GateSettingsUpdateRequest {
   earlyDepartureMinutes?: number
   pickupVerificationRequired?: boolean
   pickupCredentialTtlMinutes?: number
+  pickupCredentialCodeLength?: number
+  pickupCredentialSecretLength?: number
   collectorVerificationRequired?: boolean
   parentNotificationsEnabled?: boolean
   exceptionalReleasePolicy?: string
@@ -159,6 +168,246 @@ export interface GateMovementRequest {
   notes?: string | null
 }
 
+export interface GateDismissalPreview {
+  qrType: string
+  studentProfileId: string
+  studentName: string
+  admissionNumber: string
+  branchId: string
+  branchName: string
+  className: string
+  classSectionName: string
+  profilePhotoUrl: string | null
+  cardVersion: number
+  currentlyOnCampus: boolean
+  decision: {
+    allowed: boolean
+    code: string
+    explanation: string
+  }
+}
+
+export interface GateDismissalConfirmRequest {
+  token: string
+  gateLocationId?: string
+  notes?: string
+}
+
+export interface ManualStudentDepartureRequest {
+  studentProfileId: string
+  gateLocationId?: string
+  reason: string
+}
+
+export interface StudentDismissalConfirmationResponse {
+  recorded: boolean
+  eventId: string
+  decision: {
+    allowed: boolean
+    code: string
+    explanation: string
+  }
+}
+
+export interface DismissalTimeWindow {
+  dayOfWeek: number
+  startTime: string
+  endTime: string
+}
+
+export interface DismissalEvaluation {
+  allowed: boolean
+  code: string
+  explanation: string
+}
+
+export interface DismissalDecision {
+  source?: string
+  status?: string
+  effectiveStartDate?: string | null
+  effectiveEndDate?: string | null
+  windows?: DismissalTimeWindow[]
+  reason?: string | null
+  decidedAt?: string | null
+}
+
+export interface DismissalSuspension {
+  id?: string
+  status?: string
+  reason?: string | null
+  suspendedBy?: string | null
+  suspendedAt?: string | null
+  suspendedThrough?: string | null
+  reinstatedBy?: string | null
+  reinstatedAt?: string | null
+  reinstatementReason?: string | null
+}
+
+export interface DismissalHistoryItem {
+  id: string
+  source: string
+  action: string
+  actorUserId?: string | null
+  reason?: string | null
+  beforeState?: Record<string, unknown> | null
+  afterState?: Record<string, unknown> | null
+  recordedAt: string
+}
+
+export interface GateDismissalPolicyResponse {
+  branchId: string
+  branchName: string
+  timeZone: string
+  pickupVerificationRequired: boolean
+  selfDismissalEnabled: boolean
+  parentManagementEnabled: boolean
+  schoolManagementEnabled: boolean
+  minimumAge?: number | null
+  maximumAge?: number | null
+  eligibleClassIds: string[]
+  eligibleClasses: Array<{ classId: string; className: string }>
+  windows: DismissalTimeWindow[]
+}
+
+export interface GateDismissalPolicyUpdateRequest {
+  selfDismissalEnabled: boolean
+  parentManagementEnabled: boolean
+  schoolManagementEnabled: boolean
+  minimumAge?: number | null
+  maximumAge?: number | null
+  eligibleClassIds: string[]
+  windows: DismissalTimeWindow[]
+}
+
+export type GatePolicyTargetType = 'WHOLE_SCHOOL' | 'BRANCH' | 'CLASS' | 'SECTION' | 'STUDENT' | 'GUARDIAN' | 'AGE_RANGE'
+
+export interface GatePolicyTargetRequest {
+  targetType: GatePolicyTargetType
+  targetId?: string
+  minimumAge?: number
+  maximumAge?: number
+}
+
+export interface GateDismissalRestrictionRequest {
+  reason: string
+  active?: boolean
+  effectiveStartDate?: string
+  effectiveEndDate?: string
+  expression: Record<string, unknown>
+  targets: GatePolicyTargetRequest[]
+}
+
+export interface GateDismissalRestrictionResponse {
+  id: string
+  scope: 'WHOLE_SCHOOL' | 'BRANCH'
+  status: string
+  effectiveStartDate?: string
+  effectiveEndDate?: string
+  expression: Record<string, unknown>
+  targets: GatePolicyTargetRequest[]
+  reason?: string
+}
+
+export interface ParentDismissalAuthorizationResponse {
+  studentProfileId: string
+  studentName: string
+  className: string
+  branchPolicy: GateDismissalPolicyResponse
+  parentDecision?: DismissalDecision | null
+  schoolDecision?: DismissalDecision | null
+  suspension?: DismissalSuspension | null
+  effectiveDecision: DismissalEvaluation
+  history: DismissalHistoryItem[]
+}
+
+export interface ParentDismissalAuthorizationUpdateRequest {
+  enabled: boolean
+  effectiveStartDate?: string | null
+  effectiveEndDate?: string | null
+  windows: DismissalTimeWindow[]
+}
+
+export interface ParentPickupPreferenceRequest {
+  operationId?: string
+  enabled: boolean
+  studentIds: string[]
+  reason: string
+  effectiveStartDate?: string | null
+  effectiveEndDate?: string | null
+  expression: Record<string, unknown>
+}
+
+export interface ParentPickupPreferenceRule {
+  ruleId: string
+  reason?: string | null
+  effectiveStartDate?: string | null
+  effectiveEndDate?: string | null
+  expression: Record<string, unknown>
+}
+
+export interface ParentPickupPreferencesResponse {
+  children: Array<{
+    studentProfileId: string
+    pickupRequired: boolean
+    canManage: boolean
+    rules: ParentPickupPreferenceRule[]
+    effectivePickupRequired: boolean
+    policyEvaluationAvailable: boolean
+    ordinaryReleaseBlocked: boolean
+    policyExplanation: string
+  }>
+}
+
+export interface StudentPickupRequirementResponse {
+  required: boolean
+  ruleId: string | null
+  effectiveStartDate: string | null
+  effectiveEndDate: string | null
+  reason: string | null
+  effectivePickupRequired: boolean
+  policyEvaluationAvailable: boolean
+  ordinaryReleaseBlocked: boolean
+  policyExplanation: string
+}
+
+export interface StudentPickupRequirementUpdateRequest {
+  required: boolean
+  reason: string
+}
+
+export interface StudentDismissalAuthorizationResponse {
+  studentProfileId: string
+  studentName: string
+  admissionNumber: string
+  branchId: string
+  branchName: string
+  className: string
+  classSectionName: string
+  profilePhotoUrl?: string | null
+  parentDecision?: DismissalDecision | null
+  schoolDecision?: DismissalDecision | null
+  suspension?: DismissalSuspension | null
+  effectiveDecision: DismissalEvaluation
+  history: DismissalHistoryItem[]
+}
+
+export interface SchoolDismissalAuthorizationUpdateRequest {
+  status: 'ENABLED' | 'DISABLED' | 'REVOKED'
+  effectiveStartDate?: string | null
+  effectiveEndDate?: string | null
+  windows: DismissalTimeWindow[]
+  reason: string
+}
+
+export interface StudentDismissalSuspensionRequest {
+  reason: string
+  suspendedThrough?: string | null
+}
+
+export interface StudentDismissalReinstatementRequest {
+  reason: string
+}
+
 export interface CampusParams {
   page?: number
   size?: number
@@ -190,6 +439,8 @@ export const GATE_KEYS = {
   reconciliation: (params: GateReconciliationParams = {}) => ['gate', 'reports', 'reconciliation', params] as const,
   lateArrivals: (branchId?: string, date?: string) => ['gate', 'late-arrivals', branchId ?? 'default', date ?? 'today'] as const,
   settings: (branchId: string) => ['gate', 'settings', branchId] as const,
+  dismissalPolicy: (branchId: string) => ['gate', 'dismissal-policy', branchId] as const,
+  studentDismissal: (studentId: string) => ['gate', 'student-dismissal', studentId] as const,
 }
 
 export const listGateCampus = (params: CampusParams = {}) =>
@@ -227,8 +478,26 @@ export const getLateArrivals = (branchId?: string, date?: string) =>
 export const recordGateArrival = (data: GateMovementRequest) =>
   apiRequest<GateEventResponse>({ url: '/gate/arrivals', method: 'POST', data })
 
-export const recordGateDeparture = (data: GateMovementRequest) =>
-  apiRequest<GateEventResponse>({ url: '/gate/departures', method: 'POST', data })
+export const previewGateDismissal = (token: string) =>
+  apiRequest<GateDismissalPreview>({ url: '/gate/dismissals/preview', method: 'POST', data: { token } })
+
+export const confirmGateDismissal = (data: GateDismissalConfirmRequest) =>
+  apiRequest<GateEventResponse>({ url: '/gate/dismissals/confirm', method: 'POST', data })
+
+export const confirmManualGateDeparture = (data: ManualStudentDepartureRequest) =>
+  apiRequest<StudentDismissalConfirmationResponse>({
+    url: '/gate/dismissals/manual-confirm',
+    method: 'POST',
+    data,
+  })
+
+export const getGateDismissalStudentPhoto = (studentId: string) =>
+  apiRequest<Blob>({
+    url: `/gate/dismissals/students/${encodeURIComponent(studentId)}/photo`,
+    method: 'GET',
+    responseType: 'blob',
+    headers: { 'Cache-Control': 'no-store', Pragma: 'no-cache' },
+  })
 
 export const useListGateCampus = (params: CampusParams = {}, enabled = true) =>
   useQuery({
@@ -299,15 +568,31 @@ export const useRecordGateArrival = () => {
   })
 }
 
-export const useRecordGateDeparture = () => {
+export const usePreviewGateDismissal = () =>
+  useMutation({ mutationFn: (token: string) => previewGateDismissal(token) })
+
+export const useConfirmGateDismissal = () => {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (data: GateMovementRequest) => recordGateDeparture(data),
+    mutationFn: (data: GateDismissalConfirmRequest) => confirmGateDismissal(data),
     onSuccess: () => {
       qc.invalidateQueries({ predicate: (q) => Array.isArray(q.queryKey) && q.queryKey[0] === 'gate' })
     },
   })
 }
+
+export const useConfirmManualGateDeparture = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (data: ManualStudentDepartureRequest) => confirmManualGateDeparture(data),
+    onSuccess: () => {
+      qc.invalidateQueries({ predicate: (q) => Array.isArray(q.queryKey) && q.queryKey[0] === 'gate' })
+    },
+  })
+}
+
+export const useGetGateDismissalStudentPhoto = () =>
+  useMutation({ mutationFn: (studentId: string) => getGateDismissalStudentPhoto(studentId) })
 
 export interface PickupAuthorizeRequest {
   studentProfileId: string
@@ -390,6 +675,9 @@ export const authorizePickup = (data: PickupAuthorizeRequest) =>
 export const verifyPickupCredential = (data: PickupVerifyCredentialRequest) =>
   apiRequest<PickupCredentialResponse>({ url: '/gate/pickups/verify', method: 'POST', data })
 
+export const getVerifiedPickupStudentPhoto = (data: PickupVerifyCredentialRequest) =>
+  apiRequest<Blob>({ url: '/gate/pickups/student-photo', method: 'POST', data, responseType: 'blob' })
+
 export const releasePickup = (data: PickupReleaseRequest) =>
   apiRequest<PickupReleaseResponse>({ url: '/gate/pickups/release', method: 'POST', data })
 
@@ -415,6 +703,10 @@ export const useVerifyPickupCredential = () => {
     },
   })
 }
+
+export const useGetVerifiedPickupStudentPhoto = () => useMutation({
+  mutationFn: (data: PickupVerifyCredentialRequest) => getVerifiedPickupStudentPhoto(data),
+})
 
 export const useReleasePickup = () => {
   const qc = useQueryClient()
@@ -474,6 +766,13 @@ export interface ParentGateAuthorization {
   expiresAt: string
   createdAt: string
   cancelledAt?: string | null
+  credentialAvailable: boolean
+}
+
+export interface ParentPickupCredentialResponse {
+  credentialCode: string
+  credentialSecret: string
+  expiresAt: string
 }
 
 const PARENT_GATE_KEYS = {
@@ -482,6 +781,7 @@ const PARENT_GATE_KEYS = {
   timeline: (studentId: string) => ['parent-gate', studentId, 'timeline'] as const,
   authorizations: (studentId: string) => ['parent-gate', studentId, 'authorizations'] as const,
   photo: (studentId: string) => ['parent-gate', studentId, 'photo'] as const,
+  dismissalAuthorization: (studentId: string) => ['parent-gate', studentId, 'dismissal-authorization'] as const,
 }
 
 const parentGateBase = (studentId: string) => `/parents/me/gate/children/${encodeURIComponent(studentId)}`
@@ -489,11 +789,106 @@ const parentGateBase = (studentId: string) => `/parents/me/gate/children/${encod
 export const getParentGateSummary = (studentId: string) =>
   apiRequest<ParentGateSummary>({ url: `${parentGateBase(studentId)}/summary`, method: 'GET' })
 
+export const getParentDismissalAuthorization = (studentId: string) =>
+  apiRequest<ParentDismissalAuthorizationResponse>({
+    url: `${parentGateBase(studentId)}/dismissal-authorization`,
+    method: 'GET',
+  })
+
+export const updateParentDismissalAuthorization = (
+  studentId: string,
+  data: ParentDismissalAuthorizationUpdateRequest,
+) =>
+  apiRequest<ParentDismissalAuthorizationResponse>({
+    url: `${parentGateBase(studentId)}/dismissal-authorization`,
+    method: 'PUT',
+    data,
+  })
+
+export const getGateDismissalPolicy = (branchId: string) =>
+  apiRequest<GateDismissalPolicyResponse>({
+    url: `/gate/settings/${encodeURIComponent(branchId)}/dismissal-policy`,
+    method: 'GET',
+  })
+
+export const updateGateDismissalPolicy = (branchId: string, data: GateDismissalPolicyUpdateRequest) =>
+  apiRequest<GateDismissalPolicyResponse>({
+    url: `/gate/settings/${encodeURIComponent(branchId)}/dismissal-policy`,
+    method: 'PUT',
+    data,
+  })
+
+export const listGateDismissalRestrictions = () =>
+  apiRequest<GateDismissalRestrictionResponse[]>({
+    url: '/gate/dismissal-restrictions',
+    method: 'GET',
+  })
+
+export const createGateDismissalRestriction = (data: GateDismissalRestrictionRequest) =>
+  apiRequest<string>({
+    url: '/gate/dismissal-restrictions',
+    method: 'POST',
+    data,
+  })
+
+export const updateGateDismissalRestriction = (ruleId: string, data: GateDismissalRestrictionRequest) =>
+  apiRequest<string>({
+    url: `/gate/dismissal-restrictions/${encodeURIComponent(ruleId)}`,
+    method: 'PUT',
+    data,
+  })
+
+export const disableGateDismissalRestriction = (ruleId: string, reason: string) =>
+  apiRequest<void>({
+    url: `/gate/dismissal-restrictions/${encodeURIComponent(ruleId)}/disable`,
+    method: 'POST',
+    data: { reason },
+  })
+
+const studentDismissalBase = (studentId: string) =>
+  `/gate/students/${encodeURIComponent(studentId)}/dismissal-authorization`
+
+export const getStudentDismissalAuthorization = (studentId: string) =>
+  apiRequest<StudentDismissalAuthorizationResponse>({
+    url: studentDismissalBase(studentId),
+    method: 'GET',
+  })
+
+export const updateStudentDismissalAuthorization = (
+  studentId: string,
+  data: SchoolDismissalAuthorizationUpdateRequest,
+) =>
+  apiRequest<StudentDismissalAuthorizationResponse>({
+    url: studentDismissalBase(studentId),
+    method: 'PUT',
+    data,
+  })
+
+export const suspendStudentDismissal = (studentId: string, data: StudentDismissalSuspensionRequest) =>
+  apiRequest<StudentDismissalAuthorizationResponse>({
+    url: `${studentDismissalBase(studentId)}/suspend`,
+    method: 'POST',
+    data,
+  })
+
+export const reinstateStudentDismissal = (studentId: string, data: StudentDismissalReinstatementRequest) =>
+  apiRequest<StudentDismissalAuthorizationResponse>({
+    url: `${studentDismissalBase(studentId)}/reinstate`,
+    method: 'POST',
+    data,
+  })
+
 export const getParentGateTimeline = (studentId: string) =>
   apiRequest<ParentGateTimelineItem[]>({ url: `${parentGateBase(studentId)}/timeline`, method: 'GET' })
 
 export const getParentGateAuthorizations = (studentId: string) =>
   apiRequest<ParentGateAuthorization[]>({ url: `${parentGateBase(studentId)}/authorizations`, method: 'GET' })
+
+export const getParentPickupCredential = (studentId: string, authorizationId: string) =>
+  apiRequest<ParentPickupCredentialResponse>({
+    url: `${parentGateBase(studentId)}/authorizations/${encodeURIComponent(authorizationId)}/credential`,
+    method: 'GET',
+  })
 
 export const getParentGatePhoto = (studentId: string) =>
   apiRequest<Blob>({ url: `${parentGateBase(studentId)}/photo`, method: 'GET', responseType: 'blob' })
@@ -518,6 +913,35 @@ export const cancelParentPickupAuthorization = (authorizationId: string) =>
     method: 'POST',
   })
 
+export const updateParentPickupPreferences = (data: ParentPickupPreferenceRequest) =>
+  apiRequest<string>({
+    url: '/parents/me/gate/pickup-preferences',
+    method: 'PUT',
+    data,
+  })
+
+export const getStudentPickupRequirement = (studentId: string) =>
+  apiRequest<StudentPickupRequirementResponse>({
+    url: `/gate/students/${encodeURIComponent(studentId)}/pickup-requirement`,
+    method: 'GET',
+  })
+
+export const updateStudentPickupRequirement = (
+  studentId: string,
+  data: StudentPickupRequirementUpdateRequest,
+) =>
+  apiRequest<string | null>({
+    url: `/gate/students/${encodeURIComponent(studentId)}/pickup-requirement`,
+    method: 'PUT',
+    data,
+  })
+
+export const getParentPickupPreferences = () =>
+  apiRequest<ParentPickupPreferencesResponse>({
+    url: '/parents/me/gate/pickup-preferences',
+    method: 'GET',
+  })
+
 export const useGetParentGateSummary = (studentId: string, enabled = true) =>
   useQuery({
     queryKey: PARENT_GATE_KEYS.summary(studentId),
@@ -525,6 +949,75 @@ export const useGetParentGateSummary = (studentId: string, enabled = true) =>
     enabled: enabled && !!studentId,
     staleTime: 15_000,
   })
+
+export const useGetParentDismissalAuthorization = (studentId: string, enabled = true) =>
+  useQuery({
+    queryKey: PARENT_GATE_KEYS.dismissalAuthorization(studentId),
+    queryFn: () => getParentDismissalAuthorization(studentId),
+    enabled: enabled && !!studentId,
+    staleTime: 15_000,
+  })
+
+export const useUpdateParentDismissalAuthorization = (studentId: string) => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (data: ParentDismissalAuthorizationUpdateRequest) => updateParentDismissalAuthorization(studentId, data),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: PARENT_GATE_KEYS.dismissalAuthorization(studentId) })
+      qc.invalidateQueries({ queryKey: PARENT_GATE_KEYS.all })
+    },
+  })
+}
+
+export const useGetGateDismissalPolicy = (branchId: string, enabled = true) =>
+  useQuery({
+    queryKey: GATE_KEYS.dismissalPolicy(branchId),
+    queryFn: () => getGateDismissalPolicy(branchId),
+    enabled: enabled && !!branchId,
+    staleTime: 30_000,
+  })
+
+export const useUpdateGateDismissalPolicy = (branchId: string) => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (data: GateDismissalPolicyUpdateRequest) => updateGateDismissalPolicy(branchId, data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: GATE_KEYS.dismissalPolicy(branchId) }),
+  })
+}
+
+export const useGetStudentDismissalAuthorization = (studentId: string, enabled = true) =>
+  useQuery({
+    queryKey: GATE_KEYS.studentDismissal(studentId),
+    queryFn: () => getStudentDismissalAuthorization(studentId),
+    enabled: enabled && !!studentId,
+    staleTime: 15_000,
+  })
+
+export const useUpdateStudentDismissalAuthorization = (studentId: string) => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (data: SchoolDismissalAuthorizationUpdateRequest) =>
+      updateStudentDismissalAuthorization(studentId, data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: GATE_KEYS.studentDismissal(studentId) }),
+  })
+}
+
+export const useSuspendStudentDismissal = (studentId: string) => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (data: StudentDismissalSuspensionRequest) => suspendStudentDismissal(studentId, data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: GATE_KEYS.studentDismissal(studentId) }),
+  })
+}
+
+export const useReinstateStudentDismissal = (studentId: string) => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (data: StudentDismissalReinstatementRequest) =>
+      reinstateStudentDismissal(studentId, data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: GATE_KEYS.studentDismissal(studentId) }),
+  })
+}
 
 export const useGetParentGateTimeline = (studentId: string, enabled = true) =>
   useQuery({
@@ -540,6 +1033,9 @@ export const useGetParentGateAuthorizations = (studentId: string, enabled = true
     queryFn: () => getParentGateAuthorizations(studentId),
     enabled: enabled && !!studentId,
     staleTime: 15_000,
+    refetchInterval: (query) => query.state.data?.some((authorization) => authorization.credentialAvailable)
+      ? 10_000
+      : false,
   })
 
 export const useGetParentGatePhoto = (studentId: string, enabled = true) =>

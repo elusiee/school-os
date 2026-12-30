@@ -43,6 +43,16 @@ public interface ParentStudentMappingRepository extends org.springframework.data
     List<ParentStudentMapping> findByParentAndOrganization(@org.springframework.data.repository.query.Param("parentId") UUID parentId,
                                                            @org.springframework.data.repository.query.Param("organizationId") UUID organizationId);
 
+    @Query("""
+        SELECT m FROM ParentStudentMapping m
+        WHERE m.studentProfile.id IN :studentIds
+          AND m.studentProfile.organization.id = :organizationId
+          AND m.parent.organization.id = :organizationId
+        """)
+    List<ParentStudentMapping> findByStudentIdsAndOrganization(
+            @Param("studentIds") Collection<UUID> studentIds,
+            @Param("organizationId") UUID organizationId);
+
     @Query("SELECT m FROM ParentStudentMapping m WHERE m.parent.id = :parentId AND m.parent.organization.id = :organizationId AND m.studentProfile.id = :studentId AND m.studentProfile.organization.id = :organizationId")
     Optional<ParentStudentMapping> findByParentStudentAndOrganization(@org.springframework.data.repository.query.Param("parentId") UUID parentId,
                                                                       @org.springframework.data.repository.query.Param("studentId") UUID studentId,

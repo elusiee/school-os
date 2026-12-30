@@ -8,3 +8,5 @@ export type AssessmentDeviceLeaseStatus =
   | 'SUBMITTED_PENDING_RELEASE'
   | 'RECOVERY_REQUIRED'
   | 'RELEASED'
+
+export type AssessmentCandidateCodeFormat = 'ALPHANUMERIC' | 'NUMERIC'

@@ -2,6 +2,7 @@ package com.empuci.schoolmgt.feature.childsafety.data
 
 import com.empuci.schoolmgt.core.network.AuthenticatedSchoolApiClient
 import com.empuci.schoolmgt.core.network.SchoolRequestScope
+import com.empuci.schoolmgt.feature.gate.data.ParentDismissalUpdateRequest
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
 import io.ktor.client.statement.readRawBytes
@@ -32,6 +33,12 @@ class ChildSafetyApi(private val client: AuthenticatedSchoolApiClient) {
             }
         }.bodyAsText()
 
+    private suspend fun put(path: String, body: String): String =
+        client.request(path, HttpMethod.Put, scope) {
+            contentType(ContentType.Application.Json)
+            setBody(body)
+        }.bodyAsText()
+
     suspend fun children(): List<ChildSummaryDto> = json.decodeFromString(get("/parents/me/children/summary"))
 
     suspend fun summary(studentId: String): ParentGateSummaryDto =
@@ -45,6 +52,19 @@ class ChildSafetyApi(private val client: AuthenticatedSchoolApiClient) {
 
     suspend fun authorizations(studentId: String): List<ParentGateAuthorizationDto> =
         json.decodeFromString(get("/parents/me/gate/children/$studentId/authorizations"))
+
+    suspend fun dismissalState(studentId: String): ParentDismissalStateDto =
+        json.decodeFromString(get("/parents/me/gate/children/$studentId/dismissal-authorization"))
+
+    suspend fun updateDismissalState(
+        studentId: String,
+        request: ParentDismissalUpdateRequest,
+    ): ParentDismissalStateDto = json.decodeFromString(
+        put("/parents/me/gate/children/$studentId/dismissal-authorization", json.encodeToString(request))
+    )
+
+    suspend fun updatePickupPreferences(request: ParentPickupPreferenceRequest): String =
+        json.decodeFromString(put("/parents/me/gate/pickup-preferences", json.encodeToString(request)))
 
     suspend fun authorize(studentId: String, request: PickupAuthorizeRequest): PickupAuthorizationDto =
         json.decodeFromString(post("/parents/me/gate/children/$studentId/authorizations", json.encodeToString(request)))

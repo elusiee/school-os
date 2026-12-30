@@ -1,6 +1,7 @@
 package com.empuci.school_mgt_system.modules.identity.service;
 
 import com.empuci.school_mgt_system.common.service.AuthorizationService;
+import com.empuci.school_mgt_system.common.service.TeacherScopeService;
 import com.empuci.school_mgt_system.modules.identity.dto.request.RoleAssignRequest;
 import com.empuci.school_mgt_system.modules.identity.dto.request.ResourceScopeRequest;
 import com.empuci.school_mgt_system.modules.identity.entity.Permission;
@@ -58,6 +59,7 @@ class UserServiceBranchScopeTest {
     @Mock private BranchRepository branches;
     @Mock private SecurityContextHelper security;
     @Mock private AuthorizationService authorization;
+    @Mock private TeacherScopeService teacherScopes;
     @InjectMocks private UserService service;
 
     private UUID organizationId;
@@ -259,6 +261,39 @@ class UserServiceBranchScopeTest {
                 .extracting(error -> ((ResponseStatusException) error).getStatusCode())
                 .isEqualTo(HttpStatus.FORBIDDEN);
         verify(assignments, never()).save(any());
+    }
+
+    @Test
+    void schoolOwnerCanAssignBranchRoleAcrossBranchesWithoutARoleGrant() {
+        UUID activeBranchId = UUID.randomUUID();
+        UUID targetBranchId = UUID.randomUUID();
+        UUID targetUserId = UUID.randomUUID();
+        UUID roleId = UUID.randomUUID();
+        Organization organization = Organization.builder().id(organizationId).build();
+        User targetUser = User.builder().id(targetUserId).organization(organization).build();
+        Branch targetBranch = Branch.builder().id(targetBranchId).organization(organization).build();
+        Role role = Role.builder().id(roleId).organization(organization).name("Teacher").build();
+
+        BranchContext.setBranchId(activeBranchId);
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
+                new AuthenticatedUser(actorId, organizationId, "owner@school.test"), null, List.of()));
+        when(users.findById(targetUserId)).thenReturn(Optional.of(targetUser));
+        when(roles.findById(roleId)).thenReturn(Optional.of(role));
+        when(authorization.isSchoolOwnerInOrganization(actorId, organizationId)).thenReturn(true);
+        when(branches.findById(targetBranchId)).thenReturn(Optional.of(targetBranch));
+        when(assignments.existsByUser_IdAndRole_IdAndBranch_Id(targetUserId, roleId, targetBranchId))
+                .thenReturn(false);
+        when(assignments.existsByUserId(targetUserId)).thenReturn(true);
+        when(assignments.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        RoleAssignRequest request = new RoleAssignRequest(
+                roleId, ScopeType.BRANCH, targetBranchId, null, List.of());
+
+        UserRoleAssignment saved = service.assignRole(targetUserId, request);
+
+        assertThat(saved.getBranch()).isSameAs(targetBranch);
+        assertThat(saved.getScopeType()).isEqualTo(ScopeType.BRANCH);
+        verify(assignments).save(any(UserRoleAssignment.class));
     }
 
     @Test

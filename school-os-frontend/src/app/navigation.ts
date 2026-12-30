@@ -31,6 +31,8 @@ export interface NavItem {
   audience?: NavAudience
   /** plan entitlement(s) required in addition to RBAC */
   entitlement?: EntitlementCode | readonly EntitlementCode[]
+  /** this item is also available to authenticated users with a session-bound invigilator assignment */
+  assignedInvigilatorAccess?: boolean
   /** build phase, shown on screens that are not built yet */
   phase?: 2 | 3 | 4
   purpose?: string
@@ -42,6 +44,17 @@ export function navItemApplies(item: NavItem, isParentPortal: boolean): boolean 
   if (item.audience === 'parent') return isParentPortal
   if (item.audience === 'staff' && isParentPortal) return false
   return true
+}
+
+export function navItemPermissionAllowed(
+  item: NavItem,
+  isParentPortal: boolean,
+  allows: (rule?: Rule) => boolean,
+  hasAssignedInvigilatorSession = false,
+): boolean {
+  if (!navItemApplies(item, isParentPortal)) return false
+  if (item.audience === 'parent') return true
+  return allows(item.rule) || (item.assignedInvigilatorAccess === true && hasAssignedInvigilatorSession)
 }
 
 export const NAV: NavGroup[] = [
@@ -81,7 +94,7 @@ export const NAV: NavGroup[] = [
       { label: 'Assessments', path: '/academics/assessments', icon: ClipboardCheck, entitlement: ENTITLEMENTS.ASSESSMENTS, rule: any('ASSESSMENT_VIEW', 'ASSESSMENT_VIEW_ALL', 'ASSESSMENT_CREATE', 'ASSESSMENT_UPDATE', 'ASSESSMENT_PUBLISH') },
       { label: 'Question bank', path: '/academics/question-bank', icon: BookOpen, entitlement: ENTITLEMENTS.ASSESSMENTS, rule: any('QUESTION_BANK_VIEW'), audience: 'staff', purpose: 'Browse questions available to you by type, difficulty and search terms.' },
       { label: 'Assessment calendar', path: '/academics/assessment-calendar', icon: CalendarClock, entitlement: ENTITLEMENTS.ASSESSMENTS, rule: any('ASSESSMENT_VIEW', 'ASSESSMENT_VIEW_ALL', 'ASSESSMENT_CREATE', 'ASSESSMENT_UPDATE', 'ASSESSMENT_PUBLISH') },
-      { label: 'Examination devices', path: '/academics/assessment-devices', icon: ShieldCheck, entitlement: ENTITLEMENTS.ASSESSMENTS, rule: any('ASSESSMENT_MANAGE_VENUES', 'ASSESSMENT_MANAGE_INVIGILATORS') },
+      { label: 'Assessment devices', path: '/academics/assessment-devices', icon: ShieldCheck, entitlement: ENTITLEMENTS.ASSESSMENTS, audience: 'staff', rule: any('ASSESSMENT_MANAGE_VENUES', 'ASSESSMENT_MANAGE_INVIGILATORS'), assignedInvigilatorAccess: true },
       { label: 'Assessment operations', path: '/academics/assessment-operations', icon: ClipboardCheck, entitlement: ENTITLEMENTS.ASSESSMENTS, rule: any('ASSESSMENT_VIEW', 'ASSESSMENT_VIEW_ALL', 'ASSESSMENT_MANAGE_INVIGILATORS') },
     ],
   },
@@ -91,8 +104,8 @@ export const NAV: NavGroup[] = [
       { label: 'My schedule', path: '/my-schedule', icon: CalendarClock, entitlement: ENTITLEMENTS.TIMETABLES, rule: any('TIMETABLE_VIEW', 'ASSESSMENT_SCHEDULE_VIEW'), audience: 'staff' },
       { label: 'Scheme of Work', path: '/academics/scheme-of-work', icon: BookOpen, entitlement: ENTITLEMENTS.ACADEMIC_SESSIONS, rule: any('SCHEME_OF_WORK_VIEW', 'CURRICULUM_PROGRESS_UPDATE'), audience: 'staff', purpose: 'View published curriculum and record teaching progress for assigned class sections.' },
       { label: 'Attendance', path: '/attendance', icon: ClipboardCheck, entitlement: ENTITLEMENTS.ATTENDANCE, rule: any('ATTENDANCE_VIEW', 'ATTENDANCE_MARK', 'ATTENDANCE_REPORT'), purpose: 'Record daily and subject attendance, review reports.' },
-      { label: 'Gate', path: '/gate', icon: DoorOpen, entitlement: ENTITLEMENTS.GATE, rule: any('GATE_DASHBOARD_VIEW', 'GATE_ARRIVAL_RECORD', 'GATE_DEPARTURE_RECORD', 'PICKUP_VERIFY'), audience: 'staff', purpose: 'Record arrivals and departures, scan student ID cards and release verified pickups.' },
-      { label: 'Student safety', path: '/student-safety', icon: ShieldCheck, entitlement: ENTITLEMENTS.GATE, rule: any('GATE_CAMPUS_VIEW', 'GATE_HISTORY_VIEW', 'GATE_REPORT_VIEW'), audience: 'staff', purpose: 'Read-only presence, late arrivals and movement history for the students in your care.' },
+      { label: 'Gate', path: '/gate', icon: DoorOpen, entitlement: ENTITLEMENTS.GATE, rule: any('GATE_DASHBOARD_VIEW', 'GATE_ARRIVAL_RECORD', 'GATE_DEPARTURE_RECORD', 'GATE_SETTINGS_MANAGE', 'PICKUP_VERIFY'), audience: 'staff', purpose: 'Record arrivals and departures, scan student ID cards and manage branch gate policy.' },
+      { label: 'Student safety', path: '/student-safety', icon: ShieldCheck, entitlement: ENTITLEMENTS.GATE, rule: any('GATE_CAMPUS_VIEW', 'GATE_HISTORY_VIEW', 'GATE_REPORT_VIEW', 'GATE_STUDENT_DISMISSAL_MANAGE'), audience: 'staff', purpose: 'Review student presence, pickup requirements and dismissal restrictions.' },
       { label: 'Scores & grading', path: '/grading', icon: Layers, entitlement: ENTITLEMENTS.GRADING, rule: any('ASSESSMENT_VIEW', 'SCORE_VIEW', 'GRADE_SCALE_VIEW'), purpose: 'Assessment weights, score entry and uploads.' },
       { label: 'Assignments', path: '/assignments', icon: ClipboardList, entitlement: ENTITLEMENTS.ASSIGNMENTS_TRACKING, rule: any('ASSIGNMENT_VIEW', 'ASSIGNMENT_CREATE', 'ASSIGNMENT_TRACK', 'ASSIGNMENT_VIEW_REPORTS'), audience: 'staff', purpose: 'Create assignments, track student completion and record marks and feedback.' },
       { label: 'Report cards', path: '/report-cards', icon: FileText, entitlement: ENTITLEMENTS.REPORT_CARD_GENERATION, rule: any('RESULT_VIEW', 'RESULT_GENERATE') },

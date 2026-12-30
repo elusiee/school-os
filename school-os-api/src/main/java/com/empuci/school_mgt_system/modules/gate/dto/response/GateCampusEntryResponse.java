@@ -13,5 +13,10 @@ public record GateCampusEntryResponse(
         String classification,
         String presenceStatus,
         String photoUrl,
-        String classSectionName
+        String classSectionName,
+        boolean pickupVerificationRequired,
+        boolean effectivePickupRequired,
+        boolean ordinaryReleaseBlocked,
+        boolean policyEvaluationAvailable,
+        String policyExplanation
 ) {}

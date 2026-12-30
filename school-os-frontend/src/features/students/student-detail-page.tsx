@@ -21,6 +21,7 @@ import { Combobox, Segmented, Select, Tabs } from '@/components/ui/controls'
 import { DataTable, type Column } from '@/components/ui/data-table'
 import { CustomFieldsSection, useCustomFields } from '@/features/forms/custom-fields-section'
 import { StudentIdCardTools } from './student-id-card-tools'
+import { StudentPickupRequirement } from './student-pickup-requirement'
 import { EmptyState, ErrorState } from '@/components/ui/states'
 import type { StudentEnrollmentHistoryResponse as StudentEnrollmentHistory, StudentProfileResponse as StudentProfile } from '@/lib/api/generated/model'
 
@@ -86,6 +87,10 @@ export function StudentDetailPage() {
             </dl>
           )}
         </Card>
+      )}
+
+      {tab === 'profile' && s && has('GATE_STUDENT_DISMISSAL_MANAGE') && (
+        <StudentPickupRequirement studentId={studentId} />
       )}
 
       {tab === 'profile' && s && <div className="mt-4"><StudentIdCardTools student={{ ...s, id: studentId }} canManage={has('STUDENT_UPDATE')} canUploadPhoto={has('ASSET_UPLOAD')} /></div>}

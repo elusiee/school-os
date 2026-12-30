@@ -23,6 +23,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.empuci.schoolmgt.core.scanning.ScanCoordinator
+import com.empuci.schoolmgt.core.scanning.ScanEvent
 import com.empuci.schoolmgt.core.ui.components.*
 import com.empuci.schoolmgt.core.ui.theme.*
 import com.empuci.schoolmgt.feature.gate.data.*
@@ -36,7 +38,11 @@ fun GateRoute(onBack: () -> Unit, vm: GateViewModel = koinViewModel()) {
 
     when {
         state.scannerOpen -> GateScannerScreen(state = state, permissionGranted = permission.granted, requestPermission = permission.request,
-            onDetected = vm::onQrDetected, onClose = vm::closeScanner)
+            onDetected = vm::onQrDetected, coordinator = vm.scanCoordinatorForInput,
+            onHidEvents = vm::onHidScanEvents, onClose = vm::closeScanner,
+            onDismissalConfirm = vm::requestDismissalConfirmation,
+            onConfirmDismissal = vm::confirmScannedDeparture,
+            onCancelDismissal = vm::cancelDismissalConfirmation)
         state.noCardOpen -> NoCardScreen(state = state, onBack = vm::closeNoCard, onQuery = vm::setStudentQuery,
             onClass = vm::setStudentClass, onSection = vm::setStudentSection, onSearch = vm::searchStudents,
             onSelect = vm::selectStudent, onDismissConfirm = vm::dismissConfirm, onConfirm = vm::confirmNoCard)
@@ -69,7 +75,7 @@ private fun GateDashboard(
                             GateAdminTab.REPORTS -> state.can("GATE_REPORT_VIEW")
                             GateAdminTab.SETTINGS -> state.can("GATE_SETTINGS_MANAGE")
                             GateAdminTab.PICKUP -> state.can("PICKUP_VERIFY") || state.can("PICKUP_RELEASE") || state.can("PICKUP_EXCEPTIONAL_RELEASE")
-                            GateAdminTab.CARDS -> state.hasCardAccess
+                            GateAdminTab.CARDS -> state.hasCardAccess || state.canManageStudentDismissal
                         }
                     }.forEach { tab ->
                         DropdownMenuItem(text = { Text(tab.label) }, onClick = { menuOpen = false; onAdmin(tab) })
@@ -157,7 +163,7 @@ private fun ScanCard(mode: GateMode, onScan: () -> Unit, onNoCard: () -> Unit, e
                     Icon(Icons.Default.QrCodeScanner, contentDescription = null)
                     Spacer(Modifier.width(8.dp)); Text("Scan", fontWeight = FontWeight.SemiBold)
                 }
-                OutlinedButton(onClick = onNoCard, enabled = enabled, modifier = Modifier.weight(1f).height(52.dp),
+                OutlinedButton(onClick = onNoCard, enabled = enabled && isArriving, modifier = Modifier.weight(1f).height(52.dp),
                     shape = RoundedCornerShape(16.dp),
                     border = ButtonDefaults.outlinedButtonBorder(enabled = true).copy(brush = androidx.compose.ui.graphics.SolidColor(cs.onPrimary.copy(alpha = 0.7f))),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = cs.onPrimary)) {
@@ -165,7 +171,12 @@ private fun ScanCard(mode: GateMode, onScan: () -> Unit, onNoCard: () -> Unit, e
                     Spacer(Modifier.width(8.dp)); Text("No Card", fontWeight = FontWeight.SemiBold)
                 }
             }
-            Text("Use \"No Card\" for students without a card or with a lost/damaged card.", style = MaterialTheme.typography.bodySmall, color = cs.onPrimary.copy(alpha = 0.74f))
+            Text(
+                if (isArriving) "Use \"No Card\" for students without a card or with a lost/damaged card."
+                else "Student departures require an active student ID QR and explicit staff confirmation.",
+                style = MaterialTheme.typography.bodySmall,
+                color = cs.onPrimary.copy(alpha = 0.74f),
+            )
         }
     }
 }
@@ -323,23 +334,42 @@ private fun GateScannerScreen(
     permissionGranted: Boolean,
     requestPermission: () -> Unit,
     onDetected: (String) -> Unit,
+    coordinator: ScanCoordinator,
+    onHidEvents: (List<ScanEvent>) -> Unit,
     onClose: () -> Unit,
+    onDismissalConfirm: () -> Unit,
+    onConfirmDismissal: () -> Unit,
+    onCancelDismissal: () -> Unit,
 ) {
+    var inputMode by remember { mutableStateOf("camera") }
     val cs = MaterialTheme.colorScheme
     SchoolOSScreen(
-        title = if (state.mode == GateMode.ARRIVING) "Scan arrival" else "Scan departure",
+        title = if (state.pickupScanMode) "Scan pickup QR" else if (state.mode == GateMode.ARRIVING) "Scan arrival" else "Scan departure",
         onBack = onClose,
-        subtitle = "Point the camera at a student ID QR code"
+        subtitle = if (state.pickupScanMode) "Scan the collector's pickup QR credential" else "Scan a student ID QR or pickup credential"
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(SchoolOSSpace.lg), verticalArrangement = Arrangement.spacedBy(SchoolOSSpace.lg), horizontalAlignment = Alignment.CenterHorizontally) {
             SchoolOSCard {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(if (state.mode == GateMode.ARRIVING) "Arriving mode" else "Leaving mode", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Text("Point the camera at a student ID QR code. The scan will be processed automatically.", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                    Text(
+                        if (state.pickupScanMode) {
+                            "Scan the pickup QR code to verify the credential. Scanning never releases a student."
+                        } else {
+                            "Student ID QR codes identify students only. For standard departures, an active card and staff confirmation still work when pickup verification is off—even if self-dismissal is disabled and no student-specific authorization exists. Individual student rules still apply."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = cs.onSurfaceVariant
+                    )
                 }
             }
 
-            if (!permissionGranted) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SchoolOSOutlinedButton(onClick = { coordinator.rearm(); inputMode = "camera" }, enabled = permissionGranted) { Text("Use camera") }
+                SchoolOSOutlinedButton(onClick = { coordinator.rearm(); inputMode = "hid" }) { Text("Use USB/Bluetooth scanner") }
+            }
+
+            if (inputMode == "camera" && !permissionGranted) {
                 SchoolOSCard {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                         Icon(Icons.Default.CameraAlt, contentDescription = null, tint = cs.primary, modifier = Modifier.size(40.dp))
@@ -348,7 +378,7 @@ private fun GateScannerScreen(
                         SchoolOSButton("Allow camera", onClick = requestPermission)
                     }
                 }
-            } else {
+            } else if (inputMode == "camera") {
                 Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(28.dp)).background(Color.Black)) {
                     SchoolOSQrScanner(modifier = Modifier.fillMaxSize(), active = !state.scanProcessing, onDetected = onDetected)
                     Box(Modifier.align(Alignment.Center).size(240.dp)) {
@@ -363,6 +393,13 @@ private fun GateScannerScreen(
                         }
                     }
                 }
+            } else {
+                HidScanInput(
+                    label = if (state.pickupScanMode) "Pickup credential QR" else "Student ID or pickup QR",
+                    coordinator = coordinator,
+                    onEvents = onHidEvents,
+                    enabled = !state.scanProcessing,
+                )
             }
 
             state.scanError?.let { SchoolOSErrorBanner(it) }
@@ -371,14 +408,105 @@ private fun GateScannerScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(result.fullName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                         Text(listOfNotNull(result.admissionNumber, result.classSectionName).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
-                        if (state.mode == GateMode.LEAVING && result.pickupVerificationRequired) {
-                            Text("Pickup verification is required. Use the pickup workflow to release this student.", color = cs.error, style = MaterialTheme.typography.bodySmall)
-                        }
                     }
                 }
             }
+            state.dismissalPreview?.let { preview ->
+                DismissalPreviewCard(
+                    preview = preview,
+                    photoBytes = state.dismissalPhotoBytes,
+                    photoLoading = state.dismissalPhotoLoading,
+                    onConfirm = onDismissalConfirm,
+                    enabled = !state.scanProcessing,
+                )
+            }
 
             SchoolOSOutlinedButton(onClick = onClose, modifier = Modifier.fillMaxWidth()) { Text("Close") }
+        }
+    }
+
+    if (state.dismissalConfirmOpen) {
+        val preview = state.dismissalPreview ?: return
+        AlertDialog(
+            onDismissRequest = onCancelDismissal,
+            title = { Text("Confirm student departure") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(preview.studentName ?: preview.admissionNumber ?: "Student", fontWeight = FontWeight.SemiBold)
+                    Text(
+                        listOfNotNull(preview.admissionNumber, preview.className, preview.classSectionName)
+                            .joinToString(" · "),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Text("Confirm that this student is leaving campus.")
+                }
+            },
+            confirmButton = {
+                Button(onClick = onConfirmDismissal, enabled = !state.scanProcessing) { Text("Confirm departure") }
+            },
+            dismissButton = { TextButton(onClick = onCancelDismissal) { Text("Cancel") } },
+        )
+    }
+}
+
+@Composable
+private fun DismissalPreviewCard(
+    preview: GateDismissalPreviewDto,
+    photoBytes: ByteArray?,
+    photoLoading: Boolean,
+    onConfirm: () -> Unit,
+    enabled: Boolean,
+) {
+    val cs = MaterialTheme.colorScheme
+    val photo = remember(photoBytes) { photoBytes?.let { decodeImageBitmap(it) } }
+    val allowed = preview.decision.allowed
+    SchoolOSCard {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Surface(
+                    modifier = Modifier.size(72.dp),
+                    shape = CircleShape,
+                    color = cs.surfaceVariant,
+                ) {
+                    when {
+                        photo != null -> Image(
+                            bitmap = photo,
+                            contentDescription = "Student photo",
+                            modifier = Modifier.fillMaxSize().clip(CircleShape),
+                            contentScale = ContentScale.Crop,
+                        )
+                        photoLoading -> Box(contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                        }
+                        else -> Box(contentAlignment = Alignment.Center) {
+                            Text(initialsFromName(preview.studentName), fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(preview.studentName ?: "Student", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(preview.admissionNumber ?: "Admission number unavailable", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                    Text(
+                        listOfNotNull(preview.branchName, preview.className, preview.classSectionName).joinToString(" · "),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = cs.onSurfaceVariant,
+                    )
+                }
+            }
+            Text(
+                if (allowed) "ALLOWED TO LEAVE" else "NOT ALLOWED TO LEAVE",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = if (allowed) cs.primary else cs.error,
+            )
+            Text(
+                preview.decision.explanation ?: "The school could not provide a dismissal explanation.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = cs.onSurfaceVariant,
+            )
+            if (allowed) {
+                SchoolOSButton("Confirm departure", onClick = onConfirm, enabled = enabled, modifier = Modifier.fillMaxWidth())
+            }
         }
     }
 }
@@ -506,7 +634,13 @@ private fun GateAdminScreen(state: GateState, vm: GateViewModel) {
                 GateAdminTab.SETTINGS -> {
                     val s = state.settings
                     if (s == null && !state.loading) item { SchoolOSEmptyState("Settings unavailable", "Gate settings could not be loaded for this campus.") }
-                    if (s != null) item { GateSettingsEditor(s, busy = state.busy, onSave = vm::saveSettings) }
+                    if (s != null) item {
+                        GateSettingsEditor(
+                            settings = s,
+                            busy = state.busy,
+                            onSave = vm::saveSettings,
+                        )
+                    }
                 }
                 GateAdminTab.PICKUP -> item { PickupAdmin(state = state, vm = vm) }
                 GateAdminTab.CARDS -> item { CardAdmin(state = state, vm = vm) }
@@ -526,22 +660,184 @@ private fun PagingRow(page: Int, totalPages: Int, onPrev: () -> Unit, onNext: ()
 }
 
 @Composable
-private fun GateSettingsEditor(s: GateSettingsDto, busy: Boolean, onSave: (GateSettingsUpdateRequest) -> Unit) {
+private fun GateSettingsEditor(
+    settings: GateSettingsDto,
+    busy: Boolean,
+    onSave: (GateSettingsUpdateRequest) -> Unit,
+) {
+    val s = settings
     var expected by remember(s.id) { mutableStateOf(s.expectedArrivalTime ?: "07:45") }
     var grace by remember(s.id) { mutableStateOf((s.gracePeriodMinutes ?: 15).toString()) }
     var dismissal by remember(s.id) { mutableStateOf(s.dismissalTime ?: "14:00") }
-    var pickupRequired by remember(s.id) { mutableStateOf(s.pickupVerificationRequired ?: true) }
     var notifications by remember(s.id) { mutableStateOf(s.parentNotificationsEnabled ?: true) }
     Column(verticalArrangement = Arrangement.spacedBy(SchoolOSSpace.md)) {
         SchoolOSTextField(expected, { expected = it }, "Expected arrival time (HH:mm)")
         SchoolOSTextField(grace, { grace = it.filter(Char::isDigit) }, "Grace period (minutes)")
         SchoolOSTextField(dismissal, { dismissal = it }, "Dismissal time (HH:mm)")
-        Row(verticalAlignment = Alignment.CenterVertically) { Switch(checked = pickupRequired, onCheckedChange = { pickupRequired = it }); Spacer(Modifier.width(8.dp)); Text("Pickup verification required") }
         Row(verticalAlignment = Alignment.CenterVertically) { Switch(checked = notifications, onCheckedChange = { notifications = it }); Spacer(Modifier.width(8.dp)); Text("Parent notifications enabled") }
         SchoolOSButton("Save settings", onClick = {
-            onSave(GateSettingsUpdateRequest(expectedArrivalTime = expected, gracePeriodMinutes = grace.toIntOrNull(), dismissalTime = dismissal, pickupVerificationRequired = pickupRequired, parentNotificationsEnabled = notifications))
+            onSave(GateSettingsUpdateRequest(expectedArrivalTime = expected, gracePeriodMinutes = grace.toIntOrNull(), dismissalTime = dismissal, parentNotificationsEnabled = notifications))
         }, enabled = !busy)
     }
+}
+
+private data class DismissalWindowDraft(val day: Int, val start: String, val end: String)
+
+@Composable
+private fun DismissalPolicyEditor(
+    policy: DismissalPolicyDto,
+    classes: List<ClassOption>,
+    busy: Boolean,
+    onSave: (GateDismissalPolicyUpdateRequest) -> Unit,
+) {
+    var selfEnabled by remember(policy.branchId) { mutableStateOf(policy.selfDismissalEnabled) }
+    var parentManagement by remember(policy.branchId) { mutableStateOf(policy.parentManagementEnabled) }
+    var schoolManagement by remember(policy.branchId) { mutableStateOf(policy.schoolManagementEnabled) }
+    var minimumAge by remember(policy.branchId) { mutableStateOf(policy.minimumAge?.toString().orEmpty()) }
+    var maximumAge by remember(policy.branchId) { mutableStateOf(policy.maximumAge?.toString().orEmpty()) }
+    var eligibleClassIds by remember(policy.branchId) { mutableStateOf(policy.eligibleClassIds) }
+    var windows by remember(policy.branchId) {
+        mutableStateOf(policy.windows.map { DismissalWindowDraft(it.dayOfWeek, it.startTime.take(5), it.endTime.take(5)) })
+    }
+    val classOptions = remember(classes, policy.eligibleClasses) {
+        if (classes.isNotEmpty()) classes
+        else policy.eligibleClasses.mapNotNull { item -> item.classId?.let { ClassOption(it, item.className ?: "Class") } }
+    }
+    val minAgeValue = minimumAge.toIntOrNull()
+    val maxAgeValue = maximumAge.toIntOrNull()
+    val ageRangeValid = (minimumAge.isBlank() || minAgeValue != null && minAgeValue in 0..120) &&
+        (maximumAge.isBlank() || maxAgeValue != null && maxAgeValue in 0..120) &&
+        (minAgeValue == null || maxAgeValue == null || minAgeValue <= maxAgeValue)
+    val windowsValid = !selfEnabled || dismissalWindowsValid(windows)
+    Column(verticalArrangement = Arrangement.spacedBy(SchoolOSSpace.md)) {
+        SchoolOSSectionHeading("Independent dismissal policy", policy.branchName ?: "Branch policy")
+        SchoolOSKeyValueRow("Branch time zone", policy.timeZone.orEmpty())
+        SchoolOSKeyValueRow("Pickup verification required", if (policy.pickupVerificationRequired) "Yes" else "No")
+        Text(
+            if (!policy.pickupVerificationRequired && !selfEnabled) {
+                "With pickup verification off and self-dismissal disabled, a valid student card can still support a standard departure after authenticated staff confirmation when there is no explicit student authorization record. Existing student-specific grants and restrictions remain subject to strict evaluation."
+            } else if (policy.pickupVerificationRequired) {
+                "When pickup verification is required, the scanner uses the verified pickup workflow unless the server evaluates an explicit student authorization as allowed."
+            } else {
+                "Every student dismissal is evaluated against this branch policy and any student-specific authorization, restriction or suspension."
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Switch(checked = selfEnabled, onCheckedChange = { selfEnabled = it }, enabled = !busy)
+            Spacer(Modifier.width(8.dp))
+            Text("Enable self-dismissal policy")
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Switch(checked = parentManagement, onCheckedChange = { parentManagement = it }, enabled = !busy)
+            Spacer(Modifier.width(8.dp))
+            Text("Allow parents to manage consent")
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Switch(checked = schoolManagement, onCheckedChange = { schoolManagement = it }, enabled = !busy)
+            Spacer(Modifier.width(8.dp))
+            Text("Allow school-issued student decisions")
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(SchoolOSSpace.sm)) {
+            SchoolOSTextField(minimumAge, { minimumAge = it.filter(Char::isDigit).take(3) }, "Minimum age", modifier = Modifier.weight(1f))
+            SchoolOSTextField(maximumAge, { maximumAge = it.filter(Char::isDigit).take(3) }, "Maximum age", modifier = Modifier.weight(1f))
+        }
+        Text("Eligible classes (no selection means all active classes)", style = MaterialTheme.typography.titleSmall)
+        if (classOptions.isEmpty()) {
+            Text("Class list is unavailable. Existing class restrictions will be retained.", style = MaterialTheme.typography.bodySmall)
+        } else {
+            classOptions.forEach { option ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(
+                        checked = option.id in eligibleClassIds,
+                        onCheckedChange = { checked ->
+                            eligibleClassIds = if (checked) eligibleClassIds + option.id else eligibleClassIds - option.id
+                        },
+                        enabled = !busy,
+                    )
+                    Text(option.name)
+                }
+            }
+        }
+        DismissalWindowsEditor(
+            windows = windows,
+            onChange = { windows = it },
+            enabled = !busy,
+        )
+        SchoolOSButton(
+            "Save dismissal policy",
+            onClick = {
+                val requestClasses = if (classOptions.isEmpty()) policy.eligibleClassIds else eligibleClassIds
+                onSave(
+                    GateDismissalPolicyUpdateRequest(
+                        selfDismissalEnabled = selfEnabled,
+                        parentManagementEnabled = parentManagement,
+                        schoolManagementEnabled = schoolManagement,
+                        minimumAge = minAgeValue,
+                        maximumAge = maxAgeValue,
+                        eligibleClassIds = requestClasses,
+                        windows = windows.map { DismissalTimeWindowRequest(it.day, it.start, it.end) },
+                    ),
+                )
+            },
+            enabled = !busy && ageRangeValid && windowsValid,
+        )
+    }
+}
+
+@Composable
+private fun DismissalWindowsEditor(
+    windows: List<DismissalWindowDraft>,
+    onChange: (List<DismissalWindowDraft>) -> Unit,
+    enabled: Boolean,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(SchoolOSSpace.sm)) {
+        Text("Permitted days and times", style = MaterialTheme.typography.titleSmall)
+        windows.forEachIndexed { index, window ->
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                SchoolOSChoiceField(
+                    "Day",
+                    (1..7).map { it.toString() to dismissalDayName(it) },
+                    window.day.toString(),
+                    { day -> if (enabled) onChange(windows.updated(index, window.copy(day = day.toIntOrNull() ?: window.day))) },
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(SchoolOSSpace.sm)) {
+                    SchoolOSTextField(window.start, { value -> onChange(windows.updated(index, window.copy(start = value))) }, "Start (HH:mm)", modifier = Modifier.weight(1f), enabled = enabled)
+                    SchoolOSTextField(window.end, { value -> onChange(windows.updated(index, window.copy(end = value))) }, "End (HH:mm)", modifier = Modifier.weight(1f), enabled = enabled)
+                }
+                SchoolOSTextButton(onClick = { onChange(windows.filterIndexed { i, _ -> i != index }) }, enabled = enabled) { Text("Remove window") }
+            }
+        }
+        SchoolOSOutlinedButton(
+            onClick = { onChange(windows + DismissalWindowDraft(1, "14:00", "17:00")) },
+            enabled = enabled,
+        ) { Text("Add time window") }
+        if (windows.isNotEmpty() && !dismissalWindowsValid(windows)) {
+            Text("Each window needs a day and an end time after its start time.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+private fun List<DismissalWindowDraft>.updated(index: Int, value: DismissalWindowDraft): List<DismissalWindowDraft> =
+    mapIndexed { current, old -> if (current == index) value else old }
+
+private fun dismissalWindowsValid(windows: List<DismissalWindowDraft>): Boolean =
+    windows.isNotEmpty() && windows.all { window ->
+        val timePattern = Regex("\\d{2}:\\d{2}")
+        window.day in 1..7 && timePattern.matches(window.start) && timePattern.matches(window.end) &&
+            window.start < window.end
+    }
+
+private fun dismissalDayName(day: Int): String = when (day) {
+    1 -> "Monday"
+    2 -> "Tuesday"
+    3 -> "Wednesday"
+    4 -> "Thursday"
+    5 -> "Friday"
+    6 -> "Saturday"
+    7 -> "Sunday"
+    else -> "Day $day"
 }
 
 @Composable
@@ -550,21 +846,49 @@ private fun PickupAdmin(state: GateState, vm: GateViewModel) {
     var secret by remember { mutableStateOf("") }
     var collectorId by remember { mutableStateOf("") }
     var collectorName by remember { mutableStateOf("") }
+    val pickupPhoto = remember(state.pickupPhotoBytes) { state.pickupPhotoBytes?.let { decodeImageBitmap(it) } }
     Column(verticalArrangement = Arrangement.spacedBy(SchoolOSSpace.md)) {
         SchoolOSSectionHeading("Verify pickup", "Verify a pickup credential before release")
+        SchoolOSButton("Scan pickup QR", onClick = vm::openPickupScanner, enabled = !state.busy)
         SchoolOSTextField(code, { code = it }, "Pickup code")
         SchoolOSTextField(secret, { secret = it }, "One-time secret")
         SchoolOSButton("Verify", onClick = { vm.verifyPickup(code, secret) }, enabled = !state.busy)
         state.verification?.let { v ->
             SchoolOSCard { Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(v.studentName ?: "Student", fontWeight = FontWeight.SemiBold)
-                Text(listOfNotNull(v.admissionNumber, v.classSectionName).joinToString(" · "), style = MaterialTheme.typography.bodySmall)
-                Text("Status: ${v.status ?: "-"}", style = MaterialTheme.typography.bodySmall)
-                Text("Collector: ${v.collectorName ?: "-"} (${v.collectorRelationship ?: "-"})", style = MaterialTheme.typography.bodySmall)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Surface(modifier = Modifier.size(72.dp), shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant) {
+                        when {
+                            pickupPhoto != null -> Image(
+                                bitmap = pickupPhoto,
+                                contentDescription = "Student photo",
+                                modifier = Modifier.fillMaxSize().clip(CircleShape),
+                                contentScale = ContentScale.Crop,
+                            )
+                            state.pickupPhotoLoading -> Box(contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                            }
+                            else -> Box(contentAlignment = Alignment.Center) {
+                                Text(initialsFromName(v.studentName), fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(v.studentName ?: "Student", fontWeight = FontWeight.SemiBold)
+                        Text(v.admissionNumber ?: "Admission number unavailable", style = MaterialTheme.typography.bodySmall)
+                        Text(v.classSectionName ?: "Class unavailable", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                Text(
+                    if (v.status == "VALID") "ALLOWED TO PICKUP" else "NOT ALLOWED TO PICKUP",
+                    fontWeight = FontWeight.Bold,
+                    color = if (v.status == "VALID") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                )
+                Text("Credential status: ${v.status ?: "-"}", style = MaterialTheme.typography.bodySmall)
+                Text("Authorized collector: ${v.collectorName ?: "-"} (${v.collectorRelationship ?: "-"})", style = MaterialTheme.typography.bodySmall)
             } }
             SchoolOSTextField(collectorId, { collectorId = it }, "Collector ID (from authorization)")
             SchoolOSTextField(collectorName, { collectorName = it }, "Collector name")
-            SchoolOSButton("Release student", onClick = { vm.releasePickup(secret, collectorId, collectorName, "VISUAL_ID") }, enabled = !state.busy && v.status == "VALID")
+            SchoolOSButton("Confirm and release student", onClick = { vm.releasePickup(secret, collectorId, collectorName, "VISUAL_ID") }, enabled = !state.busy && v.status == "VALID")
         }
         state.releaseResult?.let { r -> AssistChip(onClick = {}, label = { Text("Release: ${r.status ?: "recorded"}") }) }
     }
@@ -578,7 +902,10 @@ private fun CardAdmin(state: GateState, vm: GateViewModel) {
         state.cardStudents.mapNotNull { s -> s.id?.let { it to "${s.displayName}${s.admissionNumber?.let { n -> " ($n)" } ?: ""}" } }
     }
     Column(verticalArrangement = Arrangement.spacedBy(SchoolOSSpace.md)) {
-        SchoolOSSectionHeading("Student ID cards", "Select a student to issue or manage their ID card")
+        SchoolOSSectionHeading(
+            if (state.hasCardAccess) "Student ID cards and dismissal" else "Student dismissal management",
+            "Select a student whose gate decisions you are authorized to manage",
+        )
         SchoolOSDropdownField(
             label = "Class",
             value = state.classes.firstOrNull { it.id == state.cardClassId }?.name ?: "All classes",
@@ -604,39 +931,42 @@ private fun CardAdmin(state: GateState, vm: GateViewModel) {
             enabled = studentOptions.isNotEmpty() && !state.cardStudentsLoading
         )
 
-        state.cardStatus?.let { st ->
-            Text(
-                if (st.active) "Card active (version ${st.cardVersion ?: "-"})" else "No active card for this student",
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (st.active) cs.primary else cs.onSurfaceVariant
-            )
-        }
-
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SchoolOSButton("Issue", onClick = vm::issueCard, enabled = !state.busy && state.cardStudentId.isNotBlank())
-            SchoolOSOutlinedButton(onClick = { vm.viewCard() }, enabled = !state.busy && state.cardStudentId.isNotBlank()) { Text("View") }
-            SchoolOSOutlinedButton(onClick = { vm.revokeCard() }, enabled = !state.busy && state.cardStudentId.isNotBlank()) { Text("Revoke") }
-        }
-
-        state.issuedCard?.let { card ->
-            val exporter = rememberIdCardExporter()
-            var exportMsg by remember { mutableStateOf<String?>(null) }
-            StudentIdCardPreview(card = card, photoBytes = state.cardPhotoBytes, assetBytes = state.cardAssetBytes)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SchoolOSButton("Download", onClick = {
-                    exportMsg = runCatching { exporter.save(card, state.cardPhotoBytes, state.cardAssetBytes) }.getOrElse { it.message ?: "Could not save ID card" }
-                })
-                SchoolOSOutlinedButton(onClick = {
-                    runCatching { exporter.print(card, state.cardPhotoBytes, state.cardAssetBytes) }
-                        .onFailure { exportMsg = it.message ?: "Could not print ID card" }
-                }) { Text("Print") }
+        if (state.hasCardAccess) {
+            state.cardStatus?.let { st ->
+                Text(
+                    if (st.active) "Card active (version ${st.cardVersion ?: "-"})" else "No active card for this student",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (st.active) cs.primary else cs.onSurfaceVariant
+                )
             }
-            exportMsg?.let { msg -> AssistChip(onClick = { exportMsg = null }, label = { Text(msg) }) }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SchoolOSButton("Issue", onClick = vm::issueCard, enabled = !state.busy && state.cardStudentId.isNotBlank())
+                SchoolOSOutlinedButton(onClick = { vm.viewCard() }, enabled = !state.busy && state.cardStudentId.isNotBlank()) { Text("View") }
+                SchoolOSOutlinedButton(onClick = { vm.revokeCard() }, enabled = !state.busy && state.cardStudentId.isNotBlank()) { Text("Revoke") }
+            }
+
+            state.issuedCard?.let { card ->
+                val exporter = rememberIdCardExporter()
+                var exportMsg by remember { mutableStateOf<String?>(null) }
+                StudentIdCardPreview(card = card, photoBytes = state.cardPhotoBytes, assetBytes = state.cardAssetBytes)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SchoolOSButton("Download", onClick = {
+                        exportMsg = runCatching { exporter.save(card, state.cardPhotoBytes, state.cardAssetBytes) }.getOrElse { it.message ?: "Could not save ID card" }
+                    })
+                    SchoolOSOutlinedButton(onClick = {
+                        runCatching { exporter.print(card, state.cardPhotoBytes, state.cardAssetBytes) }
+                            .onFailure { exportMsg = it.message ?: "Could not print ID card" }
+                    }) { Text("Print") }
+                }
+                exportMsg?.let { msg -> AssistChip(onClick = { exportMsg = null }, label = { Text(msg) }) }
+            }
+
+            state.cardSettings?.let { cfg ->
+                Text("Card design: ${cfg.layout ?: "-"} · ${cfg.primaryColor ?: "-"}", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+            }
         }
 
-        state.cardSettings?.let { cfg ->
-            Text("Card design: ${cfg.layout ?: "-"} · ${cfg.primaryColor ?: "-"}", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
-        }
     }
 }
 

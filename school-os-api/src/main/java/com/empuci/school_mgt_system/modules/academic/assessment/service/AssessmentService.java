@@ -39,6 +39,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -102,7 +103,7 @@ public class AssessmentService {
                 sessionClassRepository, candidateRepository, invigilatorRepository, changeRepository,
                 validationService, access, audit,
                 new AssessmentAccessService(null, null, access, assessmentRepository,
-                        classSectionRepository, sessionClassRepository));
+                        classSectionRepository, sessionClassRepository, null, sessionRepository));
     }
 
     @Transactional(readOnly = true)
@@ -114,9 +115,14 @@ public class AssessmentService {
                         activeOnly)
                 .stream()
                 .filter(assessment -> accessControl.isVisible(assessment, scope))
-                .map(assessment -> toSummary(assessment,
-                        versionRepository.findByAssessmentIdOrderByVersionNumberDesc(assessment.getId()),
-                        classSectionRepository.findByAssessmentId(assessment.getId()), scope))
+                .map(assessment -> {
+                    List<AssessmentVersion> visibleVersions = versionRepository
+                            .findByAssessmentIdOrderByVersionNumberDesc(assessment.getId()).stream()
+                            .filter(version -> hasVisibleSessions(version, scope))
+                            .toList();
+                    return toSummary(assessment, visibleVersions,
+                            classSectionRepository.findByAssessmentId(assessment.getId()), scope);
+                })
                 .toList();
     }
 
@@ -169,13 +175,17 @@ public class AssessmentService {
     @Transactional(readOnly = true)
     public AssessmentDetailResponse get(UUID assessmentId) {
         Assessment assessment = requireAssessment(assessmentId);
-        List<AssessmentVersion> versions =
-                versionRepository.findByAssessmentIdOrderByVersionNumberDesc(assessmentId);
+        AssessmentAccessService.SectionScope scope =
+                accessControl.scope(AssessmentAccessService.VIEW_PERMISSION);
+        List<AssessmentVersion> versions = versionRepository
+                .findByAssessmentIdOrderByVersionNumberDesc(assessmentId).stream()
+                .filter(version -> hasVisibleSessions(version, scope))
+                .toList();
         return new AssessmentDetailResponse(
                 toSummary(assessment, versions,
                         classSectionRepository.findByAssessmentId(assessmentId),
-                        accessControl.scope(AssessmentAccessService.VIEW_PERMISSION)),
-                versions.stream().map(this::toVersionResponse).toList());
+                        scope),
+                versions.stream().map(version -> toVersionResponse(version, scope)).toList());
     }
 
     @Transactional
@@ -239,8 +249,13 @@ public class AssessmentService {
     @Transactional(readOnly = true)
     public List<AssessmentVersionResponse> listVersions(UUID assessmentId) {
         requireAssessment(assessmentId);
+        AssessmentAccessService.SectionScope scope =
+                accessControl.scope(AssessmentAccessService.VIEW_PERMISSION);
         return versionRepository.findByAssessmentIdOrderByVersionNumberDesc(assessmentId)
-                .stream().map(this::toVersionResponse).toList();
+                .stream()
+                .filter(version -> hasVisibleSessions(version, scope))
+                .map(version -> toVersionResponse(version, scope))
+                .toList();
     }
 
     @Transactional
@@ -561,6 +576,7 @@ public class AssessmentService {
         UUID draft = versions.stream()
                 .filter(v -> v.getStatus() == AssessmentVersionStatus.DRAFT)
                 .map(AssessmentVersion::getId).findFirst().orElse(null);
+        Set<UUID> visibleSectionIds = accessControl.visibleAssessmentSectionIds(assessment, scope);
         return new AssessmentSummaryResponse(
                 assessment.getId(),
                 assessment.getName(),
@@ -579,7 +595,7 @@ public class AssessmentService {
                 draft,
                 versions.size(),
                 classSections.stream()
-                        .filter(link -> scope == null || scope.allows(link.getClassSection().getId()))
+                        .filter(link -> visibleSectionIds.contains(link.getClassSection().getId()))
                         .map(link -> new ClassSectionRefResponse(
                                 link.getClassSection().getId(), link.getClassSection().getName()))
                         .toList(),
@@ -587,6 +603,16 @@ public class AssessmentService {
     }
 
     AssessmentVersionResponse toVersionResponse(AssessmentVersion version) {
+        return toVersionResponse(version, null);
+    }
+
+    AssessmentVersionResponse toVersionResponse(
+            AssessmentVersion version, AssessmentAccessService.SectionScope scope) {
+        int sessionCount = scope != null && scope.subjectTeacherScoped()
+                ? (int) sessionRepository.findDetailedByVersionId(version.getId()).stream()
+                        .filter(session -> accessControl.isVisibleSession(session, scope))
+                        .count()
+                : (int) sessionRepository.countByVersionId(version.getId());
         return new AssessmentVersionResponse(
                 version.getId(),
                 version.getVersionNumber(),
@@ -597,7 +623,7 @@ public class AssessmentService {
                 ScheduleAccessService.displayName(version.getPublishedBy()),
                 version.getSupersededAt(),
                 version.getCreatedAt(),
-                (int) sessionRepository.countByVersionId(version.getId()));
+                sessionCount);
     }
 
     AssessmentVersionDetailResponse versionDetail(AssessmentVersion version) {
@@ -609,11 +635,18 @@ public class AssessmentService {
         List<AssessmentSession> sessions =
                 sessionRepository.findDetailedByVersionId(version.getId());
         return new AssessmentVersionDetailResponse(
-                toVersionResponse(version),
+                toVersionResponse(version, scope),
                 sessions.stream()
                         .filter(session -> scope == null || accessControl.isVisibleSession(session, scope))
                         .map(session -> AssessmentSessionService.toResponse(session, scope))
                         .toList(),
                 paperService == null ? null : paperService.snapshotSummary(version.getId()));
+    }
+
+    private boolean hasVisibleSessions(
+            AssessmentVersion version, AssessmentAccessService.SectionScope scope) {
+        return scope == null || !scope.subjectTeacherScoped()
+                || sessionRepository.findDetailedByVersionId(version.getId()).stream()
+                        .anyMatch(session -> accessControl.isVisibleSession(session, scope));
     }
 }

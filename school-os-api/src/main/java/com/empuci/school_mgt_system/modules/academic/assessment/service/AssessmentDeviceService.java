@@ -2,7 +2,9 @@ package com.empuci.school_mgt_system.modules.academic.assessment.service;
 
 import com.empuci.school_mgt_system.common.exception.ConflictException;
 import com.empuci.school_mgt_system.common.exception.ResourceNotFoundException;
+import com.empuci.school_mgt_system.modules.academic.assessment.dto.request.AssessmentCandidateCodePolicyRequest;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.request.AssessmentComputerCreateRequest;
+import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentCandidateCodePolicyResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentCandidateCredentialResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentCandidateAccessResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentComputerCreatedResponse;
@@ -14,7 +16,9 @@ import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.Ass
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentDeviceCleanupPrepareResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.Assessment;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentAttempt;
+import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentAttemptStatus;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentCandidate;
+import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentCandidateCodeFormat;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentCandidateCheckIn;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentComputer;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentComputerOperationalStatus;
@@ -30,13 +34,14 @@ import com.empuci.school_mgt_system.modules.academic.assessment.repository.Asses
 import com.empuci.school_mgt_system.modules.academic.assessment.repository.AssessmentComputerRepository;
 import com.empuci.school_mgt_system.modules.academic.assessment.repository.AssessmentDeviceEventRepository;
 import com.empuci.school_mgt_system.modules.academic.assessment.repository.AssessmentDeviceLeaseRepository;
-import com.empuci.school_mgt_system.modules.academic.assessment.repository.AssessmentInvigilatorRepository;
 import com.empuci.school_mgt_system.modules.academic.assessment.repository.AssessmentSessionRepository;
 import com.empuci.school_mgt_system.modules.academic.scheduling.entity.Venue;
 import com.empuci.school_mgt_system.modules.academic.scheduling.service.ScheduleAccessService;
 import com.empuci.school_mgt_system.modules.audit.service.AuditService;
 import com.empuci.school_mgt_system.modules.gate.service.StudentIdCardService;
 import com.empuci.school_mgt_system.modules.identity.entity.User;
+import com.empuci.school_mgt_system.modules.organization.entity.Organization;
+import com.empuci.school_mgt_system.modules.organization.repository.OrganizationRepository;
 import com.empuci.school_mgt_system.security.TenantContext;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -81,8 +86,9 @@ public class AssessmentDeviceService {
     private final AssessmentCandidateRepository candidateRepository;
     private final AssessmentAttemptRepository attemptRepository;
     private final AssessmentCandidateCheckInRepository checkInRepository;
-    private final AssessmentInvigilatorRepository invigilatorRepository;
-    private final AssessmentAccessService assessmentAccess;
+    private final OrganizationRepository organizationRepository;
+    private final AssessmentCandidateCodeService candidateCodeService;
+    private final AssessmentInvigilatorAssignmentAccessService invigilatorAccess;
     private final ScheduleAccessService access;
     private final StudentIdCardService studentIdCardService;
     private final AuditService audit;
@@ -246,13 +252,17 @@ public class AssessmentDeviceService {
             leaseRepository.save(lease);
         }
         if (reconnected) recordEvent(computer, lease, null, "DEVICE_RECONNECTED", null);
-        return new AssessmentDeviceHeartbeatResponse(
-                computer.getId(), computer.getCode(), computer.getDisplayName(), liveStatus(computer, lease, now),
-                lease == null ? null : lease.getId(), now);
+        return heartbeatResponse(computer, lease, now);
     }
 
     @Transactional
     public OptionalCandidateAccess redeemCandidateCode(String deviceToken, String oneTimeCode) {
+        return redeemCandidateCode(deviceToken, oneTimeCode, false);
+    }
+
+    @Transactional
+    public OptionalCandidateAccess redeemCandidateCode(
+            String deviceToken, String oneTimeCode, boolean practiceMode) {
         AssessmentComputer computer = requireDevice(deviceToken, true);
         OffsetDateTime now = OffsetDateTime.now();
         if (computer.getCredentialBlockedUntil() != null
@@ -262,15 +272,15 @@ public class AssessmentDeviceService {
         }
         AssessmentDeviceLease lease = leaseRepository
                 .findActiveForComputer(computer.getId(), AssessmentDeviceLeaseStatus.RELEASED).orElse(null);
+        String submittedCode = oneTimeCode == null ? null : oneTimeCode.trim();
+        String normalizedCode = candidateCodeService.normalize(submittedCode);
+        boolean validCode = lease != null && matchesCandidateCode(lease, submittedCode, normalizedCode);
         boolean valid = lease != null
                 && lease.getStatus() == AssessmentDeviceLeaseStatus.CREDENTIAL_ISSUED
                 && lease.getAccessCodeHash() != null
                 && lease.getAccessCodeExpiresAt() != null
                 && lease.getAccessCodeExpiresAt().isAfter(now)
-                && oneTimeCode != null
-                && MessageDigest.isEqual(
-                        lease.getAccessCodeHash().getBytes(StandardCharsets.US_ASCII),
-                        hash(oneTimeCode.trim()).getBytes(StandardCharsets.US_ASCII))
+                && validCode
                 && checkInRepository.existsById(lease.getCandidate().getId());
         if (!valid) {
             recordCredentialFailure(computer, now);
@@ -286,8 +296,11 @@ public class AssessmentDeviceService {
         String candidateToken = newSecret();
         lease.setStatus(AssessmentDeviceLeaseStatus.CREDENTIAL_REDEEMED);
         lease.setAccessCodeHash(null);
+        lease.setAccessCodeFormat(null);
+        lease.setAccessCodeLength(null);
         lease.setAccessCodeExpiresAt(null);
         lease.setAccessCodeRedeemedAt(now);
+        lease.setPracticeMode(practiceMode);
         lease.setCandidateTokenHash(hash(candidateToken));
         lease.setCandidateTokenExpiresAt(expiresAt);
         lease.setLastHeartbeatAt(now);
@@ -298,7 +311,8 @@ public class AssessmentDeviceService {
         leaseRepository.save(lease);
         recordEvent(computer, lease, null, "CANDIDATE_CREDENTIAL_REDEEMED", null);
         return OptionalCandidateAccess.valid(candidateToken,
-                new AssessmentCandidateAccessResponse(session.getId(), lease.getCandidate().getId(), expiresAt));
+                new AssessmentCandidateAccessResponse(
+                        session.getId(), lease.getCandidate().getId(), expiresAt, practiceMode));
     }
 
     @Transactional
@@ -349,6 +363,69 @@ public class AssessmentDeviceService {
     }
 
     @Transactional
+    public AssessmentDeviceLeaseResponse releaseAssignment(
+            UUID assessmentId, UUID sessionId, UUID leaseId, String reason) {
+        User actor = access.currentActor();
+        if (!Boolean.TRUE.equals(actor.getIsActive()) || Boolean.TRUE.equals(actor.getIsArchived())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Only an active school administrator can release an examination assignment.");
+        }
+        String normalizedReason = normalizeOptional(reason);
+        if (normalizedReason == null || normalizedReason.length() > 500) {
+            throw new IllegalArgumentException("A release reason between 1 and 500 characters is required.");
+        }
+        AssessmentDeviceLease lease = leaseRepository
+                .findForUpdate(leaseId, access.organizationId(), access.branchId())
+                .filter(value -> value.getSession().getId().equals(sessionId)
+                        && value.getSession().getVersion() != null
+                        && value.getSession().getVersion().getAssessment() != null
+                        && value.getSession().getVersion().getAssessment().getId().equals(assessmentId))
+                .orElseThrow(() -> new ResourceNotFoundException("Computer assignment not found."));
+        AssessmentDeviceLeaseStatus previousStatus = lease.getStatus();
+        if (previousStatus != AssessmentDeviceLeaseStatus.RESERVED
+                && previousStatus != AssessmentDeviceLeaseStatus.CREDENTIAL_ISSUED
+                && previousStatus != AssessmentDeviceLeaseStatus.CREDENTIAL_REDEEMED) {
+            throw new ConflictException(
+                    "This assignment cannot be released in its current state. Active, submitted, or recovery-required attempts must use the secure recovery workflow.");
+        }
+
+        List<AssessmentAttempt> attempts = attemptRepository.findBySessionIdAndCandidateIdOrderByAttemptNumberDesc(
+                sessionId, lease.getCandidate().getId());
+        if (!attempts.isEmpty()) {
+            String attemptStatus = attempts.getFirst().getStatus() == null
+                    ? "unknown" : attempts.getFirst().getStatus().name();
+            throw new ConflictException(
+                    "This candidate has an examination attempt (" + attemptStatus
+                            + ") in this sitting. Use the secure attempt recovery workflow; answers and results are preserved.");
+        }
+
+        lease.setStatus(AssessmentDeviceLeaseStatus.RELEASED);
+        lease.setReleaseConfirmedAt(OffsetDateTime.now());
+        lease.setReleasedBy(actor);
+        lease.setReleaseReason(normalizedReason);
+        lease.setAccessCodeHash(null);
+        lease.setAccessCodeFormat(null);
+        lease.setAccessCodeLength(null);
+        lease.setAccessCodeExpiresAt(null);
+        lease.setCandidateTokenHash(null);
+        lease.setCandidateTokenExpiresAt(null);
+        lease = leaseRepository.saveAndFlush(lease);
+
+        AssessmentComputer computer = lease.getComputer();
+        String auditDetails = "assessmentId=" + assessmentId
+                + "; sessionId=" + sessionId
+                + "; candidateId=" + lease.getCandidate().getId()
+                + "; computerId=" + computer.getId()
+                + "; previousLeaseStatus=" + previousStatus
+                + "; resultingLeaseStatus=" + lease.getStatus()
+                + "; reason=" + normalizedReason;
+        recordEvent(computer, lease, actor, "ADMIN_ASSIGNMENT_RELEASED", normalizedReason);
+        audit.record(actor, access.branchId(), "ASSESSMENT_ASSIGNMENT_RELEASED",
+                "ASSESSMENT_DEVICE_LEASE", lease.getId(), auditDetails);
+        return toLeaseResponse(lease);
+    }
+
+    @Transactional
     public AssessmentCandidateCredentialResponse issueCandidateCode(
             UUID assessmentId, UUID sessionId, UUID leaseId) {
         User actor = access.currentActor();
@@ -367,9 +444,18 @@ public class AssessmentDeviceService {
             throw new ConflictException("The candidate must be checked in before access is issued.");
         }
         OffsetDateTime now = OffsetDateTime.now();
-        String code = newSecret();
+        Organization organization = organizationRepository.findByIdWithLock(lease.getOrganizationId())
+                .orElseThrow(() -> new ResourceNotFoundException("School not found."));
+        AssessmentCandidateCodeFormat format = organization.getCandidateAccessCodeFormat() == null
+                ? AssessmentCandidateCodeFormat.ALPHANUMERIC
+                : organization.getCandidateAccessCodeFormat();
+        int length = organization.getCandidateAccessCodeLength() == null
+                ? 6 : organization.getCandidateAccessCodeLength();
+        String code = newUniqueCandidateCode(organization.getId(), format, length, now);
         lease.setStatus(AssessmentDeviceLeaseStatus.CREDENTIAL_ISSUED);
-        lease.setAccessCodeHash(hash(code));
+        lease.setAccessCodeHash(candidateCodeService.hash(code));
+        lease.setAccessCodeFormat(format);
+        lease.setAccessCodeLength(length);
         lease.setAccessCodeIssuedAt(now);
         lease.setAccessCodeExpiresAt(now.plus(CANDIDATE_CODE_LIFETIME));
         lease.setCandidateTokenHash(null);
@@ -381,7 +467,70 @@ public class AssessmentDeviceService {
         return new AssessmentCandidateCredentialResponse(
                 lease.getId(), lease.getCandidate().getId(), candidateName(lease.getCandidate()),
                 lease.getCandidate().getStudentProfile().getAdmissionNumber(), code,
+                format,
                 lease.getAccessCodeExpiresAt());
+    }
+
+    @Transactional(readOnly = true)
+    public AssessmentCandidateCodePolicyResponse candidateCodePolicy() {
+        Organization organization = organizationRepository.findById(access.organizationId())
+                .orElseThrow(() -> new ResourceNotFoundException("School not found."));
+        return new AssessmentCandidateCodePolicyResponse(
+                organization.getCandidateAccessCodeFormat() == null
+                        ? AssessmentCandidateCodeFormat.ALPHANUMERIC
+                        : organization.getCandidateAccessCodeFormat(),
+                organization.getCandidateAccessCodeLength() == null ? 6 : organization.getCandidateAccessCodeLength());
+    }
+
+    @Transactional
+    public AssessmentCandidateCodePolicyResponse updateCandidateCodePolicy(
+            AssessmentCandidateCodePolicyRequest request) {
+        User actor = access.currentActor();
+        Organization organization = organizationRepository.findByIdWithLock(access.organizationId())
+                .orElseThrow(() -> new ResourceNotFoundException("School not found."));
+        AssessmentCandidateCodeFormat previous = organization.getCandidateAccessCodeFormat() == null
+                ? AssessmentCandidateCodeFormat.ALPHANUMERIC
+                : organization.getCandidateAccessCodeFormat();
+        int previousLength = organization.getCandidateAccessCodeLength() == null
+                ? 6 : organization.getCandidateAccessCodeLength();
+        organization.setCandidateAccessCodeFormat(request.format());
+        organization.setCandidateAccessCodeLength(request.length());
+        organizationRepository.save(organization);
+        audit.record(actor, null, "ASSESSMENT_CANDIDATE_CODE_POLICY_UPDATED",
+                "ORGANIZATION", organization.getId(),
+                "previousFormat=" + previous + ";newFormat=" + request.format()
+                        + ";previousLength=" + previousLength + ";newLength=" + request.length());
+        return new AssessmentCandidateCodePolicyResponse(request.format(), request.length());
+    }
+
+    private String newUniqueCandidateCode(
+            UUID organizationId, AssessmentCandidateCodeFormat format, int length, OffsetDateTime now) {
+        for (int attempt = 0; attempt < 20; attempt++) {
+            String code = candidateCodeService.generate(format, length);
+            String digest = candidateCodeService.hash(code);
+            if (!leaseRepository.existsByOrganizationIdAndAccessCodeHashAndStatusAndAccessCodeExpiresAtAfter(
+                    organizationId, digest, AssessmentDeviceLeaseStatus.CREDENTIAL_ISSUED, now)) {
+                return code;
+            }
+        }
+        throw new ConflictException("A unique candidate code could not be issued. Retry the request.");
+    }
+
+    private boolean matchesCandidateCode(
+            AssessmentDeviceLease lease, String submittedCode, String normalizedCode) {
+        if (submittedCode == null || lease.getAccessCodeHash() == null) return false;
+        if (lease.getAccessCodeFormat() == null) {
+            return candidateCodeService.isLegacyCode(submittedCode)
+                    && MessageDigest.isEqual(
+                            lease.getAccessCodeHash().getBytes(StandardCharsets.US_ASCII),
+                            hash(submittedCode).getBytes(StandardCharsets.US_ASCII));
+        }
+        int codeLength = lease.getAccessCodeLength() == null ? 6 : lease.getAccessCodeLength();
+        if (!candidateCodeService.hasValidFormat(
+                normalizedCode, lease.getAccessCodeFormat(), codeLength)) return false;
+        return MessageDigest.isEqual(
+                lease.getAccessCodeHash().getBytes(StandardCharsets.US_ASCII),
+                candidateCodeService.hash(normalizedCode).getBytes(StandardCharsets.US_ASCII));
     }
 
     @Transactional(readOnly = true)
@@ -506,7 +655,7 @@ public class AssessmentDeviceService {
             String cleanupNonce, UUID attemptId) {
         AssessmentComputer computer = requireDevice(deviceToken, true);
         AssessmentDeviceLease lease = leaseRepository.findCleanupLeaseForUpdate(
-                        computer.getId(), List.of(
+                        computer.getId(), attemptId, List.of(
                                 AssessmentDeviceLeaseStatus.SUBMITTED_PENDING_RELEASE,
                                 AssessmentDeviceLeaseStatus.RELEASED))
                 .orElseThrow(() -> new ConflictException("No submitted candidate session is awaiting release."));
@@ -594,6 +743,8 @@ public class AssessmentDeviceService {
         lease.setReleasedBy(actor);
         lease.setReleaseReason(normalizedReason);
         lease.setAccessCodeHash(null);
+        lease.setAccessCodeFormat(null);
+        lease.setAccessCodeLength(null);
         lease.setAccessCodeExpiresAt(null);
         lease.setCandidateTokenHash(null);
         lease.setCandidateTokenExpiresAt(null);
@@ -620,6 +771,24 @@ public class AssessmentDeviceService {
                         computer.getId(), AssessmentDeviceLeaseStatus.RELEASED)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.UNAUTHORIZED, "Candidate access is invalid for this device."));
+        validateCandidateAccess(lease, candidateToken, sessionId);
+        return lease;
+    }
+
+    @Transactional
+    public AssessmentDeviceLease requireCandidateAccessForAttempt(
+            String candidateToken, String deviceToken, UUID sessionId) {
+        AssessmentComputer computer = requireDevice(deviceToken, true);
+        AssessmentDeviceLease lease = leaseRepository
+                .findActiveForComputer(computer.getId(), AssessmentDeviceLeaseStatus.RELEASED)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.UNAUTHORIZED, "Candidate access is invalid for this device."));
+        validateCandidateAccess(lease, candidateToken, sessionId);
+        return lease;
+    }
+
+    private void validateCandidateAccess(
+            AssessmentDeviceLease lease, String candidateToken, UUID sessionId) {
         boolean valid = candidateToken != null
                 && (sessionId == null || lease.getSession().getId().equals(sessionId))
                 && lease.getCandidateTokenHash() != null
@@ -634,36 +803,17 @@ public class AssessmentDeviceService {
             throw new ResponseStatusException(
                     HttpStatus.UNAUTHORIZED, "Candidate access is invalid for this device.");
         }
-        return lease;
     }
 
     private AssessmentSession requireAssignedSession(
             UUID assessmentId, UUID sessionId, User actor, boolean requireScheduled) {
-        UUID organizationId = access.organizationId();
-        UUID branchId = access.branchId();
-        if (!Boolean.TRUE.equals(actor.getIsActive()) || Boolean.TRUE.equals(actor.getIsArchived())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only an active invigilator can manage this sitting.");
-        }
-        AssessmentSession session = sessionRepository.findDetailedById(sessionId)
-                .orElseThrow(() -> new ResourceNotFoundException("Assessment session not found."));
-        Assessment assessment = session.getVersion() == null ? null : session.getVersion().getAssessment();
-        if (assessment == null || !assessmentId.equals(assessment.getId())
-                || assessment.getOrganization() == null
-                || !organizationId.equals(assessment.getOrganization().getId())
-                || assessment.getBranch() == null || !branchId.equals(assessment.getBranch().getId())) {
-            throw new ResourceNotFoundException("Assessment session not found on this branch.");
-        }
-        assessmentAccess.requireVisibleSession(session, AssessmentAccessService.INVIGILATOR_PERMISSION);
-        assessmentAccess.requireAllVisibleSessionSections(
-                session, assessmentAccess.scope(AssessmentAccessService.INVIGILATOR_PERMISSION));
+        AssessmentSession session = invigilatorAccess.requireAssignedSession(
+                assessmentId, sessionId, actor);
+        Assessment assessment = session.getVersion().getAssessment();
         if (requireScheduled && (!Boolean.TRUE.equals(assessment.getIsActive())
                 || session.getVersion().getStatus() != AssessmentVersionStatus.PUBLISHED
                 || session.getStatus() != AssessmentSessionStatus.SCHEDULED)) {
             throw new ConflictException("The sitting must be active, published and scheduled.");
-        }
-        if (invigilatorRepository.findBySessionIdAndUserId(sessionId, actor.getId()).isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                    "Only an invigilator assigned to this sitting can manage its candidate devices.");
         }
         return session;
     }
@@ -739,6 +889,84 @@ public class AssessmentDeviceService {
             case RECOVERY_REQUIRED -> "RECOVERY_REQUIRED";
             case RELEASED -> "AVAILABLE";
         };
+    }
+
+    private AssessmentDeviceHeartbeatResponse heartbeatResponse(
+            AssessmentComputer computer, AssessmentDeviceLease lease, OffsetDateTime now) {
+        if (lease == null) {
+            return new AssessmentDeviceHeartbeatResponse(
+                    computer.getId(), computer.getCode(), computer.getDisplayName(),
+                    liveStatus(computer, null, now), null, now,
+                    null, null, null, null, null, null, false, null);
+        }
+
+        AssessmentAttempt leaseAttempt = attemptRepository
+                .findBySessionIdAndCandidateIdOrderByAttemptNumberDesc(
+                        lease.getSession().getId(), lease.getCandidate().getId())
+                .stream()
+                .filter(attempt -> lease.getId().equals(attempt.getDeviceLeaseId()))
+                .findFirst()
+                .orElse(null);
+        boolean practiceMode = Boolean.TRUE.equals(lease.getPracticeMode());
+        boolean attemptPracticeMode = leaseAttempt != null && Boolean.TRUE.equals(leaseAttempt.getIsPractice());
+        boolean modeMismatch = leaseAttempt != null && lease.getPracticeMode() != null
+                && practiceMode != attemptPracticeMode;
+        boolean recoveryRequired = modeMismatch;
+        String recoveryMessage = modeMismatch
+                ? "The assignment mode conflicts with its attempt. Stop here and ask an assessment administrator to use secure recovery."
+                : null;
+
+        switch (lease.getStatus()) {
+            case CREDENTIAL_REDEEMED -> {
+                if (leaseAttempt != null) {
+                    recoveryRequired = true;
+                    recoveryMessage = "This redeemed assignment already has an attempt. Stop here and ask an assessment administrator to use secure recovery.";
+                } else if (lease.getPracticeMode() == null) {
+                    recoveryRequired = true;
+                    recoveryMessage = "This older redeemed assignment has no saved practice/official mode. Ask an assessment administrator to confirm it through secure recovery.";
+                }
+            }
+            case IN_USE -> {
+                if (leaseAttempt == null || leaseAttempt.getStatus() != AssessmentAttemptStatus.IN_PROGRESS) {
+                    recoveryRequired = true;
+                    recoveryMessage = "The device lease is marked in use but has no matching active attempt. Stop here and ask an assessment administrator to use secure recovery.";
+                }
+            }
+            case SUBMITTED_PENDING_RELEASE -> {
+                if (leaseAttempt == null || (leaseAttempt.getStatus() != AssessmentAttemptStatus.SUBMITTED
+                        && leaseAttempt.getStatus() != AssessmentAttemptStatus.AUTO_SUBMITTED)) {
+                    recoveryRequired = true;
+                    recoveryMessage = "The submitted lease has no matching completed attempt. Stop here and ask an assessment administrator to use secure recovery.";
+                }
+            }
+            case RECOVERY_REQUIRED -> {
+                recoveryRequired = true;
+                recoveryMessage = "This assignment requires administrator recovery. Keep the device assigned and contact an assessment administrator.";
+            }
+            case RESERVED, CREDENTIAL_ISSUED -> {
+                if (leaseAttempt != null) {
+                    recoveryRequired = true;
+                    recoveryMessage = "The assignment state conflicts with an existing attempt. Stop here and ask an assessment administrator to use secure recovery.";
+                }
+            }
+            case RELEASED -> {
+                recoveryRequired = true;
+                recoveryMessage = "The device lease is released but remains attached to this device. Contact an assessment administrator.";
+            }
+        }
+
+        Boolean effectivePracticeMode = lease.getPracticeMode();
+        if (effectivePracticeMode == null && leaseAttempt != null) {
+            effectivePracticeMode = attemptPracticeMode;
+        }
+        return new AssessmentDeviceHeartbeatResponse(
+                computer.getId(), computer.getCode(), computer.getDisplayName(),
+                liveStatus(computer, lease, now), lease.getId(), now, lease.getStatus().name(),
+                lease.getSession().getId(), lease.getCandidate().getId(), effectivePracticeMode,
+                leaseAttempt == null ? null : leaseAttempt.getId(),
+                leaseAttempt == null || leaseAttempt.getStatus() == null
+                        ? null : leaseAttempt.getStatus().name(),
+                recoveryRequired, recoveryMessage);
     }
 
     private AssessmentDeviceLeaseResponse toLeaseResponse(AssessmentDeviceLease lease) {

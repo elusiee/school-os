@@ -1,4 +1,5 @@
 import axios from 'axios'
+import type { ValidationIssueResponse } from './generated/model/validationIssueResponse'
 
 export type ApiErrorKind =
   | 'validation'
@@ -17,17 +18,19 @@ export class ApiError extends Error {
   readonly status: number | null
   readonly kind: ApiErrorKind
   readonly fieldErrors: Record<string, string>
+  readonly issues: ValidationIssueResponse[]
   /** Machine-readable code from the backend, when it sent one. */
   readonly code: string | null
   /** Seconds the server asked us to wait, when it sent a Retry-After header. */
   readonly retryAfter: number | null
 
-  constructor(init: { message: string; status?: number | null; kind: ApiErrorKind; fieldErrors?: Record<string, string>; code?: string | null; retryAfter?: number | null }) {
+  constructor(init: { message: string; status?: number | null; kind: ApiErrorKind; fieldErrors?: Record<string, string>; issues?: ValidationIssueResponse[]; code?: string | null; retryAfter?: number | null }) {
     super(init.message)
     this.name = 'ApiError'
     this.status = init.status ?? null
     this.kind = init.kind
     this.fieldErrors = init.fieldErrors ?? {}
+    this.issues = init.issues ?? []
     this.code = init.code ?? null
     this.retryAfter = init.retryAfter ?? null
   }
@@ -78,10 +81,75 @@ function readRetryAfter(headers: unknown): number | null {
 }
 
 // The contract declares no error body, so read the common shapes defensively.
-function readBody(data: unknown): { message?: string; fieldErrors: Record<string, string>; code?: string } {
+function readScheduleIssues(value: unknown): ValidationIssueResponse[] {
+  if (!Array.isArray(value)) return []
+  return value.flatMap((rawIssue) => {
+    if (!rawIssue || typeof rawIssue !== 'object') return []
+    const raw = rawIssue as Record<string, unknown>
+    const issue: ValidationIssueResponse = {
+      ...(typeof raw.code === 'string' ? { code: raw.code } : {}),
+      ...(typeof raw.message === 'string' ? { message: raw.message } : {}),
+      ...(typeof raw.field === 'string' ? { field: raw.field } : {}),
+      ...(typeof raw.entityId === 'string' ? { entityId: raw.entityId } : {}),
+    }
+    const rawDetails = raw.conflictDetails
+    if (rawDetails && typeof rawDetails === 'object') {
+      const details = rawDetails as Record<string, unknown>
+      const sessions = Array.isArray(details.sessions)
+        ? details.sessions.flatMap((rawSession) => {
+            if (!rawSession || typeof rawSession !== 'object') return []
+            const session = rawSession as Record<string, unknown>
+            return [{
+              ...(typeof session.sessionId === 'string' ? { sessionId: session.sessionId } : {}),
+              ...(typeof session.assessmentName === 'string' ? { assessmentName: session.assessmentName } : {}),
+              ...(typeof session.subjectName === 'string' ? { subjectName: session.subjectName } : {}),
+              ...(typeof session.assessmentDate === 'string' ? { assessmentDate: session.assessmentDate } : {}),
+              ...(typeof session.startTime === 'string' ? { startTime: session.startTime } : {}),
+              ...(typeof session.endTime === 'string' ? { endTime: session.endTime } : {}),
+              ...(Array.isArray(session.classSections)
+                ? { classSections: session.classSections.filter((name): name is string => typeof name === 'string') }
+                : {}),
+              ...(typeof session.venueName === 'string' ? { venueName: session.venueName } : {}),
+            }]
+          })
+        : undefined
+      const relatedSchedules = Array.isArray(details.relatedSchedules)
+        ? details.relatedSchedules.flatMap((rawSchedule) => {
+            if (!rawSchedule || typeof rawSchedule !== 'object') return []
+            const schedule = rawSchedule as Record<string, unknown>
+            return [{
+              ...(typeof schedule.scheduleId === 'string' ? { scheduleId: schedule.scheduleId } : {}),
+              ...(typeof schedule.scheduleType === 'string' ? { scheduleType: schedule.scheduleType } : {}),
+              ...(typeof schedule.name === 'string' ? { name: schedule.name } : {}),
+              ...(typeof schedule.subjectName === 'string' ? { subjectName: schedule.subjectName } : {}),
+              ...(typeof schedule.date === 'string' ? { date: schedule.date } : {}),
+              ...(typeof schedule.startTime === 'string' ? { startTime: schedule.startTime } : {}),
+              ...(typeof schedule.endTime === 'string' ? { endTime: schedule.endTime } : {}),
+              ...(Array.isArray(schedule.classSections)
+                ? { classSections: schedule.classSections.filter((name): name is string => typeof name === 'string') }
+                : {}),
+              ...(typeof schedule.venueName === 'string' ? { venueName: schedule.venueName } : {}),
+            }]
+          })
+        : undefined
+      issue.conflictDetails = {
+        ...(typeof details.resourceType === 'string' ? { resourceType: details.resourceType } : {}),
+        ...(typeof details.resourceName === 'string' ? { resourceName: details.resourceName } : {}),
+        ...(sessions ? { sessions } : {}),
+        ...(relatedSchedules ? { relatedSchedules } : {}),
+        ...(typeof details.overlappingCandidateCount === 'number' && Number.isFinite(details.overlappingCandidateCount)
+          ? { overlappingCandidateCount: details.overlappingCandidateCount }
+          : {}),
+      }
+    }
+    return [issue]
+  })
+}
+
+function readBody(data: unknown): { message?: string; fieldErrors: Record<string, string>; issues: ValidationIssueResponse[]; code?: string } {
   const fieldErrors: Record<string, string> = {}
-  if (typeof data === 'string') return { message: data.trim().length < 200 ? data.trim() || undefined : undefined, fieldErrors }
-  if (!data || typeof data !== 'object') return { fieldErrors }
+  if (typeof data === 'string') return { message: data.trim().length < 200 ? data.trim() || undefined : undefined, fieldErrors, issues: [] }
+  if (!data || typeof data !== 'object') return { fieldErrors, issues: [] }
   const body = data as Record<string, unknown>
   const code = typeof body.code === 'string' && body.code ? body.code : undefined
   const raw = body.errors ?? body.fieldErrors ?? body.violations
@@ -101,29 +169,83 @@ function readBody(data: unknown): { message?: string; fieldErrors: Record<string
   }
   // Backend shape: { timestamp, status, error, message }. `error` is just the HTTP reason phrase, so it is ignored.
   const candidate = body.message ?? body.detail ?? body.title
-  return { message: typeof candidate === 'string' && candidate ? candidate : undefined, fieldErrors, code }
+  return {
+    message: typeof candidate === 'string' && candidate ? candidate : undefined,
+    fieldErrors,
+    issues: readScheduleIssues(body.issues),
+    code,
+  }
+}
+
+function summarizeValidationDetails(
+  fieldErrors: Record<string, string>,
+  issues: ValidationIssueResponse[],
+): string | undefined {
+  const seen = new Set<string>()
+  const messages = [...issues.map((issue) => issue.message), ...Object.values(fieldErrors)]
+    .flatMap((value) => {
+      if (typeof value !== 'string' || !value.trim()) return []
+      const message = value.trim().replace(/\s+/g, ' ')
+      const key = message.toLocaleLowerCase()
+      if (seen.has(key)) return []
+      seen.add(key)
+      return [message]
+    })
+
+  if (messages.length === 0) return undefined
+  if (messages.length === 1) return messages[0]
+
+  const shown = messages.slice(0, 3)
+  const summary = `${messages.length} validation issues: ${shown.join(' ')}`
+  if (messages.length <= shown.length) return summary
+  const remaining = messages.length - shown.length
+  return `${summary} ${remaining} more issue${remaining === 1 ? '' : 's'}. See the validation panel for full details.`
 }
 
 export function normalizeError(err: unknown): ApiError {
-  if (err instanceof ApiError) return err
+  if (err instanceof ApiError) {
+    const validationMessage = err.kind === 'validation'
+      ? summarizeValidationDetails(err.fieldErrors, err.issues)
+      : undefined
+    if (!validationMessage || validationMessage === err.message) return err
+    return new ApiError({
+      message: validationMessage,
+      status: err.status,
+      kind: err.kind,
+      fieldErrors: err.fieldErrors,
+      issues: err.issues,
+      code: err.code,
+      retryAfter: err.retryAfter,
+    })
+  }
   if (axios.isCancel(err)) return new ApiError({ message: FRIENDLY.cancelled, kind: 'cancelled' })
   if (axios.isAxiosError(err)) {
     const status = err.response?.status ?? null
     const kind = kindFromStatus(status)
-    const { message, fieldErrors, code } = readBody(err.response?.data)
+    const { message, fieldErrors, issues, code } = readBody(err.response?.data)
     const retryAfter = kind === 'rate_limited' ? readRetryAfter(err.response?.headers) : null
     if (code && SUBSCRIPTION_CODE_MESSAGES[code]) {
-      return new ApiError({ message: SUBSCRIPTION_CODE_MESSAGES[code], status, kind, fieldErrors, code })
+      return new ApiError({ message: SUBSCRIPTION_CODE_MESSAGES[code], status, kind, fieldErrors, issues, code })
     }
     if (kind === 'rate_limited') {
       const text = retryAfter === null
         ? FRIENDLY.rate_limited
         : `Too many requests. Please wait ${retryAfter} second${retryAfter === 1 ? '' : 's'} and try again.`
-      return new ApiError({ message: text, status, kind, fieldErrors, code, retryAfter })
+      return new ApiError({ message: text, status, kind, fieldErrors, issues, code, retryAfter })
     }
+    const validationMessage = kind === 'validation'
+      ? summarizeValidationDetails(fieldErrors, issues)
+      : undefined
     // Server text is shown for 4xx (it is meant for people); 5xx and network use friendly copy.
     const useServerText = message && status !== null && status < 500 && kind !== 'unauthorized' && kind !== 'forbidden'
-    return new ApiError({ message: useServerText ? message : FRIENDLY[kind], status, kind, fieldErrors, code })
+    return new ApiError({
+      message: validationMessage ?? (useServerText ? message : FRIENDLY[kind]),
+      status,
+      kind,
+      fieldErrors,
+      issues,
+      code,
+    })
   }
   // Preserve original error message for non-axios errors (e.g., JavaScript errors during PDF generation)
   const originalMessage = err instanceof Error ? err.message : String(err)

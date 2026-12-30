@@ -655,8 +655,7 @@ public class AuthService {
         if (!org.getSlug().equalsIgnoreCase(schoolSlug)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "School context mismatch");
         }
-        boolean isSchoolOwner = assignmentRepository.findByUserId(userId).stream()
-                .anyMatch(a -> orgId.equals(a.getOrganization().getId()) && "SCHOOL_OWNER".equalsIgnoreCase(a.getRole().getName()));
+        boolean isSchoolOwner = authorizationService.isSchoolOwnerInOrganization(userId, orgId);
         if (!isSchoolOwner) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only School Owner accounts can add the Parent role to themselves");
         }

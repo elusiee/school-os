@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bookSchema, bookToForm, canIssue, copiesLabel, emptyBook, isOverdue, shelfState, todayISO, toBookRequest } from './library-model'
+import { bookSchema, bookToForm, canIssue, copiesLabel, emptyBook, isOverdue, normalizeLibraryStudentIdentifier, shelfState, todayISO, toBookRequest } from './library-model'
 
 describe('library rules', () => {
   it('writes today as the API writes dates', () => {
@@ -34,5 +34,9 @@ describe('library rules', () => {
   it('leaves empty optional boxes out of the request', () => {
     expect(toBookRequest({ ...emptyBook, title: ' Kintu ', totalCopies: '3' })).toEqual({ title: 'Kintu', totalCopies: 3 })
     expect(toBookRequest(bookToForm({ title: 'T', author: 'A', isbn: 'I', category: 'C', publishedYear: 0, totalCopies: 2 }))).toEqual({ title: 'T', author: 'A', isbn: 'I', category: 'C', publishedYear: 0, totalCopies: 2 })
+  })
+  it('normalizes a scanned student identifier without interpreting it as a transaction', () => {
+    expect(normalizeLibraryStudentIdentifier('  AD-2026-001  ')).toBe('AD-2026-001')
+    expect(normalizeLibraryStudentIdentifier('SCHOOL-OS-ID:' + 'A'.repeat(44))).toBe('SCHOOL-OS-ID:' + 'A'.repeat(44))
   })
 })

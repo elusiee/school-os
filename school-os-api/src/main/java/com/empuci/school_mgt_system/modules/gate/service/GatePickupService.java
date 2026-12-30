@@ -62,7 +62,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class GatePickupService {
 
-    private static final int MAX_FAILED_ATTEMPTS = 5;
+    static final int MAX_FAILED_ATTEMPTS = 5;
     private static final int DEFAULT_CREDENTIAL_TTL_MINUTES = 30;
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
@@ -79,6 +79,9 @@ public class GatePickupService {
     private final ParentPortalAccessService parentPortalAccessService;
     private final AuditService auditService;
     private final ApplicationEventPublisher eventPublisher;
+    private final PickupCredentialSecretHasher credentialSecretHasher;
+    private final PickupCredentialSecretCipher credentialSecretCipher;
+    private final GatePolicyEvaluator gatePolicyEvaluator;
 
     @Transactional
     public PickupAuthorizationResponse authorize(PickupAuthorizeRequest request, UUID parentUserId) {
@@ -147,24 +150,32 @@ public class GatePickupService {
                 .build();
         PickupAuthorization savedAuthorization = pickupAuthorizationRepository.save(authorization);
 
-        int ttlMinutes = credentialTtlMinutes(branch.getId(), organizationId);
+        GateConfiguration configuration = gateConfigurationRepository
+                .findByBranchIdAndOrganizationId(branch.getId(), organizationId)
+                .orElse(null);
+        int ttlMinutes = credentialTtlMinutes(configuration);
         Instant credentialExpiresAt = now.plus(Duration.ofMinutes(ttlMinutes));
         if (credentialExpiresAt.isAfter(authorizationExpiresAt)) {
             credentialExpiresAt = authorizationExpiresAt;
         }
-        String secret = randomHex(32);
-        String credentialCode = "GC-" + randomHex(16).toUpperCase(Locale.ROOT);
+        String secret = randomDigits(credentialLength(
+                configuration == null ? null : configuration.getPickupCredentialSecretLength()));
+        String credentialCode = randomCredentialCode(
+                credentialLength(configuration == null ? null : configuration.getPickupCredentialCodeLength()));
         PickupCredential savedCredential = pickupCredentialRepository.save(PickupCredential.builder()
                 .organization(organization)
                 .credentialType(PickupCredentialType.PICKUP_QR)
-                .tokenHash(sha256Hex(secret))
-                .tokenAlgorithm("SHA256")
+                .tokenHash(credentialSecretHasher.hash(secret))
+                .tokenAlgorithm("HMAC-SHA256")
                 .credentialId(credentialCode)
                 .authorization(savedAuthorization)
                 .status(PickupCredentialStatus.ACTIVE)
                 .expiresAt(credentialExpiresAt)
                 .attempts(0)
                 .build());
+        savedCredential.setEncryptedSecret(credentialSecretCipher.encrypt(secret,
+                PickupCredentialSecretCipher.associatedData(
+                        organizationId, branch.getId(), savedAuthorization.getId(), savedCredential.getCredentialId())));
 
         AuthorizedCollector collector = authorizedCollectorRepository.save(AuthorizedCollector.builder()
                 .organization(organization)
@@ -367,6 +378,14 @@ public class GatePickupService {
         if (latestEvent.getEventType() != GateEventType.ARRIVAL) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Student is not recorded on campus");
         }
+        GatePolicyEvaluator.Evaluation policyDecision =
+                gatePolicyEvaluator.evaluate(student, now, actingUserId);
+        if (policyDecision.restrictionMatched()
+                || policyDecision.failClosed()) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    policyDecision.explanation());
+        }
         User staff = userRepository.findById(actingUserId)
                 .filter(user -> user.getOrganization() != null
                         && organizationId.equals(user.getOrganization().getId())
@@ -406,8 +425,14 @@ public class GatePickupService {
         pickupCredentialRepository.save(credential);
         authorization.setAuthorizationStatus(PickupAuthorizationStatus.COMPLETED);
         pickupAuthorizationRepository.save(authorization);
-        audit(staff, contextBranchId, "PICKUP_RELEASE", "PICKUP_RELEASE", departureEvent.getId(),
-                "outcome=SUCCESS; releaseMethod=" + releaseMethod.name());
+        try {
+            audit(staff, contextBranchId, "PICKUP_RELEASE", "PICKUP_RELEASE", departureEvent.getId(),
+                    "outcome=SUCCESS; releaseMethod=" + releaseMethod.name());
+        } catch (RuntimeException exception) {
+            throw new ResponseStatusException(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "Pickup release audit could not be committed; no release was recorded.");
+        }
         publishGateNotification(authorization, student, "PICKUP_RELEASED", now, null);
         return new PickupReleaseResponse(
                 releaseRecord.getId(),
@@ -468,6 +493,13 @@ public class GatePickupService {
         if (latestEvent.getEventType() != GateEventType.ARRIVAL) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Student is not recorded on campus");
         }
+        GatePolicyEvaluator.Evaluation policyDecision =
+                gatePolicyEvaluator.evaluate(student, now, actingUserId);
+        if (!policyDecision.restrictionMatched() && !policyDecision.failClosed()) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Exceptional release is only available for a matching restriction or unavailable policy data.");
+        }
         if (pickupReleaseRecordRepository.existsByAuthorization_IdAndStatusIn(
                 authorization.getId(), Set.of(PickupReleaseStatus.COMPLETED, PickupReleaseStatus.EXCEPTIONAL))) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Pickup authorization has already been used");
@@ -526,8 +558,14 @@ public class GatePickupService {
                 .build());
         authorization.setAuthorizationStatus(PickupAuthorizationStatus.COMPLETED);
         pickupAuthorizationRepository.save(authorization);
-        audit(staff, contextBranchId, "PICKUP_EXCEPTIONAL_RELEASE", "PICKUP_RELEASE", event.getId(),
-                "outcome=SUCCESS; reason=" + request.reason().trim());
+        try {
+            audit(staff, contextBranchId, "PICKUP_EXCEPTIONAL_RELEASE", "PICKUP_RELEASE", event.getId(),
+                    "outcome=SUCCESS; reason=" + request.reason().trim());
+        } catch (RuntimeException exception) {
+            throw new ResponseStatusException(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "Exceptional release audit could not be committed; no release was recorded.");
+        }
         publishGateNotification(authorization, student, "EXCEPTIONAL_RELEASE", now, null);
         return new PickupReleaseResponse(
                 record.getId(), event.getId(), authorization.getId(),
@@ -576,9 +614,7 @@ public class GatePickupService {
             credential.setStatus(PickupCredentialStatus.REVOKED);
             return false;
         }
-        boolean digestValid = MessageDigest.isEqual(
-                sha256Hex(secret).getBytes(StandardCharsets.UTF_8),
-                credential.getTokenHash().getBytes(StandardCharsets.UTF_8));
+        boolean digestValid = matchesCredentialSecret(credential, secret);
         if (!digestValid) {
             int attempts = credential.getAttempts() == null ? 1 : credential.getAttempts() + 1;
             credential.setAttempts(attempts);
@@ -668,16 +704,50 @@ public class GatePickupService {
         if (secret == null || credential.getTokenHash() == null) {
             return false;
         }
-        return MessageDigest.isEqual(
-                sha256Hex(secret).getBytes(StandardCharsets.UTF_8),
-                credential.getTokenHash().getBytes(StandardCharsets.UTF_8));
+        if ("HMAC-SHA256".equals(credential.getTokenAlgorithm())) {
+            return credentialSecretHasher.matches(secret, credential.getTokenHash());
+        }
+        if ("SHA256".equals(credential.getTokenAlgorithm())) {
+            return MessageDigest.isEqual(
+                    sha256Hex(secret).getBytes(StandardCharsets.UTF_8),
+                    credential.getTokenHash().getBytes(StandardCharsets.UTF_8));
+        }
+        return false;
     }
 
-    private int credentialTtlMinutes(UUID branchId, UUID organizationId) {
-        return gateConfigurationRepository.findByBranchIdAndOrganizationId(branchId, organizationId)
+    private int credentialTtlMinutes(GateConfiguration configuration) {
+        return java.util.Optional.ofNullable(configuration)
                 .map(GateConfiguration::getPickupCredentialTtlMinutes)
                 .filter(minutes -> minutes != null && minutes > 0 && minutes <= 1440)
                 .orElse(DEFAULT_CREDENTIAL_TTL_MINUTES);
+    }
+
+    private int credentialLength(Integer configuredLength) {
+        return configuredLength != null && configuredLength >= 6 && configuredLength <= 12
+                ? configuredLength : 6;
+    }
+
+    private String randomCredentialCode(int length) {
+        final String alphabet = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+        for (int attempt = 0; attempt < 20; attempt++) {
+            StringBuilder code = new StringBuilder(length);
+            for (int i = 0; i < length; i++) {
+                code.append(alphabet.charAt(SECURE_RANDOM.nextInt(alphabet.length())));
+            }
+            String candidate = code.toString();
+            if (!pickupCredentialRepository.existsByCredentialId(candidate)) {
+                return candidate;
+            }
+        }
+        throw new IllegalStateException("Could not generate an unused pickup code");
+    }
+
+    private String randomDigits(int length) {
+        StringBuilder secret = new StringBuilder(length);
+        for (int i = 0; i < length; i++) {
+            secret.append(SECURE_RANDOM.nextInt(10));
+        }
+        return secret.toString();
     }
 
     private UUID requireOrganizationId() {
@@ -722,12 +792,6 @@ public class GatePickupService {
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, errorMessage, ex);
         }
-    }
-
-    private String randomHex(int byteCount) {
-        byte[] bytes = new byte[byteCount];
-        SECURE_RANDOM.nextBytes(bytes);
-        return HexFormat.of().formatHex(bytes);
     }
 
     private String sha256Hex(String value) {

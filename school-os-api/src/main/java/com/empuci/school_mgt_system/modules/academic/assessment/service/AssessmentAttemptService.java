@@ -75,8 +75,15 @@ public class AssessmentAttemptService {
 
     private AssessmentAttemptResponse startAttempt(
             UUID sessionId, String candidateToken, String deviceToken, boolean practice) {
-        AssessmentDeviceLease lease = deviceService.requireCandidateAccess(
+        AssessmentDeviceLease lease = deviceService.requireCandidateAccessForAttempt(
                 candidateToken, deviceToken, sessionId);
+        if (lease.getPracticeMode() == null) {
+            throw new ConflictException(
+                    "The redeemed assignment has no saved practice/official mode. Ask an assessment administrator to use secure recovery.");
+        }
+        if (lease.getPracticeMode() != practice) {
+            throw new ConflictException("The selected start mode does not match this assignment.");
+        }
         requireEligiblePublishedScheduledSession(lease);
         UUID candidateId = lease.getCandidate().getId();
         AssessmentCandidate candidate = candidateRepository.findForAttemptPolicy(
@@ -86,14 +93,27 @@ public class AssessmentAttemptService {
         AssessmentAttempt active = attemptRepository.findActiveForUpdate(
                 sessionId, candidateId, AssessmentAttemptStatus.IN_PROGRESS).orElse(null);
         if (active != null) {
-            requireSameLease(active, lease);
-            if (practice && !Boolean.TRUE.equals(active.getIsPractice())) {
-                throw new ConflictException("A practice attempt cannot start while an official attempt is active.");
+            if (lease.getStatus() != AssessmentDeviceLeaseStatus.IN_USE) {
+                throw new ConflictException(
+                        "The device assignment and active attempt are inconsistent. Ask an assessment administrator to use secure recovery.");
             }
-            if (!practice && Boolean.TRUE.equals(active.getIsPractice())) {
-                throw new ConflictException("A practice attempt is active. Finish or abandon it before starting an official attempt.");
+            requireSameLease(active, lease);
+            if (practice != Boolean.TRUE.equals(active.getIsPractice())) {
+                throw new ConflictException(
+                        "The active attempt mode does not match this assignment. Ask an assessment administrator to use secure recovery.");
             }
             return response(active);
+        }
+        if (lease.getStatus() != AssessmentDeviceLeaseStatus.CREDENTIAL_REDEEMED) {
+            throw new ConflictException(
+                    "The device assignment is not awaiting an attempt start. Ask an assessment administrator to use secure recovery.");
+        }
+        boolean attemptAlreadyExistsForLease = attemptRepository
+                .findBySessionIdAndCandidateIdOrderByAttemptNumberDesc(sessionId, candidateId).stream()
+                .anyMatch(value -> lease.getId().equals(value.getDeviceLeaseId()));
+        if (attemptAlreadyExistsForLease) {
+            throw new ConflictException(
+                    "This redeemed assignment already has an attempt. Ask an assessment administrator to use secure recovery.");
         }
         AssessmentCandidatePaper paper = candidatePaperRepository
                 .findByCandidateIdAndSnapshotVersionId(
@@ -215,6 +235,16 @@ public class AssessmentAttemptService {
                 || !lease.getSession().getId().equals(attempt.getSession().getId())) {
             throw new ResponseStatusException(
                     HttpStatus.UNAUTHORIZED, "The active attempt does not belong to this device lease.");
+        }
+        if (attempt.getStatus() == AssessmentAttemptStatus.IN_PROGRESS
+                && lease.getStatus() != AssessmentDeviceLeaseStatus.IN_USE) {
+            throw new ConflictException(
+                    "The device assignment and active attempt are inconsistent. Saved answers are preserved; ask an assessment administrator to use secure recovery.");
+        }
+        if (lease.getPracticeMode() != null
+                && lease.getPracticeMode() != Boolean.TRUE.equals(attempt.getIsPractice())) {
+            throw new ConflictException(
+                    "The device assignment mode conflicts with the attempt. Saved answers are preserved; ask an assessment administrator to use secure recovery.");
         }
         if (attempt.getStatus() == AssessmentAttemptStatus.IN_PROGRESS) {
             requireEligiblePublishedScheduledSession(lease);
@@ -366,7 +396,7 @@ public class AssessmentAttemptService {
         result.setStatus(AssessmentAttemptResultStatus.DRAFT);
         BigDecimal awarded = BigDecimal.ZERO.setScale(2);
         BigDecimal maximum = BigDecimal.ZERO.setScale(2);
-        result = resultRepository.save(result);
+        List<AssessmentAttemptResultMark> marks = new ArrayList<>();
 
         for (JsonNode question : answerKey.path("questions")) {
             int number = question.path("number").asInt();
@@ -382,7 +412,6 @@ public class AssessmentAttemptService {
             maximum = maximum.add(questionMax);
 
             AssessmentAttemptResultMark mark = new AssessmentAttemptResultMark();
-            mark.setResultId(result.getId());
             mark.setQuestionNumber(number);
             mark.setQuestionVersionId(questionVersionId);
             mark.setMaximumMarks(outcome.maximumMarks());
@@ -393,15 +422,22 @@ public class AssessmentAttemptService {
                 mark.setAwardedMarks(outcome.awardedMarks());
                 awarded = awarded.add(outcome.awardedMarks());
             }
-            markRepository.save(mark);
+            marks.add(mark);
+        }
+        if (maximum.signum() <= 0) {
+            throw new ConflictException("The submitted paper has no questions with positive marks.");
         }
         result.setTotalAwarded(awarded.setScale(2));
         result.setTotalMaximum(maximum.setScale(2));
-        result.setStatus(markRepository.findByResultIdOrderByQuestionNumberAsc(result.getId()).stream()
+        result.setStatus(marks.stream()
                 .anyMatch(mark -> mark.getMarkingStatus() == AssessmentAttemptMarkingStatus.MANUAL_REVIEW_REQUIRED)
                 ? AssessmentAttemptResultStatus.PENDING_MODERATION
                 : AssessmentAttemptResultStatus.DRAFT);
         result = resultRepository.save(result);
+        for (AssessmentAttemptResultMark mark : marks) {
+            mark.setResultId(result.getId());
+            markRepository.save(mark);
+        }
         recordEvent(attempt, expired ? "ATTEMPT_AUTO_SUBMITTED" : "ATTEMPT_SUBMITTED",
                 Map.of("submissionType", expired ? "DEADLINE" : "CANDIDATE"));
         deviceService.confirmAttemptSubmission(
@@ -552,10 +588,16 @@ public class AssessmentAttemptService {
         UUID organizationId = access.organizationId();
         UUID branchId = access.branchId();
         AssessmentAttempt attempt = attemptRepository
-                .findForUpdate(attemptId, organizationId, branchId)
+                .findByIdAndOrganizationIdAndBranchId(attemptId, organizationId, branchId)
                 .orElseThrow(() -> new ResourceNotFoundException("Assessment attempt not found."));
-        assessmentAccess.requireVisibleCandidate(
-                attempt.getCandidate(), "ASSESSMENT_VIEW");
+        AssessmentAccessService.SectionScope reviewScope = assessmentAccess.scopeAny(
+                "ASSESSMENT_VIEW",
+                "ASSESSMENT_MARK_SUBMIT",
+                "ASSESSMENT_MODERATE_RESULTS",
+                "ASSESSMENT_APPROVE_RESULTS",
+                "ASSESSMENT_PUBLISH_RESULTS",
+                "ASSESSMENT_CORRECT_RESULTS");
+        assessmentAccess.requireVisibleCandidate(attempt.getCandidate(), reviewScope);
         AssessmentAttemptResult result = resultRepository.findByAttemptId(attemptId)
                 .orElseThrow(() -> new ResourceNotFoundException("Attempt result not found."));
         AssessmentCandidatePaper candidatePaper = candidatePaperRepository

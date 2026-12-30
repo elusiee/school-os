@@ -18,6 +18,7 @@ import {
 } from '@/lib/api/student-id-cards'
 import { useQueryClient } from '@tanstack/react-query'
 import { useToasts } from '@/stores/toast'
+import { StudentIdCardFace } from './student-id-card-face'
 
 type StudentCardProfile = {
   id: string
@@ -286,24 +287,12 @@ export function StudentIdCardTools({ student, canManage, canUploadPhoto }: { stu
                 .id-card-stamp { position: absolute; z-index: 1; right: -.02in; top: -.13in; width: .56in; height: .56in; object-fit: contain; opacity: .78; transform: rotate(-12deg); pointer-events: none; }
                 @media (max-width: 700px) { .id-card-sheet { gap: .12in; } }
               `}</style>
-              <div className="id-card-face id-card-front relative aspect-[27/17] w-full max-w-[324px] flex-[0_1_324px] overflow-hidden rounded-xl p-4 text-white shadow-sm" style={{ backgroundColor: issuedCard.config.primaryColor }}>
-                <div className="id-card-front-header">
-                  {issuedCard.schoolLogoAssetId && signatoryImageUrls[issuedCard.schoolLogoAssetId] && <img className="id-card-logo" src={signatoryImageUrls[issuedCard.schoolLogoAssetId]} alt="" />}
-                  <p className="id-card-school">{issuedCard.schoolName}</p>
-                </div>
-                <div className="id-card-front-body">
-                  <div className="min-w-0">
-                    <p className="id-card-name">{issuedCard.studentName}</p>
-                    <p className="id-card-meta">Admission no. <strong>{issuedCard.admissionNumber}</strong></p>
-                    {issuedCard.config.showClass && issuedCard.classSectionName && <p className="id-card-meta">Class: {issuedCard.classSectionName}</p>}
-                    {issuedCard.config.showBranch && issuedCard.branchName && <p className="id-card-meta">Campus: {issuedCard.branchName}</p>}
-                    <p className="id-card-meta">Student identity card · v{issuedCard.cardVersion}</p>
-                  </div>
-                  {photoUrl
-                    ? <img src={photoUrl} alt={`Photo of ${issuedCard.studentName}`} className="id-card-photo" />
-                    : <div className="id-card-photo flex items-center justify-center text-xl font-bold text-slate-500">{issuedCard.studentName.split(/\s+/).slice(0, 2).map((part) => part[0]).join('')}</div>}
-                </div>
-              </div>
+              <StudentIdCardFace
+                card={issuedCard}
+                photoUrl={photoUrl || undefined}
+                schoolLogoUrl={issuedCard.schoolLogoAssetId
+                  ? signatoryImageUrls[issuedCard.schoolLogoAssetId] : undefined}
+              />
               <div className="id-card-face id-card-back grid aspect-[27/17] w-full max-w-[324px] flex-[0_1_324px] grid-cols-[1.18in_minmax(0,1fr)] items-center gap-2 overflow-hidden rounded-xl border border-line bg-white p-3 shadow-sm">
                 <div className="id-card-qr h-[1.18in] w-[1.18in] rounded-lg p-1" style={{ backgroundColor: issuedCard.config.accentColor }}>
                   <QRCodeSVG value={`SCHOOL-OS-ID:${issuedCard.token}`} size={150} level="M" aria-label={`Student ID QR code for ${issuedCard.studentName}`} />

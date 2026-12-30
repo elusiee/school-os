@@ -47,8 +47,34 @@ public class GateConfiguration {
     @Column(name = "pickup_verification_required", nullable = false)
     private Boolean pickupVerificationRequired = true;
 
+    @Column(name = "self_dismissal_enabled", nullable = false)
+    @Builder.Default
+    private Boolean selfDismissalEnabled = false;
+
+    @Column(name = "parent_self_dismissal_management_enabled", nullable = false)
+    @Builder.Default
+    private Boolean parentSelfDismissalManagementEnabled = false;
+
+    @Column(name = "school_self_dismissal_management_enabled", nullable = false)
+    @Builder.Default
+    private Boolean schoolSelfDismissalManagementEnabled = false;
+
+    @Column(name = "self_dismissal_minimum_age")
+    private Short selfDismissalMinimumAge;
+
+    @Column(name = "self_dismissal_maximum_age")
+    private Short selfDismissalMaximumAge;
+
     @Column(name = "pickup_credential_ttl_minutes", nullable = false)
     private Integer pickupCredentialTtlMinutes = 30;
+
+    @Column(name = "pickup_credential_code_length", nullable = false)
+    @Builder.Default
+    private Integer pickupCredentialCodeLength = 6;
+
+    @Column(name = "pickup_credential_secret_length", nullable = false)
+    @Builder.Default
+    private Integer pickupCredentialSecretLength = 6;
 
     @Column(name = "collector_verification_required", nullable = false)
     private Boolean collectorVerificationRequired = true;

@@ -75,7 +75,7 @@ public class AssessmentInvigilatorService {
                         .build());
         invigilator.setInvigilatorRole(role);
         invigilatorRepository.save(invigilator);
-        validationService.assertValid(assessment, version);
+        validationService.assertDraftValid(assessment, version);
         audit.record(access.currentActor(), "ASSIGN_INVIGILATOR", "ASSESSMENT_SESSION", sessionId,
                 "Invigilator assigned to " + assessment.getName() + ".");
         return invigilatorRepository.findBySessionId(sessionId).stream()

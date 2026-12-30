@@ -2,6 +2,8 @@ package com.empuci.schoolmgt.feature.attendance.presentation
 
 import com.empuci.schoolmgt.core.ui.components.*
 import com.empuci.schoolmgt.core.ui.theme.*
+import com.empuci.schoolmgt.core.scanning.ScanCoordinator
+import com.empuci.schoolmgt.core.scanning.ScanEvent
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 
@@ -43,6 +45,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -65,6 +68,7 @@ import org.koin.compose.viewmodel.koinViewModel
 fun AttendanceRoute(onBack: () -> Unit) {
     val vm = koinViewModel<AttendanceViewModel>()
     val state by vm.state.collectAsStateWithLifecycle()
+    val cameraPermission = rememberCameraPermissionState()
     SchoolOSNavigationDraftGuard(state.markedCount > 0, state.busy)
     var showSections by remember { mutableStateOf(false) }
     var showDate by remember { mutableStateOf(false) }
@@ -77,6 +81,7 @@ fun AttendanceRoute(onBack: () -> Unit) {
     var pendingBulk by remember { mutableStateOf<AttendanceMark?>(null) }
     var pendingDiscard by remember { mutableStateOf<String?>(null) }
     var leaveConfirm by remember { mutableStateOf(false) }
+    var scannerMode by remember { mutableStateOf("hid") }
 
     LaunchedEffect(state.branchId) {
         showSections = false
@@ -225,8 +230,25 @@ fun AttendanceRoute(onBack: () -> Unit) {
                         onChooseSection = { showSections = true },
                         onChooseDate = { showDate = true })
                 }
+                item {
+                    AttendanceScannerPanel(
+                        state = state,
+                        permissionGranted = cameraPermission.granted,
+                        requestPermission = cameraPermission.request,
+                        mode = scannerMode,
+                        coordinator = vm.scanCoordinatorForInput,
+                        onMode = { mode ->
+                            vm.rearmScanInput()
+                            scannerMode = mode
+                            if (mode == "camera" && !cameraPermission.granted) cameraPermission.request()
+                        },
+                        onCameraScan = vm::onAttendanceQrDetected,
+                        onHidEvents = vm::onAttendanceHidScanEvents,
+                    )
+                }
                 state.storageError?.let { item { AttendanceNotice(it, true) } }
                 state.error?.let { item { AttendanceNotice(it, true) } }
+                state.scanError?.let { item { AttendanceNotice(it, true) } }
                 state.message?.let { item { AttendanceNotice(it, false) } }
                 if (state.rosterLoading) item {
                     Box(Modifier.fillMaxWidth().padding(28.dp), contentAlignment = Alignment.Center) {
@@ -254,6 +276,7 @@ fun AttendanceRoute(onBack: () -> Unit) {
                         val draft = id?.let { state.selectedStatuses[it] }
                         AttendanceStudentCard(student = student, mark = draft ?: savedOp?.status,
                             savedOp = savedOp, isDraft = draft != null,
+                            isScanned = id != null && id in state.scannedStudentIds,
                             enabled = id != null && !state.busy && state.date.isNotBlank() &&
                                 (savedOp == null || savedOp.state == "SAVED_LOCALLY" && savedOp.attempts == 0 ||
                                     savedOp.state == "SYNCED" && state.canUpdate),
@@ -261,6 +284,61 @@ fun AttendanceRoute(onBack: () -> Unit) {
                     }
                 }
                 item { Spacer(Modifier.height(8.dp)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AttendanceScannerPanel(
+    state: AttendanceUiState,
+    permissionGranted: Boolean,
+    requestPermission: () -> Unit,
+    mode: String,
+    coordinator: ScanCoordinator,
+    onMode: (String) -> Unit,
+    onCameraScan: (String) -> Unit,
+    onHidEvents: (List<ScanEvent>) -> Unit,
+) {
+    AttendancePanel {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Student ID scan", style = MaterialTheme.typography.titleMedium,
+                color = AttendancePalette.navy, fontWeight = FontWeight.Bold)
+            Text("A valid card identifies a student on this class roster. Scanning does not mark or submit attendance.",
+                style = MaterialTheme.typography.bodySmall, color = AttendancePalette.muted)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SchoolOSOutlinedButton(onClick = { onMode("hid") }) { Text("USB/Bluetooth scanner") }
+                SchoolOSOutlinedButton(onClick = {
+                    onMode("camera")
+                    if (!permissionGranted) requestPermission()
+                }) { Text("Phone camera") }
+            }
+            if (mode == "hid") {
+                key(state.selectedSectionId, state.date) {
+                    HidScanInput(
+                        label = "Student ID card QR",
+                        coordinator = coordinator,
+                        onEvents = onHidEvents,
+                        enabled = state.selectedSectionId != null && state.date.isNotBlank() && state.students.isNotEmpty()
+                            && state.scanPendingCount < 16,
+                    )
+                }
+            } else if (permissionGranted) {
+                SchoolOSQrScanner(
+                    modifier = Modifier.fillMaxWidth().height(260.dp),
+                    active = state.selectedSectionId != null && state.date.isNotBlank() && state.students.isNotEmpty()
+                        && state.scanPendingCount == 0,
+                    onDetected = onCameraScan,
+                )
+            } else {
+                SchoolOSButton("Allow camera", onClick = requestPermission)
+            }
+            if (state.scanPendingCount > 0) {
+                Text("Verifying ${state.scanPendingCount} scan(s)…", style = MaterialTheme.typography.bodySmall)
+            }
+            if (state.scanPendingCount >= 16) {
+                Text("Scan queue is full. Wait for verification to finish before scanning again.",
+                    style = MaterialTheme.typography.bodySmall, color = AttendancePalette.warning)
             }
         }
     }
@@ -362,7 +440,7 @@ private fun AttendanceMarkingHeader(state: AttendanceUiState, onBulk: (Attendanc
 @Composable
 private fun AttendanceStudentCard(
     student: AttendanceStudentDto, mark: String?, savedOp: OfflineAttendanceOperation?,
-    isDraft: Boolean, enabled: Boolean, onMark: (String) -> Unit
+    isDraft: Boolean, isScanned: Boolean, enabled: Boolean, onMark: (String) -> Unit
 ) {
     AttendancePanel {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -382,6 +460,10 @@ private fun AttendanceStudentCard(
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                     student.admissionNumber?.let {
                         Text(it, style = MaterialTheme.typography.bodySmall, color = AttendancePalette.muted)
+                    }
+                    if (isScanned) {
+                       Text("Student ID verified for this register", style = MaterialTheme.typography.labelSmall,
+                           color = AttendancePalette.primary)
                     }
                 }
                 val label = when {

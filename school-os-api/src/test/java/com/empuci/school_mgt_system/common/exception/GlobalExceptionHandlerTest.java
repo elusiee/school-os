@@ -4,8 +4,15 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.server.ResponseStatusException;
+import com.empuci.school_mgt_system.modules.academic.scheduling.dto.response.AssessmentScheduleConflictDetails;
+import com.empuci.school_mgt_system.modules.academic.scheduling.dto.response.ValidationIssueResponse;
+import com.empuci.school_mgt_system.modules.academic.scheduling.validation.ScheduleValidationException;
 
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -62,5 +69,27 @@ class GlobalExceptionHandlerTest {
         assertThat(body).containsEntry("status", 403);
         assertThat(body).containsEntry("code", FeatureNotEntitledException.CODE);
         assertThat(body).containsEntry("resource", "report_card_generation");
+    }
+
+    @Test
+    void scheduleValidationReturnsStructuredConflictIssues() {
+        ValidationIssueResponse issue = new ValidationIssueResponse(
+                "VENUE_SESSION_OVERLAP",
+                "The venue is already hosting another assessment session in this time slot.",
+                "session." + UUID.randomUUID(), UUID.randomUUID(),
+                new AssessmentScheduleConflictDetails("VENUE", "Room 3", List.of(
+                        new AssessmentScheduleConflictDetails.Session(
+                                UUID.randomUUID(), "English Examination", "English",
+                                LocalDate.of(2026, 12, 1), LocalTime.of(10, 0),
+                                LocalTime.of(11, 0), List.of("JSS 1A"), "Room 3")
+                ), null));
+
+        ResponseEntity<Map<String, Object>> response = handler.handleScheduleValidation(
+                new ScheduleValidationException("The assessment schedule contains conflicts.",
+                        List.of(issue)));
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(response.getBody()).containsKey("issues");
+        assertThat(response.getBody().get("issues")).isEqualTo(List.of(issue));
     }
 }

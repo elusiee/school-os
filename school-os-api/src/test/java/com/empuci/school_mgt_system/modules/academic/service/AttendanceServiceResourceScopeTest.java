@@ -9,10 +9,12 @@ import com.empuci.school_mgt_system.modules.academic.dto.response.MissedAttendan
 import com.empuci.school_mgt_system.modules.academic.dto.response.AttendanceSummaryResponse;
 import com.empuci.school_mgt_system.modules.academic.dto.response.AttendanceRecordResponse;
 import com.empuci.school_mgt_system.modules.academic.dto.response.AttendanceSubjectAllocationResponse;
+import com.empuci.school_mgt_system.modules.academic.dto.response.AttendanceStudentCardScanResponse;
 import com.empuci.school_mgt_system.modules.academic.dto.request.AttendanceDailyBatchRequest;
 import com.empuci.school_mgt_system.modules.academic.dto.request.AttendanceEntry;
 import com.empuci.school_mgt_system.modules.academic.dto.request.AttendanceSubjectBatchRequest;
 import com.empuci.school_mgt_system.modules.academic.dto.request.AttendanceUpdateRequest;
+import com.empuci.school_mgt_system.modules.academic.dto.request.AttendanceStudentCardScanRequest;
 import com.empuci.school_mgt_system.modules.academic.entity.AttendanceRecord;
 import com.empuci.school_mgt_system.modules.academic.entity.AttendanceStatus;
 import com.empuci.school_mgt_system.modules.academic.entity.ClassSectionSubject;
@@ -27,6 +29,7 @@ import com.empuci.school_mgt_system.modules.identity.entity.ResourceAccess;
 import com.empuci.school_mgt_system.modules.identity.entity.ResourceType;
 import com.empuci.school_mgt_system.modules.identity.entity.User;
 import com.empuci.school_mgt_system.modules.identity.repository.UserRepository;
+import com.empuci.school_mgt_system.modules.gate.service.StudentIdCardService;
 import com.empuci.school_mgt_system.modules.organization.entity.Branch;
 import com.empuci.school_mgt_system.modules.organization.entity.Organization;
 import com.empuci.school_mgt_system.modules.organization.repository.OrganizationRepository;
@@ -84,11 +87,12 @@ class AttendanceServiceResourceScopeTest {
     private final SecurityContextHelper security = mock(SecurityContextHelper.class);
     private final PortalUrlBuilder portalUrlBuilder = mock(PortalUrlBuilder.class);
     private final ParentPortalAccessService parentPortalAccess = mock(ParentPortalAccessService.class);
+    private final StudentIdCardService studentIdCardService = mock(StudentIdCardService.class);
     private final AttendanceService service = new AttendanceService(
             attendanceRepository, classSectionRepository, studentRepository, calendarEventRepository,
             internalNotificationRepository, notificationService, userRepository, organizationRepository,
             parentStudentMappingRepository, subjectRepository, classSectionSubjectRepository, authorization, security,
-            portalUrlBuilder, parentPortalAccess);
+            portalUrlBuilder, parentPortalAccess, studentIdCardService);
 
     private final UUID orgId = UUID.randomUUID();
     private final UUID branchId = UUID.randomUUID();
@@ -142,6 +146,104 @@ class AttendanceServiceResourceScopeTest {
                 .isActive(true)
                 .name("SS 3A")
                 .build();
+    }
+
+    @Test
+    void cardScanResolvesOnlyAStudentInTheAuthorizedActiveSection() {
+        ClassSection section = activeSection(allowedSectionId);
+        StudentProfile student = student(section);
+        when(security.getAuthenticatedUserId()).thenReturn(userId);
+        when(authorization.getAccessibleResourceIds(userId, orgId, branchId, "ATTENDANCE_MARK", ResourceType.CLASS_SECTION))
+                .thenReturn(new ResourceAccess(true, Set.of()));
+        when(classSectionRepository.findByIdAndBranchId(allowedSectionId, branchId)).thenReturn(Optional.of(section));
+        when(studentIdCardService.verifyActiveCardToken("safe-token", orgId, branchId))
+                .thenReturn(new StudentIdCardService.VerifiedStudentCard(student, 1));
+
+        AttendanceStudentCardScanResponse response = service.resolveStudentCard(
+                new AttendanceStudentCardScanRequest("safe-token", allowedSectionId, null));
+
+        assertThat(response.studentProfileId()).isEqualTo(studentId);
+        verify(studentIdCardService).verifyActiveCardToken("safe-token", orgId, branchId);
+    }
+
+    @Test
+    void cardScanDoesNotResolveAStudentFromAnotherSection() {
+        ClassSection requestedSection = activeSection(allowedSectionId);
+        StudentProfile student = student(activeSection(otherSectionId));
+        when(security.getAuthenticatedUserId()).thenReturn(userId);
+        when(authorization.getAccessibleResourceIds(userId, orgId, branchId, "ATTENDANCE_MARK", ResourceType.CLASS_SECTION))
+                .thenReturn(new ResourceAccess(true, Set.of()));
+        when(classSectionRepository.findByIdAndBranchId(allowedSectionId, branchId))
+                .thenReturn(Optional.of(requestedSection));
+        when(studentIdCardService.verifyActiveCardToken("safe-token", orgId, branchId))
+                .thenReturn(new StudentIdCardService.VerifiedStudentCard(student, 1));
+
+        ResponseStatusException error = catchThrowableOfType(
+                () -> service.resolveStudentCard(new AttendanceStudentCardScanRequest(
+                        "safe-token", allowedSectionId, null)),
+                ResponseStatusException.class);
+
+        assertThat(error.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    void cardScanRequiresAttendanceMarkScopeForTheSelectedSection() {
+        when(security.getAuthenticatedUserId()).thenReturn(userId);
+        when(authorization.getAccessibleResourceIds(userId, orgId, branchId, "ATTENDANCE_MARK", ResourceType.CLASS_SECTION))
+                .thenReturn(new ResourceAccess(false, Set.of()));
+        when(classSectionRepository.findActiveIdsByClassTeacherIdAndOrganizationIdAndBranchId(
+                userId, orgId, branchId)).thenReturn(List.of());
+        when(classSectionSubjectRepository.findByTeacherId(userId)).thenReturn(List.of());
+
+        ResponseStatusException error = catchThrowableOfType(
+                () -> service.resolveStudentCard(new AttendanceStudentCardScanRequest(
+                        "safe-token", allowedSectionId, null)),
+                ResponseStatusException.class);
+
+        assertThat(error.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        verify(studentIdCardService, never()).verifyActiveCardToken("safe-token", orgId, branchId);
+    }
+
+    @Test
+    void cardScanRejectsASectionOwnedByAnotherSchoolBeforeCardValidation() {
+        ClassSection foreignSchoolSection = ClassSection.builder()
+                .id(allowedSectionId)
+                .organization(Organization.builder().id(UUID.randomUUID()).build())
+                .branch(Branch.builder().id(branchId).name("Main").build())
+                .isActive(true)
+                .build();
+        when(security.getAuthenticatedUserId()).thenReturn(userId);
+        when(authorization.getAccessibleResourceIds(userId, orgId, branchId, "ATTENDANCE_MARK", ResourceType.CLASS_SECTION))
+                .thenReturn(new ResourceAccess(true, Set.of()));
+        when(classSectionRepository.findByIdAndBranchId(allowedSectionId, branchId))
+                .thenReturn(Optional.of(foreignSchoolSection));
+
+        ResponseStatusException error = catchThrowableOfType(
+                () -> service.resolveStudentCard(new AttendanceStudentCardScanRequest(
+                        "safe-token", allowedSectionId, null)),
+                ResponseStatusException.class);
+
+        assertThat(error.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        verify(studentIdCardService, never()).verifyActiveCardToken("safe-token", orgId, branchId);
+    }
+
+    @Test
+    void cardScanRejectsAnUnverifiedOrRevokedCardWithoutAttendanceMutation() {
+        ClassSection section = activeSection(allowedSectionId);
+        when(security.getAuthenticatedUserId()).thenReturn(userId);
+        when(authorization.getAccessibleResourceIds(userId, orgId, branchId, "ATTENDANCE_MARK", ResourceType.CLASS_SECTION))
+                .thenReturn(new ResourceAccess(true, Set.of()));
+        when(classSectionRepository.findByIdAndBranchId(allowedSectionId, branchId)).thenReturn(Optional.of(section));
+        when(studentIdCardService.verifyActiveCardToken("safe-token", orgId, branchId))
+                .thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND));
+
+        ResponseStatusException error = catchThrowableOfType(
+                () -> service.resolveStudentCard(new AttendanceStudentCardScanRequest(
+                        "safe-token", allowedSectionId, null)),
+                ResponseStatusException.class);
+
+        assertThat(error.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        verify(attendanceRepository, never()).save(any());
     }
 
     private ClassSectionSubject allocation(ClassSection section, Subject subject, UUID teacherId) {

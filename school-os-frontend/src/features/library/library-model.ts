@@ -21,6 +21,10 @@ export const copiesLabel = (b: Pick<BookResponse, 'availableCopies' | 'totalCopi
 /** A book can be lent only while it is not archived and a copy is on the shelf. */
 export const canIssue = (b: Pick<BookResponse, 'archived' | 'availableCopies'>) => shelfState(b) === 'available'
 
+/** A Library scan is treated only as an identifier. The backend resolves scope and identity. */
+export const normalizeLibraryStudentIdentifier = (value: string): string =>
+  value.trim().slice(0, 2048)
+
 // Mirrors BookRequest: title up to 255 (required), author 100, ISBN 30, category 100, year 0 to 3000, copies 1 to 100000.
 export const bookSchema = z.object({
   title: z.string().trim().min(1, 'Enter the title').max(255, 'Use 255 characters or fewer'),

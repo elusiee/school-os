@@ -14,6 +14,8 @@ public record GateSettingsUpdateRequest(
         @Min(0) @Max(360) Integer earlyDepartureMinutes,
         Boolean pickupVerificationRequired,
         @Min(1) @Max(1440) Integer pickupCredentialTtlMinutes,
+        @Min(6) @Max(12) Integer pickupCredentialCodeLength,
+        @Min(6) @Max(12) Integer pickupCredentialSecretLength,
         Boolean collectorVerificationRequired,
         Boolean parentNotificationsEnabled,
         @Pattern(regexp = "STAFF_ONLY") String exceptionalReleasePolicy,

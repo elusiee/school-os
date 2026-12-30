@@ -189,7 +189,11 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(com.empuci.school_mgt_system.modules.academic.scheduling.validation.ScheduleValidationException.class)
     public ResponseEntity<Map<String, Object>> handleScheduleValidation(
             com.empuci.school_mgt_system.modules.academic.scheduling.validation.ScheduleValidationException ex) {
-        return build(HttpStatus.BAD_REQUEST, ex.getMessage(), ex.getFieldErrors());
+        ResponseEntity<Map<String, Object>> response =
+                build(HttpStatus.BAD_REQUEST, ex.getMessage(), ex.getFieldErrors());
+        Map<String, Object> body = new LinkedHashMap<>(response.getBody());
+        body.put("issues", ex.getIssues());
+        return new ResponseEntity<>(body, HttpStatus.BAD_REQUEST);
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)

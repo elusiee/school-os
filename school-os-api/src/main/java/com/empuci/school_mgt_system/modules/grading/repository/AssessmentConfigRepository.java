@@ -9,6 +9,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -19,6 +20,7 @@ import jakarta.persistence.LockModeType;
 
 public interface AssessmentConfigRepository extends BranchScopedRepository<AssessmentConfig, UUID>, JpaSpecificationExecutor<AssessmentConfig> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @EntityGraph(attributePaths = {"term", "subject", "classes", "academicSession"})
     @Query("SELECT c FROM AssessmentConfig c WHERE c.id = :configId")
     java.util.Optional<AssessmentConfig> findForUpdateById(@Param("configId") UUID configId);
 

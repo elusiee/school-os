@@ -170,6 +170,6 @@ describe('error handling', () => {
     respond(() => ({ status: 400, data: { message: 'Invalid', errors: [{ field: 'email', message: 'Already used' }] } }))
     const err = await api.post('/users', {}).catch((e) => e)
     expect(err.fieldErrors).toEqual({ email: 'Already used' })
-    expect(err.message).toBe('Invalid')
+    expect(err.message).toBe('Already used')
   })
 })

@@ -5,7 +5,7 @@ import { useBranches } from '@/app/workspace'
 import { usePermissions } from '@/lib/permissions/use-permissions'
 import { useIsParentPortal } from '@/lib/permissions/use-parent-portal'
 import { PERMISSION_LABELS, PERMISSION_MODULES } from '@/lib/permissions/codes'
-import { assignmentAppliesToBranch, computeAccess } from '@/lib/permissions/effective'
+import { assignmentAppliesToBranch, computeAccess, isSchoolOwnerAssignment } from '@/lib/permissions/effective'
 import type { AuthorizationAssignment } from '@/lib/api/generated/model'
 import { Button } from '@/components/ui/button'
 import { Badge, Card } from '@/components/ui/primitives'
@@ -98,7 +98,7 @@ export function ProfilePage() {
   }, [refreshAssignments])
 
   const branchId = active?.id ?? null
-  const isSchoolOwner = assignments.some((a) => a.role?.systemRole === true && a.role.name === 'SCHOOL_OWNER')
+  const isSchoolOwner = assignments.some(isSchoolOwnerAssignment)
   const hasParent = assignments.some((a) => a.permissions?.includes('PARENT_PORTAL_VIEW'))
   const canAddParent = isSchoolOwner && !hasParent
   const applicable = useMemo(

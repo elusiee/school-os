@@ -6,6 +6,10 @@ import java.util.UUID;
 public record AssessmentCandidateAccessResponse(
         UUID sessionId,
         UUID candidateId,
-        OffsetDateTime expiresAt
+        OffsetDateTime expiresAt,
+        boolean practiceMode
 ) {
+    public AssessmentCandidateAccessResponse(UUID sessionId, UUID candidateId, OffsetDateTime expiresAt) {
+        this(sessionId, candidateId, expiresAt, false);
+    }
 }

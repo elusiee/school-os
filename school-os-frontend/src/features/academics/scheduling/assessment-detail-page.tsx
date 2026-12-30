@@ -14,6 +14,7 @@ import {
 import { RowMenu, useRefresh, useRun } from '@/features/shared/actions'
 import { usePermissions } from '@/lib/permissions/use-permissions'
 import { useAuth } from '@/stores/auth'
+import { ApiError } from '@/lib/api/errors'
 import {
   getGetAssessmentQueryKey, getListAssessmentCandidatesQueryKey, getListAssessmentChangesQueryKey,
   getListAssessmentInvigilatorsQueryKey, getListAssessmentSessionsQueryKey, getListAssessmentsQueryKey,
@@ -29,10 +30,10 @@ import { useListVenues } from '@/lib/api/generated/endpoints/venue-controller/ve
 import { useLoadDirectory } from '@/lib/api/generated/endpoints/student-lifecycle-controller/student-lifecycle-controller'
 import type {
   AssessmentCandidateResponse, AssessmentSessionResponse, AssessmentVersionResponse,
-  ScheduleValidationResponse,
+  ScheduleValidationResponse, ValidationIssueResponse,
 } from '@/lib/api/generated/model'
 import { Button } from '@/components/ui/button'
-import { Badge, Card, Field, Input, Skeleton } from '@/components/ui/primitives'
+import { Badge, Card, Field, Input, Skeleton, Textarea } from '@/components/ui/primitives'
 import { Combobox, Select } from '@/components/ui/controls'
 import { ConfirmDialog, Modal } from '@/components/ui/dialog'
 import { EmptyState, ErrorState, PageHeader } from '@/components/ui/states'
@@ -64,6 +65,7 @@ function SessionDialog({ open, onOpenChange, assessmentId, session, defaultClass
   onSaved: () => Promise<unknown>
 }) {
   const run = useRun()
+  const [submitError, setSubmitError] = useState<ApiError | null>(null)
   const create = useCreateAssessmentSession()
   const bulk = useBulkCreateAssessmentSessions()
   const update = useUpdateAssessmentSession()
@@ -79,6 +81,7 @@ function SessionDialog({ open, onOpenChange, assessmentId, session, defaultClass
 
   useEffect(() => {
     if (!open) return
+    setSubmitError(null)
     reset({
       subjectIds: session?.subjectId ? [session.subjectId] : [],
       assessmentDate: isoDate(session?.assessmentDate) || defaultDate,
@@ -93,6 +96,7 @@ function SessionDialog({ open, onOpenChange, assessmentId, session, defaultClass
   }, [open, session, defaultDate, defaultClassSectionIds, reset])
 
   const submit = handleSubmit(async (values) => {
+    setSubmitError(null)
     const base = {
       assessmentDate: values.assessmentDate,
       startTime: withSeconds(values.startTime),
@@ -112,7 +116,8 @@ function SessionDialog({ open, onOpenChange, assessmentId, session, defaultClass
         await bulk.mutateAsync({ assessmentId, data: { sessions: values.subjectIds.map((subjectId) => ({ ...base, subjectId })) } })
       }
       await onSaved()
-    }, session ? 'Session saved.' : values.subjectIds.length > 1 ? `${values.subjectIds.length} sessions added.` : 'Session added.')
+    }, session ? 'Session saved.' : values.subjectIds.length > 1 ? `${values.subjectIds.length} sessions added.` : 'Session added.',
+    (error) => setSubmitError(error))
     if (ok) onOpenChange(false)
   })
 
@@ -176,8 +181,90 @@ function SessionDialog({ open, onOpenChange, assessmentId, session, defaultClass
             {(a) => <Input {...a} type="number" min={0} max={120} step={1} {...register('lateCheckInMinutesAfter', { valueAsNumber: true })} />}
           </Field>
         </div>
+        {submitError && <ScheduleConflictPanel error={submitError} />}
       </form>
     </Modal>
+  )
+}
+
+export function ScheduleConflictPanel({ error }: { error: ApiError }) {
+  if (error.issues.length === 0) return null
+  return (
+    <Card role="alert" aria-live="assertive" className="border-danger/40 bg-danger/5 p-4">
+      <div className="flex items-start gap-2">
+        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-danger" aria-hidden />
+        <div className="min-w-0">
+          <h3 className="text-sm font-semibold text-ink">
+            Cannot save this assessment session. {error.issues.length} scheduling issue{error.issues.length === 1 ? '' : 's'} found.
+          </h3>
+          <ol className="mt-3 space-y-3">
+            {error.issues.map((issue, index) => (
+              <li key={`${issue.code ?? 'issue'}-${index}`} className="rounded-lg border border-line bg-surface p-3">
+                <p className="text-sm font-medium text-ink">{conflictTitle(issue)}</p>
+                <p className="mt-1 text-sm text-ink-2">{issue.message ?? 'The schedule could not be validated.'}</p>
+                {issue.conflictDetails && <ConflictDetails issue={issue} />}
+              </li>
+            ))}
+          </ol>
+        </div>
+      </div>
+    </Card>
+  )
+}
+
+function conflictTitle(issue: ValidationIssueResponse) {
+  switch (issue.code) {
+    case 'CLASS_SESSION_OVERLAP': return 'Class-section conflict'
+    case 'VENUE_SESSION_OVERLAP': return 'Room conflict'
+    case 'INVIGILATOR_SESSION_OVERLAP': return 'Invigilator conflict'
+    case 'STUDENT_SESSION_OVERLAP': return 'Candidate overlap'
+    default: return label(issue.code)
+  }
+}
+
+function ConflictDetails({ issue }: { issue: ValidationIssueResponse }) {
+  const details = issue.conflictDetails
+  if (!details) return null
+  return (
+    <div className="mt-2 space-y-2 text-xs text-ink-2">
+      {(details.resourceName || details.resourceType) && (
+        <p>
+          {details.resourceType === 'CLASS_SECTION' ? 'Class section' : details.resourceType === 'VENUE' ? 'Room' : label(details.resourceType)}:
+          {' '}{details.resourceName ?? label(details.resourceType)}
+        </p>
+      )}
+      {typeof details.overlappingCandidateCount === 'number' && (
+        <p>{details.overlappingCandidateCount} candidate{details.overlappingCandidateCount === 1 ? '' : 's'} overlap; student details are not shown.</p>
+      )}
+      {(details.sessions ?? []).map((session, index) => (
+        <div key={session.sessionId ?? index} className="rounded-md bg-surface-2 px-3 py-2">
+          <p className="font-medium text-ink">
+            {session.assessmentName ?? 'Assessment session'}
+            {session.subjectName ? ` · ${session.subjectName}` : ''}
+          </p>
+          <p>
+            {prettyDate(session.assessmentDate)} · {clock(session.startTime)}–{clock(session.endTime)}
+            {session.classSections?.length ? ` · ${session.classSections.join(', ')}` : ''}
+            {session.venueName ? ` · ${session.venueName}` : ''}
+          </p>
+          {session.sessionId && <p className="mt-0.5 break-all text-ink-3">Session ID: {session.sessionId}</p>}
+        </div>
+      ))}
+      {(details.relatedSchedules ?? []).map((schedule, index) => (
+        <div key={schedule.scheduleId ?? index} className="rounded-md bg-surface-2 px-3 py-2">
+          <p className="font-medium text-ink">
+            {schedule.name ?? label(schedule.scheduleType)}
+            {schedule.subjectName ? ` · ${schedule.subjectName}` : ''}
+          </p>
+          <p>
+            {prettyDate(schedule.date)} · {clock(schedule.startTime)}–{clock(schedule.endTime)}
+            {schedule.classSections?.length ? ` · ${schedule.classSections.join(', ')}` : ''}
+            {schedule.venueName ? ` · ${schedule.venueName}` : ''}
+          </p>
+          {schedule.scheduleId && <p className="mt-0.5 break-all text-ink-3">Schedule ID: {schedule.scheduleId}</p>}
+        </div>
+      ))}
+    </div>
   )
 }
 
@@ -189,9 +276,15 @@ function ValidationPanel({ result }: { result: ScheduleValidationResponse }) {
         {result.valid ? 'This version is valid and can be published.' : 'Fix these before publishing.'}
       </div>
       {(result.errors ?? []).length > 0 && (
-        <ul className="mt-3 space-y-1.5 text-sm text-danger">
-          {(result.errors ?? []).map((e, i) => <li key={`${e.code}-${i}`}><span className="font-medium">{label(e.code)}</span>{e.message ? ` — ${e.message}` : ''}</li>)}
-        </ul>
+        <ol className="mt-3 space-y-2">
+          {(result.errors ?? []).map((issue, index) => (
+            <li key={`${issue.code}-${index}`} className="rounded-lg border border-danger/20 bg-surface p-3">
+              <p className="text-sm font-medium text-danger">{label(issue.code)}</p>
+              {issue.message && <p className="mt-1 text-sm text-ink-2">{issue.message}</p>}
+              {issue.conflictDetails && <ConflictDetails issue={issue} />}
+            </li>
+          ))}
+        </ol>
       )}
       {(result.warnings ?? []).length > 0 && (
         <ul className="mt-3 space-y-1.5 text-sm text-warn">
@@ -405,6 +498,9 @@ export function AssessmentDetailPage() {
   const [candidatesFor, setCandidatesFor] = useState<AssessmentSessionResponse | null>(null)
   const [invigilatorsFor, setInvigilatorsFor] = useState<AssessmentSessionResponse | null>(null)
   const [publishOpen, setPublishOpen] = useState(false)
+  const [correctionDraftOpen, setCorrectionDraftOpen] = useState(false)
+  const [correctionReason, setCorrectionReason] = useState('')
+  const [correctionReasonError, setCorrectionReasonError] = useState('')
   const [paperOpen, setPaperOpen] = useState(false)
   const createVersion = useCreateAssessmentVersion()
   const validate = useValidateAssessmentVersion()
@@ -442,6 +538,27 @@ export function AssessmentDetailPage() {
       getListAssessmentChangesQueryKey(assessmentId),
       getListAssessmentsQueryKey(),
     )
+  }
+
+  const createCorrectionDraft = async () => {
+    const reason = correctionReason.trim()
+    if (!reason) {
+      setCorrectionReasonError('Enter a reason for this correction.')
+      return
+    }
+
+    let createdVersionId = ''
+    const ok = await run(async () => {
+      const created = await createVersion.mutateAsync({ assessmentId, data: { reason } })
+      createdVersionId = created.version?.id ?? ''
+      await reload()
+    }, 'New correction draft created.')
+    if (ok && createdVersionId) {
+      setVersionId(createdVersionId)
+      setCorrectionDraftOpen(false)
+      setCorrectionReason('')
+      setCorrectionReasonError('')
+    }
   }
 
   if (detail.isError) return <><BackLink slug={slug} /><ErrorState error={detail.error} onRetry={() => detail.refetch()} /></>
@@ -482,14 +599,10 @@ export function AssessmentDetailPage() {
             {selectedVersion?.validatedAt && !selectedVersion.publishedAt && <span className="text-xs text-ink-3">Validated {prettyDateTime(selectedVersion.validatedAt)}</span>}
           </div>
           <div className="ml-auto flex flex-wrap gap-2">
-            {viewingLatest && !latestEditable && has('ASSESSMENT_UPDATE') && <Button variant="secondary" size="sm" loading={createVersion.isPending} onClick={async () => {
-              let createdVersionId = ''
-              const ok = await run(async () => {
-                const created = await createVersion.mutateAsync({ assessmentId })
-                createdVersionId = created.version?.id ?? ''
-                await reload()
-              }, 'New draft created from the published schedule.')
-              if (ok && createdVersionId) setVersionId(createdVersionId)
+            {viewingLatest && !latestEditable && has('ASSESSMENT_UPDATE') && <Button variant="secondary" size="sm" onClick={() => {
+              setCorrectionReason('')
+              setCorrectionReasonError('')
+              setCorrectionDraftOpen(true)
             }}><Plus className="h-4 w-4" aria-hidden />New draft</Button>}
             {!viewingLatest && <span className="self-center text-xs text-ink-3">Viewing an older version. Choose the latest version to make changes.</span>}
           </div>
@@ -604,6 +717,35 @@ export function AssessmentDetailPage() {
           await run(async () => { await publish.mutateAsync({ assessmentId, versionId }); await reload(); setValidation(null) }, 'Assessment published.')
         }}
       />
+      <Modal
+        open={correctionDraftOpen}
+        onOpenChange={setCorrectionDraftOpen}
+        title="Create correction draft"
+        description="A reason is required and will be recorded in the assessment version history."
+        footer={<>
+          <Button variant="secondary" onClick={() => setCorrectionDraftOpen(false)} disabled={createVersion.isPending}>Cancel</Button>
+          <Button loading={createVersion.isPending} onClick={() => void createCorrectionDraft()}>Create draft</Button>
+        </>}
+      >
+        <Field
+          id="assessment-correction-reason"
+          label="Reason for correction"
+          required
+          hint="Explain why this published assessment needs a new draft."
+          error={correctionReasonError}
+        >
+          {(a) => <Textarea
+            {...a}
+            rows={4}
+            maxLength={2000}
+            value={correctionReason}
+            onChange={(event) => {
+              setCorrectionReason(event.target.value)
+              setCorrectionReasonError('')
+            }}
+          />}
+        </Field>
+      </Modal>
     </>
   )
 }

@@ -5,7 +5,7 @@ import { Button } from './button'
 import { cn } from '@/lib/utils'
 import { Input } from './primitives'
 
-export function Modal({ open, onOpenChange, title, description, children, footer, size = 'md' }: {
+export function Modal({ open, onOpenChange, title, description, children, footer, size = 'md', dismissible = true }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   title: string
@@ -13,13 +13,22 @@ export function Modal({ open, onOpenChange, title, description, children, footer
   children: ReactNode
   footer?: ReactNode
   size?: 'sm' | 'md' | 'lg'
+  dismissible?: boolean
 }) {
   return (
-    <D.Root open={open} onOpenChange={onOpenChange}>
+    <D.Root open={open} onOpenChange={(nextOpen) => {
+      if (nextOpen || dismissible) onOpenChange(nextOpen)
+    }}>
       <D.Portal>
         <D.Overlay className="fixed inset-0 z-50 bg-black/40" />
         <D.Content
           aria-describedby={description ? undefined : undefined}
+          onInteractOutside={(event) => {
+            if (!dismissible) event.preventDefault()
+          }}
+          onEscapeKeyDown={(event) => {
+            if (!dismissible) event.preventDefault()
+          }}
           className={cn(
             'fixed left-1/2 top-1/2 z-50 flex max-h-[90vh] w-[calc(100vw-1.5rem)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-2xl border border-line bg-surface shadow-xl',
             size === 'sm' && 'max-w-md', size === 'md' && 'max-w-xl', size === 'lg' && 'max-w-3xl',
@@ -30,7 +39,7 @@ export function Modal({ open, onOpenChange, title, description, children, footer
               <D.Title className="text-base font-semibold text-ink">{title}</D.Title>
               {description && <D.Description className="mt-0.5 text-sm text-ink-2">{description}</D.Description>}
             </div>
-            <D.Close className="rounded-lg p-1.5 text-ink-3 hover:bg-surface-2" aria-label="Close"><X className="h-4 w-4" /></D.Close>
+            {dismissible && <D.Close className="rounded-lg p-1.5 text-ink-3 hover:bg-surface-2" aria-label="Close"><X className="h-4 w-4" /></D.Close>}
           </div>
           <div className="overflow-y-auto px-5 py-4">{children}</div>
           {footer && <div className="flex justify-end gap-2 border-t border-line px-5 py-3">{footer}</div>}

@@ -180,6 +180,43 @@ class TeacherScopeServiceTest {
     }
 
     @Test
+    void syncAddsTeachingScopesForAssessmentReviewPermissions() {
+        UUID sectionId = UUID.randomUUID();
+        UUID classId = UUID.randomUUID();
+        UUID subjectId = UUID.randomUUID();
+        List<ClassSectionSubject> allocations =
+                List.of(allocation(section(sectionId, classId, orgId, branchId), subjectId));
+        when(classSectionSubjectRepository.findByTeacherId(userId)).thenReturn(allocations);
+        List<UserRoleAssignment> assignments = List.of(
+                "ASSESSMENT_CREATE",
+                "ASSESSMENT_UPDATE",
+                "ASSESSMENT_DELETE",
+                "ASSESSMENT_ATTEMPT_RESET",
+                "ASSESSMENT_MARK_SUBMIT",
+                "ASSESSMENT_MODERATE_RESULTS",
+                "ASSESSMENT_APPROVE_RESULTS",
+                "ASSESSMENT_PUBLISH_RESULTS",
+                "ASSESSMENT_CORRECT_RESULTS")
+                .stream()
+                .map(code -> branchAssignment(UUID.randomUUID(), code))
+                .toList();
+        when(userRoleAssignmentRepository.findByUserIdAndOrganizationId(userId, orgId))
+                .thenReturn(assignments);
+        when(assignmentResourceScopeRepository.findByAssignmentId(any())).thenReturn(List.of());
+        when(assignmentResourceScopeRepository.save(any(AssignmentResourceScope.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        int added = service.syncScopes(userId, orgId, branchId);
+
+        assertThat(added).isEqualTo(assignments.size() * 3);
+        ArgumentCaptor<AssignmentResourceScope> captor =
+                ArgumentCaptor.forClass(AssignmentResourceScope.class);
+        verify(assignmentResourceScopeRepository, times(assignments.size() * 3))
+                .save(captor.capture());
+        assertThat(captor.getAllValues()).allMatch(scope -> "DERIVED".equals(scope.getSource()));
+    }
+
+    @Test
     void syncPreservesManualScopesAndRemovesOnlyStaleDerivedScopes() {
         UUID sectionId = UUID.randomUUID();
         UUID classId = UUID.randomUUID();

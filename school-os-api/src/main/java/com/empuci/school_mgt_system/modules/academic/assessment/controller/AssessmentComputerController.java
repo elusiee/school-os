@@ -2,8 +2,11 @@ package com.empuci.school_mgt_system.modules.academic.assessment.controller;
 
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.request.AssessmentComputerCreateRequest;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.request.AssessmentComputerStatusRequest;
+import com.empuci.school_mgt_system.modules.academic.assessment.dto.request.AssessmentCandidateCodePolicyRequest;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.request.AssessmentDeviceLeaseRequest;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.request.AssessmentDeviceRecoveryRequest;
+import com.empuci.school_mgt_system.modules.academic.assessment.dto.request.AssessmentDeviceLeaseReleaseRequest;
+import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentCandidateCodePolicyResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentCandidateCredentialResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentComputerCreatedResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentComputerResponse;
@@ -44,6 +47,20 @@ public class AssessmentComputerController {
         return ResponseEntity.ok(deviceService.listComputers(venueId));
     }
 
+    @GetMapping("/candidate-code-policy")
+    @PreAuthorize("@authorizationEvaluator.hasOrganizationPermission(authentication, 'ASSESSMENT_MANAGE_VENUES')")
+    public ResponseEntity<AssessmentCandidateCodePolicyResponse> candidateCodePolicy() {
+        return ResponseEntity.ok(deviceService.candidateCodePolicy());
+    }
+
+    @PutMapping("/candidate-code-policy")
+    @PreAuthorize("@authorizationEvaluator.hasOrganizationPermission(authentication, 'ASSESSMENT_MANAGE_VENUES') "
+            + "and @authorizationEvaluator.hasOrganizationPermission(authentication, 'ASSESSMENT_MANAGE_INVIGILATORS')")
+    public ResponseEntity<AssessmentCandidateCodePolicyResponse> updateCandidateCodePolicy(
+            @Valid @RequestBody AssessmentCandidateCodePolicyRequest request) {
+        return ResponseEntity.ok(deviceService.updateCandidateCodePolicy(request));
+    }
+
     @PatchMapping("/{computerId}/status")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ASSESSMENT_MANAGE_VENUES')")
     public ResponseEntity<AssessmentComputerResponse> updateStatus(
@@ -63,14 +80,16 @@ public class AssessmentComputerController {
     }
 
     @GetMapping("/assessments/{assessmentId}/sessions/{sessionId}/status")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ASSESSMENT_MANAGE_INVIGILATORS')")
+    @PreAuthorize("@assessmentInvigilatorAssignmentAccessService.isAssigned(authentication, #assessmentId, #sessionId) "
+            + "or @authorizationEvaluator.hasPermission(authentication, 'ASSESSMENT_MANAGE_INVIGILATORS')")
     public ResponseEntity<List<AssessmentComputerStatusResponse>> sessionStatus(
             @PathVariable UUID assessmentId, @PathVariable UUID sessionId) {
         return ResponseEntity.ok(deviceService.sessionComputerStatus(assessmentId, sessionId));
     }
 
     @PostMapping("/assessments/{assessmentId}/sessions/{sessionId}/computers/{computerId}/assignments")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ASSESSMENT_MANAGE_INVIGILATORS')")
+    @PreAuthorize("@assessmentInvigilatorAssignmentAccessService.isAssigned(authentication, #assessmentId, #sessionId) "
+            + "or @authorizationEvaluator.hasPermission(authentication, 'ASSESSMENT_MANAGE_INVIGILATORS')")
     public ResponseEntity<AssessmentDeviceLeaseResponse> assignCandidate(
             @PathVariable UUID assessmentId,
             @PathVariable UUID sessionId,
@@ -81,7 +100,8 @@ public class AssessmentComputerController {
     }
 
     @PostMapping("/assessments/{assessmentId}/sessions/{sessionId}/leases/{leaseId}/credential")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ASSESSMENT_MANAGE_INVIGILATORS')")
+    @PreAuthorize("@assessmentInvigilatorAssignmentAccessService.isAssigned(authentication, #assessmentId, #sessionId) "
+            + "or @authorizationEvaluator.hasPermission(authentication, 'ASSESSMENT_MANAGE_INVIGILATORS')")
     public ResponseEntity<AssessmentCandidateCredentialResponse> issueCredential(
             @PathVariable UUID assessmentId,
             @PathVariable UUID sessionId,
@@ -102,5 +122,17 @@ public class AssessmentComputerController {
         return ResponseEntity.ok(deviceService.recoverAssignment(
                 assessmentId, sessionId, leaseId, request.replacementComputerId(),
                 request.studentCardToken(), request.reason()));
+    }
+
+    @PostMapping("/assessments/{assessmentId}/sessions/{sessionId}/leases/{leaseId}/release")
+    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ASSESSMENT_MANAGE_VENUES') "
+            + "and @authorizationEvaluator.hasPermission(authentication, 'ASSESSMENT_MANAGE_INVIGILATORS')")
+    public ResponseEntity<AssessmentDeviceLeaseResponse> releaseAssignment(
+            @PathVariable UUID assessmentId,
+            @PathVariable UUID sessionId,
+            @PathVariable UUID leaseId,
+            @Valid @RequestBody AssessmentDeviceLeaseReleaseRequest request) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(
+                deviceService.releaseAssignment(assessmentId, sessionId, leaseId, request.reason()));
     }
 }

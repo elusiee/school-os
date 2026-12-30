@@ -5,9 +5,41 @@
  * OpenAPI spec version: 1.0.0
  */
 
+export interface AssessmentScheduleConflictSession {
+  sessionId?: string;
+  assessmentName?: string;
+  subjectName?: string;
+  assessmentDate?: string;
+  startTime?: string;
+  endTime?: string;
+  classSections?: string[];
+  venueName?: string;
+}
+
+export interface AssessmentScheduleRelatedSchedule {
+  scheduleId?: string;
+  scheduleType?: string;
+  name?: string;
+  subjectName?: string;
+  date?: string;
+  startTime?: string;
+  endTime?: string;
+  classSections?: string[];
+  venueName?: string;
+}
+
+export interface AssessmentScheduleConflictDetails {
+  resourceType?: string;
+  resourceName?: string;
+  sessions?: AssessmentScheduleConflictSession[];
+  overlappingCandidateCount?: number;
+  relatedSchedules?: AssessmentScheduleRelatedSchedule[];
+}
+
 export interface ValidationIssueResponse {
   code?: string;
   message?: string;
   field?: string;
   entityId?: string;
+  conflictDetails?: AssessmentScheduleConflictDetails;
 }

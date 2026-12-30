@@ -49,6 +49,7 @@ interface LibraryRepository{
     suspend fun loans(page:Int):LibraryPage<LibraryLoan>
     suspend fun returnBook(id:String):LibraryLoan
     suspend fun report():LibraryReport
+    suspend fun resolveStudent(identifier:String):BorrowerChoice
 }
 class LibraryApi(private val client:AuthenticatedSchoolApiClient):LibraryRepository{
     private val scope=SchoolRequestScope.ACTIVE_BRANCH
@@ -97,4 +98,13 @@ class LibraryApi(private val client:AuthenticatedSchoolApiClient):LibraryReposit
     }
     override suspend fun returnBook(id:String)=loan(send("/library/loans/${id(id)}/return"))
     override suspend fun report()=Json.parseToJsonElement(client.get("/library/reports",scope).bodyAsText()).jsonObject.let{LibraryReport(it.libLong("totalBooks"),it.libLong("totalCopies"),it.libLong("availableCopies"),it.libLong("activeLoans"),it.libLong("overdueLoans"),it.libText("generatedAt"))}
+    override suspend fun resolveStudent(identifier:String):BorrowerChoice{
+        require(identifier.trim().length<=2048){"Student identifier is too long"}
+        val body=buildJsonObject{put("identifier",identifier.trim())}
+        val row=send("/library/student-scan",body)
+        val id=row.libText("studentProfileId")?:error("Missing resolved student ID")
+        val name=listOfNotNull(row.libText("firstName"),row.libText("lastName")).filter{it.isNotBlank()}.joinToString(" ").ifBlank{"Student"}
+        val reference=row.libText("admissionNumber").orEmpty()
+        return BorrowerChoice(id,name,reference)
+    }
 }

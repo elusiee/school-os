@@ -16,6 +16,7 @@ public interface AssessmentCandidateRepository extends JpaRepository<AssessmentC
     List<AssessmentCandidate> findBySessionId(UUID sessionId);
     List<AssessmentCandidate> findBySessionIdAndIncludedTrue(UUID sessionId);
     Optional<AssessmentCandidate> findBySessionIdAndStudentProfileId(UUID sessionId, UUID studentProfileId);
+    Optional<AssessmentCandidate> findByIdAndSessionIdAndIncludedTrue(UUID id, UUID sessionId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
@@ -101,11 +102,11 @@ public interface AssessmentCandidateRepository extends JpaRepository<AssessmentC
         where a.branch.id = :branchId
           and v.status = com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentVersionStatus.PUBLISHED
           and s.assessmentDate between :from and :to
-          and (:excludeVersionId is null or v.id <> :excludeVersionId)
+          and a.id <> :excludeAssessmentId
           and c.included = true
         """)
-    List<AssessmentCandidate> findPublishedForBranchBetween(
+    List<AssessmentCandidate> findPublishedForBranchBetweenExcludingAssessment(
             @Param("branchId") UUID branchId,
             @Param("from") java.time.LocalDate from, @Param("to") java.time.LocalDate to,
-            @Param("excludeVersionId") UUID excludeVersionId);
+            @Param("excludeAssessmentId") UUID excludeAssessmentId);
 }

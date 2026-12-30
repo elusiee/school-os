@@ -153,5 +153,10 @@
     "code": "CURRICULUM_PROGRESS_HISTORY_VIEW",
     "name": "View Curriculum Progress History",
     "module": "ACADEMICS"
+  },
+  {
+    "code": "GATE_STUDENT_DISMISSAL_MANAGE",
+    "name": "Manage Student Self-Dismissal",
+    "module": "GATE"
   }
 ]

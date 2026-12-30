@@ -88,8 +88,10 @@ class AssessmentAttemptPolicyTest {
         Organization organization = mock(Organization.class);
         Branch branch = mock(Branch.class);
 
-        when(deviceService.requireCandidateAccess(CANDIDATE_TOKEN, DEVICE_TOKEN, SESSION_ID))
+        when(deviceService.requireCandidateAccessForAttempt(CANDIDATE_TOKEN, DEVICE_TOKEN, SESSION_ID))
                 .thenReturn(lease);
+        when(lease.getPracticeMode()).thenReturn(false);
+        when(lease.getStatus()).thenReturn(AssessmentDeviceLeaseStatus.CREDENTIAL_REDEEMED);
         when(lease.getSession()).thenReturn(session);
         when(lease.getCandidate()).thenReturn(candidate);
         when(lease.getOrganizationId()).thenReturn(ORGANIZATION_ID);
@@ -122,7 +124,7 @@ class AssessmentAttemptPolicyTest {
 
     @Test
     void practiceStartIsSeparatedFromOfficialAttemptLimits() {
-        givenStart(12, "{\"durationMinutes\":60,\"maxAttempts\":1,\"sections\":[]}");
+        givenStart(12, "{\"durationMinutes\":60,\"maxAttempts\":1,\"sections\":[]}", true);
 
         var response = service.startPractice(SESSION_ID, CANDIDATE_TOKEN, DEVICE_TOKEN);
 
@@ -130,6 +132,93 @@ class AssessmentAttemptPolicyTest {
         assertThat(response.attemptNumber()).isEqualTo(1);
         verify(attemptRepository).countBySessionIdAndCandidateIdAndIsPracticeFalse(
                 SESSION_ID, CANDIDATE_ID);
+    }
+
+    @Test
+    void doesNotStartPracticeWhenTheRedeemedLeaseWasBoundToOfficialMode() {
+        givenStart(0, "{\"durationMinutes\":60,\"sections\":[]}");
+
+        assertThatThrownBy(() -> service.startPractice(SESSION_ID, CANDIDATE_TOKEN, DEVICE_TOKEN))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("does not match this assignment");
+        verify(attemptRepository, never()).save(any(AssessmentAttempt.class));
+    }
+
+    @Test
+    void doesNotCreateAnotherAttemptForACompletedAttemptOnTheRedeemedLease() {
+        givenStart(0, "{\"durationMinutes\":60,\"sections\":[]}");
+        AssessmentAttempt completed = new AssessmentAttempt();
+        completed.setDeviceLeaseId(LEASE_ID);
+        completed.setStatus(AssessmentAttemptStatus.SUBMITTED);
+        when(attemptRepository.findBySessionIdAndCandidateIdOrderByAttemptNumberDesc(
+                SESSION_ID, CANDIDATE_ID)).thenReturn(java.util.List.of(completed));
+
+        assertThatThrownBy(() -> service.start(SESSION_ID, CANDIDATE_TOKEN, DEVICE_TOKEN))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("already has an attempt");
+        verify(attemptRepository, never()).save(any(AssessmentAttempt.class));
+        verify(deviceService, never()).confirmAttemptStarted(any(), any(), any());
+    }
+
+    @Test
+    void startRetriesAndResumeReuseTheSameLeaseBoundAttemptAndDeadline() {
+        givenStart(0, "{\"durationMinutes\":60,\"maxAttempts\":1,\"sections\":[]}");
+        AssessmentSession session = session();
+        AssessmentCandidate candidate = candidate();
+        AssessmentDeviceLease lease = mock(AssessmentDeviceLease.class);
+        when(deviceService.requireCandidateAccessForAttempt(CANDIDATE_TOKEN, DEVICE_TOKEN, SESSION_ID))
+                .thenReturn(lease);
+        when(deviceService.requireCandidateAccess(CANDIDATE_TOKEN, DEVICE_TOKEN))
+                .thenReturn(lease);
+        when(lease.getPracticeMode()).thenReturn(false);
+        when(lease.getStatus()).thenReturn(AssessmentDeviceLeaseStatus.IN_USE);
+        when(lease.getId()).thenReturn(LEASE_ID);
+        when(lease.getOrganizationId()).thenReturn(ORGANIZATION_ID);
+        when(lease.getBranchId()).thenReturn(BRANCH_ID);
+        when(lease.getSession()).thenReturn(session);
+        when(lease.getCandidate()).thenReturn(candidate);
+        when(lease.getPracticeMode()).thenReturn(false);
+        when(lease.getStatus()).thenReturn(AssessmentDeviceLeaseStatus.IN_USE);
+        when(candidateRepository.findForAttemptPolicy(
+                SESSION_ID, CANDIDATE_ID, ORGANIZATION_ID, BRANCH_ID)).thenReturn(Optional.of(candidate));
+
+        OffsetDateTime startedAt = OffsetDateTime.now().minusMinutes(10);
+        OffsetDateTime deadline = OffsetDateTime.now().plusMinutes(50);
+        AssessmentAttempt active = new AssessmentAttempt();
+        active.setId(ATTEMPT_ID);
+        active.setOrganizationId(ORGANIZATION_ID);
+        active.setBranchId(BRANCH_ID);
+        active.setSession(session);
+        active.setCandidate(candidate);
+        active.setCandidatePaperId(PAPER_ID);
+        active.setDeviceLeaseId(LEASE_ID);
+        active.setAttemptNumber(1);
+        active.setStatus(AssessmentAttemptStatus.IN_PROGRESS);
+        active.setIsPractice(false);
+        active.setCurrentQuestionNumber(2);
+        active.setStartedAt(startedAt);
+        active.setDeadlineAt(deadline);
+        when(attemptRepository.findActiveForUpdate(
+                SESSION_ID, CANDIDATE_ID, AssessmentAttemptStatus.IN_PROGRESS))
+                .thenReturn(Optional.of(active));
+        AssessmentCandidatePaper paper = mock(AssessmentCandidatePaper.class);
+        when(paper.getPaperJson()).thenReturn(
+                "{\"durationMinutes\":60,\"maxAttempts\":1,\"sections\":[]}");
+        when(candidatePaperRepository.findById(PAPER_ID))
+                .thenReturn(Optional.of(paper));
+
+        var firstStart = service.start(SESSION_ID, CANDIDATE_TOKEN, DEVICE_TOKEN);
+        var retryStart = service.start(SESSION_ID, CANDIDATE_TOKEN, DEVICE_TOKEN);
+        var resumed = service.resume(CANDIDATE_TOKEN, DEVICE_TOKEN);
+
+        assertThat(firstStart.attemptId()).isEqualTo(ATTEMPT_ID);
+        assertThat(retryStart.attemptId()).isEqualTo(ATTEMPT_ID);
+        assertThat(resumed.attempt().attemptId()).isEqualTo(ATTEMPT_ID);
+        assertThat(firstStart.deadlineAt()).isEqualTo(deadline);
+        assertThat(retryStart.deadlineAt()).isEqualTo(deadline);
+        assertThat(resumed.attempt().deadlineAt()).isEqualTo(deadline);
+        verify(attemptRepository, never()).save(any(AssessmentAttempt.class));
+        verify(deviceService, never()).confirmAttemptStarted(any(), any(), any());
     }
 
     @Test
@@ -275,8 +364,10 @@ class AssessmentAttemptPolicyTest {
         active.setBranchId(BRANCH_ID);
         active.setSession(session());
         active.setCandidate(candidate);
-        when(deviceService.requireCandidateAccess(CANDIDATE_TOKEN, DEVICE_TOKEN, SESSION_ID))
+        when(deviceService.requireCandidateAccessForAttempt(CANDIDATE_TOKEN, DEVICE_TOKEN, SESSION_ID))
                 .thenReturn(lease);
+        when(lease.getPracticeMode()).thenReturn(false);
+        when(lease.getStatus()).thenReturn(AssessmentDeviceLeaseStatus.IN_USE);
         when(lease.getCandidate()).thenReturn(candidate);
         when(lease.getOrganizationId()).thenReturn(ORGANIZATION_ID);
         when(lease.getBranchId()).thenReturn(BRANCH_ID);
@@ -318,13 +409,19 @@ class AssessmentAttemptPolicyTest {
     }
 
     private void givenStart(long attempts, String paperJson) {
+        givenStart(attempts, paperJson, false);
+    }
+
+    private void givenStart(long attempts, String paperJson, boolean practiceMode) {
         AssessmentSession session = session();
         AssessmentCandidate candidate = candidate();
         AssessmentDeviceLease lease = mock(AssessmentDeviceLease.class);
         AssessmentComputer computer = mock(AssessmentComputer.class);
         AssessmentCandidatePaper paper = mock(AssessmentCandidatePaper.class);
-        when(deviceService.requireCandidateAccess(CANDIDATE_TOKEN, DEVICE_TOKEN, SESSION_ID))
+        when(deviceService.requireCandidateAccessForAttempt(CANDIDATE_TOKEN, DEVICE_TOKEN, SESSION_ID))
                 .thenReturn(lease);
+        when(lease.getPracticeMode()).thenReturn(practiceMode);
+        when(lease.getStatus()).thenReturn(AssessmentDeviceLeaseStatus.CREDENTIAL_REDEEMED);
         when(lease.getId()).thenReturn(LEASE_ID);
         when(lease.getOrganizationId()).thenReturn(ORGANIZATION_ID);
         when(lease.getBranchId()).thenReturn(BRANCH_ID);

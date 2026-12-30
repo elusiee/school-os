@@ -49,14 +49,21 @@ public class AssessmentOperationsService {
 
     @Transactional(readOnly = true)
     public List<AssessmentAttemptOperationsResponse> attempts(UUID assessmentId, UUID sessionId) {
-        AssessmentSession session = requireSession(
-                assessmentId, sessionId, "ASSESSMENT_ATTEMPT_RESET");
-        AssessmentAccessService.SectionScope scope =
-                assessmentAccess.scope("ASSESSMENT_ATTEMPT_RESET");
+        AssessmentSession session = requireSessionOnBranch(assessmentId, sessionId);
+        AssessmentAccessService.SectionScope scope = assessmentAccess.scopeAny(
+                "ASSESSMENT_ATTEMPT_RESET",
+                AssessmentAccessService.VIEW_PERMISSION,
+                AssessmentAccessService.INVIGILATOR_PERMISSION,
+                "ASSESSMENT_MARK_SUBMIT",
+                "ASSESSMENT_MODERATE_RESULTS",
+                "ASSESSMENT_APPROVE_RESULTS",
+                "ASSESSMENT_PUBLISH_RESULTS",
+                "ASSESSMENT_CORRECT_RESULTS");
+        assessmentAccess.requireVisibleSession(session, scope);
         Map<UUID, AssessmentCandidate> candidates = candidateRepository
                 .findDetailedBySessionId(sessionId).stream()
                 .filter(candidate -> Boolean.TRUE.equals(candidate.getIncluded()))
-                .filter(candidate -> assessmentAccess.isVisibleCandidate(candidate, scope))
+                .filter(candidate -> assessmentAccess.isVisibleCandidate(candidate, scope, session))
                 .collect(Collectors.toMap(AssessmentCandidate::getId, candidate -> candidate));
         List<AssessmentAttempt> attempts = attemptRepository.findBySessionId(sessionId).stream()
                 .filter(attempt -> !Boolean.TRUE.equals(attempt.getIsPractice()))
@@ -108,15 +115,17 @@ public class AssessmentOperationsService {
     @Transactional(readOnly = true)
     public List<AssessmentAttemptEventResponse> attemptEvents(
             UUID assessmentId, UUID sessionId, UUID attemptId) {
-        AssessmentSession session = requireSession(
-                assessmentId, sessionId, AssessmentAccessService.INVIGILATOR_PERMISSION);
+        AssessmentSession session = requireVisibleSession(
+                assessmentId, sessionId, AssessmentAccessService.VIEW_PERMISSION);
+        AssessmentAccessService.SectionScope scope =
+                assessmentAccess.scope(AssessmentAccessService.VIEW_PERMISSION);
         AssessmentAttempt attempt = attemptRepository.findByIdAndOrganizationIdAndBranchId(
                         attemptId, access.organizationId(), access.branchId())
                 .filter(value -> value.getSession().getId().equals(sessionId)
                         && value.getSession().getId().equals(session.getId()))
                 .orElseThrow(() -> new ResourceNotFoundException("Assessment attempt not found."));
         assessmentAccess.requireVisibleCandidate(
-                attempt.getCandidate(), AssessmentAccessService.INVIGILATOR_PERMISSION);
+                attempt.getCandidate(), scope);
         return eventRepository.findByAttemptIdOrderByOccurredAtAsc(attemptId).stream()
                 .map(event -> new AssessmentAttemptEventResponse(
                         event.getId(), event.getAttemptId(), event.getEventType(),
@@ -128,12 +137,13 @@ public class AssessmentOperationsService {
 
     @Transactional(readOnly = true)
     public List<AssessmentAttendanceRowResponse> attendance(UUID assessmentId, UUID sessionId) {
-        requireSession(assessmentId, sessionId, AssessmentAccessService.INVIGILATOR_PERMISSION);
+        AssessmentSession session = requireSession(
+                assessmentId, sessionId, AssessmentAccessService.INVIGILATOR_PERMISSION);
         AssessmentAccessService.SectionScope scope =
                 assessmentAccess.scope(AssessmentAccessService.INVIGILATOR_PERMISSION);
         List<AssessmentCandidate> candidates = candidateRepository.findDetailedBySessionId(sessionId).stream()
                 .filter(candidate -> Boolean.TRUE.equals(candidate.getIncluded()))
-                .filter(candidate -> assessmentAccess.isVisibleCandidate(candidate, scope))
+                .filter(candidate -> assessmentAccess.isVisibleCandidate(candidate, scope, session))
                 .toList();
         List<UUID> candidateIds = candidates.stream().map(AssessmentCandidate::getId).toList();
         Set<UUID> checkedInCandidateIds = checkInRepository.findAllById(candidateIds).stream()
@@ -162,10 +172,17 @@ public class AssessmentOperationsService {
 
     @Transactional(readOnly = true)
     public AssessmentOperationsSummaryResponse summary(UUID assessmentId, UUID sessionId) {
-        requireSession(assessmentId, sessionId, AssessmentAccessService.VIEW_PERMISSION);
+        AssessmentSession session = requireVisibleSession(
+                assessmentId, sessionId, AssessmentAccessService.VIEW_PERMISSION);
+        AssessmentAccessService.SectionScope scope =
+                assessmentAccess.scope(AssessmentAccessService.VIEW_PERMISSION);
         List<AssessmentCandidate> candidates = candidateRepository.findBySessionId(sessionId).stream()
                 .filter(candidate -> Boolean.TRUE.equals(candidate.getIncluded()))
+                .filter(candidate -> assessmentAccess.isVisibleCandidate(candidate, scope, session))
                 .toList();
+        Set<UUID> visibleCandidateIds = candidates.stream()
+                .map(AssessmentCandidate::getId)
+                .collect(Collectors.toSet());
         Set<UUID> checkedInCandidateIds = checkInRepository.findAllById(
                         candidates.stream().map(AssessmentCandidate::getId).toList())
                 .stream()
@@ -175,6 +192,7 @@ public class AssessmentOperationsService {
         long checkedIn = checkedInCandidateIds.size();
         List<AssessmentAttempt> attempts = attemptRepository.findBySessionId(sessionId).stream()
                 .filter(attempt -> !Boolean.TRUE.equals(attempt.getIsPractice()))
+                .filter(attempt -> visibleCandidateIds.contains(attempt.getCandidate().getId()))
                 .toList();
         long inProgress = attempts.stream()
                 .filter(attempt -> attempt.getStatus() == AssessmentAttemptStatus.IN_PROGRESS)
@@ -184,9 +202,16 @@ public class AssessmentOperationsService {
                         || attempt.getStatus() == AssessmentAttemptStatus.AUTO_SUBMITTED)
                 .count();
         long absent = attendanceRepository.findBySessionIdOrderByOccurredAtDesc(sessionId).stream()
+                .filter(row -> visibleCandidateIds.contains(row.getCandidateId()))
                 .filter(row -> row.getStatus() == AssessmentAttendanceStatus.ABSENT)
                 .count();
         List<AssessmentIncident> incidents = incidentRepository.findBySessionIdOrderByOccurredAtDesc(sessionId);
+        if (scope.subjectTeacherScoped()) {
+            incidents = incidents.stream()
+                    .filter(incident -> incident.getCandidateId() != null
+                            && visibleCandidateIds.contains(incident.getCandidateId()))
+                    .toList();
+        }
         long open = incidents.stream()
                 .filter(row -> row.getStatus() == AssessmentIncidentStatus.OPEN
                         || row.getStatus() == AssessmentIncidentStatus.INVESTIGATING)
@@ -339,10 +364,19 @@ public class AssessmentOperationsService {
     @Transactional(readOnly = true)
     public List<AssessmentQuestionAnalyticsResponse> questionAnalytics(
             UUID assessmentId, UUID sessionId) {
-        requireSession(assessmentId, sessionId, AssessmentAccessService.VIEW_PERMISSION);
+        AssessmentSession session = requireVisibleSession(
+                assessmentId, sessionId, AssessmentAccessService.VIEW_PERMISSION);
+        AssessmentAccessService.SectionScope scope =
+                assessmentAccess.scope(AssessmentAccessService.VIEW_PERMISSION);
+        Set<UUID> visibleCandidateIds = candidateRepository.findBySessionId(sessionId).stream()
+                .filter(candidate -> Boolean.TRUE.equals(candidate.getIncluded()))
+                .filter(candidate -> assessmentAccess.isVisibleCandidate(candidate, scope, session))
+                .map(AssessmentCandidate::getId)
+                .collect(Collectors.toSet());
         Map<Integer, List<AssessmentAttemptResultMark>> marksByQuestion = new TreeMap<>();
         for (AssessmentAttempt attempt : attemptRepository.findBySessionId(sessionId)) {
-            if (Boolean.TRUE.equals(attempt.getIsPractice())) continue;
+            if (Boolean.TRUE.equals(attempt.getIsPractice())
+                    || !visibleCandidateIds.contains(attempt.getCandidate().getId())) continue;
             resultRepository.findByAttemptId(attempt.getId()).ifPresent(result ->
                     markRepository.findByResultIdOrderByQuestionNumberAsc(result.getId())
                             .forEach(mark -> marksByQuestion
@@ -377,6 +411,26 @@ public class AssessmentOperationsService {
 
     private AssessmentSession requireSession(
             UUID assessmentId, UUID sessionId, String permissionCode) {
+        return requireSession(assessmentId, sessionId, permissionCode, true);
+    }
+
+    private AssessmentSession requireVisibleSession(
+            UUID assessmentId, UUID sessionId, String permissionCode) {
+        return requireSession(assessmentId, sessionId, permissionCode, false);
+    }
+
+    private AssessmentSession requireSession(
+            UUID assessmentId, UUID sessionId, String permissionCode, boolean requireAllSections) {
+        AssessmentSession session = requireSessionOnBranch(assessmentId, sessionId);
+        AssessmentAccessService.SectionScope scope = assessmentAccess.scope(permissionCode);
+        assessmentAccess.requireVisibleSession(session, scope);
+        if (requireAllSections) {
+            assessmentAccess.requireAllVisibleSessionSections(session, scope);
+        }
+        return session;
+    }
+
+    private AssessmentSession requireSessionOnBranch(UUID assessmentId, UUID sessionId) {
         AssessmentSession session = sessionRepository.findDetailedById(sessionId)
                 .orElseThrow(() -> new ResourceNotFoundException("Assessment session not found."));
         if (session.getVersion() == null
@@ -388,9 +442,6 @@ public class AssessmentOperationsService {
                 || !access.branchId().equals(session.getVersion().getAssessment().getBranch().getId())) {
             throw new ResourceNotFoundException("Assessment session not found on this branch.");
         }
-        AssessmentAccessService.SectionScope scope = assessmentAccess.scope(permissionCode);
-        assessmentAccess.requireVisibleSession(session, scope);
-        assessmentAccess.requireAllVisibleSessionSections(session, scope);
         return session;
     }
 

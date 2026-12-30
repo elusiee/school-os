@@ -9,10 +9,12 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.backhandler.BackHandler
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.empuci.schoolmgt.core.ui.components.*
 import com.empuci.schoolmgt.core.ui.theme.*
+import com.empuci.schoolmgt.core.scanning.ScanEvent
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
@@ -80,11 +82,31 @@ internal fun LibraryScreen(s:LibraryState,vm:LibraryViewModel,onBack:()->Unit){
         if(loan.status=="ISSUED")SchoolOSCenteredAction{SchoolOSButton(onClick={returning=loan},enabled=write){Text("Record return")}}
         s.error?.let{SchoolOSErrorBanner(it)}
     }}
+    if(s.studentScanOpen)StudentScanSheet(s,vm)
     editor?.let{BookForm(it,s,{editor=null},vm::save)}
     issuing?.let{b->IssueForm(b,s,vm,{issuing=null}){type,borrower,due->vm.issue(b,borrower,type,due)}}
     archive?.let{b->LibraryConfirm("Archive book?","${b.title}\nExisting loans remain subject to backend rules.",s,{archive=null}){vm.archive(b)}}
     deleting?.let{b->LibraryConfirm("Delete book permanently?","${b.title}\nThis removes the book record. Archive it instead if you may need it again; the server rejects deletion when loans depend on it.",s,{deleting=null}){vm.delete(b)}}
     returning?.let{loan->LibraryConfirm("Record book return?","${loan.title}\nBorrower: ${loan.borrowerName}",s,{returning=null}){vm.returnBook(loan)}}
+}
+@Composable
+private fun StudentScanSheet(s:LibraryState,vm:LibraryViewModel){
+    var mode by remember(s.studentScanOpen){mutableStateOf("camera")}
+    SchoolOSSheet("Scan student ID",vm::closeStudentScan){
+        Text("Scans identify the borrower only. The book is still issued only after you review and confirm.",style=MaterialTheme.typography.bodySmall)
+        Row(horizontalArrangement=Arrangement.spacedBy(SchoolOSSpace.sm)){
+            SchoolOSOutlinedButton(onClick={vm.rearmStudentScan();mode="camera"}){Text("Use camera")}
+            SchoolOSOutlinedButton(onClick={vm.rearmStudentScan();mode="hid"}){Text("Use HID scanner")}
+        }
+        if(mode=="camera"){
+            SchoolOSQrScanner(modifier=Modifier.fillMaxWidth().height(280.dp),active=!s.studentScanProcessing,onDetected=vm::onStudentQrDetected)
+        }else{
+            HidScanInput(label="Student ID card or barcode",coordinator=vm.scanCoordinatorForInput,onEvents=vm::onStudentHidScanEvents,enabled=!s.studentScanProcessing)
+        }
+        if(s.studentScanProcessing)LinearProgressIndicator(Modifier.fillMaxWidth())
+        s.studentScanError?.let{SchoolOSErrorBanner(it)}
+        s.studentScanResult?.let{result->SchoolOSCard{Column(verticalArrangement=Arrangement.spacedBy(SchoolOSSpace.xs)){Text(result.label,style=MaterialTheme.typography.titleMedium);Text("Student selected. Review the issue form, then confirm the loan.",style=MaterialTheme.typography.bodySmall)}}}
+    }
 }
 @Composable
 internal fun BookForm(initial:BookDraft,s:LibraryState,onClose:()->Unit,onSave:(BookDraft)->Unit){
@@ -117,6 +139,7 @@ internal fun BorrowerFields(s:LibraryState,vm:LibraryViewModel){
     if(s.borrowerType==BorrowerType.STUDENT){
         SchoolOSDropdownField("Class",s.sections.firstOrNull{it.classId==s.borrowerClass}?.className.orEmpty(),s.sections.distinctBy{it.classId}.map{it.classId to it.className},vm::borrowerClass,enabled=active)
         SchoolOSDropdownField("Class section",s.sections.firstOrNull{it.id==s.borrowerSection}?.name.orEmpty(),s.sections.filter{it.classId==s.borrowerClass}.map{it.id to it.name},vm::borrowerSection,enabled=active)
+        SchoolOSOutlinedButton(onClick=vm::openStudentScan,enabled=active){Text("Scan student ID")}
     }else SchoolOSTextField(search,{search=it},"Search loaded staff by name or email",enabled=active)
     val choices=if(s.borrowerType==BorrowerType.USER)s.students.filter{it.label.contains(search,true)}else s.students
     SchoolOSDropdownField("Borrower",s.borrower?.label.orEmpty(),choices.map{it.id to it.label},vm::selectBorrower,enabled=active)

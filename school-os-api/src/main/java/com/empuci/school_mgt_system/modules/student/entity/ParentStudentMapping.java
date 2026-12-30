@@ -16,6 +16,9 @@ public class ParentStudentMapping {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
+    @Column(name = "organization_id")
+    private UUID organizationId;
+
     @Enumerated(EnumType.STRING)
     @JdbcType(PostgreSQLEnumJdbcType.class)
     @Column(name = "relationship", nullable = false, columnDefinition = "parent_relationship_enum")

@@ -95,7 +95,7 @@ Existing Gate functionality should be reused safely:
 - Prefer extracting a shared internal card-token validation service if that is the cleanest way to keep Gate and Examination consistent.
 - Do not invoke Gate arrival/departure, pickup or campus-presence workflows as a side effect of exam check-in.
 - Preserve existing Gate semantics and behaviour.
-- Do not treat legacy `GATE:<studentId>` values as equivalent to the official secure card token unless the repository audit establishes an approved safe path.
+- Preserve legacy `GATE:<studentId>` compatibility only as a backend-validated student lookup/reference with tenant, school and branch isolation and the existing Gate permissions/audit. It is not equivalent to the official secure card token and cannot authenticate a student or satisfy examination identity verification.
 
 #### A.1.3 Paper and CBT component configuration
 
@@ -1168,6 +1168,119 @@ Teacher/admin/invigilator/student-facing browser experiences, practice mode, ana
 - **Validation update:** Backend practice, operations, migration and CSV contracts pass, plus frontend typecheck and the 6-test kiosk practice suite pass. Practice attempts are excluded from official attempt operations, analytics and score transfer, and are blocked from official marking/result workflows. Live analytics, CSV output and incident persistence remain open until an isolated writable PostgreSQL/browser environment is available.
 - **Remaining / fix method:** Complete isolated writable-database and browser verification for attendance, incidents, analytics, CSV download and notification delivery. Preserve the existing practice boundary and dedicated notification idempotency contracts.
 
+#### Planning addendum — candidate access, identity verification and device release — 24 December 2026
+
+**Status: INVESTIGATION AND PLAN UPDATE ONLY.** This addendum reflects the current local working tree, including pre-existing uncommitted changes. It authorizes no source, schema, data or runtime changes. A staff mobile ID-card scan is an invigilator workflow; it does not add a mobile CBT candidate client or change the Phase 9 boundary.
+
+##### A. Short candidate access code
+
+**Current implementation evidence**
+
+- `AssessmentDeviceService.issueCandidateCode` issues a one-time credential only for a checked-in candidate's lease in `RESERVED`, or an expired `CREDENTIAL_ISSUED` lease. It binds the stored hash and expiry to the lease, session, candidate and assigned computer; the code expires after five minutes.
+- The source does not currently generate a 32-character candidate code. It calls the shared `newSecret()` helper, which generates 32 random bytes with `SecureRandom` and Base64URL-encodes them without padding: **43 characters**. That helper is also used for device tokens, candidate tokens, enrollment credentials and cleanup nonces, so it must not be shortened or repurposed.
+- Candidate codes are currently stored as a plain SHA-256 digest in `assessment_device_leases.access_code_hash`. Redemption requires the registered-device cookie, checks the active lease and checked-in candidate, and atomically clears the one-time code fields while setting `CREDENTIAL_REDEEMED`. The backend then issues a separate 32-byte candidate token. The device and candidate tokens remain the authentication credentials; the candidate token is delivered in the existing Secure, HttpOnly, SameSite=None cookie with the shared tenant-scoped public API path. The re-scope endpoint validates both existing tokens and preserves that cookie contract.
+- `AssessmentComputer` already stores `failed_credential_attempts` (bounded to 0–5) and `credential_blocked_until`. The service blocks after five failed redemptions for five minutes and resets the counter after successful redemption. The code itself also expires after five minutes. This is a database-backed per-computer limit, not a separate IP or global rate limiter.
+
+**Proposed design**
+
+- Generate exactly six characters with `SecureRandom` and an unbiased selection method. Support either six digits (including leading zeroes) or uppercase alphanumeric using `23456789ABCDEFGHJKLMNPQRSTUVWXYZ` (32 symbols; excludes O/0 and I/1). Recommend the 32-symbol alphabet as the default because it has materially more search space than six digits; keep numeric-only as an explicit issuance policy rather than silently mixing formats. Confirm whether that policy is school-configurable or deployment-wide before implementation.
+- Keep the candidate code a short-lived, single-use *redemption code*, never an API/session credential. Continue requiring the registered device token to redeem it; after redemption issue the existing strong candidate token and preserve all current cookie attributes, scope and sitting-end expiry.
+- Replace plain SHA-256 for the low-entropy code with HMAC-SHA-256 using a dedicated required server secret, not the database, the JWT key or a per-request random salt. Keep the existing 64-character digest column and constant-time comparison. Do not fall back to unkeyed hashing if the key is missing. Continue using the current strong-token hash path for device/candidate tokens and cleanup nonces.
+- Enforce uniqueness among simultaneously valid issued codes. A collision on another kiosk could otherwise redeem the wrong lease, especially in numeric-only mode. Generate under a cross-instance database transaction lock, check for the same HMAC digest on another unexpired `CREDENTIAL_ISSUED` lease, and regenerate on collision. Add concurrent issuance coverage. A schema-backed registry/index is an alternative only if the transaction-lock approach cannot provide this guarantee; the local migration inventory currently ends at V116, so any required schema addition would be a new forward-only V117, not an edit to V104.
+- Retain the five-failure/five-minute per-device block and verify it remains atomic across application instances. Add issuance/redeem throttling or abuse telemetry only through existing infrastructure; never log codes, tokens or hashes. Return generic invalid/expired responses.
+- For rollout compatibility, new issuance must always produce six characters. If unredeemed 43-character codes already exist, allow their existing SHA-256 validation only until their recorded five-minute expiry; do not invalidate or reissue them silently. Remove that legacy branch after the compatibility window.
+
+**API, schema and tests**
+
+- Keep the existing credential-issue and `/public/assessment-device-client/redeem` routes; change the response/request contract to six characters, validate the two supported formats, and normalize only safe input differences (for example lowercase-to-uppercase and surrounding whitespace). Do not expose the code in logs or audit details; retain `Cache-Control: no-store` on the one-time response.
+- Keep the existing check-in write route `POST /api/v1/assessments/{assessmentId}/sessions/{sessionId}/check-ins`; its confirmation request must carry the card token and `visualConfirmed=true`, and re-run all preview eligibility checks before persisting.
+- A six-character format and HMAC digest fit the existing `VARCHAR(64)`/hash/expiry/redeemed fields, so no schema change is otherwise required. Database-backed collision coordination is required if multiple API instances can issue simultaneously.
+- Test exact length/alphabet, numeric leading zeroes, uniform generation properties, collision retry under concurrent issuance, correct lease/device/session binding, replay and expiry rejection, wrong-device rejection, the five-failure lock, no code/token/hash leakage, legacy-code cutover, and unchanged strong cookie/token security attributes. Also prove that a six-character code alone cannot authenticate resume, answer or submission endpoints.
+
+##### B. Candidate identification and check-in verification
+
+**Current implementation evidence and remaining verification**
+
+- `AssessmentCandidateCheckInService` verifies an active ID-card token using `StudentIdCardService.verifyActiveCardToken`, checks tenant/branch, active enrollment and candidate inclusion in the selected session, enforces the check-in window and assigned invigilator, then stores an immutable check-in with card version, actor and timestamp. Card check-in requires `visualConfirmed=true`; manual exception check-in requires an allocated candidate and a reason.
+- The current local `AssessmentDevicesPage` accepts a manually entered card token, calls a sitting-scoped identity-preview endpoint, displays the returned candidate/student and assessment details (including a session-authorized photo when available), and offers explicit confirmation or rejection. The preview is read-only; confirming sends the card token and visual-confirmation assertion to the existing check-in operation, which revalidates it. The page has not yet been connected to a browser camera or a reusable HID scanner input.
+- The backend exposes session-scoped preview, photo and rejection routes protected by assigned-invigilator or assessment-invigilator authorization. Preview/photo responses are `no-store`; the service reuses canonical active-card validation and records identity preview/rejection/check-in audit events. The confirmation path does not invoke Gate movement or pickup operations.
+- The KMP assessment scheduling/check-in screen already uses `SchoolOSQrScanner`; its view model normalizes the card QR, calls the assessment preview endpoint, obtains the candidate photo through the sitting-scoped API and presents reject/confirm actions. Android CameraX/ML Kit and iOS AVFoundation actuals currently decode QR only. Gate remains a separate caller with its own movement workflow.
+- Do not broaden the general student-photo permission as a shortcut for invigilators; preserve the sitting-bound photo route and its authorization.
+- Computer assignment still requires the candidate to be checked in, and the web picker lists checked-in candidates. A seat/device may therefore be absent from the pre-check-in preview. Candidate code issuance remains blocked until check-in.
+- Implementation evidence above comes from the current local working tree, which contains pre-existing uncommitted source changes. Live browser/database end-to-end verification remains separate from source-level presence and must not be inferred from this plan update.
+
+**Implemented web/backend flow (local working-tree evidence)**
+
+1. `POST /api/v1/assessments/{assessmentId}/sessions/{sessionId}/check-ins/identity-preview` accepts the card token in the request body and returns a read-only, no-store projection. The service reuses active-card validation and checks the assigned session, tenant/branch, candidate inclusion, enrollment and check-in eligibility. It does not create check-in state, issue candidate access or trigger Gate attendance.
+2. The authenticated web panel shows the preview from actual records, including student/card details, sitting details and any available device assignment. It offers explicit confirmation and rejection. The photo endpoint is sitting-authorized and no-store.
+3. Check-in confirmation revalidates the card and candidate/session on the server and requires `visualConfirmed=true`. Rejection does not grant access; manual exception check-in remains separately permission-gated, reasoned and audited.
+4. Do not expose unrelated student data, card-token contents, candidate credentials or raw payloads in URLs, logs, analytics or persistent browser storage. Keep the existing tenant/branch and assigned-session boundaries.
+5. Keep the current truthful “not assigned” state when there is no device lease. Any change to allow pre-check-in device reservation requires a separate explicit decision; do not relax check-in-before-code-issuance.
+
+No persistent identity-challenge table is needed for the current read-only preview and revalidated confirmation design. Existing check-in persistence and audit fields remain authoritative.
+
+**Remaining scanner integration gap:** The assessment web page currently requires manual token entry; the camera loop is Gate-local and no web HID adapter exists. A shared client-side scanner adapter may replace the manual entry while leaving the assessment preview and confirmation contract unchanged. Do not use admission-number-only entry as a bypass; the existing manual exception remains permission-gated, reasoned and audited.
+
+**Mobile QR integration:** KMP already has `SchoolOSQrScanner` with Android CameraX/ML Kit and iOS AVFoundation actuals, and the assessment staff flow already uses it with its own preview/confirmation APIs. `GateViewModel.onQrDetected` separately normalizes the `SCHOOL-OS-ID:` prefix and sends the token through `GateApi.scanCard`; Gate may then record arrival/departure or enter pickup handling. Keep those workflows separate. Send the assessment token only to its sitting-scoped endpoint; never call Gate arrival/departure/pickup methods from assessment check-in. The card token remains distinct from the candidate access code and device/candidate authentication cookies.
+
+**Tests and acceptance**
+
+- Preview returns only the included candidate for the assigned tenant/branch/session; rejects invalid, revoked, replaced, wrong-branch cards, non-candidates, excluded candidates, inactive/archived students and closed/unpublished sessions without writing check-in state.
+- Verify photo-present/photo-absent behavior and denial of unrelated student-photo access. Assert no Gate arrival/departure/pickup side effects.
+- UI shows the requested safe fields, requires explicit confirmation, cancels/rejects without check-in, revalidates on confirmation, and does not issue access before check-in. Test manual exception permission/reason and preassignment policy if approved.
+- Mobile Android/iOS scanner sends the QR token directly to the assessment-specific endpoint, shows the same preview/confirmation, and never invokes Gate movement APIs. Preserve camera permission, duplicate-scan suppression and error/retry behavior.
+
+##### C. Administrative device-release interface
+
+**Current implementation evidence and gap**
+
+- The existing session-status API already returns device name/code, venue/seat, live and operational status, lease ID/status, candidate name/admission ID, assessment name, attempt status and last heartbeat. `attemptStatus == null` is currently ambiguous; expose an explicit attempt-exists value and derive the attempt by the exact `device_lease_id` for release eligibility.
+- The web devices page already lists these status fields and offers assignment, credential issuance, device-status changes and a recovery/reassignment workflow. It has no ordinary release-only action.
+- Candidate-side release after a submitted attempt is a two-step server-confirmed cleanup protocol (`prepareSecureRelease` / `confirmSecureRelease`). It validates the submitted attempt, device, cleanup nonce and absence of the candidate cookie before marking the lease `RELEASED`.
+- `recoverAssignment` is not a release-only substitute: it requires the candidate's active ID card, a replacement computer and a reason; the first active-attempt call moves the lease to `RECOVERY_REQUIRED` and invalidates the candidate token, and a later call releases the old lease and assigns a replacement. Attempts retain their original `device_lease_id`, and resume requires that same lease. Do not expose this two-step reassignment as a routine release button or use it to release an active attempt.
+
+**Proposed interface and service boundary**
+
+- Reuse the session-status endpoint for a release review card showing device name/code, venue/seat, candidate name/admission ID, assessment type/name, academic session/term, sitting, lease state, explicit attempt existence/status and last heartbeat/connectivity. Do not show codes, hashes, tokens or answers.
+- Add an explicit **Release assignment** action with a confirmation dialog and mandatory 1–500 character reason. Show backend-returned eligibility/rejection text and refresh status only after the transaction succeeds.
+- Add `POST /api/v1/assessments/{assessmentId}/sessions/{sessionId}/device-leases/{leaseId}/release` with a mandatory reason. The backend service must lock the exact lease and attempt, validate active tenant/branch/session and candidate/computer relationship, check the exact lease's attempt history, and recheck authorization; mismatched path relationships fail closed. Reuse existing lease transitions, device events and `AuditService`; do not delete or rewrite attempt, answer, event, result or mark records. Return a conflict with an explicit eligibility reason (for example HTTP 409) when release is not safe.
+- Reuse current `ASSESSMENT_MANAGE_VENUES` plus `ASSESSMENT_MANAGE_INVIGILATORS` authorization for destructive administrative release unless implementation review proves a narrower existing permission is preferable. `AuthorizationService` grants `SCHOOL_OWNER` school permissions only inside that owner's organization; retain that behavior and add own-tenant success plus foreign-tenant denial tests.
+- Safe eligibility must be server-owned: a truly unused `RESERVED` or `CREDENTIAL_ISSUED` lease with no attempt can be released with a reason and its issued code invalidated. For `CREDENTIAL_REDEEMED` with no attempt, invalidate the server credential and require the kiosk cleanup acknowledgement before reporting the computer available; if disconnected, keep it unavailable/`RECOVERY_REQUIRED` for documented in-person recovery. Do not equate heartbeat timeout with release.
+- Reject ordinary release for an `IN_USE`/`IN_PROGRESS` attempt. `SUBMITTED_PENDING_RELEASE` must use the existing nonce-based secure cleanup. Completed attempts or any other attempt-bearing lease must remain distinguishable and preserve their original lease/history; exceptional recovery requires a separate, audited decision and a recovery implementation that preserves or explicitly reconciles the attempt-to-lease relationship. If that relationship cannot be preserved safely, keep the computer unavailable and escalate rather than reassigning.
+- Persist actor, candidate, device, session, timestamp and mandatory reason in the existing lease release metadata plus immutable device event and audit record. Never mark the UI available optimistically; display the committed backend state.
+
+No separate release table is needed if the existing lease fields/events can represent the chosen transitions. A new migration is justified only if a distinct cleanup-pending state or additional durable audit/eligibility fields are required. Before coding, confirm that status constraints and the current secure-release nonce fields can represent this safely; do not alter historical migrations.
+
+**Release tests and acceptance**
+
+- Allowed: unused reservation/code-issued lease, correct reason, exact tenant/branch and actor; active code/token invalidation; release event/audit identity and timestamp.
+- Rejected: missing reason, wrong tenant/branch/session/candidate/device, active attempt, attempt associated with a different lease, completed/pending-submission state through the ordinary action, stale/concurrent release, or unavailable kiosk without cleanup acknowledgement.
+- Verify `SCHOOL_OWNER` can release within their own organization, ordinary staff require the approved permission combination, and cross-tenant requests fail closed.
+- Compare attempt, answer, event, result and mark rows before/after each release/recovery case; prove no destructive changes and no availability before cleanup confirmation.
+- Browser acceptance covers review, confirmation/cancel, mandatory reason, clear rejection text and status refresh. PostgreSQL integration tests cover row locking, competing release/start, rollback and immutable records.
+
+##### D. Separate tracked defect — Chioma's redeemed lease with no attempt
+
+This defect is independent of the three UX improvements above and must remain a separate remediation/acceptance item.
+
+- The sanitized local logs show candidate-code redemption HTTP 200, subsequent re-scope HTTP 204, and `GET /public/assessment-attempts/resume` HTTP 404. The resume service authenticates first, then throws “No active examination attempt to resume” when it finds neither an `IN_PROGRESS` attempt nor a latest `SUBMITTED`/`AUTO_SUBMITTED` attempt.
+- The read-only local `school_db` query found Chioma's lease in `CREDENTIAL_REDEEMED`, with the code redeemed, and no attempt row, answer rows or result row for that candidate/session/lease. The lease's sitting in that local record was 17:00–20:30 Lagos; it is not the separate 15:05–15:30 sitting previously discussed.
+- Logs also contain an official-start HTTP 200, followed by another start HTTP 401. The sanitized access log does not identify candidate/lease, so the 200 cannot be conclusively attributed to Chioma. Do not claim that an attempt was created or lost; the authoritative queried DB state has no attempt for her.
+- Kiosk state `activeCandidate`, `attempt` and `freshStartPending` is in React memory and is lost on reload/remount. Heartbeat maps `CREDENTIAL_REDEEMED` and `IN_USE` to the same UI status `IN_USE`; when in-memory candidate/attempt state is absent, the frontend therefore enables resume even when start never created an attempt. A retry then repeats resume and returns the same 404.
+
+**Proposed correction, not authorization to implement:** distinguish `CREDENTIAL_REDEEMED` from `IN_USE` with an existing attempt. A redeemed lease with no attempt must continue through the existing idempotent start path for the original session/lease after revalidating its existing cookies; an in-progress attempt on the same lease must resume. Never require a second access code, create a duplicate attempt, alter the original deadline, or delete answers/results. Start/resume must keep exact lease binding and existing attempt-limit, session-eligibility and practice/official-mode checks. Confirm the intended practice-versus-official mode explicitly; the observed request was to the official-start route despite the assessment's “Practice” display name. Replace endless “Retry restore” behavior for a no-attempt lease with a clear, actionable start-required/invigilator message. Keep this remediation separate from access-code length, identity-panel and administrative-release work.
+
+##### E. Recommended implementation order and phase gates
+
+1. **Resolve and test the Chioma state-machine defect first as a separate slice.** Confirm the request-to-lease correlation in an isolated writable database; cover redeemed/no-attempt, successful same-lease start, reload, active-attempt resume, duplicate start, 401 re-scope, deadline preservation and both practice/official modes.
+2. **Implement short codes** with keyed digest, six-character format validation, collision protection, bounded failure/issuance behavior and legacy-code expiry handling. Preserve strong cookie authentication.
+3. **Implement check-in preview and confirmation** using the existing card-validation and check-in services; decide pre-check-in device reservation before changing the current assignment gate.
+4. **Add mobile staff QR integration** against the approved assessment-specific preview/confirmation API; do not reuse Gate movement side effects.
+5. **Add the release-only administrative service and interface** after exact-lease attempt eligibility and cleanup/recovery transitions are covered by database tests.
+6. **Complete isolated PostgreSQL, browser and mobile tests**, including concurrency and 500+ device load verification where applicable. Keep Phase 4 and Phase 8 PARTIALLY COMPLETE until their persistence/browser/scale gates pass.
+
+No new candidate, device or student identity model should be introduced. Reuse `AssessmentDeviceLease`, `AssessmentCandidateCheckIn`, `AssessmentCandidate`, `AssessmentSession`, `StudentProfile`, `AssessmentAttempt`, `AssessmentAttemptAnswer`, `AssessmentAttemptResult`, the existing device-event/audit services, Gate's canonical card-token verification, current permission evaluation and existing KMP scanner. No application source, schema, database or runtime state was changed in this planning pass.
+
 ### Phase 9 — Mobile or desktop extensions [COMPLETE — APPROVED SCOPE BOUNDARY]
 No mobile CBT or Windows desktop CBT is part of the initial product scope. Phase 9 is complete as a compatibility, build and boundary decision: continue the existing Android/iOS applications and keep Windows desktop managed-kiosk delivery as a separately approved future project.
 
@@ -1649,3 +1762,765 @@ When the user explicitly approves Phase 0, the agent may perform the
 read-only local audit only. Implementation begins only after the audit
 findings and design are reviewed and the user explicitly authorizes the
 next phase.
+
+------------------------------------------------------------------------
+
+## 20. Platform-wide student QR/barcode scanning
+
+**Status: PHASES 1-6 IMPLEMENTED LOCALLY; PHASE 7 PHYSICAL ACCEPTANCE PENDING.**
+This is a shared platform capability, not an
+examination-only feature. The shared foundation handles scan contracts
+and in-memory input processing; Phases 3-5 connect it to the explicitly
+authorized Gate, attendance and examination workflows. This status does
+not authorize later phases or expand the Phase 9 boundary for a mobile
+CBT candidate client.
+
+### 20.1 Confirmed product scope
+
+School OS should provide a consistent way to acquire student-card codes
+from:
+
+- Android phone cameras;
+- iOS phone cameras;
+- USB handheld scanners;
+- Bluetooth handheld scanners;
+- USB/Bluetooth scanners that act as HID keyboards.
+
+Preserve the existing School OS student ID QR/token format and existing
+issued codes; do not redesign or regenerate them. QR remains the
+supported student-card symbology. Handheld scanner recommendations must
+specify a **2D QR-capable** device. Adding another printed symbology
+requires a separate approval.
+
+The same scanning capability should be available to separately
+authorized workflows such as Gate operations, daily student attendance,
+examination candidate identity check-in, library operations and future
+student-identification workflows. A scan is an input method only: each
+module remains responsible for its own business action, permissions,
+confirmation, audit trail and tenant/branch checks.
+
+### 20.2 Current local architecture and findings
+
+**Shared scan foundation**
+
+- `school-os-frontend/src/lib/scanning/scan-coordinator.ts` and
+  `school-os-mobile-app/shared/src/commonMain/kotlin/com/empuci/schoolmgt/core/scanning/ScanCoordinator.kt`
+  implement per-client framing, bounded input, source metadata,
+  duplicate/in-flight protection, rearm, retry/reset and disposal.
+- `school-os-frontend/src/lib/scanning/hid-scan-input.tsx` and
+  `school-os-mobile-app/shared/src/commonMain/kotlin/com/empuci/schoolmgt/core/ui/components/HidScanInput.kt`
+  provide visible focused HID controls. Web capture is field-scoped,
+  with partial input cleared on focus loss; neither implementation
+  globally intercepts keyboard events or proves physical scanner
+  identity.
+- Both shared coordinators support Enter/CR/LF, Tab and no-suffix
+  framing. Current inspected module integrations select Enter; no
+  operator-facing per-workflow suffix selector was found. See the Phase
+  7 acceptance plan before testing Tab/no-suffix hardware.
+
+**Web integrations**
+
+- Gate web retains its QR camera and integrates HID into its Gate scan
+  path. Existing movement validation/actions remain separate from
+  pickup; legacy `GATE:<studentId>` is a lookup/reference path, not
+  official card-token proof.
+- Attendance web uses HID to call its validation-only student resolver
+  and highlight the matching selected-roster student. Scanning does not
+  mark or save attendance. No web camera input is present on this page.
+- Examination web uses HID/manual input for sitting-scoped identity
+  preview. Invigilator confirmation/rejection and the separate
+  one-time candidate code remain required. No web camera input is
+  present on this page.
+- Library web camera/HID input resolves and selects a borrower; issuing
+  or returning remains a separate explicit action.
+
+**Mobile integrations**
+
+- Gate, attendance, examination and Library each retain their own
+  camera/HID adapters and module processing path. Android CameraX/ML
+  Kit and iOS AVFoundation implementations remain QR camera inputs;
+  HID remains keyboard input, not a camera or vendor scanner SDK.
+- Attendance scanning only resolves/highlights a student and does not
+  change marks or submit the register. Examination remains
+  sitting-scoped, with explicit invigilator confirmation/rejection and
+  separate one-time code. Library scanning selects a borrower but does
+  not issue/return. Gate movement and pickup stay separate.
+- Workflow screens and ViewModels own focus, context reset/cancellation
+  and transient scan state. Actual external-keyboard focus, reconnect
+  and OS keyboard behavior still require device verification.
+
+**Validation boundary**
+
+- The existing active-card validator, authenticated tenant/branch
+  context, module permissions and eligibility checks remain
+  authoritative. Identifiers and scan-source metadata do not
+  authenticate a student. Backend validation and each module's
+  explicit business action remain separate.
+- Student ID-card generation remains QR-based; no student-card 1D
+  symbology was added. A generic product described as a “barcode
+  scanner” is not sufficient evidence of QR support.
+
+### 20.3 Reuse before adding new components
+
+Reuse:
+
+1. `StudentIdCardService.verifyActiveCardToken` as the canonical
+   server-side active-card validator and the existing student-card QR
+   token/generation lifecycle. Keep Gate and assessment actions
+   independent.
+2. The KMP `SchoolOSQrScanner` expect/actual implementation for mobile
+   camera QR capture, camera permission UI and existing
+   scan-processing/error patterns. Generalize only after the intended
+   formats and module contract are agreed.
+3. The Gate browser camera implementation as implementation evidence
+   and a candidate for extraction into a single web camera adapter;
+   do not reuse Gate’s workflow side effects.
+4. Existing attendance, assessment, Gate and library APIs, permissions,
+   resource scopes, audit/idempotency and offline queue rules for their
+   respective actions.
+5. Existing webapp design-system controls and mobile Compose patterns.
+
+There is no single source-level UI component shared between React/TypeScript
+and Kotlin Multiplatform. The recommended sharing boundary is a
+transport-neutral scan-result contract and common behavioral rules,
+implemented with a web adapter for the React app and platform actuals
+for KMP. Share scan coordination, input normalization, duplicate
+protection and error handling within each client architecture, while
+keeping the web and KMP camera/HID adapters appropriate to their
+platforms. Preserve the existing working Android/iOS camera
+implementations; do not rewrite them merely to fit the abstraction.
+No new generic backend endpoint is needed merely to turn camera frames
+or keystrokes into text.
+
+### 20.4 Proposed acquisition architecture
+
+Keep **acquisition**, **interpretation/validation** and **business
+action** separate:
+
+1. **Input adapters** acquire a candidate payload from a camera or a
+   focused HID keyboard-capture control. Each adapter emits one
+   transient scan event (raw payload, optional reported symbology,
+   input source and capture time). Adapter-supplied source/symbology is
+   diagnostic metadata, never trusted authorization data.
+2. **Shared per-client scan coordinator** handles scan framing,
+   normalization allowed by the card format, incomplete input,
+   duplicate suppression, processing locks, cancellation and
+   recoverable errors. Keep platform-specific camera/HID mechanics
+   outside module pages.
+3. **Workflow adapters** pass the payload to the existing or
+   appropriately scoped module operation. Gate, attendance,
+   assessment and library do not share business side effects or
+   authorize one another.
+4. **Backend services** validate tokens and current user permissions,
+   tenant/branch, student status and workflow-specific eligibility.
+   The frontend never decides that a student is authenticated merely
+   because a scan was decoded.
+
+The scan event should be short-lived in memory. Do not persist or log
+raw card tokens, HID keystroke buffers, candidate credentials or
+unnecessary scan payloads. Clear the event on success, cancel, timeout
+and workflow change.
+
+### 20.5 USB/Bluetooth HID keyboard integration
+
+For a scanner configured in HID keyboard mode, the operating system
+usually presents the scanner as a keyboard. USB versus Bluetooth is a
+transport/pairing distinction; after pairing/connection, the app
+receives key events and text in the focused field. Standard HID mode
+should not require a vendor SDK, direct USB access or browser Bluetooth
+APIs. Device pairing and USB host/adapter support remain operating
+system/device responsibilities.
+
+Provide an explicit, accessible scan control with a dedicated focused
+capture field. Capture only while that workflow control is enabled and
+focused; do not globally intercept keyboard input or steal keystrokes
+from forms, assistive technology or normal navigation. Consume the
+configured scan terminator within that focused control so Enter/Tab
+cannot accidentally submit an unrelated form or trigger navigation.
+Support the approved suffix choices: Enter (including its CR/LF key
+representations), Tab, or no suffix; for no suffix, finish a frame after
+a bounded idle timeout. Handle optional prefix framing only as local
+input configuration, not as a security check.
+
+A HID keyboard does not prove that input came from a scanner. Timing
+between characters, expected length and a configured terminator can
+help classify fast scanner-like input, but they cannot reliably
+distinguish a scanner from a person, paste operation or automation.
+Treat these as usability/framing heuristics only; malformed or
+scanner-like input still goes through the same backend validation.
+On focus loss, route change, timeout or partial terminator, discard or
+explicitly report the incomplete buffer and let staff retry. Lock out
+duplicate in-flight submissions and briefly suppress repeat delivery
+of the same scan without blocking a legitimate later rescan.
+
+### 20.6 Approved student ID format and scanner capability
+
+QR is a **2D** symbol. Common linear formats such as Code 128 or EAN are
+**1D** barcodes. A scanner marketed as a barcode reader may decode only
+1D formats; USB or Bluetooth HID support does not imply QR decoding.
+The current mobile camera actuals, Gate web camera and student ID-card
+generator are QR-only.
+
+The approved initial implementation preserves the existing student ID
+QR/token format without redesigning cards or regenerating existing
+codes. Require a **2D imager that explicitly supports QR Code** for
+handheld scanner acceptance and purchasing recommendations. Do not add a
+1D card symbol in this phase. Any future 1D/other card format requires a
+separate approval and must not replace the revocable high-entropy token
+with a student UUID, admission number or other public identifier.
+
+### 20.7 Module integration and security rules
+
+- **Gate:** use the official student-card token for card verification;
+  then run the separately authorized arrival/departure or pickup
+  workflow. A student card is not a pickup credential. Preserve the
+  legacy `GATE:<studentId>` format for existing cards and workflows
+  during the shared-scanning transition, but treat the value only as a
+  student lookup/reference, never as an authentication credential.
+  Resolve it through the existing backend with tenant, school and
+  branch isolation, and preserve the applicable Gate permissions and
+  audit requirements. It must not bypass official QR-token validation
+  or identity verification, and must never count as examination
+  identity proof. Any future deprecation or replacement requires a
+  separate migration plan and approval.
+- **Daily attendance:** after server validation and selected
+  class/date/subject context checks, let the authorized staff member
+  confirm the attendance action through existing attendance APIs. Do
+  not silently mark attendance just because a code decoded. Do not
+  queue raw card tokens for offline attendance. Offline token
+  validation/marking is not part of the initial implementation. Preserve
+  existing backend card validation; when connectivity is unavailable,
+  show a clear error and allow a safe retry. Any future offline-token
+  trust/authentication mechanism requires a separate security design
+  and explicit approval. The current offline attendance queue does not
+  itself establish card validity.
+- **Examination check-in:** keep the existing sitting-scoped preview,
+  eligibility checks, photo/roster comparison, explicit invigilator
+  confirmation/rejection, check-in audit and candidate credential
+  lifecycle. A scanner must not bypass or automatically confirm any
+  step, trigger Gate attendance, or authenticate the candidate.
+- **Library and future uses:** bind student resolution to the active
+  organization/branch and the library operation's own permissions and
+  audit. Scanning identifies a possible student record; it does not
+  automatically issue/return a loan or expose unrelated student data.
+- For all modules, an ID or admission number is not an authentication
+  factor. An official card token is still a revocable bearer value and
+  does not prove the holder is the student. Require workflow-specific
+  confirmation where identity assurance is needed.
+- Preserve `AuthorizationEvaluator`, resource scopes, assigned-session
+  checks, tenant/branch filters, audit events and no-store handling for
+  sensitive preview responses. Return only the minimum identity fields
+  required for the selected operation. Never broaden Gate or student
+  directory permissions for convenience.
+
+### 20.8 Desktop, Android and iOS behavior and available equipment
+
+- **Desktop web (including the current Windows development environment):**
+  use an explicit focused HID field for USB/Bluetooth keyboard-wedge
+  scanners. Browser camera access requires a secure context, permission
+  and supported browser APIs; `BarcodeDetector` support varies and the
+  existing Gate fallback should remain understandable. A normal
+  keyboard can simulate the HID keystroke sequence for software tests,
+  but is not physical scanner compatibility evidence.
+- **Android mobile app:** keep CameraX/ML Kit for phone-camera QR scans.
+  A paired Bluetooth HID scanner should type into the active scan
+  field. USB HID use depends on the phone's USB-host/OTG and adapter
+  support. Verify actual focus/key behavior and camera permissions on
+  the target phone.
+- **iOS mobile app:** keep AVFoundation for phone-camera QR scans.
+  Bluetooth HID keyboards are paired through iOS settings; wired USB
+  scanner support depends on the iPhone/iPad, connector/adapter and
+  OS keyboard behavior. Validate on a real device before claiming
+  support.
+- No claim of physical USB/Bluetooth scanner compatibility is made by
+  this inspection. No physical scanner model/firmware/host combination
+  was tested or recorded in this preparation. See
+  `School-OS-Scanner-Phase-7-Acceptance-Test-Plan.md`; all hardware
+  cases start as NOT TESTED.
+
+### 20.9 Test and acceptance strategy
+
+**Available now; no handheld scanner hardware**
+
+- Unit-test the scan coordinator/parser for exact payload handling,
+  allowed prefix normalization, Enter/CR/LF/Tab suffixes, no-suffix
+  timeout, incomplete frames, focus acquisition/loss, no accidental
+  submission from ordinary form fields, invalid characters/length,
+  rapid consecutive scans, duplicate bursts, duplicate in-flight
+  requests, cancellation and recoverable API errors.
+- In web UI tests, dispatch ordinary keyboard events into the explicitly
+  focused scan field at scanner-like speed, with supported suffixes.
+  Verify that ordinary typing/form submission elsewhere is untouched,
+  focus loss clears or safely reports a partial scan, simulated HID
+  input is not mistaken for card authorization, and retries clear
+  incomplete/error state. A Windows keyboard is available for this
+  **simulated HID input only**.
+- Mock browser `getUserMedia`/`BarcodeDetector` for web camera-flow
+  tests; do not represent mocks as camera-device tests.
+- Run backend tests for valid, malformed, revoked/replaced, inactive,
+  wrong-organization/branch and wrong-workflow card tokens; candidate
+  eligibility; permission denials; visual-confirmation requirement;
+  auditing; minimal projections; and absence of cross-module side
+  effects.
+- When a target Android phone is available, manually test camera
+  permission grant/denial, a real printed active student ID QR, invalid
+  and revoked cards, repeat scans, low-light/retry behavior, and the
+  Gate and examination confirmation paths. This verifies only that
+  phone's camera, not an external handheld scanner. Test iOS camera
+  behavior on an actual target iOS device.
+- Test the mobile attendance flows to ensure adding a scan path does not
+  bypass current attendance permissions, resource scope or offline
+  queue rules. Do not assert offline QR-token verification without a
+  separately approved secure design.
+
+**Later, when physical devices are available**
+
+- Maintain a compatibility matrix with scanner make/model, firmware,
+  1D/2D capability and supported symbologies, USB/Bluetooth transport,
+  suffix configuration, host device/OS, browser or app version and
+  observed result.
+- Test at least one USB and one Bluetooth **2D QR-capable HID** scanner
+  on supported desktop/browser and phone configurations. Include
+  suffix Enter and Tab, no suffix/idle termination, rapid duplicate
+  output, focus changes, keyboard layouts, reconnect/pairing and
+  low-light/print-quality camera cases. If 1D support is approved, test
+  the selected symbology and card print separately.
+- Current module integrations use Enter and do not expose an
+  operator-facing suffix selector. Tab/no-suffix physical cases require
+  a matching application configuration; do not mark them accepted based
+  only on shared-coordinator unit tests.
+- Record physical scanner checks as hardware acceptance evidence,
+  distinct from unit tests, simulated keyboard input and phone-camera
+  tests. Do not claim a model/transport is compatible before it passes
+  the matrix in `School-OS-Scanner-Phase-7-Acceptance-Test-Plan.md`.
+
+### 20.10 Approved implementation rollout order and dependencies
+
+The following order is approved for planning. It does not itself
+authorize implementation:
+
+1. **Shared scanning contracts and coordination:** define scan events,
+   input coordination, normalization, duplicate protection, incomplete
+   scan/focus/error behavior and testable scan-processing logic.
+2. **Web USB/Bluetooth HID input:** add the explicitly focused,
+   accessible keyboard-wedge capture field with configurable Enter,
+   Tab or no-suffix framing. Do not add vendor-specific software or
+   proprietary drivers for standard HID scanners.
+3. **Gate integration:** connect the shared behavior to the existing
+   Gate web and mobile workflows, adding platform HID capture where
+   needed while preserving the existing camera paths. Do not merge or
+   change Gate's business actions, token validation or legacy
+   manual-student path.
+4. **Attendance integration:** connect scanning to the existing
+   attendance workflow and its selected class/date/subject context,
+   permissions, audit and offline-sync rules.
+5. **Examination check-in integration:** connect scanner input to the
+   existing sitting-scoped identity preview and visual
+   confirmation/rejection flow without changing candidate identity or
+   credential security.
+6. **Library and other relevant workflows:** reuse the scan foundation
+   while keeping each workflow's own resolution, permissions,
+   confirmation, audit and domain actions.
+7. **Physical USB/Bluetooth acceptance:** when hardware is available,
+   execute and publish the model/OS/browser/app compatibility matrix.
+
+**Phase 1 implementation status:** the web and Kotlin Multiplatform
+processing cores are implemented at
+`school-os-frontend/src/lib/scanning/scan-coordinator.ts` and
+`school-os-mobile-app/shared/src/commonMain/kotlin/com/empuci/schoolmgt/core/scanning/ScanCoordinator.kt`.
+They define normalized scan results, advisory input-source metadata,
+Enter/Tab/no-suffix framing, bounded input/event processing, explicit
+backpressure, exact duplicate retention, malformed-frame recovery,
+explicit rearm after malformed, changed-source or incomplete suffix scans,
+retry/reset and disposal.
+The Kotlin core enforces serialized access with a fail-fast mutex guard;
+consumers remain responsible for cancellation of their own asynchronous
+validation.
+
+**Phase 2 implementation status:** the reusable React adapter at
+`school-os-frontend/src/lib/scanning/hid-scan-input.tsx` provides a
+visible, labeled, explicitly focused keyboard-wedge field. A module
+creates/disposes it through normal component lifecycle and supplies an
+`onScan` callback; the callback receives an `AbortSignal` and
+`ScanResult`. USB-versus-Bluetooth source metadata is configured by the
+caller or left `unknown`; browsers cannot prove which physical keyboard
+produced the keystrokes. No WebUSB/Web Bluetooth permissions, pairing
+APIs, global keyboard listeners or hidden input interception are used.
+
+Example component usage:
+
+```tsx
+<HidScanInput
+  id="student-scan"
+  label="Student ID scanner"
+  suffix="enter"
+  source="unknown"
+  onScan={(scan, signal) =>
+    existingWorkflowValidation({ token: scan.payload, signal })
+  }
+/>
+```
+
+`ScanResult.toJSON()` intentionally redacts its payload; do not pass the
+result object directly as an API body. Map `scan.payload` explicitly to
+the consuming workflow's existing request field and never log it. The
+backend remains authoritative for token, tenant, branch, permission and
+workflow validation.
+
+Focused TypeScript coordinator/HID tests and KMP coordinator tests cover
+framing, malformed input, rearm, bounded processing/backpressure,
+duplicate/cache pressure, focus behavior, ordinary form isolation and
+lifecycle cancellation. These are software tests and simulated keyboard
+input, not physical scanner acceptance evidence. A Tab suffix is consumed
+only when the scan field has content; with an empty field, Tab remains
+available for keyboard navigation. Escape clears a partial frame.
+
+**Phase 3 implementation status — Gate integration:** web camera,
+manual-reference and HID submissions share the existing Gate processing
+path; mobile camera and visible HID input share the existing Gate
+processing path. Arrival remains an independent movement action.
+Departure now uses the student-dismissal preview and confirmation
+contracts documented in section 21. Legacy `GATE:<studentId>` remains
+lookup/reference-only and cannot confirm departure. Pickup operations
+remain separate. The Gate backend was extended; the existing camera
+decoder was retained.
+
+**Phase 4 implementation status — attendance integration:** web and
+mobile camera/HID input use the shared scan coordination and call the
+additive `POST /attendance/student-card/scan` resolver. The endpoint
+validates the active card token and selected section against the
+authenticated user's organization, active branch and attendance
+resource permissions, then returns only the student profile ID. The
+clients match and highlight that student in the selected roster; a scan
+does not create or alter attendance marks and does not enqueue a raw
+token for offline processing. Existing mark/save controls and rules
+remain authoritative.
+
+**Phase 5 implementation status — examination candidate check-in:**
+web HID and mobile camera/HID input feed the existing sitting-scoped
+identity-preview flow. The current candidate eligibility checks,
+identity preview, photo/roster comparison, explicit invigilator
+confirmation or rejection, audit and separate access-code workflow
+remain in place. A scan does not automatically confirm a candidate or
+invoke Gate operations. No student account, authentication mechanism,
+token format or offline trust was introduced.
+
+Phases 3-6 have focused automated verification, not physical camera or
+handheld-scanner acceptance. The Android/iOS camera decoder
+implementations were not rewritten; mobile workflow screens submit
+decoded results through the shared coordinator.
+
+**Gate web camera lifecycle correction:** the preview element was
+conditionally rendered only when `cameraActive` was true, but camera
+startup dereferenced the video ref and called `play()` before setting
+that state. The video was therefore not mounted; the startup catch
+stopped the stream and reported failure before QR decoding or the shared
+coordinator could receive a scan. This was a React lifecycle ordering
+defect, not a camera mock or coordinator defect. Media acquisition and
+playback now run in an effect after the preview mounts, and decoding
+starts only after playback succeeds. A single stream-release path handles
+startup failure, stop, successful scan and late permission results after
+unmount. No camera decoder or backend Gate behavior changed.
+
+Gate regression coverage in
+`school-os-frontend/src/features/gate/gate-page.test.tsx` verifies
+successful camera delivery, permission failure and retry, preview
+playback failure and retry, explicit stop/cancel cleanup and unmount
+during a pending permission request. The browser camera is mocked;
+these tests are not physical camera acceptance.
+
+Examination security regressions add
+`AssessmentDeviceServiceTest.studentCardQrTokenCannotRedeemTheOneTimeCandidateAccessCode`
+and the frontend test
+`assessment-devices-page.test.tsx` / “keeps examination identity
+confirmation isolated from Gate movement and pickup actions.” Existing
+`assessment-devices-page.test.tsx` coverage retains sitting-scoped
+preview and explicit confirm/reject; backend check-in tests retain
+assigned-invigilator and visual-confirmation checks; and
+`assessment-device-kiosk-page.test.tsx` verifies separate one-time
+candidate-code redemption.
+
+**Phase 6 — Library student identification:** the existing borrower
+selection/issue flow now accepts an active student-card scan through the
+shared scan coordinator on web and mobile. Camera and HID input resolve
+through the same Library borrower-selection path. Backend resolution
+uses `POST /library/student-scan` with the existing Library entitlement
+and both `BOOK_ISSUE` and `STUDENT_VIEW` permissions, authenticated tenant
+context and active-branch scope. It validates `SCHOOL-OS-ID:<token>` with
+the active-card validator; accepts `GATE:<student-uuid>` only as a
+lookup/reference; and permits exact branch-scoped admission-number
+lookup. Resolved students must be active, unarchived, organization
+matched and in branch scope. The response is limited to
+`studentProfileId`, `firstName`, `lastName`, `admissionNumber` and
+`classSectionName`. Invalid/revoked card tokens, unknown identifiers and
+out-of-scope students do not select a borrower. None of these identifiers
+authenticates a student. A scan only selects the borrower. Issue and
+return remain explicit Library actions and do not reuse Gate movement or
+examination check-in behavior.
+
+Relevant files include Library controller/service scan resolution,
+`LibraryStudentScanRequest`/`LibraryStudentScanResponse`, web
+`issue-dialog.tsx` and `library-model.ts`, and mobile
+`LibraryScreen.kt`, `LibraryViewModel.kt` and `LibraryData.kt`.
+Regression coverage includes web `library-model.test.ts`, backend
+`LibraryStudentScanServiceTest` plus the existing Library tenant
+isolation test, and mobile
+`LibraryScanViewModelTest`. No other existing module was added to Phase
+6; other student-identification candidates remain deferred until a
+specific existing workflow and its authorization needs are approved.
+
+Phase 7 physical acceptance remains pending access to actual USB and
+Bluetooth **2D QR-capable HID scanners**. Simulated keyboard input and
+mocked camera tests do not establish hardware compatibility.
+
+Preserve existing Android/iOS phone-camera scanning throughout the
+rollout. Add automated and device checks around those implementations;
+do not rewrite working camera code just to fit the new abstraction.
+Camera decoding and HID keyboard input remain separate adapters.
+
+Dependencies include the canonical card-token contract, session/branch
+context selection, workflow-specific permission and audit paths, web
+and KMP automated test seams, and online access to the existing backend
+validation. No scanner adapter owns student authorization.
+
+### 20.12 Phase 7 acceptance preparation
+
+The practical hardware requirements, 1D/2D/HID/proprietary-scanner
+distinctions, web/Android/iOS readiness limitations, execution
+procedure, security/reliability criteria and per-case acceptance matrix
+are maintained in
+`School-OS-Scanner-Phase-7-Acceptance-Test-Plan.md`. Every USB,
+Bluetooth and camera-comparison case is initially **NOT TESTED** and
+must be repeated for each actual host/OS/browser-or-app/scanner/
+firmware/suffix combination. Preparation is complete; physical
+acceptance remains pending acquisition and testing of actual scanners.
+
+### 20.11 Approved decisions — architecture closed
+
+**Approved and recorded**
+
+- Preserve the existing School OS student ID QR/token format and issued
+  codes; QR is the only approved student-card symbology for this scope,
+  and physical handheld readers must be 2D QR-capable.
+- Support standard USB and Bluetooth HID keyboard-mode scanners without
+  proprietary drivers/vendor software, plus Android/iOS phone cameras.
+- Provide configurable Enter, Tab or no-suffix framing; use an
+  explicitly focused scanner field and robust focus, incomplete-scan,
+  rapid-scan and duplicate handling. Scanner-speed detection remains a
+  heuristic only.
+- Preserve backend token validation and do not add offline student-token
+  trust/authentication in the initial implementation. Connectivity
+  errors must allow safe retry; any offline validation requires a
+  separate approved security design.
+- Use a reusable scanning foundation/adapters while preserving
+  per-module APIs, permissions, audit and workflows.
+- Follow the seven-phase rollout order above; preserve working Android
+  and iOS camera implementations.
+
+- **Approved — legacy Gate ID compatibility:** preserve
+  `GATE:<studentId>` support during transition as a lookup/reference
+  only, with backend tenant/school/branch validation and existing
+  permissions and audit. It is not authentication, QR-token validation
+  or identity verification. Future deprecation or replacement requires
+  a separate migration plan and approval.
+
+All scanner architecture decisions in this section are approved; no
+outstanding scanner architecture decision remains.
+
+Phases 1-6 changed the shared web/KMP scan foundation and adapters,
+Gate/attendance/examination client integration, the attendance
+validation-only API, Library borrower resolution, focused tests and this
+documentation. No database schema, migration, database data, runtime
+configuration, Azure, staging or production changes were made. Existing
+Android/iOS camera decoder implementations were preserved. Phase 7
+physical scanner acceptance remains pending real USB/Bluetooth scanner
+hardware.
+
+##### Credential length controls and pickup presentation
+
+The local implementation now issues Gate pickup codes using the existing
+exam-code-style uppercase alphabet (excluding visually ambiguous characters)
+and a decimal-only one-time secret. Both default to six characters/digits;
+branch Gate settings allow each length to be configured from 6 through 12.
+Parents see separately labeled code and secret, a visibility toggle, and a
+combined `PICKUP:<code>:<secret>` QR. New low-entropy secrets use a
+server-secret HMAC digest; existing SHA-256 credentials remain verifiable
+until their normal expiry. Gate settings and this credential format use
+forward-only migration V119.
+
+Candidate examination access-code length is school-configurable from 6
+through 12 with a six-character default. The issued lease stores its
+original code length so changing policy does not invalidate already-issued
+codes. Migration V120 adds the setting and lease metadata. Both migrations
+are source-only in the current worktree and have not been executed against
+any database. Security, sitting/tenant scope and one-time redemption
+requirements remain unchanged.
+
+## 21. Gate student-level self-dismissal and unified QR workflow
+
+This extension is separate from CBT and preserves Gate arrival/departure
+recording, existing pickup verification and the shared camera/HID
+scanning architecture. A student ID card is an identifier only. Pickup
+authorization remains a distinct collector workflow and still requires
+staff verification and explicit release confirmation.
+
+### 21.1 Authorization and precedence
+
+- Branch Gate policy must explicitly enable self-dismissal and the
+  relevant authorization method. Existing students receive no implicit
+  authorization when the feature is introduced.
+- When branch-wide pickup verification is disabled and the student-level
+  self-dismissal feature is also disabled, preserve the existing standard
+  Gate departure path: scan a valid active student card, then require
+  authenticated staff to explicitly confirm departure. This is not a
+  student-level self-dismissal grant. When pickup verification or the
+  self-dismissal feature is enabled, require the applicable student-level
+  authorization. Any explicit student-level restriction or suspension
+  remains enforceable and cannot be bypassed by the standard branch mode.
+- Parent/guardian enablement is an affirmative consent decision and does
+  not require a second school approval. A linked parent/guardian may
+  disable that consent. Parent access requires both the parent-portal
+  permission and a verified student relationship.
+- School staff with the resource-scoped
+  `GATE_STUDENT_DISMISSAL_MANAGE` permission may approve, disable,
+  revoke, suspend and reinstate a student's authorization. A later
+  explicit school grant may supersede an earlier parent disable, but
+  school restrictions and active suspension remain authoritative.
+- An independent departure requires the branch policy, a current
+  applicable authorization, student age/class eligibility, effective
+  date, permitted weekday and local dismissal time window all to allow
+  it. Expired or suspended authorization, disabled branch self-dismissal
+  policy, missing consent/approval, invalid student/card, or the student
+  not being on campus denies independent departure. The standard
+  branch-wide no-pickup mode described above remains subject to explicit
+  student restrictions, active-card validation, campus presence and
+  staff confirmation. The backend makes the decision on final
+  confirmation; a preview is informational only.
+- Policy windows use the branch timezone, weekday numbers Monday=1
+  through Sunday=7, inclusive effective end dates, and same-day windows
+  whose start is inclusive and end is exclusive. Overlapping windows are
+  rejected. Branch-local time is the policy clock; invalid schedule or
+  timezone data fails closed.
+
+### 21.2 Scan contracts and security boundary
+
+The shared Gate scan workflow distinguishes:
+
+1. **Active student-card token:** backend validates the opaque token,
+   current organization/branch, card revocation state and active student
+   membership; then returns student identity/photo and the current
+   dismissal preview. Only an allowed preview can proceed to explicit
+   staff confirmation, which revalidates the policy and records the
+   departure.
+2. **Legacy `GATE:<studentId>` reference:** lookup-only for compatibility.
+   It may identify an in-scope student but returns
+   `STUDENT_CARD_REQUIRED` and can never authorize confirmation.
+3. **Pickup QR:** recognized as the existing `PICKUP:<code>:<secret>`
+   contract and passed through existing pickup credential validation.
+   It identifies the associated student/collector but does not release
+   the student by itself. Existing verification and explicit release
+   confirmation remain required.
+
+The response must show student name, class/grade, profile photo, scan
+type and a clear decision/explanation. Unknown or invalid identifiers
+must not expose any student profile. Raw card tokens and one-time pickup
+secrets must not appear in logs, decision snapshots or audit messages.
+Tenant/branch isolation and staff permissions are enforced server-side.
+
+Final dismissal confirmation locks/revalidates the branch policy,
+student, card and authorization state before writing the movement.
+Card lookup and lock ordering must remain compatible with card issuance
+to prevent stale-card acceptance and lock-order deadlocks. Duplicate or
+rapid scans must not create repeated departures; audit snapshots retain
+the decision context without retaining credentials.
+
+### 21.3 API and persistence
+
+The Gate API includes preview and final confirmation endpoints,
+student-photo retrieval, parent authorization read/update, staff
+authorization read/update, suspension/reinstatement/history, and
+branch dismissal-policy read/update:
+
+- `POST /gate/dismissals/preview`
+- `POST /gate/dismissals/confirm`
+- `GET /gate/dismissals/students/{studentId}/photo`
+- `GET/PUT /parents/me/gate/children/{studentId}/dismissal-authorization`
+- `GET/PUT /gate/students/{studentId}/dismissal-authorization`
+- `POST /gate/students/{studentId}/dismissal-authorization/suspend`
+- `POST /gate/students/{studentId}/dismissal-authorization/reinstate`
+- `GET/PUT /gate/settings/{branchId}/dismissal-policy`
+
+Preview accepts an untrusted scan payload and returns the classified QR
+type, scoped student identity/photo when lookup succeeds, and the current
+typed policy decision. Confirmation accepts only a valid opaque active
+student-card token and returns the final decision/recorded movement
+status. Neither response contains a pickup secret or raw card credential.
+Parent authorization state includes parent consent, school decision,
+suspension, branch policy/timezone, whether branch pickup verification
+is required, effective decision and audit history; staff reads use the
+same effective state and resource-scoped authorization.
+Pickup QR continues to use the existing pickup verification contract and
+must not be treated as a self-dismissal confirmation.
+
+Dismissal policy, authorization, decision and suspension records are
+separate from pickup credentials and CBT assessment data. V122 creates
+the safe-off policy/domain tables; V123 adds management permission and
+Gate movement decision linkage/constraints. Both migrations are
+source-only and must be applied only through the separately approved
+deployment process. Existing Gate departure APIs fail closed rather
+than bypassing the explicit new decision/confirmation path. Arrival
+behavior and pickup release remain separate. Schedule-window overlap is
+rejected both by service validation and a database exclusion constraint;
+the composite organization/branch authorization key supports a scoped
+Gate-event foreign key. Its authorization reference is nullable for a
+standard staff-confirmed departure under the branch's no-pickup policy;
+that event still records the backend decision snapshot.
+
+### 21.4 Implementation evidence and remaining gates
+
+The backend Gate/dismissal package tests pass after the latest policy
+and compatibility changes. Web Gate, student-safety and parent child
+safety tests pass (39 tests); frontend typecheck and production build
+pass. Mobile Android host tests pass, and
+`:androidApp:assembleDebug` compiles the changed Compose screens.
+`:shared:checkEndpointContract` passes 368 rules with a pending-contract
+allowlist for routes omitted from the static OpenAPI snapshots. The
+derived `openapi.json`/`openapi.yaml` still need a separately verified
+refresh; the allowlist is not evidence that those snapshots are current.
+Web and mobile retain the existing scanner coordinator and camera/HID
+adapters; platform-specific camera implementations are retained. The
+Gate scanner acceptance plan contains the new policy and unified-QR
+cases.
+
+Do not treat passing automated tests as physical scanner acceptance.
+USB/Bluetooth HID tests remain **NOT TESTED** until run on recorded
+devices, operating systems, app/browser versions and scanner firmware.
+No database migration has been executed by this implementation work.
+
+### 21.5 Implementation touchpoints
+
+Backend workflow and security changes are centered in:
+
+- `modules/gate/service/StudentDismissalService.java` and
+  `StudentDismissalPolicyEvaluator.java`;
+- `modules/gate/service/StudentIdCardService.java`,
+  `modules/gate/service/GateService.java` and the lock-aware Gate/card
+  repositories;
+- `modules/gate/controller/GateController.java` and
+  `ParentGateController.java`, with request/response DTOs under
+  `modules/gate/dto/`;
+- the existing common `AuthorizationService.java` for the resource-scoped
+  management permission;
+- `db/migration/V122__student_level_dismissal_policy.sql` and
+  `V123__gate_student_dismissal_workflows.sql`.
+
+Web workflow integration uses
+`school-os-frontend/src/features/gate/gate-page.tsx`,
+`school-os-frontend/src/features/gate/student-safety-page.tsx`,
+`school-os-frontend/src/features/parents/child-safety-page.tsx`, the
+Gate API client and existing shared scanning controls. Mobile integration
+remains in the existing Gate screen/ViewModel/API and camera/HID
+adapters; no second scanner architecture is introduced. Focused backend,
+web, mobile and migration-contract tests are kept with their respective
+modules, while Section 6 of the scanner acceptance plan records physical
+and cross-platform functional cases.

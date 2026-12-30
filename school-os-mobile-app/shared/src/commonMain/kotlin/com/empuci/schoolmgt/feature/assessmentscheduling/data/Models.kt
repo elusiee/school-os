@@ -1,4 +1,6 @@
 package com.empuci.schoolmgt.feature.assessmentscheduling.data
+
+import com.empuci.schoolmgt.feature.gate.data.StudentIdCardConfigDto
 import kotlinx.serialization.Serializable
 
 @Serializable data class ClassSectionRefDto(val id:String?=null,val name:String?=null)
@@ -15,3 +17,52 @@ import kotlinx.serialization.Serializable
 @Serializable data class InvigilatorDto(val id:String?=null,val userId:String?=null,val name:String?=null,val role:String?=null)
 @Serializable data class InvigilatorRequest(val userId:String,val role:String?="PRIMARY")
 @Serializable data class ChangeDto(val id:String?=null,val changeType:String?=null,val details:String?=null,val actorName:String?=null,val createdAt:String?=null)
+
+@Serializable
+data class AssessmentIdentityPreviewRequest(val studentCardToken: String)
+
+@Serializable
+data class AssessmentIdentityPreviewDto(
+    val candidateId: String,
+    val studentProfileId: String,
+    val studentName: String,
+    val admissionNumber: String,
+    val className: String? = null,
+    val armName: String? = null,
+    val branchName: String? = null,
+    val studentStatus: String? = null,
+    val profilePhotoAvailable: Boolean = false,
+    val assessmentName: String,
+    val examinationType: String? = null,
+    val academicSessionName: String? = null,
+    val termName: String? = null,
+    val sittingDate: String? = null,
+    val startTime: String? = null,
+    val endTime: String? = null,
+    val venueName: String? = null,
+    val deviceName: String? = null,
+    val deviceCode: String? = null,
+    val seatLabel: String? = null,
+    val idCard: AssessmentIdentityCardDto? = null,
+)
+
+@Serializable
+data class AssessmentIdentityCardDto(
+    val cardVersion: Int = 0,
+    val studentName: String? = null,
+    val admissionNumber: String? = null,
+    val branchName: String? = null,
+    val classSectionName: String? = null,
+    val schoolName: String? = null,
+    val schoolLogoAssetId: String? = null,
+    val config: StudentIdCardConfigDto? = null,
+)
+
+@Serializable
+data class AssessmentIdentityRejectRequest(val candidateId: String)
+
+@Serializable
+data class AssessmentCandidateCheckInRequest(
+    val studentCardToken: String,
+    val visualConfirmed: Boolean,
+)

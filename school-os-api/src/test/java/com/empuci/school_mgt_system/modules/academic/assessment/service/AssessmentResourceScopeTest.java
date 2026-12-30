@@ -5,6 +5,7 @@ import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.Ass
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentInvigilatorResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentSessionResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentSummaryResponse;
+import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentVersionResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.Assessment;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentCandidate;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentClassSection;
@@ -28,8 +29,10 @@ import com.empuci.school_mgt_system.modules.academic.assessment.repository.Asses
 import com.empuci.school_mgt_system.modules.academic.assessment.repository.AssessmentVersionRepository;
 import com.empuci.school_mgt_system.modules.academic.entity.AcademicSession;
 import com.empuci.school_mgt_system.modules.academic.entity.ClassSection;
+import com.empuci.school_mgt_system.modules.academic.entity.ClassSectionSubject;
 import com.empuci.school_mgt_system.modules.academic.entity.Subject;
 import com.empuci.school_mgt_system.modules.academic.entity.Term;
+import com.empuci.school_mgt_system.modules.academic.repository.ClassSectionSubjectRepository;
 import com.empuci.school_mgt_system.modules.academic.scheduling.service.ScheduleAccessService;
 import com.empuci.school_mgt_system.modules.audit.service.AuditService;
 import com.empuci.school_mgt_system.modules.identity.entity.ResourceAccess;
@@ -75,6 +78,8 @@ class AssessmentResourceScopeTest {
             mock(AssessmentClassSectionRepository.class);
     private final AssessmentSessionClassRepository sessionClassRepository =
             mock(AssessmentSessionClassRepository.class);
+    private final ClassSectionSubjectRepository classSectionSubjectRepository =
+            mock(ClassSectionSubjectRepository.class);
     private final AssessmentConfigRepository assessmentConfigRepository =
             mock(AssessmentConfigRepository.class);
     private final AssessmentCandidateRepository candidateRepository =
@@ -85,6 +90,8 @@ class AssessmentResourceScopeTest {
     private final StudentProfileRepository studentProfileRepository =
             mock(StudentProfileRepository.class);
     private final AssessmentValidationService validationService = mock(AssessmentValidationService.class);
+    private final AssessmentInvigilatorAssignmentAccessService invigilatorAssignmentAccess =
+            mock(AssessmentInvigilatorAssignmentAccessService.class);
     private final ScheduleAccessService access = mock(ScheduleAccessService.class);
     private final AuditService audit = mock(AuditService.class);
     private final SecurityContextHelper security = mock(SecurityContextHelper.class);
@@ -182,7 +189,8 @@ class AssessmentResourceScopeTest {
                 .thenReturn(List.of(c1, c2));
 
         accessControl = new AssessmentAccessService(authorizationService, security, access,
-                assessmentRepository, classSectionRepository, sessionClassRepository);
+                assessmentRepository, classSectionRepository, sessionClassRepository,
+                classSectionSubjectRepository, sessionRepository);
         assessmentService = new AssessmentService(assessmentRepository, versionRepository,
                 sessionRepository, classSectionRepository, sessionClassRepository,
                 candidateRepository, invigilatorRepository, changeRepository, validationService,
@@ -195,7 +203,7 @@ class AssessmentResourceScopeTest {
                 mock(NotificationService.class));
         candidateService = new AssessmentCandidateService(assessmentService, sessionRepository,
                 candidateRepository, versionRepository, studentProfileRepository, validationService,
-                access, audit, accessControl);
+                access, audit, accessControl, invigilatorAssignmentAccess);
         invigilatorService = new AssessmentInvigilatorService(assessmentService, sessionRepository,
                 invigilatorRepository, validationService, access, audit, accessControl);
     }
@@ -210,6 +218,62 @@ class AssessmentResourceScopeTest {
 
         assertThat(result).extracting(AssessmentSummaryResponse::id)
                 .containsExactly(a1.getId());
+    }
+
+    @Test
+    void subjectTeacherOnlySeesTheirAssignedSubjectSessionsAndAssessments() {
+        scoped("ASSESSMENT_VIEW", s1.getId());
+        Subject mathematics = session1.getSubject();
+        Subject science = Subject.builder().id(UUID.randomUUID()).organization(a1.getOrganization())
+                .name("Science").code("SCI").isActive(true).build();
+        AssessmentSession scienceInS1 = session(v1, science, s1);
+        AssessmentSession mathematicsAcrossSections = session(v1, mathematics, s1, s2);
+        session2.setSubject(science);
+        session2.getClassSections().clear();
+        session2.getClassSections().add(AssessmentSessionClass.builder()
+                .id(UUID.randomUUID()).session(session2).classSection(s1).build());
+        a2.getClassSections().clear();
+        a2.getClassSections().add(AssessmentClassSection.builder()
+                .id(UUID.randomUUID()).assessment(a2).classSection(s1).build());
+        AssessmentVersion scienceOnlyVersion = AssessmentVersion.builder().id(UUID.randomUUID())
+                .assessment(a1).versionNumber(2).status(AssessmentVersionStatus.PUBLISHED).build();
+        AssessmentSession scienceOnlySession = session(scienceOnlyVersion, science, s1);
+
+        when(classSectionSubjectRepository.findByTeacherId(teacherId)).thenReturn(List.of(
+                ClassSectionSubject.builder().id(UUID.randomUUID())
+                        .classSection(s1).subject(mathematics)
+                        .teacher(User.builder().id(teacherId).build()).build()));
+        when(sessionRepository.findDetailedByAssessmentId(a1.getId()))
+                .thenReturn(List.of(session1, scienceInS1, mathematicsAcrossSections, scienceOnlySession));
+        when(sessionRepository.findDetailedByAssessmentId(a2.getId()))
+                .thenReturn(List.of(session2));
+        when(sessionRepository.findDetailedByVersionId(v1.getId()))
+                .thenReturn(List.of(session1, mathematicsAcrossSections));
+        when(sessionRepository.findDetailedByVersionId(scienceOnlyVersion.getId()))
+                .thenReturn(List.of(scienceOnlySession));
+        when(versionRepository.findByAssessmentIdOrderByVersionNumberDesc(a1.getId()))
+                .thenReturn(List.of(scienceOnlyVersion, v1));
+        when(assessmentRepository.searchByBranch(branchId, null, null, false))
+                .thenReturn(List.of(a1, a2));
+        when(classSectionRepository.findByAssessmentId(a1.getId()))
+                .thenReturn(List.copyOf(a1.getClassSections()));
+
+        var scope = accessControl.scope(AssessmentAccessService.VIEW_PERMISSION);
+
+        assertThat(accessControl.isVisibleSession(session1, scope)).isTrue();
+        assertThat(accessControl.isVisibleSession(scienceInS1, scope)).isFalse();
+        assertThat(accessControl.visibleAssessmentSectionIds(a1, scope)).containsExactly(s1.getId());
+        assertThat(accessControl.isVisibleCandidate(c1, scope, session1)).isTrue();
+        assertThat(accessControl.isVisibleCandidate(candidate(scienceInS1, c1.getStudentProfile()), scope,
+                scienceInS1)).isFalse();
+        assertThat(assessmentService.list(null, null, false))
+                .extracting(AssessmentSummaryResponse::id)
+                .containsExactly(a1.getId());
+        assertThat(assessmentService.get(a1.getId()).versions())
+                .extracting(AssessmentVersionResponse::id)
+                .containsExactly(v1.getId());
+        assertThatThrownBy(() -> accessControl.requireAllVisibleAssessmentSections(a1, scope))
+                .isInstanceOf(ResourceNotFoundException.class);
     }
 
     @Test

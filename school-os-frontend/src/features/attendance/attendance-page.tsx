@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Download } from 'lucide-react'
 import { useSectionOptions } from '@/features/academics/options'
@@ -8,7 +8,7 @@ import { useLocale } from '@/features/settings/brand-context'
 import { usePermissions } from '@/lib/permissions/use-permissions'
 import { useIsParentPortal } from '@/lib/permissions/use-parent-portal'
 import { useAuth } from '@/stores/auth'
-import { listAttendanceSubjectAllocations } from '@/lib/api/attendance'
+import { listAttendanceSubjectAllocations, resolveAttendanceStudentCard } from '@/lib/api/attendance'
 import { downloadFile } from '@/lib/download'
 import { fullName } from '@/lib/format'
 import { useLoadDirectory } from '@/lib/api/generated/endpoints/student-lifecycle-controller/student-lifecycle-controller'
@@ -22,6 +22,8 @@ import { Badge, Card, Field, Input, Skeleton } from '@/components/ui/primitives'
 import { Combobox, Segmented, Select, Tabs } from '@/components/ui/controls'
 import { EmptyState, ErrorState, PageHeader } from '@/components/ui/states'
 import { cn } from '@/lib/utils'
+import { HidScanInput } from '@/lib/scanning/hid-scan-input'
+import { ScanCoordinator } from '@/lib/scanning/scan-coordinator'
 import { dailyAttendanceSections, visibleSubjectAllocations } from './attendance-access'
 
 type Status = 'PRESENT' | 'ABSENT' | 'LATE' | 'EXCUSED'
@@ -46,6 +48,7 @@ function MarkTab() {
   const run = useRun(), refresh = useRefreshAttendance()
   const { has, hasAny, hasSchoolWide } = usePermissions()
   const userId = useAuth((state) => state.user?.id)
+  const scanCoordinator = useMemo(() => new ScanCoordinator({ suffix: 'enter' }), [])
   const sections = useSectionOptions()
   const subjectAllocationsQuery = useQuery({
     queryKey: ['/attendance/subject-allocations'],
@@ -86,6 +89,8 @@ function MarkTab() {
   // What is already recorded for that day, so reopening a register shows what was saved.
   const existing = useReportAttendance({ from: date, to: date }, { query: { enabled: !!sectionId && sectionAllowed && canViewAttendance, retry: false } })
   const [marks, setMarks] = useState<Record<string, Status>>({})
+  const [scannedStudentId, setScannedStudentId] = useState('')
+  const [scanError, setScanError] = useState('')
   const [savedKey, setSavedKey] = useState('')
   const daily = useRecordDailyBatch(), bySubject = useRecordSubjectBatch()
 
@@ -99,6 +104,14 @@ function MarkTab() {
   const ready = !!sectionId && sectionAllowed && !roster.isPending
     && (!canViewAttendance || !existing.isPending)
   const key = `${sectionId}|${date}|${mode}|${subjectId}`
+  const scanContextRef = useRef(key)
+  scanContextRef.current = key
+  useEffect(() => {
+    scanCoordinator.reset()
+    setScannedStudentId('')
+    setScanError('')
+  }, [key, scanCoordinator])
+  useEffect(() => () => scanCoordinator.dispose(), [scanCoordinator])
   useEffect(() => {
     if (!ready) return
     const prior = new Map<string, Status>()
@@ -123,6 +136,34 @@ function MarkTab() {
       await refresh()
     }, 'Attendance saved.')
     if (ok) setSavedKey(key)
+  }
+
+  const resolveAttendanceCard = async (payload: string, signal?: AbortSignal) => {
+    const token = payload.trim().replace(/^SCHOOL-OS-ID:/, '')
+    if (!/^[A-Za-z0-9_-]{40,64}$/.test(token) || !sectionId || !sectionAllowed) {
+      setScanError('This is not a valid student ID card or no authorized class register is selected.')
+      throw new Error('Invalid or unavailable scan')
+    }
+    const context = key
+    try {
+      const result = await resolveAttendanceStudentCard({
+        token,
+        classSectionId: sectionId,
+        ...(mode === 'subject' && subjectId ? { subjectId } : {}),
+      })
+      if (signal?.aborted || scanContextRef.current !== context) return
+      if (!students.some((student) => student.id === result.studentProfileId)) {
+        setScanError('This student is not on the selected active class roster.')
+        return
+      }
+      setScannedStudentId(result.studentProfileId)
+      setScanError('')
+    } catch {
+      if (!signal?.aborted && scanContextRef.current === context) {
+        setScanError('The student ID card could not be verified for this register. Try again.')
+      }
+      throw new Error('Attendance card validation failed')
+    }
   }
 
   if (modeOptions.length === 0) {
@@ -153,9 +194,22 @@ function MarkTab() {
               <Button variant="secondary" onClick={() => setMarks(Object.fromEntries(students.map((s) => [s.id!, 'PRESENT'])))} disabled={!canSave}>Mark everyone present</Button>
               <Button onClick={save} disabled={!canSave || !has('ATTENDANCE_MARK')} loading={daily.isPending || bySubject.isPending}>Save register</Button>
             </div>
+            <Card className="mb-3 space-y-3 p-4">
+              <HidScanInput
+                key={key}
+                id="attendance-hid-scan"
+                label="USB/Bluetooth HID student ID scanner"
+                coordinator={scanCoordinator}
+                enabled={sectionAllowed && students.length > 0 && !roster.isPending}
+                onScan={async (result, signal) => resolveAttendanceCard(result.payload, signal)}
+                onError={() => setScanError('The scan was incomplete or could not be verified. Resume input and retry.')}
+              />
+              {scanError && <p role="alert" className="text-sm text-danger">{scanError}</p>}
+              {scannedStudentId && <p role="status" className="text-sm text-ink-2">Student identified. Review the highlighted roster row and mark attendance using the existing register controls.</p>}
+            </Card>
             <Card className="divide-y divide-line">
               {students.map((s, i) => (
-                <div key={s.id} className="flex flex-wrap items-center gap-3 p-3">
+                <div key={s.id} className={cn('flex flex-wrap items-center gap-3 p-3', scannedStudentId === s.id && 'bg-surface-2')} aria-current={scannedStudentId === s.id ? 'true' : undefined}>
                   <span className="w-6 text-right text-xs text-ink-3">{i + 1}</span>
                   <div className="min-w-40 flex-1"><p className="text-sm font-medium text-ink">{fullName(s)}</p><p className="text-xs text-ink-3">{s.admissionNumber}</p></div>
                   <div role="radiogroup" aria-label={`Attendance for ${fullName(s)}`} className="flex gap-1.5">

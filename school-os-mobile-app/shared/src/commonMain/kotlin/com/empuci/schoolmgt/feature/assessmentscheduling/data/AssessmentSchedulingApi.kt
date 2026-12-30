@@ -1,9 +1,11 @@
 package com.empuci.schoolmgt.feature.assessmentscheduling.data
 
 import com.empuci.schoolmgt.core.network.AuthenticatedSchoolApiClient
+import com.empuci.schoolmgt.core.network.SchoolApiHttpException
 import com.empuci.schoolmgt.core.network.SchoolRequestScope
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
+import io.ktor.client.statement.readRawBytes
 import io.ktor.http.ContentType
 import io.ktor.http.HttpMethod
 import io.ktor.http.contentType
@@ -37,4 +39,56 @@ class AssessmentSchedulingApi(private val client: AuthenticatedSchoolApiClient) 
     suspend fun invigilators(id:String, sessionId:String): List<InvigilatorDto> = json.decodeFromString(client.get("/assessments/$id/sessions/$sessionId/invigilators", scope).bodyAsText())
     suspend fun addInvigilator(id:String, sessionId:String, req:InvigilatorRequest): InvigilatorDto = json.decodeFromString(client.request("/assessments/$id/sessions/$sessionId/invigilators", HttpMethod.Post, scope){ contentType(ContentType.Application.Json); setBody(json.encodeToString(req)) }.bodyAsText())
     suspend fun removeInvigilator(id:String, sessionId:String, invigilatorId:String) { client.request("/assessments/$id/sessions/$sessionId/invigilators/$invigilatorId", HttpMethod.Delete, scope) }
+
+    suspend fun previewCandidateIdentity(
+        assessmentId: String,
+        sessionId: String,
+        studentCardToken: String,
+    ): AssessmentIdentityPreviewDto = json.decodeFromString(
+        mutate(
+            "/assessments/$assessmentId/sessions/$sessionId/check-ins/identity-preview",
+            HttpMethod.Post,
+            json.encodeToString(AssessmentIdentityPreviewRequest(studentCardToken)),
+        )
+    )
+
+    suspend fun candidateIdentityPhoto(
+        assessmentId: String,
+        sessionId: String,
+        candidateId: String,
+    ): ByteArray? = try {
+        client.request(
+            "/assessments/$assessmentId/sessions/$sessionId/check-ins/identity-preview/$candidateId/photo",
+            HttpMethod.Get,
+            scope,
+        ).readRawBytes().takeIf { it.isNotEmpty() }
+    } catch (exception: SchoolApiHttpException) {
+        if (exception.statusCode == 404) null else throw exception
+    }
+
+    suspend fun rejectCandidateIdentity(assessmentId: String, sessionId: String, candidateId: String) {
+        mutate(
+            "/assessments/$assessmentId/sessions/$sessionId/check-ins/identity-preview/rejections",
+            HttpMethod.Post,
+            json.encodeToString(AssessmentIdentityRejectRequest(candidateId)),
+        )
+    }
+
+    suspend fun confirmCandidateCheckIn(
+        assessmentId: String,
+        sessionId: String,
+        studentCardToken: String,
+    ) {
+        mutate(
+            "/assessments/$assessmentId/sessions/$sessionId/check-ins",
+            HttpMethod.Post,
+            json.encodeToString(AssessmentCandidateCheckInRequest(studentCardToken, visualConfirmed = true)),
+        )
+    }
+
+    private suspend fun mutate(path: String, method: HttpMethod, body: String): String =
+        client.request(path, method, scope) {
+            contentType(ContentType.Application.Json)
+            setBody(body)
+        }.bodyAsText()
 }

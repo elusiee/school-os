@@ -33,6 +33,10 @@ public class PickupCredential {
     @Column(name = "token_hash", nullable = false, length = 128)
     private String tokenHash;
 
+    @JsonIgnore
+    @Column(name = "encrypted_secret", length = 512)
+    private String encryptedSecret;
+
     @Column(name = "token_algorithm", nullable = false, length = 20)
     private String tokenAlgorithm;
 

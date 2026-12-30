@@ -11,6 +11,7 @@ import com.empuci.school_mgt_system.modules.identity.entity.User;
 import com.empuci.school_mgt_system.modules.identity.entity.UserRoleAssignment;
 import com.empuci.school_mgt_system.modules.academic.repository.ClassSectionRepository;
 import com.empuci.school_mgt_system.modules.identity.repository.AssignmentResourceScopeRepository;
+import com.empuci.school_mgt_system.modules.identity.repository.PermissionRepository;
 import com.empuci.school_mgt_system.modules.identity.repository.UserRoleAssignmentRepository;
 import com.empuci.school_mgt_system.modules.student.repository.StudentProfileRepository;
 import com.empuci.school_mgt_system.modules.organization.entity.Branch;
@@ -32,8 +33,11 @@ class AuthorizationServiceIsolationTest {
     private final AssignmentResourceScopeRepository scopeRepository = mock(AssignmentResourceScopeRepository.class);
     private final ClassSectionRepository classSectionRepository = mock(ClassSectionRepository.class);
     private final StudentProfileRepository studentProfileRepository = mock(StudentProfileRepository.class);
+    private final PermissionRepository permissionRepository = mock(PermissionRepository.class);
     private final AuthorizationService authorizationService =
-            new AuthorizationService(assignmentRepository, scopeRepository, classSectionRepository, studentProfileRepository);
+            new AuthorizationService(
+                    assignmentRepository, scopeRepository, classSectionRepository,
+                    studentProfileRepository, permissionRepository);
 
     @Test
     void doesNotExposeSchoolAResourceWhenTheRequestIsScopedToSchoolB() {

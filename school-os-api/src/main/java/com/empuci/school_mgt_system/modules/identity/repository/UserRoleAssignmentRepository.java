@@ -141,6 +141,28 @@ public interface UserRoleAssignmentRepository extends JpaRepository<UserRoleAssi
             @Param("organizationId") UUID organizationId
     );
 
+    @Query("""
+        SELECT CASE WHEN COUNT(a) > 0 THEN true ELSE false END
+        FROM UserRoleAssignment a
+        JOIN a.user u
+        JOIN a.role r
+        WHERE a.user.id = :userId
+          AND a.organization.id = :organizationId
+          AND u.organization.id = :organizationId
+          AND r.organization.id = :organizationId
+          AND a.scopeType =
+              com.empuci.school_mgt_system.modules.identity.entity.ScopeType.ORGANIZATION
+          AND r.active = true
+          AND r.systemRole = true
+          AND upper(r.name) = 'SCHOOL_OWNER'
+          AND u.isActive = true
+          AND u.isArchived = false
+        """)
+    boolean existsActiveSchoolOwner(
+            @Param("userId") UUID userId,
+            @Param("organizationId") UUID organizationId
+    );
+
     boolean existsByUserId(UUID userId);
 
     boolean existsByUserIdAndRoleIdAndBranchIsNull(

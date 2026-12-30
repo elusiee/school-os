@@ -13,6 +13,104 @@ describe('machine-readable error codes', () => {
     expect(e.kind).toBe('forbidden')
     expect(e.code).toBe('EMAIL_NOT_VERIFIED')
   })
+
+  it('preserves structured assessment schedule issues and safely omits missing details', () => {
+    const e = normalizeError(failed(400, {}, {
+      message: 'The assessment schedule contains conflicts.',
+      issues: [
+        {
+          code: 'VENUE_SESSION_OVERLAP',
+          message: 'The venue is already hosting another assessment session in this time slot.',
+          entityId: 'session-1',
+          conflictDetails: {
+            resourceType: 'VENUE',
+            resourceName: 'Room 3',
+            sessions: [{
+              sessionId: 'session-2',
+              assessmentName: 'English Examination',
+              subjectName: 'English',
+              assessmentDate: '2026-12-01',
+              startTime: '10:00:00',
+              endTime: '11:00:00',
+              classSections: ['JSS 1A'],
+              venueName: 'Room 3',
+            }],
+            relatedSchedules: [{
+              scheduleId: 'timetable-entry-1',
+              scheduleType: 'TIMETABLE_LESSON',
+              name: 'Published timetable lesson',
+              subjectName: 'Science',
+              date: '2026-12-01',
+              startTime: '09:00:00',
+              endTime: '10:00:00',
+              classSections: ['JSS 1B'],
+              venueName: 'Lab 2',
+            }],
+          },
+        },
+        { code: 'CLASS_SESSION_OVERLAP', message: 'Another class session overlaps.' },
+      ],
+    }))
+
+    expect(e.issues).toHaveLength(2)
+    expect(e.issues[0].conflictDetails?.resourceName).toBe('Room 3')
+    expect(e.issues[0].conflictDetails?.sessions?.[0].assessmentName).toBe('English Examination')
+    expect(e.issues[0].conflictDetails?.relatedSchedules?.[0].scheduleId).toBe('timetable-entry-1')
+    expect(e.issues[1]).toEqual({ code: 'CLASS_SESSION_OVERLAP', message: 'Another class session overlaps.' })
+  })
+
+  it('uses one structured validation reason instead of the generic API message', () => {
+    const reason = 'At least one invigilator must be assigned before publication.'
+    const e = normalizeError(failed(400, {}, {
+      message: 'The assessment schedule contains conflicts.',
+      errors: { invigilators: reason },
+      issues: [{ code: 'NO_INVIGILATOR', message: reason, field: 'invigilators' }],
+    }))
+
+    expect(e.message).toBe(reason)
+    expect(e.issues).toHaveLength(1)
+    expect(e.fieldErrors).toEqual({ invigilators: reason })
+  })
+
+  it('summarizes several validation reasons and points to full validation details', () => {
+    const e = normalizeError(failed(400, {}, {
+      message: 'The assessment schedule contains conflicts.',
+      errors: { venue: 'The venue is unavailable.' },
+      issues: [
+        { code: 'VENUE_SESSION_OVERLAP', message: 'The venue is unavailable.' },
+        { code: 'CLASS_SESSION_OVERLAP', message: 'The class section is already booked.' },
+        { code: 'INVIGILATOR_SESSION_OVERLAP', message: 'The invigilator is already assigned.' },
+        { code: 'STUDENT_SESSION_OVERLAP', message: 'A candidate has another session.' },
+      ],
+    }))
+
+    expect(e.message).toBe(
+      '4 validation issues: The venue is unavailable. The class section is already booked. ' +
+      'The invigilator is already assigned. 1 more issue. See the validation panel for full details.',
+    )
+    expect(e.issues).toHaveLength(4)
+  })
+
+  it('does not repeat duplicate messages from field errors and issues', () => {
+    const reason = 'The venue is unavailable.'
+    const e = normalizeError(failed(400, {}, {
+      message: 'The assessment schedule contains conflicts.',
+      errors: { venue: reason, room: reason },
+      issues: [{ code: 'VENUE_SESSION_OVERLAP', message: reason }],
+    }))
+
+    expect(e.message).toBe(reason)
+  })
+
+  it('retains useful fallbacks when structured validation details are absent', () => {
+    const responseError = normalizeError(failed(400, {}, { message: 'The request is not valid.' }))
+    const cfg = {} as InternalAxiosRequestConfig
+    const networkError = normalizeError(new AxiosError('Network Error', undefined, cfg))
+
+    expect(responseError.message).toBe('The request is not valid.')
+    expect(networkError.kind).toBe('network')
+    expect(networkError.message).toMatch(/couldn't reach the server/i)
+  })
 })
 
 describe('subscription restrictions', () => {

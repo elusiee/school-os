@@ -11,6 +11,7 @@ import com.empuci.school_mgt_system.modules.grading.repository.ReportCardUserSig
 import com.empuci.school_mgt_system.modules.gate.dto.request.StudentIdCardConfigRequest;
 import com.empuci.school_mgt_system.modules.gate.dto.response.StudentIdCardConfigResponse;
 import com.empuci.school_mgt_system.modules.gate.dto.response.StudentIdCardIssueResponse;
+import com.empuci.school_mgt_system.modules.gate.dto.response.StudentIdCardPresentationResponse;
 import com.empuci.school_mgt_system.modules.gate.dto.response.StudentIdCardScanResponse;
 import com.empuci.school_mgt_system.modules.gate.dto.response.StudentIdCardStatusResponse;
 import com.empuci.school_mgt_system.modules.gate.entity.GateConfiguration;
@@ -50,6 +51,7 @@ import java.util.Base64;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -207,21 +209,80 @@ public class StudentIdCardService {
 
     @Transactional(readOnly = true)
     public VerifiedStudentCard verifyActiveCardToken(String token, UUID organizationId, UUID branchId) {
-        if (token == null || !token.matches("^[A-Za-z0-9_-]{40,64}$")) {
-            throw notFound("Student ID card is invalid or has been replaced");
-        }
-        StudentIdCard card = cards.findByOrganizationIdAndBranchIdAndTokenHashAndRevokedAtIsNull(
-                        organizationId, branchId, sha256(token))
+        return findActiveCardToken(token, organizationId, branchId)
                 .orElseThrow(() -> notFound("Student ID card is invalid or has been replaced"));
-        StudentProfile student = students.findByIdAndBranchIdAndOrganizationId(
-                        card.getStudentProfileId(), branchId, organizationId)
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<VerifiedStudentCard> findActiveCardToken(String token, UUID organizationId, UUID branchId) {
+        return findActiveCardToken(token, organizationId, branchId, false);
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<UUID> findActiveStudentIdForToken(String token, UUID organizationId, UUID branchId) {
+        if (token == null || !token.matches("^[A-Za-z0-9_-]{40,64}$")) {
+            return Optional.empty();
+        }
+        return cards.findByOrganizationIdAndBranchIdAndTokenHashAndRevokedAtIsNull(
+                        organizationId, branchId, sha256(token))
+                .map(StudentIdCard::getStudentProfileId);
+    }
+
+    @Transactional
+    public Optional<VerifiedStudentCard> findActiveCardTokenForUpdate(String token, UUID organizationId, UUID branchId) {
+        return findActiveCardToken(token, organizationId, branchId, true);
+    }
+
+    private Optional<VerifiedStudentCard> findActiveCardToken(
+            String token, UUID organizationId, UUID branchId, boolean forUpdate) {
+        if (token == null || !token.matches("^[A-Za-z0-9_-]{40,64}$")) {
+            return Optional.empty();
+        }
+        Optional<StudentIdCard> card = forUpdate
+                ? cards.findActiveForUpdate(organizationId, branchId, sha256(token))
+                : cards.findByOrganizationIdAndBranchIdAndTokenHashAndRevokedAtIsNull(
+                        organizationId, branchId, sha256(token));
+        return card.flatMap(activeCard -> students.findByIdAndBranchIdAndOrganizationId(
+                        activeCard.getStudentProfileId(), branchId, organizationId)
                 .filter(profile -> !Boolean.TRUE.equals(profile.getIsArchived()))
                 .filter(profile -> profile.getEnrollmentStatus() == EnrollmentStatus.ACTIVE)
-                .orElseThrow(() -> notFound("Student ID card is invalid or has been replaced"));
-        return new VerifiedStudentCard(student, card.getCardVersion());
+                .map(profile -> new VerifiedStudentCard(profile, activeCard.getCardVersion())));
     }
 
     public record VerifiedStudentCard(StudentProfile studentProfile, int cardVersion) {}
+
+    @Transactional(readOnly = true)
+    public StudentIdCardPresentationResponse assessmentPresentation(VerifiedStudentCard verifiedCard) {
+        StudentProfile student = verifiedCard.studentProfile();
+        Organization organization = student.getOrganization();
+        OrganizationBranding organizationBranding = organization == null
+                ? null : branding.findById(organization.getId()).orElse(null);
+        ClassSection classSection = student.getCurrentClassSection();
+        String studentName = Stream.of(student.getFirstName(), student.getOtherNames(), student.getLastName())
+                .filter(value -> value != null && !value.isBlank())
+                .map(String::trim)
+                .collect(Collectors.joining(" "));
+        return new StudentIdCardPresentationResponse(
+                verifiedCard.cardVersion(),
+                studentName,
+                student.getAdmissionNumber(),
+                student.getBranch() == null ? null : student.getBranch().getName(),
+                classSection == null ? null : classSection.getName(),
+                organization == null ? "School" : organization.getName(),
+                organizationBranding == null ? null : organizationBranding.getLogoAssetId(),
+                organizationBranding == null ? StudentIdCardConfigResponse.defaults()
+                        : configFrom(organizationBranding.getStudentIdCardConfig()));
+    }
+
+    @Transactional(readOnly = true)
+    public AssetService.AssetContent assessmentProfilePhoto(StudentProfile student) {
+        if (student.getProfilePhotoAssetId() == null || student.getOrganization() == null
+                || student.getBranch() == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Student photo not found");
+        }
+        return assetService.studentPhotoContent(
+                student.getProfilePhotoAssetId(), student.getOrganization().getId(), student.getBranch().getId());
+    }
 
     @Transactional(readOnly = true)
     public AssetService.AssetContent signatoryAsset(UUID studentId, UUID assetId) {

@@ -12,7 +12,7 @@ export const useToasts = create<ToastState>((set, get) => ({
   push(message, tone = 'neutral') {
     const id = next++
     set((s) => ({ toasts: [...s.toasts, { id, tone, message }] }))
-    setTimeout(() => get().dismiss(id), 5000)
+    setTimeout(() => get().dismiss(id), tone === 'danger' ? 10_000 : 5_000)
   },
   dismiss: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
 }))

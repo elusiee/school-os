@@ -29,6 +29,41 @@ describe('computeAccess', () => {
     expect(hasPermission(a, 'STUDENT_VIEW')).toBe(false)
     expect(a.all.size).toBe(0)
   })
+  it('elevates only an organization-scoped built-in school owner', () => {
+    const owner: AuthorizationAssignment = {
+      assignmentId: 'owner',
+      role: { name: 'SCHOOL_OWNER', systemRole: true },
+      scope: { type: 'ORGANIZATION' },
+      permissions: ['DASHBOARD_VIEW'],
+    }
+    const access = computeAccess([owner], 'b1')
+    expect(hasPermission(access, 'ASSESSMENT_DEVICE_MANAGE')).toBe(true)
+    expect(hasBroadPermission(access, 'STUDENT_UPDATE')).toBe(true)
+    expect(hasSchoolWidePermission(access, 'SCHOOL_SETTINGS_UPDATE')).toBe(true)
+    expect(hasAnyWithPrefix(access, ['ASSESSMENT_'])).toBe(true)
+    expect(hasPermission(access, 'PARENT_PORTAL_VIEW')).toBe(false)
+    expect(hasBroadPermission(access, 'PARENT_PORTAL_VIEW')).toBe(false)
+    expect(hasSchoolWidePermission(access, 'PARENT_PORTAL_VIEW')).toBe(false)
+    expect(hasAnyWithPrefix(access, ['PARENT_PORTAL_'])).toBe(false)
+    expect(hasPermission(computeAccess([owner, org(['PARENT_PORTAL_VIEW'])], 'b1'), 'PARENT_PORTAL_VIEW')).toBe(true)
+  })
+  it('keeps school owner elevation when the UI role focus filters assignments', () => {
+    const focusedAwayFromOwner = computeAccess([], 'b1', true)
+    expect(hasPermission(focusedAwayFromOwner, 'FINANCIAL_REPORT_VIEW')).toBe(true)
+    expect(hasSchoolWidePermission(focusedAwayFromOwner, 'SCHOOL_SETTINGS_UPDATE')).toBe(true)
+  })
+  it('does not elevate a name-matched custom role or branch-scoped owner role', () => {
+    const namedCustomRole: AuthorizationAssignment = {
+      ...org([]),
+      role: { name: 'SCHOOL_OWNER', systemRole: false },
+    }
+    const branchOwner: AuthorizationAssignment = {
+      ...branch('owner-branch', []),
+      role: { name: 'SCHOOL_OWNER', systemRole: true },
+    }
+    expect(hasPermission(computeAccess([namedCustomRole], 'b1'), 'STUDENT_VIEW')).toBe(false)
+    expect(hasPermission(computeAccess([branchOwner], 'owner-branch'), 'STUDENT_VIEW')).toBe(false)
+  })
   it('keeps resource-scoped permissions separate from broad ones', () => {
     const a = computeAccess([scoped(['ATTENDANCE_MARK'])], 'b1')
     expect(hasPermission(a, 'ATTENDANCE_MARK')).toBe(true)

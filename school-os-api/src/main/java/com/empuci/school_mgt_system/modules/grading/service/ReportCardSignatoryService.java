@@ -391,9 +391,8 @@ public class ReportCardSignatoryService {
     }
 
     private boolean isSchoolOwner(AuthenticatedUser actor) {
-        return actor != null && authorization.getUserRoles(actor.userId(), actor.organizationId())
-                .stream()
-                .anyMatch(role -> "SCHOOL_OWNER".equalsIgnoreCase(role));
+        return actor != null
+                && authorization.isSchoolOwnerInOrganization(actor.userId(), actor.organizationId());
     }
 
     private boolean canViewBranch(AuthenticatedUser actor, UUID branchId, ReportCardBranchSignatory branch) {

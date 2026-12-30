@@ -15,21 +15,56 @@ import {
   type AssessmentCbtTransferStatus,
 } from '@/lib/api/assessment-operations'
 import type { AssessmentAttemptOperationsRow } from '@/lib/api/assessment-operations'
+import { useSessionTerm } from '../options'
 import { useListAssessments, listAssessmentSessions } from '@/lib/api/generated/endpoints/assessment-controller/assessment-controller'
 import { usePermissions } from '@/lib/permissions/use-permissions'
 import { Button } from '@/components/ui/button'
-import { Badge, Card, Field, Input, Textarea } from '@/components/ui/primitives'
+import { Badge, Card, Field, Input, Skeleton, Textarea } from '@/components/ui/primitives'
 import { Select } from '@/components/ui/controls'
 import { EmptyState, ErrorState, PageHeader } from '@/components/ui/states'
 import { Modal } from '@/components/ui/dialog'
 
-const incidentTypes = [
-  'SUSPECTED_CHEATING', 'IDENTITY_VERIFICATION', 'TECHNICAL_COMPUTER',
-  'CONNECTIVITY', 'DISRUPTIVE_BEHAVIOUR', 'MEDICAL_EMERGENCY',
+const incidentTypeOptions = [
+  {
+    value: 'SUSPECTED_CHEATING',
+    label: 'Suspected cheating',
+    guidance: 'Record the specific behaviour observed; do not state an unverified conclusion as fact.',
+  },
+  {
+    value: 'IDENTITY_VERIFICATION',
+    label: 'Identity verification concern',
+    guidance: 'Record a mismatch, failed verification, or other concern about confirming the candidate identity.',
+  },
+  {
+    value: 'TECHNICAL_COMPUTER',
+    label: 'Computer or device problem',
+    guidance: 'Record a device failure, kiosk issue, or other equipment problem affecting the sitting.',
+  },
+  {
+    value: 'CONNECTIVITY',
+    label: 'Network or connectivity problem',
+    guidance: 'Record an internet or server connection interruption and its effect on the sitting.',
+  },
+  {
+    value: 'DISRUPTIVE_BEHAVIOUR',
+    label: 'Disruptive behaviour',
+    guidance: 'Record the behaviour and its effect on other candidates or the sitting.',
+  },
+  {
+    value: 'MEDICAL_EMERGENCY',
+    label: 'Medical emergency',
+    guidance: 'Record the incident and immediate response; include only necessary medical details.',
+  },
 ]
+
+function incidentTypeLabel(value: string) {
+  return incidentTypeOptions.find((type) => type.value === value)?.label
+    ?? value.replaceAll('_', ' ').toLowerCase().replace(/^\w/, (char) => char.toUpperCase())
+}
 
 export function AssessmentOperationsPage() {
   const run = useRun()
+  const currentPeriod = useSessionTerm()
   const { has } = usePermissions()
   const canManageInvigilators = has('ASSESSMENT_MANAGE_INVIGILATORS')
   const canResolveIncidents = has('ASSESSMENT_CONFIG_MANAGE')
@@ -42,9 +77,13 @@ export function AssessmentOperationsPage() {
   const canCorrect = has('ASSESSMENT_CORRECT_RESULTS')
   const canCbtReconcile = has('ASSESSMENT_CBT_RECONCILE')
   const canTransferCbt = has('SCORE_CREATE')
+  const canViewAttemptOperations = canResetAttempts || canViewAttemptEvents || canManageInvigilators
+    || canMark || canModerate || canApprove || canPublish || canCorrect
   const [assessmentId, setAssessmentId] = useState('')
   const [sessionId, setSessionId] = useState('')
   const [incidentType, setIncidentType] = useState('')
+  const [incidentCandidateId, setIncidentCandidateId] = useState('')
+  const [incidentAttemptId, setIncidentAttemptId] = useState('')
   const [observedFacts, setObservedFacts] = useState('')
   const [allegation, setAllegation] = useState('')
   const [attendanceCandidateId, setAttendanceCandidateId] = useState('')
@@ -67,7 +106,11 @@ export function AssessmentOperationsPage() {
   const [transferStatus, setTransferStatus] = useState<AssessmentCbtTransferStatus | null>(null)
   const [reconcileReason, setReconcileReason] = useState('')
 
-  const assessments = useListAssessments({})
+  const hasCurrentPeriod = !!currentPeriod.sessionId && !!currentPeriod.termId
+  const assessments = useListAssessments({
+    academicSessionId: currentPeriod.sessionId || undefined,
+    termId: currentPeriod.termId || undefined,
+  }, { query: { enabled: !currentPeriod.loading && hasCurrentPeriod } })
   const sessions = useQuery({
     queryKey: ['assessment-operations-sessions', assessmentId],
     queryFn: () => listAssessmentSessions(assessmentId),
@@ -98,8 +141,11 @@ export function AssessmentOperationsPage() {
   const attempts = useQuery({
     queryKey: ['assessment-operations-attempts', assessmentId, sessionId],
     queryFn: () => getAssessmentAttemptOperations(assessmentId, sessionId),
-    enabled: canResetAttempts && !!assessmentId && !!sessionId,
+    enabled: canViewAttemptOperations && !!assessmentId && !!sessionId,
   })
+  const incidentAttemptOptions = (attempts.data ?? []).filter((attempt) =>
+    !incidentCandidateId || attempt.candidateId === incidentCandidateId)
+  const selectedIncidentType = incidentTypeOptions.find((type) => type.value === incidentType)
   const attemptEvents = useQuery({
     queryKey: ['assessment-attempt-events', assessmentId, sessionId, eventsAttemptId],
     queryFn: () => getAssessmentAttemptEvents(assessmentId, sessionId, eventsAttemptId),
@@ -110,11 +156,15 @@ export function AssessmentOperationsPage() {
     if (!canManageInvigilators || !incidentType || !observedFacts.trim()) return
     await run(async () => {
       await recordAssessmentIncident(assessmentId, sessionId, {
+        candidateId: incidentCandidateId || undefined,
+        attemptId: incidentAttemptId || undefined,
         incidentType,
         observedFacts: observedFacts.trim(),
         allegation: allegation.trim() || undefined,
       })
       setIncidentType('')
+      setIncidentCandidateId('')
+      setIncidentAttemptId('')
       setObservedFacts('')
       setAllegation('')
       await incidents.refetch()
@@ -324,13 +374,22 @@ export function AssessmentOperationsPage() {
       <Card className="mb-5 p-4">
         <div className="grid gap-3 sm:grid-cols-2">
           <Field id="operations-assessment" label="Assessment">
-            {(a) => <Select {...a} value={assessmentId} onChange={(event) => { setAssessmentId(event.target.value); setSessionId('') }}>
+            {(a) => <Select {...a} value={assessmentId} disabled={currentPeriod.loading || !hasCurrentPeriod || assessments.isPending} onChange={(event) => {
+              setAssessmentId(event.target.value)
+              setSessionId('')
+              setIncidentCandidateId('')
+              setIncidentAttemptId('')
+            }}>
               <option value="">Choose an assessment</option>
               {(assessments.data ?? []).map((assessment) => <option key={assessment.id} value={assessment.id}>{assessment.name}</option>)}
             </Select>}
           </Field>
           <Field id="operations-session" label="Sitting">
-            {(a) => <Select {...a} value={sessionId} onChange={(event) => setSessionId(event.target.value)} disabled={!assessmentId}>
+            {(a) => <Select {...a} value={sessionId} onChange={(event) => {
+              setSessionId(event.target.value)
+              setIncidentCandidateId('')
+              setIncidentAttemptId('')
+            }} disabled={!assessmentId}>
               <option value="">Choose a sitting</option>
               {(sessions.data ?? []).map((session) => <option key={session.id} value={session.id}>
                 {session.assessmentDate} · {session.startTime?.slice(0, 5)} · {session.subjectName ?? 'Session'}
@@ -338,6 +397,8 @@ export function AssessmentOperationsPage() {
             </Select>}
           </Field>
         </div>
+        {currentPeriod.error && <p role="alert" className="mt-3 text-sm text-danger">The active academic session and term could not be loaded, so assessment choices are unavailable.</p>}
+        {assessments.isError && <ErrorState error={assessments.error} onRetry={() => void assessments.refetch()} />}
       </Card>
 
       {!sessionId
@@ -347,14 +408,20 @@ export function AssessmentOperationsPage() {
             <Card className="mb-5 p-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <h2 className="font-semibold text-ink">Attempt and retake operations</h2>
-                  <p className="mt-1 text-sm text-ink-2">Reset only appears when policy, result status and secure device release allow it. Every prior attempt remains in the audit history.</p>
+                  <h2 className="font-semibold text-ink">Official attempts and result review</h2>
+                  <p className="mt-1 text-sm text-ink-2">
+                    Practice attempts are excluded. Reset remains a separate, restricted action; every prior official attempt stays in the audit history.
+                  </p>
                 </div>
-                {canResetAttempts && <Button variant="secondary" onClick={() => void attempts.refetch()}>Refresh attempts</Button>}
+                {canViewAttemptOperations && <Button variant="secondary" onClick={() => void attempts.refetch()}>Refresh attempts</Button>}
               </div>
-              {!canResetAttempts ? <p className="mt-3 text-sm text-ink-2">The assessment-attempt reset permission is required to review retake eligibility.</p>
+              {!canViewAttemptOperations ? <p className="mt-3 text-sm text-ink-2">
+                Assessment view, invigilation, or result-review permission is required to view official attempts.
+              </p>
                 : attempts.isError ? <div className="mt-3"><ErrorState error={attempts.error} onRetry={() => attempts.refetch()} /></div>
-                  : (attempts.data ?? []).length === 0 ? <div className="mt-3"><EmptyState title="No attempts" description="No candidate attempts have been recorded for this sitting." /></div>
+                  : attempts.isPending ? <div className="mt-3"><Skeleton className="h-24 w-full" /></div>
+                    : (attempts.data ?? []).length === 0 ? <div className="mt-3"><EmptyState title="No official attempts"
+                      description="No official candidate attempts have been recorded for this sitting. Practice-mode attempts are intentionally excluded here." /></div>
                     : <div className="mt-3 divide-y divide-line">
                       {(attempts.data ?? []).map((row) => (
                         <div key={row.attemptId} className="space-y-2 py-3">
@@ -535,7 +602,9 @@ export function AssessmentOperationsPage() {
             <Card className="mb-5 p-4">
               <h2 className="mb-3 font-semibold text-ink">Question performance</h2>
               {analytics.isError ? <ErrorState error={analytics.error} onRetry={() => analytics.refetch()} />
-                : (analytics.data ?? []).length === 0 ? <EmptyState title="No submitted question marks" description="Question statistics appear after submitted attempts are marked." />
+                : analytics.isPending ? <Skeleton className="h-24 w-full" />
+                  : (analytics.data ?? []).length === 0 ? <EmptyState title="No official question marks"
+                    description="No official attempt marks are available for this sitting yet. Practice-mode attempts are excluded from these statistics." />
                   : <div className="divide-y divide-line">
                     {(analytics.data ?? []).map((row) => (
                       <div key={row.questionNumber} className="grid gap-2 py-3 sm:grid-cols-[5rem_1fr_8rem_8rem]">
@@ -550,22 +619,67 @@ export function AssessmentOperationsPage() {
 
             <Card className="mb-5 p-4">
               <h2 className="mb-3 font-semibold text-ink">Record incident</h2>
+              <p className="mb-3 text-sm text-ink-2">
+                Record a sitting irregularity for review. Saving opens an auditable incident and notifies CBT operations; it does not decide misconduct or change marks.
+                Describe what was directly observed in the facts field. Keep any allegation separate and optional. An incident is later resolved or dismissed with a recorded outcome.
+              </p>
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field id="incident-type" label="Incident type" required>
                   {(a) => <Select {...a} value={incidentType} onChange={(event) => setIncidentType(event.target.value)}>
                     <option value="">Choose a type</option>
-                    {incidentTypes.map((type) => <option key={type} value={type}>{type.replaceAll('_', ' ').toLowerCase()}</option>)}
+                    {incidentTypeOptions.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}
                   </Select>}
                 </Field>
                 <Field id="incident-allegation" label="Allegation" hint="Optional. Keep allegations separate from facts.">
                   {(a) => <Input {...a} value={allegation} onChange={(event) => setAllegation(event.target.value)} maxLength={2000} />}
                 </Field>
               </div>
-              <div className="mt-3">
-                <Field id="incident-facts" label="Observed facts" required>
-                  {(a) => <Input {...a} value={observedFacts} onChange={(event) => setObservedFacts(event.target.value)} maxLength={5000} />}
+              {selectedIncidentType && <p className="mt-2 text-sm text-ink-3">{selectedIncidentType.guidance}</p>}
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                <Field id="incident-candidate" label="Candidate (optional)">
+                  {(a) => <Select {...a} value={incidentCandidateId} onChange={(event) => {
+                    const nextCandidateId = event.target.value
+                    setIncidentCandidateId(nextCandidateId)
+                    setIncidentAttemptId((current) => current && !(attempts.data ?? []).some((attempt) =>
+                      attempt.attemptId === current
+                      && (!nextCandidateId || attempt.candidateId === nextCandidateId))
+                      ? '' : current)
+                  }}>
+                    <option value="">Session-level incident</option>
+                    {(attendance.data ?? []).map((candidate) => (
+                      <option key={candidate.candidateId} value={candidate.candidateId}>
+                        {candidate.admissionNumber} · {candidate.candidateName}
+                      </option>
+                    ))}
+                  </Select>}
+                </Field>
+                <Field id="incident-attempt" label="Official attempt (optional)"
+                  hint="Practice attempts are excluded from the official incident selector.">
+                  {(a) => <Select {...a} value={incidentAttemptId}
+                    disabled={attempts.isPending || !canViewAttemptOperations || incidentAttemptOptions.length === 0}
+                    onChange={(event) => {
+                      const attemptId = event.target.value
+                      setIncidentAttemptId(attemptId)
+                      if (attemptId && !incidentCandidateId) {
+                        const attempt = incidentAttemptOptions.find((item) => item.attemptId === attemptId)
+                        if (attempt) setIncidentCandidateId(attempt.candidateId)
+                      }
+                    }}>
+                    <option value="">No attempt linked</option>
+                    {incidentAttemptOptions.map((attempt) => (
+                      <option key={attempt.attemptId} value={attempt.attemptId}>
+                        Attempt {attempt.attemptNumber} · {attempt.admissionNumber} · {attempt.attemptStatus.replaceAll('_', ' ')}
+                      </option>
+                    ))}
+                  </Select>}
                 </Field>
               </div>
+              <div className="mt-3">
+                <Field id="incident-facts" label="Observed facts" required>
+                  {(a) => <Textarea {...a} rows={4} value={observedFacts} onChange={(event) => setObservedFacts(event.target.value)} maxLength={5000} />}
+                </Field>
+              </div>
+              {attempts.isError && <div className="mt-3"><ErrorState error={attempts.error} onRetry={() => void attempts.refetch()} /></div>}
               <Button className="mt-3" disabled={!canManageInvigilators || !incidentType || !observedFacts.trim()} onClick={() => void reportIncident()}>
                 <Plus className="h-4 w-4" aria-hidden />Record incident
               </Button>
@@ -579,11 +693,26 @@ export function AssessmentOperationsPage() {
                     {(incidents.data ?? []).map((incident) => (
                       <div key={incident.id} className="py-3">
                         <div className="flex items-center justify-between gap-3">
-                          <p className="font-medium text-ink">{incident.incidentType.replaceAll('_', ' ').toLowerCase()
-                            .replace(/^\w/, (char) => char.toUpperCase())}</p>
+                          <p className="font-medium text-ink">{incidentTypeLabel(incident.incidentType)}</p>
                           <Badge tone={incident.status === 'OPEN' ? 'danger' : incident.status === 'RESOLVED' ? 'ok' : 'warn'}>{incident.status}</Badge>
                         </div>
-                        <p className="mt-1 text-sm text-ink-2">{incident.observedFacts}</p>
+                        {incident.candidateId && (
+                          <p className="mt-1 text-xs text-ink-3">
+                            Candidate: {(attendance.data ?? []).find((candidate) => candidate.candidateId === incident.candidateId)?.candidateName
+                              ?? 'Linked candidate'}
+                          </p>
+                        )}
+                        {incident.attemptId && (
+                          <p className="mt-1 text-xs text-ink-3">
+                            {(attempts.data ?? []).find((attempt) => attempt.attemptId === incident.attemptId)
+                              ? `Attempt ${(attempts.data ?? []).find((attempt) => attempt.attemptId === incident.attemptId)?.attemptNumber}`
+                              : 'Linked attempt'}
+                          </p>
+                        )}
+                        <p className="mt-1 text-sm text-ink-2"><strong>Observed facts:</strong> {incident.observedFacts}</p>
+                        {incident.allegation && (
+                          <p className="mt-1 text-sm text-ink-3"><strong>Allegation:</strong> {incident.allegation}</p>
+                        )}
                         {incident.outcome && <p className="mt-1 text-sm text-ink-3">Outcome: {incident.outcome}</p>}
                         {canResolveIncidents && ['OPEN', 'INVESTIGATING'].includes(incident.status) && (
                           <div className="mt-3 grid gap-2 sm:grid-cols-[12rem_1fr_auto]">

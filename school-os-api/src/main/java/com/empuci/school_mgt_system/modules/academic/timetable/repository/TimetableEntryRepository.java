@@ -110,6 +110,12 @@ public interface TimetableEntryRepository extends JpaRepository<TimetableEntry, 
         select e from TimetableEntry e
           join fetch e.version v
           join fetch v.timetable t
+          join fetch e.classSection
+          join fetch e.subject
+          join fetch e.teacher
+          left join fetch e.venue
+          join fetch e.startPeriod
+          join fetch e.endPeriod
         where t.branch.id = :branchId
           and v.status = com.empuci.school_mgt_system.modules.academic.timetable.entity.TimetableVersionStatus.PUBLISHED
           and e.teacher.id = :teacherId

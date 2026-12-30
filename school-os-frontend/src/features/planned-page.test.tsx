@@ -14,6 +14,7 @@ import { RouteGuard } from './planned-page'
 
 let subscription = activeSubscription
 let resources = entitledResources()
+let assignedSessions: Array<{ assessmentId: string; assessmentName: string; sessionId: string }> = []
 
 let client: QueryClient
 let content: ReactNode = null
@@ -45,11 +46,13 @@ beforeEach(() => {
   scope.setSlug('test-school')
   subscription = activeSubscription
   resources = entitledResources()
+  assignedSessions = []
   signIn(['REPORT_VIEW'])
   api.defaults.adapter = async (cfg) => {
     const ok = (data: unknown) => ({ data, status: 200, statusText: 'OK', headers: {}, config: cfg })
     if (cfg.url === '/subscription/current') return ok(subscription)
     if (cfg.url === '/subscription/resources') return ok(resources)
+    if (cfg.url === '/assessment-invigilations/my-sessions') return ok(assignedSessions)
     throw new Error(`unmocked ${cfg.url}`)
   }
 })
@@ -97,5 +100,26 @@ describe('RouteGuard entitlement checks', () => {
     renderRoute('/reports')
     expect(screen.queryByText('Protected content')).toBeNull()
     expect(screen.queryByText(/locked by your plan/i)).toBeNull()
+  })
+
+  it('opens Examination Devices for an assigned invigilator without management permissions', async () => {
+    signIn([])
+    assignedSessions = [{
+      assessmentId: 'assessment-1',
+      assessmentName: 'Mathematics CBT',
+      sessionId: 'session-1',
+    }]
+
+    renderRoute('/academics/assessment-devices')
+
+    expect(await screen.findByText('Protected content')).toBeInTheDocument()
+  })
+
+  it('denies Examination Devices when the authenticated user has no eligible assignment', async () => {
+    signIn([])
+    renderRoute('/academics/assessment-devices')
+
+    expect(await screen.findByText("You don't have access to this page")).toBeInTheDocument()
+    expect(screen.queryByText('Protected content')).toBeNull()
   })
 })

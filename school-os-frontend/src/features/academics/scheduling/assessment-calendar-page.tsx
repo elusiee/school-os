@@ -20,13 +20,15 @@ interface CalendarItem { session: AssessmentSessionResponse; assessmentName?: st
 
 export function AssessmentCalendarPage() {
   const st = useSessionTerm()
-  const [academicSessionId, setAcademicSessionId] = useState('')
-  const [termId, setTermId] = useState('')
+  const academicSessionId = st.sessionId
+  const termId = st.termId
   const [cursor, setCursor] = useState(() => new Date())
   const [view, setView] = useState<'month' | 'list'>('month')
 
   const params = { ...(academicSessionId ? { academicSessionId } : {}), ...(termId ? { termId } : {}) }
-  const assessments = useListAssessments(params)
+  const assessments = useListAssessments(params, {
+    query: { enabled: !st.loading && !!academicSessionId && !!termId },
+  })
   const rows = assessments.data ?? []
   const queries = useQueries({
     queries: rows.map((assessment) => ({
@@ -36,8 +38,8 @@ export function AssessmentCalendarPage() {
     })),
   })
 
-  const loading = assessments.isPending || queries.some((q) => q.isPending)
-  const error = assessments.error ?? queries.find((q) => q.isError)?.error
+  const loading = st.loading || assessments.isPending || queries.some((q) => q.isPending)
+  const error = st.error ?? assessments.error ?? queries.find((q) => q.isError)?.error
   const items = useMemo<CalendarItem[]>(() => {
     const out: CalendarItem[] = []
     rows.forEach((assessment, index) => {
@@ -82,19 +84,19 @@ export function AssessmentCalendarPage() {
 
   return (
     <>
-      <PageHeader title="Assessment calendar" description="Every scheduled assessment session on its actual date, across all assessments in the branch." />
+      <PageHeader title="Assessment calendar" description="Scheduled assessment sessions for the selected academic session and term." />
 
       <div className="mb-5 flex flex-wrap items-end gap-3">
         <div className="w-52">
           <label htmlFor="cal-session" className="mb-1 block text-xs font-medium text-ink-2">Session</label>
-          <Select id="cal-session" value={academicSessionId} onChange={(e) => { setAcademicSessionId(e.target.value); st.setSessionId(e.target.value) }}>
+          <Select id="cal-session" value={academicSessionId} onChange={(e) => st.setSessionId(e.target.value)}>
             <option value="">All sessions</option>
             {st.sessionOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </Select>
         </div>
         <div className="w-44">
           <label htmlFor="cal-term" className="mb-1 block text-xs font-medium text-ink-2">Term</label>
-          <Select id="cal-term" value={termId} onChange={(e) => { setTermId(e.target.value); st.setTermId(e.target.value) }}>
+          <Select id="cal-term" value={termId} onChange={(e) => st.setTermId(e.target.value)}>
             <option value="">All terms</option>
             {st.termOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </Select>

@@ -72,7 +72,14 @@ public class AssessmentOperationsController {
     }
 
     @GetMapping("/assessments/{assessmentId}/sessions/{sessionId}/attempts")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ASSESSMENT_ATTEMPT_RESET')")
+    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ASSESSMENT_ATTEMPT_RESET') "
+            + "or @authorizationEvaluator.hasPermission(authentication, 'ASSESSMENT_VIEW') "
+            + "or @authorizationEvaluator.hasPermission(authentication, 'ASSESSMENT_MANAGE_INVIGILATORS') "
+            + "or @authorizationEvaluator.hasPermission(authentication, 'ASSESSMENT_MARK_SUBMIT') "
+            + "or @authorizationEvaluator.hasPermission(authentication, 'ASSESSMENT_MODERATE_RESULTS') "
+            + "or @authorizationEvaluator.hasPermission(authentication, 'ASSESSMENT_APPROVE_RESULTS') "
+            + "or @authorizationEvaluator.hasPermission(authentication, 'ASSESSMENT_PUBLISH_RESULTS') "
+            + "or @authorizationEvaluator.hasPermission(authentication, 'ASSESSMENT_CORRECT_RESULTS')")
     public ResponseEntity<List<AssessmentAttemptOperationsResponse>> attempts(
             @PathVariable UUID assessmentId, @PathVariable UUID sessionId) {
         return ResponseEntity.ok(operationsService.attempts(assessmentId, sessionId));

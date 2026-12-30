@@ -3,15 +3,32 @@ package com.empuci.schoolmgt.feature.assessmentscheduling.presentation
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.empuci.schoolmgt.core.scanning.ScanCoordinator
+import com.empuci.schoolmgt.core.scanning.ScanEvent
 import com.empuci.schoolmgt.core.ui.components.*
+import com.empuci.schoolmgt.feature.assessmentscheduling.data.AssessmentIdentityPreviewDto
+import com.empuci.schoolmgt.feature.gate.data.StudentIdCardConfigDto
+import com.empuci.schoolmgt.feature.gate.data.StudentIdCardIssueDto
+import com.empuci.schoolmgt.feature.gate.presentation.StudentIdCardPreview
 import com.empuci.schoolmgt.core.ui.theme.*
 import com.empuci.schoolmgt.feature.assignments.data.prettyLabel
 import org.koin.compose.viewmodel.koinViewModel
@@ -26,6 +43,7 @@ fun AssessmentSchedulingRoute(onBack: () -> Unit, vm: AssessmentSchedulingViewMo
 @Composable
 private fun AssessmentSchedulingScreen(state: AssessmentSchedulingState, onBack: () -> Unit, vm: AssessmentSchedulingViewModel) {
     val selected = state.selected
+    val cameraPermission = rememberCameraPermissionState()
     var showCreate by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
     var type by remember { mutableStateOf("EXAM") }
@@ -134,6 +152,19 @@ private fun AssessmentSchedulingScreen(state: AssessmentSchedulingState, onBack:
 
                 if (state.selectedSessionId != null) {
                     item { SchoolOSSectionHeading("Candidates", "${state.candidates.size} in selected session") }
+                    if (state.can("ASSESSMENT_MANAGE_INVIGILATORS")
+                        || state.can("ASSESSMENT_SCHEDULE_VIEW")) item {
+                        SchoolOSCard {
+                            Column(verticalArrangement = Arrangement.spacedBy(SchoolOSSpace.sm)) {
+                                Text("Verify the student against their school ID card before authorising check-in.")
+                                SchoolOSButton(
+                                    "Scan student ID card",
+                                    onClick = vm::openIdentityScanner,
+                                    enabled = !state.identityBusy,
+                                )
+                            }
+                        }
+                    }
                     if (state.can("ASSESSMENT_MANAGE_CANDIDATES")) item {
                         Column(verticalArrangement = Arrangement.spacedBy(SchoolOSSpace.sm), modifier = Modifier.fillMaxWidth()) {
                             if (students.isNotEmpty()) {
@@ -249,7 +280,268 @@ private fun AssessmentSchedulingScreen(state: AssessmentSchedulingState, onBack:
             dismissButton = { SchoolOSTextButton(onClick = { editingSession = null }) { Text("Cancel") } }
         )
     }
+
+    if (state.identityScannerOpen) {
+        AssessmentIdentityScannerDialog(
+            state = state,
+            permissionGranted = cameraPermission.granted,
+            requestPermission = cameraPermission.request,
+            onDetected = vm::onIdentityQrDetected,
+            coordinator = vm.identityScanCoordinatorForInput,
+            onHidEvents = vm::onIdentityHidScanEvents,
+            onClose = vm::closeIdentityScanner,
+        )
+    }
+
+    state.identityPreview?.let { preview ->
+        CandidateIdentityVerificationDialog(
+            preview = preview,
+            photoBytes = state.identityPhotoBytes,
+            busy = state.identityBusy,
+            error = state.identityError,
+            onReject = vm::rejectIdentity,
+            onConfirm = vm::confirmIdentityCheckIn,
+        )
+    }
 }
+
+@Composable
+private fun AssessmentIdentityScannerDialog(
+    state: AssessmentSchedulingState,
+    permissionGranted: Boolean,
+    requestPermission: () -> Unit,
+    onDetected: (String) -> Unit,
+    coordinator: ScanCoordinator,
+    onHidEvents: (List<ScanEvent>) -> Unit,
+    onClose: () -> Unit,
+) {
+    var inputMode by remember { mutableStateOf("camera") }
+    Dialog(
+        onDismissRequest = onClose,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(0.94f).widthIn(max = 640.dp),
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surface,
+        ) {
+            Column(
+                modifier = Modifier.padding(SchoolOSSpace.lg),
+                verticalArrangement = Arrangement.spacedBy(SchoolOSSpace.md),
+            ) {
+                SchoolOSSectionHeading(
+                    "Scan student ID card",
+                    "The card will be checked against this examination sitting.",
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(SchoolOSSpace.sm)) {
+                    SchoolOSOutlinedButton(onClick = { coordinator.rearm(); inputMode = "camera" }, enabled = permissionGranted) {
+                        Text("Use camera")
+                    }
+                    SchoolOSOutlinedButton(onClick = { coordinator.rearm(); inputMode = "hid" }) {
+                        Text("Use USB/Bluetooth scanner")
+                    }
+                }
+                if (inputMode == "camera" && !permissionGranted) {
+                    SchoolOSCard {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(SchoolOSSpace.sm),
+                        ) {
+                            Icon(Icons.Default.CameraAlt, contentDescription = null, modifier = Modifier.size(40.dp))
+                            Text("Camera permission is needed")
+                            Text("Allow camera access to scan the student's school ID card.")
+                            SchoolOSButton("Allow camera", onClick = requestPermission)
+                        }
+                    }
+                } else if (inputMode == "camera") {
+                    Box(
+                        Modifier.fillMaxWidth().height(360.dp)
+                            .clip(RoundedCornerShape(20.dp)).background(Color.Black),
+                    ) {
+                        SchoolOSQrScanner(
+                            modifier = Modifier.fillMaxSize(),
+                            active = !state.identityScanProcessing,
+                            onDetected = onDetected,
+                        )
+                        if (state.identityScanProcessing) {
+                            Surface(
+                                Modifier.align(Alignment.Center),
+                                shape = RoundedCornerShape(16.dp),
+                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                            ) {
+                                Row(
+                                    Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                                    Text("Verifying ID card…")
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    HidScanInput(
+                        label = "Student ID card QR",
+                        coordinator = coordinator,
+                        onEvents = onHidEvents,
+                        enabled = !state.identityScanProcessing,
+                    )
+                }
+                state.identityScanError?.let { SchoolOSErrorBanner(it) }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    SchoolOSTextButton(onClick = onClose) { Text("Cancel scan") }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CandidateIdentityVerificationDialog(
+    preview: AssessmentIdentityPreviewDto,
+    photoBytes: ByteArray?,
+    busy: Boolean,
+    error: String?,
+    onReject: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    val photo = remember(photoBytes) { photoBytes?.let { decodeImageBitmap(it) } }
+    Dialog(
+        onDismissRequest = {},
+        properties = DialogProperties(
+            dismissOnBackPress = false,
+            dismissOnClickOutside = false,
+            usePlatformDefaultWidth = false,
+        ),
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(0.96f).widthIn(max = 680.dp),
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surface,
+        ) {
+            Column(
+                modifier = Modifier.heightIn(max = 760.dp).verticalScroll(rememberScrollState())
+                    .padding(SchoolOSSpace.lg),
+                verticalArrangement = Arrangement.spacedBy(SchoolOSSpace.md),
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Student Identity Verification", style = MaterialTheme.typography.headlineSmall)
+                    Text(
+                        "Student identified. Compare the person present with this profile and the assigned sitting.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+
+                SchoolOSCard {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(SchoolOSSpace.md),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (photo != null) {
+                            Image(
+                                bitmap = photo,
+                                contentDescription = "${preview.studentName} profile photograph",
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.width(132.dp).height(168.dp)
+                                    .clip(RoundedCornerShape(12.dp)),
+                            )
+                        } else {
+                            Surface(
+                                modifier = Modifier.size(132.dp, 168.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        studentInitials(preview.studentName),
+                                        style = MaterialTheme.typography.headlineMedium,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    )
+                                }
+                            }
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text(preview.studentName, style = MaterialTheme.typography.titleLarge)
+                            IdentityDetail("Student/admission ID", preview.admissionNumber)
+                            IdentityDetail(
+                                "Class and arm",
+                                listOfNotNull(preview.className, preview.armName).joinToString(" · ").ifBlank { null },
+                            )
+                            IdentityDetail("School/branch", preview.branchName)
+                            IdentityDetail("Student status", preview.studentStatus)
+                        }
+                    }
+                }
+
+                preview.idCard?.let { card ->
+                    StudentIdCardPreview(
+                        card = StudentIdCardIssueDto(
+                            cardVersion = card.cardVersion,
+                            studentName = card.studentName,
+                            admissionNumber = card.admissionNumber,
+                            branchName = card.branchName,
+                            classSectionName = card.classSectionName,
+                            schoolName = card.schoolName,
+                            schoolLogoAssetId = card.schoolLogoAssetId,
+                            config = card.config ?: StudentIdCardConfigDto(showBranch = true, showClass = true),
+                        ),
+                        photoBytes = photoBytes,
+                    )
+                }
+
+                SchoolOSCard {
+                    Column(verticalArrangement = Arrangement.spacedBy(SchoolOSSpace.xs)) {
+                        Text("Examination assignment", style = MaterialTheme.typography.titleMedium)
+                        IdentityDetail("Assessment", preview.assessmentName)
+                        IdentityDetail("Examination type", preview.examinationType)
+                        IdentityDetail("Academic session and term", listOfNotNull(preview.academicSessionName, preview.termName).joinToString(" · ").ifBlank { null })
+                        IdentityDetail("Sitting", listOfNotNull(preview.sittingDate, listOfNotNull(preview.startTime, preview.endTime).joinToString("–").ifBlank { null }).joinToString(" · ").ifBlank { null })
+                        IdentityDetail("Venue", preview.venueName)
+                        IdentityDetail("Assigned device", listOfNotNull(preview.deviceName, preview.deviceCode).joinToString(" · ").ifBlank { null })
+                        IdentityDetail("Seat", preview.seatLabel)
+                    }
+                }
+
+                error?.let { SchoolOSErrorBanner(it) }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(SchoolOSSpace.sm, Alignment.End),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    SchoolOSTextButton(onClick = onReject, enabled = !busy) { Text("Reject") }
+                    SchoolOSButton(
+                        "Confirm check-in",
+                        onClick = onConfirm,
+                        enabled = !busy,
+                    )
+                }
+                if (busy) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                        Text("Saving verification…", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun IdentityDetail(label: String, value: String?) {
+    if (!value.isNullOrBlank()) {
+        Text("$label: $value", style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+private fun studentInitials(name: String): String = name
+    .split(" ")
+    .mapNotNull { it.firstOrNull()?.uppercaseChar() }
+    .take(2)
+    .joinToString("")
 
 
 @OptIn(ExperimentalMaterial3Api::class)

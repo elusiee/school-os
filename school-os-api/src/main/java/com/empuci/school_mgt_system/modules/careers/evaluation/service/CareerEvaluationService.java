@@ -122,11 +122,12 @@ public class CareerEvaluationService {
                 || authorizationService.hasPermission(userId, orgId, null, EVAL_VIEW);
         boolean hasSubmit = authorizationService.hasPermission(userId, orgId, BranchContext.getBranchId(), EVAL_SUBMIT)
                 || authorizationService.hasPermission(userId, orgId, null, EVAL_SUBMIT);
-        if (hasView) {
+        boolean schoolOwner = authorizationService.isSchoolOwnerInOrganization(userId, orgId);
+        if (hasView || schoolOwner) {
             return; // allow via EVAL_VIEW (service still enforces branch/scope via requireInterviewInScope)
         }
         if (hasSubmit) {
-            if (!isAssigned(i.getId(), userId)) {
+            if (!schoolOwner && !isAssigned(i.getId(), userId)) {
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Not assigned to this interview");
             }
             return;
@@ -141,7 +142,11 @@ public class CareerEvaluationService {
         boolean hasSubmit = authorizationService.hasPermission(userId, orgId, BranchContext.getBranchId(), EVAL_SUBMIT)
                 || authorizationService.hasPermission(userId, orgId, null, EVAL_SUBMIT);
         if (!hasSubmit) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "CAREER_EVALUATION_SUBMIT required");
-        if (!isAssigned(i.getId(), userId)) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You are not assigned to this interview");
+        if (!authorizationService.isSchoolOwnerInOrganization(userId, orgId)
+                && !isAssigned(i.getId(), userId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "You are not assigned to this interview");
+        }
     }
 
     private void validateWeights(List<CareerEvaluationCriterion> criteria) {

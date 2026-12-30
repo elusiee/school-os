@@ -12,6 +12,7 @@ public record AssessmentCandidateCheckInStatusResponse(
         String verificationMethod,
         OffsetDateTime checkedInAt,
         UUID checkedInBy,
-        String manualReason
+        String manualReason,
+        boolean assessmentTaken
 ) {
 }

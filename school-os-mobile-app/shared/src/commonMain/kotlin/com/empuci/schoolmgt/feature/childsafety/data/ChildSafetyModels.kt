@@ -1,6 +1,11 @@
 package com.empuci.schoolmgt.feature.childsafety.data
 
 import kotlinx.serialization.Serializable
+import com.empuci.schoolmgt.feature.gate.data.DismissalDecisionDto
+import com.empuci.schoolmgt.feature.gate.data.DismissalEvaluationDto
+import com.empuci.schoolmgt.feature.gate.data.DismissalHistoryDto
+import com.empuci.schoolmgt.feature.gate.data.DismissalPolicyDto
+import com.empuci.schoolmgt.feature.gate.data.DismissalSuspensionDto
 
 @Serializable
 data class ChildSummaryDto(
@@ -95,6 +100,30 @@ data class PickupAuthorizeRequest(
 
 @Serializable
 data class PickupCancelRequest(val reason: String? = null)
+
+@Serializable
+data class ParentPickupPreferenceRequest(
+    val operationId: String? = null,
+    val enabled: Boolean,
+    val studentIds: List<String>,
+    val reason: String,
+    val effectiveStartDate: String? = null,
+    val effectiveEndDate: String? = null,
+    val expression: Map<String, kotlinx.serialization.json.JsonElement>,
+)
+
+@Serializable
+data class ParentDismissalStateDto(
+    val studentProfileId: String? = null,
+    val studentName: String? = null,
+    val className: String? = null,
+    val branchPolicy: DismissalPolicyDto? = null,
+    val parentDecision: DismissalDecisionDto? = null,
+    val schoolDecision: DismissalDecisionDto? = null,
+    val suspension: DismissalSuspensionDto? = null,
+    val effectiveDecision: DismissalEvaluationDto? = null,
+    val history: List<DismissalHistoryDto> = emptyList(),
+)
 
 /** A newly created authorization is displayed once; the secret is never returned again. */
 data class IssuedPickupCredential(val authorization: PickupAuthorizationDto)

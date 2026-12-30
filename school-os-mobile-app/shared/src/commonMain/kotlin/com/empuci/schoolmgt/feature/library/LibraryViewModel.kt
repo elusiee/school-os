@@ -3,9 +3,13 @@ package com.empuci.schoolmgt.feature.library
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.empuci.schoolmgt.core.security.*
+import com.empuci.schoolmgt.core.scanning.ScanCoordinator
+import com.empuci.schoolmgt.core.scanning.ScanEvent
+import com.empuci.schoolmgt.core.scanning.ScanInputSource
 import com.empuci.schoolmgt.core.network.SchoolApiHttpException
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
+import kotlin.time.Clock
 
 enum class LibraryTab(val title:String){BOOKS("Books"),LOANS("Loans"),REPORT("Summary")}
 data class LibraryState(val branch:String?=null,val tab:LibraryTab=LibraryTab.BOOKS,val books:List<LibraryBook> = emptyList(),
@@ -14,9 +18,13 @@ data class LibraryState(val branch:String?=null,val tab:LibraryTab=LibraryTab.BO
     val borrowerType:BorrowerType=BorrowerType.STUDENT,val sections:List<BorrowerSection> = emptyList(),val borrowerClass:String="",val borrowerSection:String="",
     val students:List<BorrowerChoice> = emptyList(),val borrowerSearch:String="",val borrowerPage:Int=0,val borrowerMore:Boolean=false,
     val borrower:BorrowerChoice?=null,
-    val completed:Int=0,val uncertain:LibraryTab?=null,val denied:Set<LibraryTab> = emptySet())
+    val completed:Int=0,val uncertain:LibraryTab?=null,val denied:Set<LibraryTab> = emptySet(),
+    val studentScanOpen:Boolean=false,val studentScanProcessing:Boolean=false,val studentScanError:String?=null,val studentScanResult:BorrowerChoice?=null)
 class LibraryViewModel(private val repository:LibraryRepository,private val session:SessionManager):ViewModel(){
     private val mutable=MutableStateFlow(LibraryState());val state=mutable.asStateFlow();private var work:Job?=null;private var generation=0
+    private val scanCoordinator=ScanCoordinator()
+    val scanCoordinatorForInput:ScanCoordinator get()=scanCoordinator
+    private var scanJob:Job?=null
     init{viewModelScope.launch{combine(session.state,session.activeBranchId){s,b->(s as? SessionState.SignedIn)?.session to b}.distinctUntilChanged().collect{(user,branch)->
         work?.cancel();generation++;mutable.value=LibraryState(branch=if(user==null)null else branch);if(user!=null&&branch!=null)refresh()
     }}}
@@ -102,4 +110,36 @@ class LibraryViewModel(private val repository:LibraryRepository,private val sess
     fun selectBorrower(id:String){if(!mutable.value.loading&&!mutable.value.busy)mutable.value=mutable.value.copy(borrower=mutable.value.students.firstOrNull{it.id==id})}
     fun returnBook(loan:LibraryLoan)=run(true){require(mutable.value.loans.any{it.id==loan.id}){"Reload loans"};require(loan.status=="ISSUED"){"Only an issued loan can be returned"};repository.returnBook(loan.id);currentCoroutineContext().ensureActive();completed("Return recorded")}
     fun clearNotice(){mutable.value=mutable.value.copy(notice=null)}
+    fun openStudentScan(){scanJob?.cancel();scanJob=null;scanCoordinator.reset();mutable.value=mutable.value.copy(studentScanOpen=true,studentScanProcessing=false,studentScanError=null,studentScanResult=null)}
+    fun closeStudentScan(){scanJob?.cancel();scanJob=null;scanCoordinator.reset();mutable.value=mutable.value.copy(studentScanOpen=false,studentScanProcessing=false,studentScanError=null,studentScanResult=null)}
+    fun onStudentQrDetected(raw:String){if(mutable.value.studentScanOpen)consumeStudentScanEvent(scanCoordinator.offerPayload(raw,ScanInputSource.CAMERA,Clock.System.now().toEpochMilliseconds()))}
+    fun onStudentHidScanEvents(events:List<ScanEvent>){if(mutable.value.studentScanOpen)events.forEach(::consumeStudentScanEvent)}
+    fun rearmStudentScan(){scanCoordinator.rearm()}
+    private fun consumeStudentScanEvent(event:ScanEvent){
+        when(event){
+            is ScanEvent.Accepted->processStudentScan(event.submissionId,event.result.payload)
+            ScanEvent.Duplicate->Unit
+            ScanEvent.Backpressure->mutable.value=mutable.value.copy(studentScanError="Too many scans are pending. Wait and retry.")
+            is ScanEvent.Rejected->mutable.value=mutable.value.copy(studentScanError="The scan was incomplete or malformed. Resume scanner input and try again.")
+        }
+    }
+    private fun processStudentScan(submissionId:Long,raw:String){
+        if(mutable.value.studentScanProcessing||mutable.value.borrowerType!=BorrowerType.STUDENT){
+            scanCoordinator.fail(submissionId);mutable.value=mutable.value.copy(studentScanError="Student ID scanning is available only for student borrowers.");return
+        }
+        mutable.value=mutable.value.copy(studentScanProcessing=true,studentScanError=null)
+        scanJob=viewModelScope.launch{
+            try{
+                val student=repository.resolveStudent(raw.trim())
+                if(!mutable.value.studentScanOpen){scanCoordinator.fail(submissionId);return@launch}
+                val updated=(mutable.value.students+student).distinctBy{it.id}
+                mutable.value=mutable.value.copy(students=updated,borrower=student,studentScanProcessing=false,studentScanResult=student)
+                scanCoordinator.complete(submissionId,Clock.System.now().toEpochMilliseconds())
+            }catch(e:CancellationException){throw e}catch(e:Exception){
+                scanCoordinator.fail(submissionId)
+                if(mutable.value.studentScanOpen)mutable.value=mutable.value.copy(studentScanProcessing=false,studentScanError="The student identifier could not be resolved. Check the card or barcode and retry.")
+            }
+        }
+    }
+    override fun onCleared(){scanJob?.cancel();scanCoordinator.dispose();work?.cancel();super.onCleared()}
 }

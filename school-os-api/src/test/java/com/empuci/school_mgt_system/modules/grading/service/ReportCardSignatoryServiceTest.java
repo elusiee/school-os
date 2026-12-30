@@ -227,7 +227,7 @@ class ReportCardSignatoryServiceTest {
         AuthenticatedUser owner = new AuthenticatedUser(ownerId, ORG, "owner@school.test");
 
         when(security.getAuthenticatedUser()).thenReturn(owner);
-        when(authorization.getUserRoles(ownerId, ORG)).thenReturn(Set.of("SCHOOL_OWNER"));
+        when(authorization.isSchoolOwnerInOrganization(ownerId, ORG)).thenReturn(true);
         when(branches.findFirstByOrganizationIdAndIsDefaultTrue(ORG)).thenReturn(Optional.of(defaultBranch));
         when(branches.findByIdAndOrganizationId(branchId, ORG)).thenReturn(Optional.of(defaultBranch));
         when(users.findByOrganizationIdAndId(ORG, ownerId)).thenReturn(Optional.of(User.builder().id(ownerId).firstName("School").lastName("Owner").build()));
@@ -252,7 +252,6 @@ class ReportCardSignatoryServiceTest {
         UUID nonOwnerId = UUID.randomUUID();
         AuthenticatedUser staff = new AuthenticatedUser(nonOwnerId, ORG, "staff@school.test");
         when(security.getAuthenticatedUser()).thenReturn(staff);
-        when(authorization.getUserRoles(nonOwnerId, ORG)).thenReturn(Set.of("STAFF"));
         assertThrows(AccessDeniedException.class, () -> service.updateHeadTeacherSignature(
                 branchId, new ReportCardSignatureUpdateRequest("DEFAULT", null, null)));
     }
@@ -271,7 +270,6 @@ class ReportCardSignatoryServiceTest {
         when(security.getAuthenticatedUser()).thenReturn(staff);
         when(branches.findByIdAndOrganizationId(branchId, ORG)).thenReturn(Optional.of(branch));
         when(branchSignatories.findByBranchIdAndOrganizationId(branchId, ORG)).thenReturn(Optional.of(config));
-        when(authorization.getUserRoles(staffId, ORG)).thenReturn(Set.of("STAFF"));
         when(authorization.hasPermission(staffId, ORG, branchId, "SCHOOL_SETTINGS_VIEW")).thenReturn(false);
 
         assertThrows(AccessDeniedException.class, () -> service.getBranchSettings(branchId));
@@ -294,7 +292,6 @@ class ReportCardSignatoryServiceTest {
                 .isActive(false)
                 .build();
         when(security.getAuthenticatedUser()).thenReturn(staff);
-        when(authorization.getUserRoles(staffId, ORG)).thenReturn(Set.of("STAFF"));
         org.mockito.Mockito.lenient().when(sections.findByClassTeacherId(staffId))
                 .thenReturn(java.util.List.of(inactiveSection));
         when(sections.findActiveByClassTeacherIdAndOrganizationId(staffId, ORG)).thenReturn(java.util.List.of());

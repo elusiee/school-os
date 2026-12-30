@@ -3,6 +3,8 @@ package com.empuci.school_mgt_system.modules.academic.assessment.service;
 import com.empuci.school_mgt_system.common.exception.ConflictException;
 import com.empuci.school_mgt_system.common.exception.ResourceNotFoundException;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.Assessment;
+import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentAttempt;
+import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentAttemptStatus;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentCandidate;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentCandidateCheckIn;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentCheckInVerificationMethod;
@@ -11,8 +13,12 @@ import com.empuci.school_mgt_system.modules.academic.assessment.entity.Assessmen
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentSessionStatus;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentVersion;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentVersionStatus;
+import com.empuci.school_mgt_system.modules.gate.dto.response.StudentIdCardConfigResponse;
+import com.empuci.school_mgt_system.modules.gate.dto.response.StudentIdCardPresentationResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.repository.AssessmentCandidateCheckInRepository;
 import com.empuci.school_mgt_system.modules.academic.assessment.repository.AssessmentCandidateRepository;
+import com.empuci.school_mgt_system.modules.academic.assessment.repository.AssessmentAttemptRepository;
+import com.empuci.school_mgt_system.modules.academic.assessment.repository.AssessmentDeviceLeaseRepository;
 import com.empuci.school_mgt_system.modules.academic.assessment.repository.AssessmentInvigilatorRepository;
 import com.empuci.school_mgt_system.modules.academic.assessment.repository.AssessmentSessionRepository;
 import com.empuci.school_mgt_system.modules.academic.scheduling.service.ScheduleAccessService;
@@ -56,13 +62,19 @@ class AssessmentCandidateCheckInServiceTest {
     @Mock
     private AssessmentCandidateRepository candidateRepository;
     @Mock
+    private AssessmentAttemptRepository attemptRepository;
+    @Mock
     private AssessmentCandidateCheckInRepository checkInRepository;
+    @Mock
+    private AssessmentDeviceLeaseRepository leaseRepository;
     @Mock
     private AssessmentInvigilatorRepository invigilatorRepository;
     @Mock
     private StudentIdCardService studentIdCardService;
     @Mock
     private AssessmentAccessService accessControl;
+    @Mock
+    private AssessmentInvigilatorAssignmentAccessService invigilatorAccess;
     @Mock
     private ScheduleAccessService access;
     @Mock
@@ -130,9 +142,64 @@ class AssessmentCandidateCheckInServiceTest {
     }
 
     @Test
+    void previewsVerifiedCandidateIdentityWithoutCheckingInOrReturningTheQrToken() {
+        allowEligibleSession();
+        allowAssignedInvigilatorAndValidCard();
+        when(checkInRepository.existsById(candidateId)).thenReturn(false);
+        when(studentIdCardService.assessmentPresentation(any()))
+                .thenReturn(new StudentIdCardPresentationResponse(
+                        3, "Ada Learner", "ADM-1", "Central", "Blue", "School",
+                        null, StudentIdCardConfigResponse.defaults()));
+
+        var response = service.previewIdentity(assessmentId, sessionId, cardToken);
+
+        assertThat(response.studentName()).isEqualTo("Ada Learner");
+        assertThat(response.admissionNumber()).isEqualTo("ADM-1");
+        assertThat(response.idCard().cardVersion()).isEqualTo(3);
+        assertThat(response.getClass().getRecordComponents())
+                .extracting(java.lang.reflect.RecordComponent::getName)
+                .doesNotContain("studentCardToken", "token");
+        verify(checkInRepository, never()).save(any());
+        verify(audit).record(actor, branchId, "ASSESSMENT_CANDIDATE_IDENTITY_PREVIEWED",
+                "ASSESSMENT_CANDIDATE", candidateId,
+                "sessionId=" + sessionId + "; cardVersion=3");
+    }
+
+    @Test
+    void invalidCardCannotOpenIdentityPreview() {
+        allowEligibleSession();
+        when(studentIdCardService.verifyActiveCardToken(cardToken, organizationId, branchId))
+                .thenThrow(new ResponseStatusException(
+                        org.springframework.http.HttpStatus.NOT_FOUND, "Student ID card is invalid"));
+
+        assertThatThrownBy(() -> service.previewIdentity(assessmentId, sessionId, cardToken))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("Student ID card is invalid");
+
+        verify(candidateRepository, never()).findForCheckIn(sessionId, studentId);
+        verify(checkInRepository, never()).save(any());
+    }
+
+    @Test
+    void rejectedIdentityIsAuditedWithoutCreatingCheckIn() {
+        allowEligibleSession();
+        when(candidateRepository.findForManualCheckIn(sessionId, candidateId))
+                .thenReturn(Optional.of(candidate));
+
+        service.rejectIdentity(assessmentId, sessionId, candidateId);
+
+        verify(audit).record(actor, branchId, "ASSESSMENT_CANDIDATE_IDENTITY_REJECTED",
+                "ASSESSMENT_CANDIDATE", candidateId, "sessionId=" + sessionId);
+        verify(checkInRepository, never()).save(any());
+    }
+
+    @Test
     void doesNotValidateOrRecordCardForAnUnassignedInvigilator() {
         allowEligibleSession();
-        when(invigilatorRepository.findBySessionIdAndUserId(sessionId, actorId)).thenReturn(Optional.empty());
+        when(invigilatorAccess.requireAssignedSession(assessmentId, sessionId, actor))
+                .thenThrow(new ResponseStatusException(
+                        org.springframework.http.HttpStatus.FORBIDDEN,
+                        "Only an invigilator assigned to this session can operate it."));
 
         assertThatThrownBy(() -> service.checkIn(assessmentId, sessionId, cardToken))
                 .isInstanceOf(ResponseStatusException.class)
@@ -203,8 +270,6 @@ class AssessmentCandidateCheckInServiceTest {
     @Test
     void manualExceptionRequiresAReasonAndNeverValidatesOrStoresACardToken() {
         allowEligibleSession();
-        when(invigilatorRepository.findBySessionIdAndUserId(sessionId, actorId))
-                .thenReturn(Optional.of(new AssessmentInvigilator()));
         when(candidateRepository.findForManualCheckIn(sessionId, candidateId))
                 .thenReturn(Optional.of(candidate));
         when(checkInRepository.existsById(candidateId)).thenReturn(false);
@@ -248,8 +313,6 @@ class AssessmentCandidateCheckInServiceTest {
     @Test
     void listsOnlyVisibleIncludedCandidatesAndShowsVerificationMethod() {
         allowEligibleSession();
-        when(invigilatorRepository.findBySessionIdAndUserId(sessionId, actorId))
-                .thenReturn(Optional.of(new AssessmentInvigilator()));
         var scope = new AssessmentAccessService.SectionScope(true, Set.of());
         when(accessControl.scope(AssessmentAccessService.INVIGILATOR_PERMISSION)).thenReturn(scope);
         when(accessControl.isVisibleCandidate(candidate, scope)).thenReturn(true);
@@ -269,6 +332,69 @@ class AssessmentCandidateCheckInServiceTest {
         assertThat(statuses).hasSize(1);
         assertThat(statuses.getFirst().verificationStatus()).isEqualTo("CHECKED_IN");
         assertThat(statuses.getFirst().verificationMethod()).isEqualTo("MANUAL_EXCEPTION");
+        assertThat(statuses.getFirst().assessmentTaken()).isFalse();
+    }
+
+    @Test
+    void statusListMovesCandidatesFromCheckInToSubmittedUsingLatestAttempt() {
+        allowEligibleSession();
+        var scope = new AssessmentAccessService.SectionScope(true, Set.of());
+        when(accessControl.scope(AssessmentAccessService.INVIGILATOR_PERMISSION)).thenReturn(scope);
+        when(accessControl.isVisibleCandidate(any(), org.mockito.ArgumentMatchers.eq(scope)))
+                .thenReturn(true);
+        AssessmentCandidate candidateTwo = scheduledCandidate("ADM-2");
+        AssessmentCandidate candidateThree = scheduledCandidate("ADM-3");
+        when(candidateRepository.findDetailedBySessionId(sessionId))
+                .thenReturn(java.util.List.of(candidate, candidateTwo, candidateThree));
+        var checkIn = AssessmentCandidateCheckIn.builder()
+                .candidate(candidate)
+                .checkedInBy(actor)
+                .verificationMethod(AssessmentCheckInVerificationMethod.MANUAL_EXCEPTION)
+                .checkedInAt(java.time.OffsetDateTime.now())
+                .build();
+        checkIn.setCandidateId(candidateId);
+        when(checkInRepository.findAllById(
+                java.util.List.of(candidateId, candidateTwo.getId(), candidateThree.getId())))
+                .thenReturn(java.util.List.of(checkIn));
+
+        AssessmentAttempt latestInProgress = attempt(candidate, 2, AssessmentAttemptStatus.IN_PROGRESS);
+        AssessmentAttempt previousSubmission = attempt(candidate, 1, AssessmentAttemptStatus.SUBMITTED);
+        AssessmentAttempt submitted = attempt(candidateTwo, 1, AssessmentAttemptStatus.AUTO_SUBMITTED);
+        when(attemptRepository.findBySessionIdAndCandidateIdInOrderByAttemptNumberDesc(
+                sessionId, java.util.List.of(candidateId, candidateTwo.getId(), candidateThree.getId())))
+                .thenReturn(java.util.List.of(latestInProgress, previousSubmission, submitted));
+
+        var statuses = service.listCheckInStatuses(assessmentId, sessionId);
+
+        assertThat(statuses).hasSize(3);
+        assertThat(statuses.get(0).verificationStatus()).isEqualTo("CHECKED_IN");
+        assertThat(statuses.get(0).assessmentTaken()).isFalse();
+        assertThat(statuses.get(1).verificationStatus()).isEqualTo("NOT_CHECKED_IN");
+        assertThat(statuses.get(1).assessmentTaken()).isTrue();
+        assertThat(statuses.get(2).verificationStatus()).isEqualTo("NOT_CHECKED_IN");
+        assertThat(statuses.get(2).assessmentTaken()).isFalse();
+    }
+
+    private AssessmentCandidate scheduledCandidate(String admissionNumber) {
+        StudentProfile profile = new StudentProfile();
+        profile.setId(UUID.randomUUID());
+        profile.setAdmissionNumber(admissionNumber);
+        profile.setFirstName("Candidate");
+        profile.setLastName(admissionNumber);
+        return AssessmentCandidate.builder()
+                .id(UUID.randomUUID())
+                .studentProfile(profile)
+                .included(true)
+                .build();
+    }
+
+    private AssessmentAttempt attempt(
+            AssessmentCandidate candidate, int number, AssessmentAttemptStatus status) {
+        AssessmentAttempt attempt = new AssessmentAttempt();
+        attempt.setCandidate(candidate);
+        attempt.setAttemptNumber(number);
+        attempt.setStatus(status);
+        return attempt;
     }
 
     private void allowEligibleSession() {
@@ -293,6 +419,8 @@ class AssessmentCandidateCheckInServiceTest {
         session.setStartTime(LocalTime.now(ZoneOffset.UTC).minusMinutes(1));
         session.setEndTime(session.getStartTime().plusHours(1));
         when(sessionRepository.findDetailedById(sessionId)).thenReturn(Optional.of(session));
+        when(invigilatorAccess.requireAssignedSession(assessmentId, sessionId, actor))
+                .thenReturn(session);
         when(accessControl.scope(AssessmentAccessService.INVIGILATOR_PERMISSION))
                 .thenReturn(new AssessmentAccessService.SectionScope(true, Set.of()));
     }

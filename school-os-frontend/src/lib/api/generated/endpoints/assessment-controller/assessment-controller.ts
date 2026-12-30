@@ -32,6 +32,7 @@ import type {
   AssessmentSessionRequest,
   AssessmentSessionResponse,
   AssessmentSummaryResponse,
+  AssessmentVersionCorrectionRequest,
   AssessmentVersionDetailResponse,
   AssessmentVersionResponse,
   BulkAssessmentSessionsRequest,
@@ -425,12 +426,15 @@ export function useListAssessmentVersions<TData = Awaited<ReturnType<typeof list
 
 export const createAssessmentVersion = (
     assessmentId: string,
+    assessmentVersionCorrectionRequest: BodyType<AssessmentVersionCorrectionRequest>,
  options?: SecondParameter<typeof apiRequest>,signal?: AbortSignal
 ) => {
 
 
       return apiRequest<AssessmentVersionDetailResponse>(
-      {url: `/assessments/${assessmentId}/versions`, method: 'POST', signal
+      {url: `/assessments/${assessmentId}/versions`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: assessmentVersionCorrectionRequest, signal
     },
       options);
     }
@@ -455,9 +459,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof createAssessmentVersion>>, CreateAssessmentVersionMutationVariables> = (props) => {
-          const {assessmentId} = props ?? {};
+          const {assessmentId,data} = props ?? {};
 
-          return  createAssessmentVersion(assessmentId,requestOptions)
+          return  createAssessmentVersion(assessmentId,data,requestOptions)
         }
 
 
@@ -469,8 +473,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type CreateAssessmentVersionMutationResult = NonNullable<Awaited<ReturnType<typeof createAssessmentVersion>>>
 
+    export type CreateAssessmentVersionMutationBody = BodyType<AssessmentVersionCorrectionRequest>
     export type CreateAssessmentVersionMutationError = ErrorType<unknown>
-    export type CreateAssessmentVersionMutationVariables = {assessmentId: string}
+    export type CreateAssessmentVersionMutationVariables = {assessmentId: string;data: BodyType<AssessmentVersionCorrectionRequest>}
 
     export const useCreateAssessmentVersion = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createAssessmentVersion>>, TError,CreateAssessmentVersionMutationVariables, TContext>, request?: SecondParameter<typeof apiRequest>}

@@ -2,18 +2,22 @@ package com.empuci.school_mgt_system.modules.academic.assessment.service;
 
 import com.empuci.school_mgt_system.common.exception.ConflictException;
 import com.empuci.school_mgt_system.common.exception.ResourceNotFoundException;
+import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentAttemptStatus;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentCandidateCheckInResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentCandidateCheckInStatusResponse;
+import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentCandidateIdentityPreviewResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentCheckInVerificationMethod;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentCandidate;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentCandidateCheckIn;
+import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentDeviceLease;
+import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentDeviceLeaseStatus;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentSession;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentSessionStatus;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentVersionStatus;
 import com.empuci.school_mgt_system.modules.academic.assessment.repository.AssessmentCandidateCheckInRepository;
 import com.empuci.school_mgt_system.modules.academic.assessment.repository.AssessmentCandidateRepository;
-import com.empuci.school_mgt_system.modules.academic.assessment.repository.AssessmentInvigilatorRepository;
-import com.empuci.school_mgt_system.modules.academic.assessment.repository.AssessmentSessionRepository;
+import com.empuci.school_mgt_system.modules.academic.assessment.repository.AssessmentAttemptRepository;
+import com.empuci.school_mgt_system.modules.academic.assessment.repository.AssessmentDeviceLeaseRepository;
 import com.empuci.school_mgt_system.modules.academic.scheduling.service.ScheduleAccessService;
 import com.empuci.school_mgt_system.modules.audit.service.AuditService;
 import com.empuci.school_mgt_system.modules.gate.service.StudentIdCardService;
@@ -24,6 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.OffsetDateTime;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -34,14 +39,93 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class AssessmentCandidateCheckInService {
 
-    private final AssessmentSessionRepository sessionRepository;
     private final AssessmentCandidateRepository candidateRepository;
+    private final AssessmentAttemptRepository attemptRepository;
     private final AssessmentCandidateCheckInRepository checkInRepository;
-    private final AssessmentInvigilatorRepository invigilatorRepository;
+    private final AssessmentDeviceLeaseRepository leaseRepository;
     private final StudentIdCardService studentIdCardService;
     private final AssessmentAccessService accessControl;
+    private final AssessmentInvigilatorAssignmentAccessService invigilatorAccess;
     private final ScheduleAccessService access;
     private final AuditService audit;
+
+    @Transactional
+    public AssessmentCandidateIdentityPreviewResponse previewIdentity(
+            UUID assessmentId, UUID sessionId, String studentCardToken) {
+        var actor = access.currentActor();
+        AssessmentSession session = requireEligibleSession(assessmentId, sessionId, actor, true);
+        var verifiedCard = studentIdCardService.verifyActiveCardToken(
+                studentCardToken, access.organizationId(), access.branchId());
+        var student = verifiedCard.studentProfile();
+        AssessmentCandidate candidate = candidateRepository
+                .findForCheckIn(sessionId, student.getId())
+                .filter(value -> Boolean.TRUE.equals(value.getIncluded()))
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Candidate is not allocated to this assessment session."));
+        if (checkInRepository.existsById(candidate.getId())) {
+            throw new ConflictException("Candidate has already been checked in to this session.");
+        }
+
+        var assessment = session.getVersion().getAssessment();
+        var classSection = student.getCurrentClassSection();
+        AssessmentDeviceLease lease = leaseRepository
+                .findFirstBySessionIdAndCandidate_IdAndStatusNotOrderByAssignedAtDesc(
+                        sessionId, candidate.getId(), AssessmentDeviceLeaseStatus.RELEASED)
+                .orElse(null);
+        var computer = lease == null ? null : lease.getComputer();
+        var assignedVenue = computer == null ? null : computer.getVenue();
+        var venue = assignedVenue == null ? session.getVenue() : assignedVenue;
+        audit.record(actor, access.branchId(), "ASSESSMENT_CANDIDATE_IDENTITY_PREVIEWED",
+                "ASSESSMENT_CANDIDATE", candidate.getId(),
+                "sessionId=" + sessionId + "; cardVersion=" + verifiedCard.cardVersion());
+
+        return new AssessmentCandidateIdentityPreviewResponse(
+                candidate.getId(),
+                student.getId(),
+                fullStudentName(student),
+                student.getAdmissionNumber(),
+                classSection == null || classSection.getClasses() == null
+                        ? null : classSection.getClasses().getName(),
+                classSection == null ? null : classSection.getName(),
+                student.getBranch() == null ? null : student.getBranch().getName(),
+                student.getEnrollmentStatus() == null ? null : student.getEnrollmentStatus().name(),
+                student.getProfilePhotoAssetId() != null,
+                assessment.getName(),
+                assessment.getAssessmentType() == null ? null : assessment.getAssessmentType().name(),
+                assessment.getAcademicSession() == null ? null : assessment.getAcademicSession().getName(),
+                assessment.getTerm() == null ? null : assessment.getTerm().getName(),
+                session.getAssessmentDate(),
+                session.getStartTime(),
+                session.getEndTime(),
+                venue == null ? null : venue.getName(),
+                computer == null ? null : computer.getDisplayName(),
+                computer == null ? null : computer.getCode(),
+                computer == null ? null : computer.getSeatLabel(),
+                studentIdCardService.assessmentPresentation(verifiedCard));
+    }
+
+    @Transactional
+    public void rejectIdentity(UUID assessmentId, UUID sessionId, UUID candidateId) {
+        var actor = access.currentActor();
+        requireEligibleSession(assessmentId, sessionId, actor, false);
+        AssessmentCandidate candidate = candidateRepository.findForManualCheckIn(sessionId, candidateId)
+                .filter(value -> Boolean.TRUE.equals(value.getIncluded()))
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Candidate is not allocated to this assessment session."));
+        audit.record(actor, access.branchId(), "ASSESSMENT_CANDIDATE_IDENTITY_REJECTED",
+                "ASSESSMENT_CANDIDATE", candidate.getId(), "sessionId=" + sessionId);
+    }
+
+    @Transactional(readOnly = true)
+    public com.empuci.school_mgt_system.modules.media.service.AssetService.AssetContent identityPreviewPhoto(
+            UUID assessmentId, UUID sessionId, UUID candidateId) {
+        var actor = access.currentActor();
+        requireEligibleSession(assessmentId, sessionId, actor, false);
+        AssessmentCandidate candidate = candidateRepository.findByIdAndSessionIdAndIncludedTrue(candidateId, sessionId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Candidate is not allocated to this assessment session."));
+        return studentIdCardService.assessmentProfilePhoto(candidate.getStudentProfile());
+    }
 
     @Transactional
     public AssessmentCandidateCheckInResponse checkIn(
@@ -135,10 +219,20 @@ public class AssessmentCandidateCheckInService {
                         visibleCandidates.stream().map(AssessmentCandidate::getId).toList())
                 .stream()
                 .collect(Collectors.toMap(AssessmentCandidateCheckIn::getCandidateId, Function.identity()));
+        Map<UUID, AssessmentAttemptStatus> latestAttemptStatusByCandidate = new HashMap<>();
+        List<UUID> candidateIds = visibleCandidates.stream().map(AssessmentCandidate::getId).toList();
+        if (!candidateIds.isEmpty()) {
+            attemptRepository.findBySessionIdAndCandidateIdInOrderByAttemptNumberDesc(
+                            sessionId, candidateIds)
+                    .forEach(attempt -> latestAttemptStatusByCandidate.putIfAbsent(
+                            attempt.getCandidate().getId(), attempt.getStatus()));
+        }
         return visibleCandidates.stream()
                 .map(candidate -> {
                     AssessmentCandidateCheckIn checkIn = checkIns.get(candidate.getId());
                     var student = candidate.getStudentProfile();
+                    AssessmentAttemptStatus attemptStatus =
+                            latestAttemptStatusByCandidate.get(candidate.getId());
                     String name = ((student.getFirstName() == null ? "" : student.getFirstName()) + " "
                             + (student.getLastName() == null ? "" : student.getLastName())).trim();
                     return new AssessmentCandidateCheckInStatusResponse(
@@ -151,7 +245,9 @@ public class AssessmentCandidateCheckInService {
                             checkIn == null ? null : checkIn.getCheckedInAt(),
                             checkIn == null || checkIn.getCheckedInBy() == null
                                     ? null : checkIn.getCheckedInBy().getId(),
-                            checkIn == null ? null : checkIn.getManualReason());
+                            checkIn == null ? null : checkIn.getManualReason(),
+                            attemptStatus == AssessmentAttemptStatus.SUBMITTED
+                                    || attemptStatus == AssessmentAttemptStatus.AUTO_SUBMITTED);
                 })
                 .toList();
     }
@@ -165,30 +261,15 @@ public class AssessmentCandidateCheckInService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                     "Only an active invigilator can check in candidates.");
         }
-        AssessmentSession session = sessionRepository.findDetailedById(sessionId)
-                .orElseThrow(() -> new ResourceNotFoundException("Assessment session not found."));
+        AssessmentSession session = invigilatorAccess.requireAssignedSession(
+                assessmentId, sessionId, actor);
         var version = session.getVersion();
         var assessment = version == null ? null : version.getAssessment();
-        if (assessment == null
-                || !assessmentId.equals(assessment.getId())
-                || assessment.getOrganization() == null
-                || !organizationId.equals(assessment.getOrganization().getId())
-                || assessment.getBranch() == null
-                || !branchId.equals(assessment.getBranch().getId())) {
-            throw new ResourceNotFoundException("Assessment session not found on this branch.");
-        }
-        accessControl.requireVisibleSession(session, AssessmentAccessService.INVIGILATOR_PERMISSION);
-        accessControl.requireAllVisibleSessionSections(
-                session, accessControl.scope(AssessmentAccessService.INVIGILATOR_PERMISSION));
         if (!Boolean.TRUE.equals(assessment.getIsActive())
                 || version.getStatus() != AssessmentVersionStatus.PUBLISHED
                 || session.getStatus() != AssessmentSessionStatus.SCHEDULED) {
             throw new ConflictException(
                     "Candidates can only be checked in to an active assessment with a published, scheduled session.");
-        }
-        if (invigilatorRepository.findBySessionIdAndUserId(sessionId, actor.getId()).isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                    "Only an invigilator assigned to this session can check in candidates.");
         }
         if (enforceWindow) AssessmentCheckInWindow.requireOpen(session, OffsetDateTime.now());
         return session;
@@ -208,5 +289,12 @@ public class AssessmentCandidateCheckInService {
                 checkIn.getStudentIdCardVersion(),
                 checkIn.getVerificationMethod().name(),
                 checkIn.getManualReason());
+    }
+
+    private static String fullStudentName(com.empuci.school_mgt_system.modules.student.entity.StudentProfile student) {
+        return java.util.stream.Stream.of(student.getFirstName(), student.getOtherNames(), student.getLastName())
+                .filter(value -> value != null && !value.isBlank())
+                .map(String::trim)
+                .collect(Collectors.joining(" "));
     }
 }

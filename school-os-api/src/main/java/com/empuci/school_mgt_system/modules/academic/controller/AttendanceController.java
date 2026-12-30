@@ -8,6 +8,7 @@ import com.empuci.school_mgt_system.modules.academic.dto.request.*;
 import com.empuci.school_mgt_system.modules.academic.dto.response.AttendanceSummaryResponse;
 import com.empuci.school_mgt_system.modules.academic.dto.response.AttendanceReportResponse;
 import com.empuci.school_mgt_system.modules.academic.dto.response.AttendanceRecordResponse;
+import com.empuci.school_mgt_system.modules.academic.dto.response.AttendanceStudentCardScanResponse;
 import com.empuci.school_mgt_system.modules.academic.dto.request.AttendanceUpdateRequest;
 import com.empuci.school_mgt_system.modules.academic.service.AttendanceService;
 import jakarta.validation.Valid;
@@ -59,6 +60,13 @@ public class AttendanceController {
 
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(attendanceService.saveSubjectBatch(request, currentStaffUserId));
+    }
+
+    @PostMapping("/student-card/scan")
+    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ATTENDANCE_MARK')")
+    public ResponseEntity<AttendanceStudentCardScanResponse> resolveStudentCard(
+            @Valid @RequestBody AttendanceStudentCardScanRequest request) {
+        return ResponseEntity.ok(attendanceService.resolveStudentCard(request));
     }
 
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ATTENDANCE_VIEW') or @authorizationEvaluator.canAccessStudentData(#studentId)")

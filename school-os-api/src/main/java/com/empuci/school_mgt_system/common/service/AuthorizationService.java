@@ -4,6 +4,7 @@ import com.empuci.school_mgt_system.modules.academic.repository.ClassSectionRepo
 import com.empuci.school_mgt_system.modules.identity.dto.response.*;
 import com.empuci.school_mgt_system.modules.identity.entity.*;
 import com.empuci.school_mgt_system.modules.identity.repository.AssignmentResourceScopeRepository;
+import com.empuci.school_mgt_system.modules.identity.repository.PermissionRepository;
 import com.empuci.school_mgt_system.modules.identity.repository.UserRoleAssignmentRepository;
 import com.empuci.school_mgt_system.modules.student.repository.StudentProfileRepository;
 import lombok.RequiredArgsConstructor;
@@ -48,6 +49,7 @@ public class AuthorizationService {
     private final AssignmentResourceScopeRepository resourceScopeRepository;
     private final ClassSectionRepository classSectionRepository;
     private final StudentProfileRepository studentProfileRepository;
+    private final PermissionRepository permissionRepository;
 
 //    public AuthorizationResponse getAuthorization(
 //            UUID userId,
@@ -127,6 +129,9 @@ public class AuthorizationService {
             UUID userId,
             UUID organizationId
     ) {
+        if (isSchoolOwnerInOrganization(userId, organizationId)) {
+            return schoolOwnerPermissionCodes(userId, organizationId, null);
+        }
         Set<String> permissions = getAuthorization(userId, organizationId)
                 .assignments()
                 .stream()
@@ -141,6 +146,9 @@ public class AuthorizationService {
             UUID organizationId,
             UUID branchId
     ) {
+        if (isSchoolOwnerInOrganization(userId, organizationId)) {
+            return schoolOwnerPermissionCodes(userId, organizationId, branchId);
+        }
         Set<String> permissions = assignmentRepository.findEffectiveAssignments(userId, organizationId, branchId)
                 .stream()
                 .flatMap(assignment -> assignment.getRole().getRolePermissions().stream())
@@ -238,6 +246,13 @@ public class AuthorizationService {
             UUID branchId,
             String permissionCode
     ) {
+        if (userId == null || organizationId == null || permissionCode == null) {
+            return false;
+        }
+        if (isSchoolOwnerInOrganization(userId, organizationId)
+                && !"PARENT_PORTAL_VIEW".equals(permissionCode)) {
+            return true;
+        }
 
         List<UserRoleAssignment> assignments =
                 assignmentRepository.findEffectiveAssignments(
@@ -267,6 +282,13 @@ public class AuthorizationService {
             UUID branchId,
             String permissionCode
     ) {
+        if (userId == null || organizationId == null || permissionCode == null) {
+            return false;
+        }
+        if (isSchoolOwnerInOrganization(userId, organizationId)
+                && !"PARENT_PORTAL_VIEW".equals(permissionCode)) {
+            return true;
+        }
         return assignmentRepository
                 .findEffectiveAssignments(userId, organizationId, branchId)
                 .stream()
@@ -287,8 +309,12 @@ public class AuthorizationService {
             UUID organizationId,
             String permissionCode
     ) {
-        return userId != null && organizationId != null && permissionCode != null
-                && assignmentRepository.hasUnrestrictedOrganizationAccess(
+        if (userId == null || organizationId == null || permissionCode == null) {
+            return false;
+        }
+        return (isSchoolOwnerInOrganization(userId, organizationId)
+                && !"PARENT_PORTAL_VIEW".equals(permissionCode))
+                || assignmentRepository.hasUnrestrictedOrganizationAccess(
                         userId, organizationId, permissionCode);
     }
 
@@ -297,12 +323,17 @@ public class AuthorizationService {
             UUID userId,
             UUID organizationId
     ) {
-
-        return assignmentRepository
+        return isSchoolOwnerInOrganization(userId, organizationId)
+                || assignmentRepository
                 .existsOrganizationScope(
                         userId,
                         organizationId
                 );
+    }
+
+    public boolean isSchoolOwnerInOrganization(UUID userId, UUID organizationId) {
+        return userId != null && organizationId != null
+                && assignmentRepository.existsActiveSchoolOwner(userId, organizationId);
     }
 
     public boolean hasBranchAccess(
@@ -398,6 +429,7 @@ public class AuthorizationService {
             "STUDENT_VIEW",
             "STUDENT_UPDATE",
             "STUDENT_EXPORT",
+            "GATE_STUDENT_DISMISSAL_MANAGE",
             "SCORE_VIEW",
             "SCORE_CREATE",
             "SCORE_UPDATE",
@@ -414,6 +446,14 @@ public class AuthorizationService {
             "ASSESSMENT_UPDATE",
             "ASSESSMENT_DELETE",
             "ASSESSMENT_SCHEDULE_VIEW",
+            "ASSESSMENT_MANAGE_CANDIDATES",
+            "ASSESSMENT_MANAGE_INVIGILATORS",
+            "ASSESSMENT_ATTEMPT_RESET",
+            "ASSESSMENT_MARK_SUBMIT",
+            "ASSESSMENT_MODERATE_RESULTS",
+            "ASSESSMENT_APPROVE_RESULTS",
+            "ASSESSMENT_PUBLISH_RESULTS",
+            "ASSESSMENT_CORRECT_RESULTS",
             "ASSIGNMENT_VIEW",
             "ASSIGNMENT_CREATE",
             "ASSIGNMENT_UPDATE",
@@ -522,6 +562,14 @@ public class AuthorizationService {
             return new ResourceAccess(false, Collections.emptySet());
         }
 
+        if ("PARENT_PORTAL_VIEW".equals(permissionCode)) {
+            return new ResourceAccess(false, Collections.emptySet());
+        }
+
+        if (isSchoolOwnerInOrganization(userId, organizationId)) {
+            return new ResourceAccess(true, Collections.emptySet());
+        }
+
         // 2. Check for Unrestricted Access
         // ORGANIZATION-scoped assignments with no scope rows remain unrestricted by design.
         // For classroom resource-scoped permissions, BRANCH-scoped assignments with missing/empty
@@ -608,6 +656,12 @@ public class AuthorizationService {
                 || resourceType == null || resourceId == null) {
             return false;
         }
+        if ("PARENT_PORTAL_VIEW".equals(permissionCode)) {
+            return false;
+        }
+        if (isSchoolOwnerInOrganization(userId, organizationId)) {
+            return true;
+        }
 
         boolean unrestricted = requiresExplicitResourceScope(permissionCode)
                 ? assignmentRepository.hasUnrestrictedOrganizationAccess(
@@ -637,6 +691,32 @@ public class AuthorizationService {
                 .filter(student -> branchId == null
                         || (student.getBranch() != null && branchId.equals(student.getBranch().getId())))
                 .isPresent();
+    }
+
+    private Set<String> allSchoolPermissionCodes() {
+        return permissionRepository.findAll().stream()
+                .map(Permission::getCode)
+                .filter(Objects::nonNull)
+                // Parent portal access is a relationship-scoped audience, not a school-admin capability.
+                .filter(code -> !"PARENT_PORTAL_VIEW".equals(code))
+                .collect(Collectors.toSet());
+    }
+
+    private Set<String> schoolOwnerPermissionCodes(UUID userId, UUID organizationId, UUID branchId) {
+        Set<String> codes = new HashSet<>(allSchoolPermissionCodes());
+        boolean hasParentPortalAssignment = assignmentRepository
+                .findEffectiveAssignments(userId, organizationId, branchId)
+                .stream()
+                .filter(assignment -> assignment.getRole() != null
+                        && !(assignment.getRole().isSystemRole()
+                        && "SCHOOL_OWNER".equalsIgnoreCase(assignment.getRole().getName())))
+                .flatMap(assignment -> assignment.getRole().getRolePermissions().stream())
+                .map(rolePermission -> rolePermission.getPermission().getCode())
+                .anyMatch("PARENT_PORTAL_VIEW"::equals);
+        if (hasParentPortalAssignment) {
+            codes.add("PARENT_PORTAL_VIEW");
+        }
+        return codes;
     }
 
     /**

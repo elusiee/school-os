@@ -43,6 +43,7 @@ export * from './assessmentSearchCriteria';
 export * from './assessmentSessionRequest';
 export * from './assessmentSessionResponse';
 export * from './assessmentSummaryResponse';
+export * from './assessmentVersionCorrectionRequest';
 export * from './assessmentVersionDetailResponse';
 export * from './assessmentVersionResponse';
 export * from './assetResponse';

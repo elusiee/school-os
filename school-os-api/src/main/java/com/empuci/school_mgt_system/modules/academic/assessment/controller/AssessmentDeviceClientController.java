@@ -54,13 +54,37 @@ public class AssessmentDeviceClientController {
                 .body(deviceService.heartbeat(deviceToken));
     }
 
+    @PostMapping("/rescope")
+    @PreAuthorize("permitAll()")
+    public ResponseEntity<Void> rescopeCredentials(
+            @CookieValue(name = AssessmentDeviceService.DEVICE_COOKIE, required = false) String deviceToken,
+            @CookieValue(name = AssessmentDeviceService.CANDIDATE_COOKIE, required = false) String candidateToken,
+            HttpServletRequest servletRequest) {
+        var lease = deviceService.requireCandidateAccess(candidateToken, deviceToken);
+        OffsetDateTime now = OffsetDateTime.now();
+        Duration deviceLifetime = Duration.between(
+                now, lease.getComputer().getEnrolledAt().plus(DEVICE_COOKIE_LIFETIME));
+        Duration candidateLifetime = Duration.between(now, lease.getCandidateTokenExpiresAt());
+        return ResponseEntity.noContent()
+                .cacheControl(CacheControl.noStore())
+                .header(HttpHeaders.SET_COOKIE,
+                        cookie(AssessmentDeviceService.DEVICE_COOKIE, deviceToken,
+                                deviceLifetime, servletRequest).toString(),
+                        cookie(AssessmentDeviceService.CANDIDATE_COOKIE, candidateToken,
+                                candidateLifetime, servletRequest).toString(),
+                        legacyCookie(AssessmentDeviceService.DEVICE_COOKIE, servletRequest).toString(),
+                        legacyCookie(AssessmentDeviceService.CANDIDATE_COOKIE, servletRequest).toString())
+                .build();
+    }
+
     @PostMapping("/redeem")
     @PreAuthorize("permitAll()")
     public ResponseEntity<AssessmentCandidateAccessResponse> redeem(
             @CookieValue(name = AssessmentDeviceService.DEVICE_COOKIE, required = false) String deviceToken,
             @Valid @RequestBody AssessmentCredentialRedeemRequest request,
             HttpServletRequest servletRequest) {
-        var redemption = deviceService.redeemCandidateCode(deviceToken, request.code());
+        var redemption = deviceService.redeemCandidateCode(
+                deviceToken, request.code(), request.practiceMode());
         if (!redemption.valid()) {
             throw new ResponseStatusException(
                     HttpStatus.UNAUTHORIZED, "Candidate access code is invalid or expired.");
@@ -112,9 +136,26 @@ public class AssessmentDeviceClientController {
                 .httpOnly(true)
                 .secure(true)
                 .sameSite("None")
-                .path(deviceClientPath(request))
+                .path(publicApiPath(request))
                 .maxAge(maxAge.isNegative() ? Duration.ZERO : maxAge)
                 .build();
+    }
+
+    private ResponseCookie legacyCookie(String name, HttpServletRequest request) {
+        return ResponseCookie.from(name, "")
+                .httpOnly(true)
+                .secure(true)
+                .sameSite("None")
+                .path(deviceClientPath(request))
+                .maxAge(Duration.ZERO)
+                .build();
+    }
+
+    private String publicApiPath(HttpServletRequest request) {
+        String path = request.getRequestURI();
+        String endpoint = "/public/assessment-device-client";
+        int index = path == null ? -1 : path.indexOf(endpoint);
+        return index < 0 ? "/" : path.substring(0, index) + "/public";
     }
 
     private String deviceClientPath(HttpServletRequest request) {

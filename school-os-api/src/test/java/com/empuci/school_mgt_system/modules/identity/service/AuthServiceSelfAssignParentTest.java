@@ -2,6 +2,7 @@ package com.empuci.school_mgt_system.modules.identity.service;
 
 import com.empuci.school_mgt_system.common.notification.NotificationService;
 import com.empuci.school_mgt_system.common.portal.PortalUrlBuilder;
+import com.empuci.school_mgt_system.common.service.AuthorizationService;
 import com.empuci.school_mgt_system.modules.admin.repository.PlanRepository;
 import com.empuci.school_mgt_system.modules.admin.service.PlatformThemeService;
 import com.empuci.school_mgt_system.modules.identity.entity.Role;
@@ -44,6 +45,7 @@ class AuthServiceSelfAssignParentTest {
     private final EmailVerificationTokenRepository emailVerificationTokenRepository = mock(EmailVerificationTokenRepository.class);
     private final PlatformThemeService platformThemeService = mock(PlatformThemeService.class);
     private final SecurityContextHelper securityContextHelper = mock(SecurityContextHelper.class);
+    private final AuthorizationService authorizationService = mock(AuthorizationService.class);
     private final TrialProvisioningService trialProvisioningService = mock(TrialProvisioningService.class);
     private final PlanRepository planRepository = mock(PlanRepository.class);
 
@@ -59,7 +61,7 @@ class AuthServiceSelfAssignParentTest {
                 organizationRepository, notificationService, assignmentRepository, permissionRepository,
                 roleRepository, roleProvisioningService, assignmentResourceScopeRepository, twoFactorAuthService, portalUrlBuilder,
                 emailVerificationTokenRepository, platformThemeService, securityContextHelper,
-                mock(com.empuci.school_mgt_system.common.service.AuthorizationService.class), trialProvisioningService, planRepository
+                authorizationService, trialProvisioningService, planRepository
         );
         when(securityContextHelper.getAuthenticatedUserId()).thenReturn(userId);
         when(securityContextHelper.getAuthenticatedOrganizationId()).thenReturn(orgId);
@@ -69,6 +71,7 @@ class AuthServiceSelfAssignParentTest {
     void authorized_school_owner_can_self_assign_parent() {
         Organization org = Organization.builder().id(orgId).slug("myschool").name("My School").build();
         when(organizationRepository.findById(orgId)).thenReturn(Optional.of(org));
+        when(authorizationService.isSchoolOwnerInOrganization(userId, orgId)).thenReturn(true);
         Role ownerRole = mock(Role.class);
         when(ownerRole.getName()).thenReturn("SCHOOL_OWNER");
         UserRoleAssignment ownerAssign = mock(UserRoleAssignment.class);
@@ -112,6 +115,7 @@ class AuthServiceSelfAssignParentTest {
     void duplicate_parent_assignment_rejected() {
         Organization org = Organization.builder().id(orgId).slug("myschool").name("My School").build();
         when(organizationRepository.findById(orgId)).thenReturn(Optional.of(org));
+        when(authorizationService.isSchoolOwnerInOrganization(userId, orgId)).thenReturn(true);
         Role ownerRole = mock(Role.class);
         when(ownerRole.getName()).thenReturn("SCHOOL_OWNER");
         UserRoleAssignment ownerAssign = mock(UserRoleAssignment.class);
@@ -131,6 +135,7 @@ class AuthServiceSelfAssignParentTest {
     void inactive_or_invalid_parent_role_rejected() {
         Organization org = Organization.builder().id(orgId).slug("myschool").name("My School").build();
         when(organizationRepository.findById(orgId)).thenReturn(Optional.of(org));
+        when(authorizationService.isSchoolOwnerInOrganization(userId, orgId)).thenReturn(true);
         Role ownerRole = mock(Role.class);
         when(ownerRole.getName()).thenReturn("SCHOOL_OWNER");
         UserRoleAssignment ownerAssign = mock(UserRoleAssignment.class);

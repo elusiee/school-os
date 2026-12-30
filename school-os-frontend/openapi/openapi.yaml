@@ -8382,7 +8382,674 @@ paths:
       responses:
         '200':
           description: OK
+  /{schoolSlug}/api/v1/assessments/{assessmentId}/sessions/{sessionId}/check-ins:
+    post:
+      tags:
+        - assessment-controller
+      operationId: confirmAssessmentCandidateCheckIn
+      summary: Check in a candidate using the student ID card
+      description: Requires an active assessment entitlement and either an invigilator assignment to this assessment session or ASSESSMENT_MANAGE_INVIGILATORS. A successful response means the candidate was visually confirmed by the invigilator.
+      x-school-os-authorization:
+        entitlement: assessments
+        anyOf:
+          - assignedInvigilatorForSession: true
+          - permission: ASSESSMENT_MANAGE_INVIGILATORS
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: assessmentId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: sessionId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssessmentCandidateCheckInRequest'
+      responses:
+        '201':
+          description: Candidate checked in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssessmentCandidateCheckInResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /{schoolSlug}/api/v1/assessments/{assessmentId}/sessions/{sessionId}/check-ins/identity-preview:
+    post:
+      tags:
+        - assessment-controller
+      operationId: previewAssessmentCandidateIdentity
+      summary: Preview a candidate identity before check-in
+      description: Validates the active student ID card against this assessment session and returns the candidate and student presentation data. The response is not a check-in and is not authentication.
+      x-school-os-authorization:
+        entitlement: assessments
+        anyOf:
+          - assignedInvigilatorForSession: true
+          - permission: ASSESSMENT_MANAGE_INVIGILATORS
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: assessmentId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: sessionId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssessmentCandidateIdentityPreviewRequest'
+      responses:
+        '200':
+          description: Candidate and student identity preview
+          headers:
+            Cache-Control:
+              description: Sensitive identity data is not cached.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssessmentCandidateIdentityPreviewResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /{schoolSlug}/api/v1/assessments/{assessmentId}/sessions/{sessionId}/check-ins/identity-preview/{candidateId}/photo:
+    get:
+      tags:
+        - assessment-controller
+      operationId: getAssessmentCandidateIdentityPhoto
+      summary: Get the candidate profile photograph for identity preview
+      description: Returns the photograph only when the candidate belongs to this assessment session. The response is not cached.
+      x-school-os-authorization:
+        entitlement: assessments
+        anyOf:
+          - assignedInvigilatorForSession: true
+          - permission: ASSESSMENT_MANAGE_INVIGILATORS
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: assessmentId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: sessionId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: candidateId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Candidate profile photograph
+          headers:
+            Cache-Control:
+              description: Sensitive identity data is not cached.
+              schema:
+                type: string
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /{schoolSlug}/api/v1/assessments/{assessmentId}/sessions/{sessionId}/check-ins/identity-preview/rejections:
+    post:
+      tags:
+        - assessment-controller
+      operationId: rejectAssessmentCandidateIdentityPreview
+      summary: Record rejection of a candidate identity preview
+      description: Records an audit event for a candidate allocated to this assessment session. This does not check the candidate in.
+      x-school-os-authorization:
+        entitlement: assessments
+        anyOf:
+          - assignedInvigilatorForSession: true
+          - permission: ASSESSMENT_MANAGE_INVIGILATORS
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: assessmentId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: sessionId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssessmentCandidateIdentityRejectRequest'
+      responses:
+        '204':
+          description: Identity rejection audit event recorded
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /{schoolSlug}/api/v1/gate/dismissals/preview:
+    post:
+      tags:
+        - gate-controller
+      operationId: previewStudentDismissal
+      summary: Preview a student ID card for departure
+      description: Validates the card in the authenticated user's active branch and evaluates the server-side dismissal policy. A denied decision is returned in the response and does not record departure.
+      x-school-os-authorization:
+        permission: GATE_DEPARTURE_RECORD
+        scope: authenticated active branch
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StudentDismissalPreviewRequest'
+      responses:
+        '200':
+          description: Student identification and current dismissal decision, including denied decisions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentDismissalPreviewResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /{schoolSlug}/api/v1/gate/dismissals/confirm:
+    post:
+      tags:
+        - gate-controller
+      operationId: confirmStudentDismissal
+      summary: Revalidate and record a student departure
+      description: Revalidates the card and the current server-side dismissal decision before recording departure. A prior preview is not authority to leave.
+      x-school-os-authorization:
+        permission: GATE_DEPARTURE_RECORD
+        scope: authenticated active branch
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StudentDismissalConfirmRequest'
+      responses:
+        '200':
+          description: Departure decision and recorded event
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentDismissalConfirmationResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /{schoolSlug}/api/v1/gate/dismissals/students/{studentId}/photo:
+    get:
+      tags:
+        - gate-controller
+      operationId: getStudentDismissalPhoto
+      summary: Get the identified student's profile photograph
+      description: Returns a profile photograph only for a student in the authenticated user's active branch. The response is private and not cached.
+      x-school-os-authorization:
+        permission: GATE_DEPARTURE_RECORD
+        scope: authenticated active branch
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: studentId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Student profile photograph
+          headers:
+            Cache-Control:
+              description: Private response; no storage or reuse.
+              schema:
+                type: string
+            X-Content-Type-Options:
+              schema:
+                type: string
+                enum:
+                  - nosniff
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /{schoolSlug}/api/v1/gate/settings/{branchId}/dismissal-policy:
+    parameters:
+      - name: branchId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - gate-controller
+      operationId: getGateDismissalPolicy
+      summary: Get a branch dismissal policy
+      description: Returns the policy for the specified branch in the authenticated tenant.
+      x-school-os-authorization:
+        permission: GATE_SETTINGS_MANAGE
+        scope: specified branch in authenticated tenant
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Branch dismissal policy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GateDismissalPolicyResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags:
+        - gate-controller
+      operationId: updateGateDismissalPolicy
+      summary: Update a branch dismissal policy
+      description: Updates branch-level self-dismissal configuration. Enabled policies require at least one valid weekday/time window; minimum age cannot exceed maximum age.
+      x-school-os-authorization:
+        permission: GATE_SETTINGS_MANAGE
+        scope: specified branch in authenticated tenant
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GateDismissalPolicyUpdateRequest'
+      responses:
+        '200':
+          description: Updated branch dismissal policy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GateDismissalPolicyResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /{schoolSlug}/api/v1/gate/students/{studentId}/dismissal-authorization:
+    parameters:
+      - name: studentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - gate-controller
+      operationId: getStudentDismissalAuthorization
+      summary: Get a student's dismissal authorization and decision history
+      description: Returns the student's parent and school decisions, suspension, effective decision, and audit history.
+      x-school-os-authorization:
+        permission: GATE_STUDENT_DISMISSAL_MANAGE
+        resource: student
+        scope: authenticated tenant and active branch
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Student dismissal authorization state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentDismissalStateResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags:
+        - gate-controller
+      operationId: updateStudentDismissalAuthorization
+      summary: Record a school dismissal authorization decision
+      description: Creates or updates the school's decision independently from parent consent. The reason is required and changes are audited.
+      x-school-os-authorization:
+        permission: GATE_STUDENT_DISMISSAL_MANAGE
+        resource: student
+        scope: authenticated tenant and active branch
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SchoolDismissalUpdateRequest'
+      responses:
+        '200':
+          description: Updated student dismissal authorization state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentDismissalStateResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /{schoolSlug}/api/v1/gate/students/{studentId}/dismissal-authorization/suspend:
+    post:
+      tags:
+        - gate-controller
+      operationId: suspendStudentDismissalAuthorization
+      summary: Suspend a student's self-dismissal authorization
+      description: Temporarily suspends the effective authorization and records the reason and actor. The suspension overrides parent and school enablement until its end or reinstatement.
+      x-school-os-authorization:
+        permission: GATE_STUDENT_DISMISSAL_MANAGE
+        resource: student
+        scope: authenticated tenant and active branch
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: studentId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StudentDismissalSuspensionRequest'
+      responses:
+        '200':
+          description: Updated student dismissal authorization state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentDismissalStateResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /{schoolSlug}/api/v1/gate/students/{studentId}/dismissal-authorization/reinstate:
+    post:
+      tags:
+        - gate-controller
+      operationId: reinstateStudentDismissalAuthorization
+      summary: Reinstate a suspended student's dismissal authorization
+      description: Ends the active suspension and records the required reinstatement reason and actor. The current policy and authorization decisions still determine whether departure is allowed.
+      x-school-os-authorization:
+        permission: GATE_STUDENT_DISMISSAL_MANAGE
+        resource: student
+        scope: authenticated tenant and active branch
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: studentId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StudentDismissalReinstatementRequest'
+      responses:
+        '200':
+          description: Updated student dismissal authorization state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentDismissalStateResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /{schoolSlug}/api/v1/parents/me/gate/children/{studentId}/dismissal-authorization:
+    parameters:
+      - name: studentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - parent-gate-controller
+      operationId: getParentChildDismissalAuthorization
+      summary: Get dismissal authorization for a linked child
+      description: Requires parent-portal access and an active parent-to-child relationship for the specified student in the authenticated tenant.
+      x-school-os-authorization:
+        permission: PARENT_PORTAL_VIEW
+        relationship: authenticated parent is linked to the student
+        scope: authenticated tenant
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Parent-safe child dismissal state and branch policy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ParentDismissalStateResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags:
+        - parent-gate-controller
+      operationId: updateParentChildDismissalAuthorization
+      summary: Update a linked child's parent dismissal consent
+      description: Records parent consent separately from school approval. Parent changes are subject to the branch policy, school restrictions, eligibility, and active suspension; the parent cannot override them.
+      x-school-os-authorization:
+        permission: PARENT_PORTAL_VIEW
+        relationship: authenticated parent is linked to the student
+        scope: authenticated tenant
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ParentDismissalUpdateRequest'
+      responses:
+        '200':
+          description: Updated parent-safe child dismissal state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ParentDismissalStateResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
 components:
+  responses:
+    BadRequest:
+      description: The request is invalid or fails validation.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiErrorResponse'
+    Unauthorized:
+      description: Authentication is missing, invalid, or expired.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiErrorResponse'
+    Forbidden:
+      description: The authenticated user lacks the required permission, scope, or parent-child relationship.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiErrorResponse'
+    NotFound:
+      description: The requested resource does not exist in the authorized tenant, branch, or assessment session.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiErrorResponse'
+    Conflict:
+      description: The requested operation conflicts with current state, such as a duplicate check-in or concurrent update.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiErrorResponse'
+    UnprocessableEntity:
+      description: The request is well-formed but violates a current business rule.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiErrorResponse'
   schemas:
     VenueRequest:
       type: object
@@ -15083,6 +15750,673 @@ components:
         createdAt:
           type: string
           format: date-time
+    ApiErrorResponse:
+      type: object
+      properties:
+        timestamp:
+          type: string
+          format: date-time
+        status:
+          type: integer
+          format: int32
+        error:
+          type: string
+        message:
+          type: string
+        errors:
+          type: object
+          additionalProperties:
+            type: string
+        code:
+          type: string
+        resource:
+          type: string
+      required:
+        - timestamp
+        - status
+        - error
+        - message
+    AssessmentCandidateCheckInRequest:
+      type: object
+      properties:
+        studentCardToken:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: '^[A-Za-z0-9_-]{40,64}$'
+        visualConfirmed:
+          type: boolean
+      required:
+        - studentCardToken
+        - visualConfirmed
+    AssessmentCandidateCheckInResponse:
+      type: object
+      properties:
+        candidateId:
+          type: string
+          format: uuid
+        sessionId:
+          type: string
+          format: uuid
+        studentProfileId:
+          type: string
+          format: uuid
+        admissionNumber:
+          type: string
+        candidateName:
+          type: string
+        checkedInBy:
+          type: string
+          format: uuid
+        checkedInAt:
+          type: string
+          format: date-time
+        studentIdCardVersion:
+          type: integer
+          format: int32
+        verificationMethod:
+          type: string
+          enum:
+            - ID_CARD
+            - MANUAL_EXCEPTION
+        manualReason:
+          type: string
+    AssessmentCandidateIdentityPreviewRequest:
+      type: object
+      properties:
+        studentCardToken:
+          type: string
+          minLength: 1
+          maxLength: 64
+      required:
+        - studentCardToken
+    AssessmentCandidateIdentityRejectRequest:
+      type: object
+      properties:
+        candidateId:
+          type: string
+          format: uuid
+      required:
+        - candidateId
+    AssessmentCandidateIdentityPreviewResponse:
+      type: object
+      properties:
+        candidateId:
+          type: string
+          format: uuid
+        studentProfileId:
+          type: string
+          format: uuid
+        studentName:
+          type: string
+        admissionNumber:
+          type: string
+        className:
+          type: string
+        armName:
+          type: string
+        branchName:
+          type: string
+        studentStatus:
+          type: string
+        profilePhotoAvailable:
+          type: boolean
+        assessmentName:
+          type: string
+        examinationType:
+          type: string
+        academicSessionName:
+          type: string
+        termName:
+          type: string
+        sittingDate:
+          type: string
+          format: date
+        startTime:
+          type: string
+          format: time
+        endTime:
+          type: string
+          format: time
+        venueName:
+          type: string
+        deviceName:
+          type: string
+        deviceCode:
+          type: string
+        seatLabel:
+          type: string
+        idCard:
+          $ref: '#/components/schemas/StudentIdCardPresentationResponse'
+    StudentIdCardPresentationResponse:
+      type: object
+      properties:
+        cardVersion:
+          type: integer
+          format: int32
+        studentName:
+          type: string
+        admissionNumber:
+          type: string
+        branchName:
+          type: string
+        classSectionName:
+          type: string
+        schoolName:
+          type: string
+        schoolLogoAssetId:
+          type: string
+          format: uuid
+        config:
+          $ref: '#/components/schemas/StudentIdCardConfigResponse'
+    StudentIdCardConfigResponse:
+      type: object
+      properties:
+        layout:
+          type: string
+          enum:
+            - CLASSIC
+            - COMPACT
+        primaryColor:
+          type: string
+          pattern: '^#[0-9a-fA-F]{6}$'
+        accentColor:
+          type: string
+          pattern: '^#[0-9a-fA-F]{6}$'
+        showBranch:
+          type: boolean
+        showClass:
+          type: boolean
+        returnInstructions:
+          type: string
+          maxLength: 180
+    DismissalTimeWindowRequest:
+      type: object
+      description: Weekday uses ISO-8601 numbering (1 Monday through 7 Sunday); the end time must be after the start time on the same day.
+      properties:
+        dayOfWeek:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 7
+        startTime:
+          type: string
+          format: time
+        endTime:
+          type: string
+          format: time
+      required:
+        - dayOfWeek
+        - startTime
+        - endTime
+    DismissalTimeWindowResponse:
+      type: object
+      properties:
+        dayOfWeek:
+          type: integer
+          format: int32
+        startTime:
+          type: string
+          format: time
+        endTime:
+          type: string
+          format: time
+    EligibleDismissalClassResponse:
+      type: object
+      properties:
+        classId:
+          type: string
+          format: uuid
+        className:
+          type: string
+    GateDismissalPolicyUpdateRequest:
+      type: object
+      description: If self-dismissal is enabled, at least one valid weekday/time window is required. Minimum age must not exceed maximum age.
+      properties:
+        selfDismissalEnabled:
+          type: boolean
+        parentManagementEnabled:
+          type: boolean
+        schoolManagementEnabled:
+          type: boolean
+        minimumAge:
+          type:
+            - integer
+            - 'null'
+          format: int32
+          minimum: 0
+          maximum: 120
+        maximumAge:
+          type:
+            - integer
+            - 'null'
+          format: int32
+          minimum: 0
+          maximum: 120
+        eligibleClassIds:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+            format: uuid
+        windows:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/DismissalTimeWindowRequest'
+      required:
+        - selfDismissalEnabled
+        - parentManagementEnabled
+        - schoolManagementEnabled
+    GateDismissalPolicyResponse:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        timeZone:
+          type: string
+          description: Branch time-zone identifier used for policy evaluation.
+        pickupVerificationRequired:
+          type: boolean
+        selfDismissalEnabled:
+          type: boolean
+        parentManagementEnabled:
+          type: boolean
+        schoolManagementEnabled:
+          type: boolean
+        minimumAge:
+          type:
+            - integer
+            - 'null'
+          format: int32
+        maximumAge:
+          type:
+            - integer
+            - 'null'
+          format: int32
+        eligibleClassIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        eligibleClasses:
+          type: array
+          items:
+            $ref: '#/components/schemas/EligibleDismissalClassResponse'
+        windows:
+          type: array
+          items:
+            $ref: '#/components/schemas/DismissalTimeWindowResponse'
+    StudentDismissalPreviewRequest:
+      type: object
+      properties:
+        token:
+          type: string
+          minLength: 1
+          maxLength: 96
+      required:
+        - token
+    DismissalEvaluationResponse:
+      type: object
+      properties:
+        allowed:
+          type: boolean
+        code:
+          type: string
+          enum:
+            - ALLOWED_TO_LEAVE
+            - INVALID_EVALUATION_INPUT
+            - INVALID_BRANCH_TIMEZONE
+            - INVALID_STUDENT
+            - STUDENT_CARD_REQUIRED
+            - NOT_ON_CAMPUS
+            - INVALID_AUTHORIZATION_STATE
+            - SELF_DISMISSAL_DISABLED
+            - SUSPENDED
+            - AGE_INELIGIBLE
+            - CLASS_INELIGIBLE
+            - SCHOOL_REVOKED
+            - SCHOOL_RESTRICTION
+            - PARENT_DISABLED
+            - PICKUP_REQUIRED
+            - NOT_YET_EFFECTIVE
+            - EXPIRED
+            - POLICY_TIME_NOT_CONFIGURED
+            - DECISION_TIME_NOT_CONFIGURED
+            - OUTSIDE_ALLOWED_DAYS
+            - OUTSIDE_ALLOWED_TIME
+        explanation:
+          type: string
+    StudentDismissalPreviewResponse:
+      type: object
+      properties:
+        qrType:
+          type: string
+          enum:
+            - STUDENT_ID
+        studentProfileId:
+          type:
+            - string
+            - 'null'
+          format: uuid
+        studentName:
+          type:
+            - string
+            - 'null'
+        admissionNumber:
+          type:
+            - string
+            - 'null'
+        branchId:
+          type:
+            - string
+            - 'null'
+          format: uuid
+        branchName:
+          type:
+            - string
+            - 'null'
+        className:
+          type:
+            - string
+            - 'null'
+        classSectionName:
+          type:
+            - string
+            - 'null'
+        profilePhotoUrl:
+          type:
+            - string
+            - 'null'
+        cardVersion:
+          type: integer
+          format: int32
+        currentlyOnCampus:
+          type: boolean
+        decision:
+          $ref: '#/components/schemas/DismissalEvaluationResponse'
+    StudentDismissalConfirmRequest:
+      type: object
+      properties:
+        token:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: '^[A-Za-z0-9_-]{40,64}$'
+        gateLocationId:
+          type:
+            - string
+            - 'null'
+          format: uuid
+        notes:
+          type:
+            - string
+            - 'null'
+          maxLength: 2000
+      required:
+        - token
+    StudentDismissalConfirmationResponse:
+      type: object
+      properties:
+        recorded:
+          type: boolean
+        gateEventId:
+          type:
+            - string
+            - 'null'
+          format: uuid
+        decision:
+          $ref: '#/components/schemas/DismissalEvaluationResponse'
+    StudentDismissalDecisionResponse:
+      type: object
+      properties:
+        source:
+          type: string
+        status:
+          type: string
+        effectiveStartDate:
+          type:
+            - string
+            - 'null'
+          format: date
+        effectiveEndDate:
+          type:
+            - string
+            - 'null'
+          format: date
+        windows:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/DismissalTimeWindowResponse'
+        reason:
+          type:
+            - string
+            - 'null'
+        decidedAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+    StudentDismissalSuspensionResponse:
+      type: object
+      properties:
+        id:
+          type:
+            - string
+            - 'null'
+          format: uuid
+        status:
+          type:
+            - string
+            - 'null'
+        reason:
+          type:
+            - string
+            - 'null'
+        suspendedBy:
+          type:
+            - string
+            - 'null'
+          format: uuid
+        suspendedAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        suspendedThrough:
+          type:
+            - string
+            - 'null'
+          format: date
+        reinstatedBy:
+          type:
+            - string
+            - 'null'
+          format: uuid
+        reinstatedAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        reinstatementReason:
+          type:
+            - string
+            - 'null'
+    StudentDismissalHistoryResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        source:
+          type: string
+        action:
+          type: string
+        actorUserId:
+          type:
+            - string
+            - 'null'
+          format: uuid
+        reason:
+          type:
+            - string
+            - 'null'
+        beforeState:
+          type:
+            - object
+            - 'null'
+          additionalProperties: {}
+        afterState:
+          type:
+            - object
+            - 'null'
+          additionalProperties: {}
+        recordedAt:
+          type: string
+          format: date-time
+    StudentDismissalStateResponse:
+      type: object
+      properties:
+        studentProfileId:
+          type: string
+          format: uuid
+        studentName:
+          type: string
+        admissionNumber:
+          type: string
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        className:
+          type: string
+        classSectionName:
+          type: string
+        profilePhotoUrl:
+          type: string
+        parentDecision:
+          $ref: '#/components/schemas/StudentDismissalDecisionResponse'
+        schoolDecision:
+          $ref: '#/components/schemas/StudentDismissalDecisionResponse'
+        suspension:
+          $ref: '#/components/schemas/StudentDismissalSuspensionResponse'
+        effectiveDecision:
+          $ref: '#/components/schemas/DismissalEvaluationResponse'
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/StudentDismissalHistoryResponse'
+    ParentDismissalStateResponse:
+      type: object
+      properties:
+        studentProfileId:
+          type: string
+          format: uuid
+        studentName:
+          type: string
+        className:
+          type: string
+        branchPolicy:
+          $ref: '#/components/schemas/GateDismissalPolicyResponse'
+        parentDecision:
+          $ref: '#/components/schemas/StudentDismissalDecisionResponse'
+        schoolDecision:
+          $ref: '#/components/schemas/StudentDismissalDecisionResponse'
+        suspension:
+          $ref: '#/components/schemas/StudentDismissalSuspensionResponse'
+        effectiveDecision:
+          $ref: '#/components/schemas/DismissalEvaluationResponse'
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/StudentDismissalHistoryResponse'
+    SchoolDismissalUpdateRequest:
+      type: object
+      description: The reason is required. An ENABLED decision requires at least one permitted time window.
+      properties:
+        status:
+          type: string
+          enum:
+            - ENABLED
+            - DISABLED
+            - REVOKED
+        effectiveStartDate:
+          type:
+            - string
+            - 'null'
+          format: date
+        effectiveEndDate:
+          type:
+            - string
+            - 'null'
+          format: date
+        windows:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/DismissalTimeWindowRequest'
+        reason:
+          type: string
+          minLength: 1
+      required:
+        - status
+        - reason
+    ParentDismissalUpdateRequest:
+      type: object
+      description: An enabled consent requires at least one permitted time window and remains subject to school policy and restrictions.
+      properties:
+        enabled:
+          type: boolean
+        effectiveStartDate:
+          type:
+            - string
+            - 'null'
+          format: date
+        effectiveEndDate:
+          type:
+            - string
+            - 'null'
+          format: date
+        windows:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/DismissalTimeWindowRequest'
+      required:
+        - enabled
+    StudentDismissalSuspensionRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        suspendedThrough:
+          type:
+            - string
+            - 'null'
+          format: date
+      required:
+        - reason
+    StudentDismissalReinstatementRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 2000
+      required:
+        - reason
   securitySchemes:
     BearerAuth:
       type: http

@@ -98,7 +98,7 @@ public class AssessmentSessionService {
         AssessmentVersion version = assessmentService.workingVersion(assessment);
         AssessmentSession session = build(version, request);
         session = sessionRepository.save(session);
-        validationService.assertValid(assessment, version);
+        validationService.assertDraftValid(assessment, version);
         audit.record(access.currentActor(), "CREATE", "ASSESSMENT_SESSION", session.getId(),
                 "Assessment session added: " + assessment.getName());
         return toResponse(loadDetailed(session.getId()));
@@ -116,7 +116,7 @@ public class AssessmentSessionService {
         for (AssessmentSessionRequest sessionRequest : request.sessions()) {
             saved.add(sessionRepository.save(build(version, sessionRequest)));
         }
-        validationService.assertValid(assessment, version);
+        validationService.assertDraftValid(assessment, version);
         audit.record(access.currentActor(), "BULK_CREATE", "ASSESSMENT_SESSION", null,
                 saved.size() + " sessions added to " + assessment.getName() + ".");
         return saved.stream()
@@ -153,7 +153,7 @@ public class AssessmentSessionService {
         session.setNotes(request.notes());
         replaceClasses(session, request.classSectionIds(), componentConfigs);
 
-        validationService.assertValid(assessment, version);
+        validationService.assertDraftValid(assessment, version);
         AssessmentSession saved = sessionRepository.save(session);
         audit.record(access.currentActor(), "UPDATE", "ASSESSMENT_SESSION", saved.getId(),
                 "Assessment session updated: " + assessment.getName());
@@ -512,13 +512,16 @@ public class AssessmentSessionService {
             AssessmentSession session, AssessmentAccessService.SectionScope scope) {
         AssessmentVersion version = session.getVersion();
         Assessment assessment = version == null ? null : version.getAssessment();
-        var visibleCandidates = AssessmentAccessService.filterCandidates(session.getCandidates(), scope);
+        UUID subjectId = session.getSubject() == null ? null : session.getSubject().getId();
+        var visibleCandidates =
+                AssessmentAccessService.filterCandidates(session.getCandidates(), scope, session);
         long candidates = visibleCandidates.stream()
                 .filter(candidate -> Boolean.TRUE.equals(candidate.getIncluded())).count();
         List<ClassSectionRefResponse> classes = session.getClassSections() == null
                 ? List.of()
                 : session.getClassSections().stream()
-                .filter(link -> scope == null || scope.allows(link.getClassSection().getId()))
+                .filter(link -> scope == null
+                        || scope.allows(link.getClassSection().getId(), subjectId))
                 .map(link -> new ClassSectionRefResponse(
                         link.getClassSection().getId(), link.getClassSection().getName()))
                 .toList();
@@ -526,7 +529,8 @@ public class AssessmentSessionService {
                 session.getClassSections() == null
                         ? List.of()
                         : session.getClassSections().stream()
-                        .filter(link -> scope == null || scope.allows(link.getClassSection().getId()))
+                        .filter(link -> scope == null
+                                || scope.allows(link.getClassSection().getId(), subjectId))
                         .map(link -> new AssessmentSessionComponentMappingResponse(
                                 link.getClassSection().getId(),
                                 link.getAssessmentConfig() == null

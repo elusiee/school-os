@@ -20,11 +20,25 @@ public interface AssessmentSessionRepository extends JpaRepository<AssessmentSes
     List<AssessmentSession> findByVersionIdInOrderByAssessmentDateAscStartTimeAsc(List<UUID> versionIds);
 
     @EntityGraph(attributePaths = {
-            "subject", "venue", "classSections", "classSections.classSection",
+            "version", "version.assessment", "version.assessment.organization",
+            "version.assessment.branch", "subject", "venue",
+            "classSections", "classSections.classSection",
             "candidates", "candidates.studentProfile", "invigilators", "invigilators.user"
     })
     @Query("select s from AssessmentSession s where s.id = :id")
     Optional<AssessmentSession> findDetailedById(@Param("id") UUID id);
+
+    @EntityGraph(attributePaths = {
+            "version", "version.assessment", "subject",
+            "classSections", "classSections.classSection"
+    })
+    @Query("""
+        select distinct s from AssessmentSession s
+          join s.version v
+        where v.assessment.id = :assessmentId
+        order by s.assessmentDate asc, s.startTime asc
+        """)
+    List<AssessmentSession> findDetailedByAssessmentId(@Param("assessmentId") UUID assessmentId);
 
     @EntityGraph(attributePaths = {
             "version", "version.assessment", "subject", "venue",
@@ -70,14 +84,14 @@ public interface AssessmentSessionRepository extends JpaRepository<AssessmentSes
           join v.assessment a
         where a.branch.id = :branchId
           and v.status = com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentVersionStatus.PUBLISHED
-          and v.id <> :excludeVersionId
+          and a.id <> :excludeAssessmentId
           and s.assessmentDate between :from and :to
         order by s.assessmentDate asc, s.startTime asc
         """)
-    List<AssessmentSession> findPublishedForBranchBetweenExcluding(
+    List<AssessmentSession> findPublishedForBranchBetweenExcludingAssessment(
             @Param("branchId") UUID branchId,
             @Param("from") LocalDate from, @Param("to") LocalDate to,
-            @Param("excludeVersionId") UUID excludeVersionId);
+            @Param("excludeAssessmentId") UUID excludeAssessmentId);
 
     @EntityGraph(attributePaths = {
             "version", "version.assessment", "subject", "venue",
@@ -115,6 +129,22 @@ public interface AssessmentSessionRepository extends JpaRepository<AssessmentSes
     List<AssessmentSession> findPublishedByBranchBetween(
             @Param("branchId") UUID branchId,
             @Param("from") LocalDate from, @Param("to") LocalDate to);
+
+    @EntityGraph(attributePaths = {
+            "version", "version.assessment", "subject", "venue",
+            "classSections", "classSections.classSection",
+            "invigilators", "invigilators.user"
+    })
+    @Query("""
+        select distinct s from AssessmentSession s
+          join s.version v
+          join v.assessment a
+        where a.branch.id = :branchId
+          and v.status = com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentVersionStatus.PUBLISHED
+          and s.status = com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentSessionStatus.SCHEDULED
+        order by s.assessmentDate asc, s.startTime asc
+        """)
+    List<AssessmentSession> findPublishedScheduledForBranch(@Param("branchId") UUID branchId);
 
     List<AssessmentSession> findByVersionIdAndAssessmentDateBetween(
             UUID versionId, LocalDate from, LocalDate to);

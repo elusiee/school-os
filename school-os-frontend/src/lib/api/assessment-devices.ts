@@ -1,5 +1,49 @@
 import { apiRequest } from './mutator'
-import type { AssessmentComputerOperationalStatus, AssessmentDeviceLeaseStatus } from './assessment-device-types'
+import { useQuery } from '@tanstack/react-query'
+import type {
+  AssessmentCandidateCodeFormat, AssessmentComputerOperationalStatus, AssessmentDeviceLeaseStatus,
+} from './assessment-device-types'
+import type { AssessmentCandidateResponse } from './generated/model'
+
+export interface AssignedAssessmentSession {
+  assessmentId: string
+  assessmentName: string
+  sessionId: string
+  subjectName?: string | null
+  assessmentDate: string
+  startTime: string
+  endTime: string
+  venueName?: string | null
+  classSectionNames: string[]
+}
+
+export const myAssessmentInvigilationSessionsKey = ['assessment-invigilations', 'my-sessions'] as const
+
+export function listMyAssessmentInvigilationSessions(): Promise<AssignedAssessmentSession[]> {
+  return apiRequest<AssignedAssessmentSession[]>({
+    url: '/assessment-invigilations/my-sessions',
+    method: 'GET',
+  })
+}
+
+export function useMyAssessmentInvigilationSessions(enabled = true) {
+  return useQuery({
+    queryKey: myAssessmentInvigilationSessionsKey,
+    queryFn: listMyAssessmentInvigilationSessions,
+    enabled,
+    staleTime: 30_000,
+  })
+}
+
+export function listAssignedInvigilatorCandidates(
+  assessmentId: string,
+  sessionId: string,
+): Promise<AssessmentCandidateResponse[]> {
+  return apiRequest<AssessmentCandidateResponse[]>({
+    url: `/assessment-invigilations/assessments/${assessmentId}/sessions/${sessionId}/candidates`,
+    method: 'GET',
+  })
+}
 
 export interface AssessmentComputer {
   id: string
@@ -70,13 +114,37 @@ export interface AssessmentCandidateCredential {
   candidateName: string
   admissionNumber: string
   oneTimeCode: string
+  codeFormat: AssessmentCandidateCodeFormat
   expiresAt: string
+}
+
+export interface AssessmentCandidateCodePolicy {
+  format: AssessmentCandidateCodeFormat
+  length: number
+}
+
+export function getAssessmentCandidateCodePolicy(): Promise<AssessmentCandidateCodePolicy> {
+  return apiRequest<AssessmentCandidateCodePolicy>({
+    url: '/assessment-computers/candidate-code-policy',
+    method: 'GET',
+  })
+}
+
+export function updateAssessmentCandidateCodePolicy(
+  policy: AssessmentCandidateCodePolicy,
+): Promise<AssessmentCandidateCodePolicy> {
+  return apiRequest<AssessmentCandidateCodePolicy>({
+    url: '/assessment-computers/candidate-code-policy',
+    method: 'PUT',
+    data: policy,
+  })
 }
 
 export interface AssessmentCandidateAccess {
   sessionId: string
   candidateId: string
   expiresAt: string
+  practiceMode: boolean
 }
 
 export interface AssessmentCheckInStatus {
@@ -84,11 +152,52 @@ export interface AssessmentCheckInStatus {
   studentProfileId: string
   admissionNumber: string
   candidateName: string
-  verificationStatus: string
-  verificationMethod: string
-  checkedInAt: string
-  checkedInBy: string
+  verificationStatus: 'CHECKED_IN' | 'NOT_CHECKED_IN'
+  verificationMethod?: string | null
+  checkedInAt?: string | null
+  checkedInBy?: string | null
   manualReason?: string | null
+  assessmentTaken: boolean
+}
+
+export interface AssessmentCandidateIdentityPreview {
+  candidateId: string
+  studentProfileId: string
+  studentName: string
+  admissionNumber: string
+  className?: string | null
+  armName?: string | null
+  branchName?: string | null
+  studentStatus: string
+  profilePhotoAvailable: boolean
+  assessmentName: string
+  examinationType: string
+  academicSessionName: string
+  termName: string
+  sittingDate: string
+  startTime: string
+  endTime: string
+  venueName?: string | null
+  deviceName?: string | null
+  deviceCode?: string | null
+  seatLabel?: string | null
+  idCard: {
+    cardVersion: number
+    studentName: string
+    admissionNumber: string
+    branchName?: string | null
+    classSectionName?: string | null
+    schoolName: string
+    schoolLogoAssetId?: string | null
+    config: {
+      layout: 'CLASSIC' | 'COMPACT'
+      primaryColor: string
+      accentColor: string
+      showBranch: boolean
+      showClass: boolean
+      returnInstructions: string
+    }
+  }
 }
 
 export interface AssessmentDeviceHeartbeat {
@@ -98,6 +207,14 @@ export interface AssessmentDeviceHeartbeat {
   status: string
   leaseId?: string | null
   serverTime: string
+  leaseStatus?: string | null
+  sessionId?: string | null
+  candidateId?: string | null
+  practiceMode?: boolean | null
+  attemptId?: string | null
+  attemptStatus?: string | null
+  recoveryRequired?: boolean
+  recoveryMessage?: string | null
 }
 
 export interface AssessmentDeviceCleanupPrepare {
@@ -185,10 +302,59 @@ export function recoverAssessmentAssignment(
   })
 }
 
+export function releaseAssessmentDeviceAssignment(
+  assessmentId: string,
+  sessionId: string,
+  leaseId: string,
+  reason: string,
+): Promise<AssessmentDeviceLease> {
+  return apiRequest<AssessmentDeviceLease>({
+    url: `/assessment-computers/assessments/${assessmentId}/sessions/${sessionId}/leases/${leaseId}/release`,
+    method: 'POST',
+    data: { reason },
+  })
+}
+
 export function listAssessmentCheckIns(assessmentId: string, sessionId: string): Promise<AssessmentCheckInStatus[]> {
   return apiRequest<AssessmentCheckInStatus[]>({
     url: `/assessments/${assessmentId}/sessions/${sessionId}/check-ins`,
     method: 'GET',
+  })
+}
+
+export function previewAssessmentCandidateIdentity(
+  assessmentId: string,
+  sessionId: string,
+  studentCardToken: string,
+): Promise<AssessmentCandidateIdentityPreview> {
+  return apiRequest<AssessmentCandidateIdentityPreview>({
+    url: `/assessments/${assessmentId}/sessions/${sessionId}/check-ins/identity-preview`,
+    method: 'POST',
+    data: { studentCardToken },
+  })
+}
+
+export function getAssessmentCandidateIdentityPhoto(
+  assessmentId: string,
+  sessionId: string,
+  candidateId: string,
+): Promise<Blob> {
+  return apiRequest<Blob>({
+    url: `/assessments/${assessmentId}/sessions/${sessionId}/check-ins/identity-preview/${candidateId}/photo`,
+    method: 'GET',
+    responseType: 'blob',
+  })
+}
+
+export function rejectAssessmentCandidateIdentity(
+  assessmentId: string,
+  sessionId: string,
+  candidateId: string,
+): Promise<void> {
+  return apiRequest<void>({
+    url: `/assessments/${assessmentId}/sessions/${sessionId}/check-ins/identity-preview/rejections`,
+    method: 'POST',
+    data: { candidateId },
   })
 }
 
@@ -218,9 +384,17 @@ export function manualCheckInAssessmentCandidate(
   })
 }
 
-export function redeemKioskCandidateCredential(code: string): Promise<AssessmentCandidateAccess> {
+export function redeemKioskCandidateCredential(
+  code: string,
+  practiceMode: boolean,
+): Promise<AssessmentCandidateAccess> {
   return apiRequest<AssessmentCandidateAccess>(
-    { url: '/public/assessment-device-client/redeem', method: 'POST', data: { code }, withCredentials: true },
+    {
+      url: '/public/assessment-device-client/redeem',
+      method: 'POST',
+      data: { code, practiceMode },
+      withCredentials: true,
+    },
   )
 }
 
@@ -233,6 +407,12 @@ export function enrollAssessmentKiosk(oneTimeCode: string): Promise<AssessmentCo
 export function assessmentKioskHeartbeat(): Promise<AssessmentDeviceHeartbeat> {
   return apiRequest<AssessmentDeviceHeartbeat>(
     { url: '/public/assessment-device-client/heartbeat', method: 'POST', withCredentials: true },
+  )
+}
+
+export function rescopeAssessmentKioskCredentials(): Promise<void> {
+  return apiRequest<void>(
+    { url: '/public/assessment-device-client/rescope', method: 'POST', withCredentials: true },
   )
 }
 

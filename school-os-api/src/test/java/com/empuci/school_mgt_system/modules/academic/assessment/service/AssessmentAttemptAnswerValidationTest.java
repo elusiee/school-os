@@ -7,6 +7,7 @@ import com.empuci.school_mgt_system.modules.academic.assessment.entity.*;
 import com.empuci.school_mgt_system.modules.academic.assessment.repository.*;
 import com.empuci.school_mgt_system.modules.academic.scheduling.service.ScheduleAccessService;
 import com.empuci.school_mgt_system.modules.audit.service.AuditService;
+import com.empuci.school_mgt_system.modules.student.entity.StudentProfile;
 import com.empuci.school_mgt_system.security.TenantContext;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -14,12 +15,14 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import tools.jackson.databind.ObjectMapper;
 
+import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
@@ -44,6 +47,7 @@ class AssessmentAttemptAnswerValidationTest {
     private static final UUID ATTEMPT_ID = UUID.randomUUID();
     private static final UUID LEASE_ID = UUID.randomUUID();
     private static final UUID QUESTION_ID = UUID.randomUUID();
+    private static final UUID RESULT_ID = UUID.randomUUID();
     private static final String CANDIDATE_TOKEN = "candidate-token";
     private static final String DEVICE_TOKEN = "device-token";
 
@@ -108,6 +112,44 @@ class AssessmentAttemptAnswerValidationTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("unsupported fields");
         verify(answerRepository, never()).save(any());
+    }
+
+    @Test
+    void readsMarkingWorkspaceWithoutLockingAttemptInReadOnlyTransaction() {
+        AssessmentAttempt attempt = scenario.attempt();
+        attempt.setStatus(AssessmentAttemptStatus.SUBMITTED);
+        attempt.setSubmittedAt(OffsetDateTime.now());
+        StudentProfile student = new StudentProfile();
+        student.setFirstName("Ada");
+        student.setOtherNames("");
+        student.setLastName("Learner");
+        student.setAdmissionNumber("ADM-1");
+        attempt.getCandidate().setStudentProfile(student);
+
+        AssessmentAttemptResult result = new AssessmentAttemptResult();
+        result.setId(RESULT_ID);
+        result.setStatus(AssessmentAttemptResultStatus.DRAFT);
+        result.setTotalAwarded(new BigDecimal("0.00"));
+        result.setTotalMaximum(new BigDecimal("2.00"));
+        AssessmentCandidatePaper paper = scenario.paper();
+        paper.setAnswerKeyJson("{\"questions\":[]}");
+        when(attemptRepository.findByIdAndOrganizationIdAndBranchId(
+                ATTEMPT_ID, ORGANIZATION_ID, BRANCH_ID)).thenReturn(Optional.of(attempt));
+        when(resultRepository.findByAttemptId(ATTEMPT_ID)).thenReturn(Optional.of(result));
+        when(candidatePaperRepository.findById(PAPER_ID)).thenReturn(Optional.of(paper));
+        when(markRepository.findByResultIdOrderByQuestionNumberAsc(RESULT_ID)).thenReturn(List.of());
+        when(answerRepository.findByAttemptIdOrderByQuestionNumberAsc(ATTEMPT_ID)).thenReturn(List.of());
+        when(access.organizationId()).thenReturn(ORGANIZATION_ID);
+        when(access.branchId()).thenReturn(BRANCH_ID);
+
+        var workspace = service.markingWorkspace(ATTEMPT_ID);
+
+        assertThat(workspace.attemptId()).isEqualTo(ATTEMPT_ID);
+        assertThat(workspace.candidateName()).isEqualTo("Ada Learner");
+        verify(attemptRepository).findByIdAndOrganizationIdAndBranchId(
+                ATTEMPT_ID, ORGANIZATION_ID, BRANCH_ID);
+        verify(attemptRepository, never()).findForUpdate(
+                ATTEMPT_ID, ORGANIZATION_ID, BRANCH_ID);
     }
 
     @Test
@@ -256,6 +298,42 @@ class AssessmentAttemptAnswerValidationTest {
     }
 
     @Test
+    void calculatesRequiredResultTotalsBeforePersistingTheResult() {
+        AssessmentCandidatePaper paper = candidatePaperRepository.findById(PAPER_ID).orElseThrow();
+        String correctOptionId = UUID.randomUUID().toString();
+        paper.setAnswerKeyJson("""
+                {"questions":[
+                  {"number":1,"questionVersionId":"%s","answerKey":{"correctOptionId":"%s"},"markingRules":{}},
+                  {"number":2,"questionVersionId":"%s","answerKey":{"correctOptionId":"%s"},"markingRules":{}}
+                ]}
+                """.formatted(QUESTION_ID, correctOptionId, QUESTION_ID, correctOptionId));
+        when(answerRepository.findByAttemptIdOrderByQuestionNumberAsc(ATTEMPT_ID)).thenReturn(List.of());
+        when(objectiveMarker.scoreSingleChoice(any(BigDecimal.class), any(UUID.class), isNull()))
+                .thenReturn(new AssessmentMarkingOutcome(
+                        AssessmentMarkingStatus.AUTO_MARKED, BigDecimal.ONE, BigDecimal.ONE));
+        when(attemptRepository.save(any(AssessmentAttempt.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(resultRepository.save(any(AssessmentAttemptResult.class))).thenAnswer(invocation -> {
+            AssessmentAttemptResult result = invocation.getArgument(0);
+            assertThat(result.getTotalAwarded()).isEqualByComparingTo("2.00");
+            assertThat(result.getTotalMaximum()).isEqualByComparingTo("2.00");
+            result.setId(RESULT_ID);
+            return result;
+        });
+
+        var response = service.submit(ATTEMPT_ID, CANDIDATE_TOKEN, DEVICE_TOKEN);
+
+        verify(resultRepository).save(any(AssessmentAttemptResult.class));
+        assertThat(response.awardedMarks()).isEqualByComparingTo("2.00");
+        assertThat(response.maximumMarks()).isEqualByComparingTo("2.00");
+
+        ArgumentCaptor<AssessmentAttemptResultMark> markCaptor =
+                ArgumentCaptor.forClass(AssessmentAttemptResultMark.class);
+        verify(markRepository, times(2)).save(markCaptor.capture());
+        assertThat(markCaptor.getAllValues()).allSatisfy(mark -> assertThat(mark.getResultId()).isEqualTo(RESULT_ID));
+    }
+
+    @Test
     void sequentialNavigationIsEnforcedByTheServer() {
         scenario = scenario("SINGLE_CHOICE",
                 "[{\"id\":\"option-a\"}]", "{}", "SEQUENTIAL");
@@ -353,15 +431,17 @@ class AssessmentAttemptAnswerValidationTest {
         when(lease.getComputer()).thenReturn(computer);
         when(computer.getId()).thenReturn(UUID.randomUUID());
         when(candidatePaperRepository.findById(PAPER_ID)).thenReturn(Optional.of(paper));
+        when(deviceLeaseRepository.findById(LEASE_ID)).thenReturn(Optional.of(lease));
         when(attemptRepository.countBySessionIdAndCandidateId(SESSION_ID, CANDIDATE_ID)).thenReturn(1L);
         when(attemptRepository.countBySessionIdAndCandidateIdAndIsPracticeFalse(
                 SESSION_ID, CANDIDATE_ID)).thenReturn(1L);
         when(answerRepository.findForUpdate(ATTEMPT_ID, 1)).thenReturn(Optional.empty());
         when(answerRepository.save(any(AssessmentAttemptAnswer.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
-        return new Scenario(attempt, lease);
+        return new Scenario(attempt, lease, paper);
     }
 
-    private record Scenario(AssessmentAttempt attempt, AssessmentDeviceLease lease) {
+    private record Scenario(
+            AssessmentAttempt attempt, AssessmentDeviceLease lease, AssessmentCandidatePaper paper) {
     }
 }

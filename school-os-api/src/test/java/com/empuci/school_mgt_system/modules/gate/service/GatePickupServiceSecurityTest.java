@@ -2,17 +2,18 @@ package com.empuci.school_mgt_system.modules.gate.service;
 
 import com.empuci.school_mgt_system.common.service.ParentPortalAccessService;
 import com.empuci.school_mgt_system.modules.audit.service.AuditService;
-import com.empuci.school_mgt_system.modules.gate.dto.request.PickupAuthorizeRequest;
 import com.empuci.school_mgt_system.modules.gate.dto.request.PickupCancelRequest;
 import com.empuci.school_mgt_system.modules.gate.dto.request.PickupExceptionalReleaseRequest;
 import com.empuci.school_mgt_system.modules.gate.dto.request.PickupReleaseRequest;
 import com.empuci.school_mgt_system.modules.gate.dto.request.PickupVerifyCredentialRequest;
+import com.empuci.school_mgt_system.modules.gate.dto.request.PickupAuthorizeRequest;
 import com.empuci.school_mgt_system.modules.gate.entity.*;
 import com.empuci.school_mgt_system.modules.gate.enums.GateEventType;
 import com.empuci.school_mgt_system.modules.gate.enums.PickupAuthorizationStatus;
 import com.empuci.school_mgt_system.modules.gate.enums.PickupCredentialStatus;
 import com.empuci.school_mgt_system.modules.gate.enums.PickupReleaseMethod;
 import com.empuci.school_mgt_system.modules.gate.enums.PickupReleaseStatus;
+import com.empuci.school_mgt_system.modules.gate.enums.GatePolicyEvaluationOutcome;
 import com.empuci.school_mgt_system.modules.gate.repository.*;
 import com.empuci.school_mgt_system.modules.identity.entity.User;
 import com.empuci.school_mgt_system.modules.identity.repository.UserRepository;
@@ -40,6 +41,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
+import org.mockito.ArgumentCaptor;
 
 class GatePickupServiceSecurityTest {
 
@@ -56,6 +58,11 @@ class GatePickupServiceSecurityTest {
     private final ParentPortalAccessService parentAccessService = mock(ParentPortalAccessService.class);
     private final AuditService auditService = mock(AuditService.class);
     private final ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
+    private final GatePolicyEvaluator gatePolicyEvaluator = mock(GatePolicyEvaluator.class);
+    private final PickupCredentialSecretHasher credentialSecretHasher =
+            new PickupCredentialSecretHasher("test-pickup-credential-hmac-key-material-32-bytes");
+    private final PickupCredentialSecretCipher credentialSecretCipher =
+            new PickupCredentialSecretCipher("test-pickup-credential-hmac-key-material-32-bytes");
     private final GatePickupService service = new GatePickupService(
             authorizationRepository,
             credentialRepository,
@@ -69,7 +76,10 @@ class GatePickupServiceSecurityTest {
             userRepository,
             parentAccessService,
             auditService,
-            eventPublisher);
+            eventPublisher,
+            credentialSecretHasher,
+            credentialSecretCipher,
+            gatePolicyEvaluator);
 
     private final UUID organizationId = UUID.randomUUID();
     private final UUID branchId = UUID.randomUUID();
@@ -79,6 +89,15 @@ class GatePickupServiceSecurityTest {
         TenantContext.setOrganizationId(organizationId);
         BranchContext.setBranchId(branchId);
         when(branchRepository.existsByIdAndOrganizationId(branchId, organizationId)).thenReturn(true);
+        when(gatePolicyEvaluator.evaluate(any(StudentProfile.class), any(Instant.class), any()))
+                .thenReturn(new GatePolicyEvaluator.Evaluation(
+                        GatePolicyEvaluationOutcome.ALLOW_INDEPENDENT,
+                        true,
+                        false,
+                        false,
+                        false,
+                        java.util.List.of(),
+                        "Policy allows independent departure."));
     }
 
     @AfterEach
@@ -100,6 +119,78 @@ class GatePickupServiceSecurityTest {
                 childId, "SELF", null, null, null, null), parentId))
                 .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
         verifyNoInteractions(studentRepository, authorizationRepository, credentialRepository);
+    }
+
+    @Test
+    void authorizationCreatesConfiguredUppercaseCodeAndDigitSecretAndStoresOnlyItsHash() throws Exception {
+        UUID parentId = UUID.randomUUID();
+        UUID childId = UUID.randomUUID();
+        Organization organization = mock(Organization.class);
+        Branch branch = mock(Branch.class);
+        when(organization.getId()).thenReturn(organizationId);
+        when(branch.getId()).thenReturn(branchId);
+        StudentProfile student = StudentProfile.builder()
+                .id(childId)
+                .organization(organization)
+                .branch(branch)
+                .firstName("Ada")
+                .lastName("Learner")
+                .isArchived(false)
+                .build();
+        User parent = User.builder()
+                .id(parentId)
+                .organization(organization)
+                .firstName("Grace")
+                .lastName("Guardian")
+                .isActive(true)
+                .isArchived(false)
+                .build();
+        GateConfiguration configuration = GateConfiguration.builder()
+                .pickupCredentialCodeLength(10)
+                .pickupCredentialSecretLength(8)
+                .pickupCredentialTtlMinutes(30)
+                .build();
+
+        when(parentAccessService.isParentPortalUser(parentId, organizationId)).thenReturn(true);
+        when(studentRepository.findByIdAndOrganizationId(childId, organizationId)).thenReturn(Optional.of(student));
+        when(branchRepository.findByIdAndOrganizationId(branchId, organizationId)).thenReturn(Optional.of(branch));
+        when(organizationRepository.findById(organizationId)).thenReturn(Optional.of(organization));
+        when(userRepository.findById(parentId)).thenReturn(Optional.of(parent));
+        when(configurationRepository.findByBranchIdAndOrganizationId(branchId, organizationId))
+                .thenReturn(Optional.of(configuration));
+        when(authorizationRepository.save(any(PickupAuthorization.class)))
+                .thenAnswer(invocation -> {
+                    PickupAuthorization authorization = invocation.getArgument(0);
+                    authorization.setId(UUID.randomUUID());
+                    return authorization;
+                });
+        when(credentialRepository.save(any(PickupCredential.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(collectorRepository.save(any(AuthorizedCollector.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        var response = service.authorize(new PickupAuthorizeRequest(
+                childId, "SELF", null, null, null, 1), parentId);
+
+        assertThat(response.credentialCode()).matches("[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{10}");
+        assertThat(response.credentialSecret()).matches("[0-9]{8}");
+        ArgumentCaptor<PickupCredential> savedCredential = ArgumentCaptor.forClass(PickupCredential.class);
+        verify(credentialRepository).save(savedCredential.capture());
+        assertThat(savedCredential.getValue().getCredentialId()).isEqualTo(response.credentialCode());
+        assertThat(savedCredential.getValue().getTokenAlgorithm()).isEqualTo("HMAC-SHA256");
+        assertThat(savedCredential.getValue().getTokenHash())
+                .isEqualTo(credentialSecretHasher.hash(response.credentialSecret()))
+                .isNotEqualTo(response.credentialSecret());
+        assertThat(savedCredential.getValue().getEncryptedSecret())
+                .startsWith("v1:")
+                .isNotEqualTo(response.credentialSecret());
+        assertThat(credentialSecretCipher.decrypt(
+                savedCredential.getValue().getEncryptedSecret(),
+                PickupCredentialSecretCipher.associatedData(
+                        organizationId, branchId, savedCredential.getValue().getAuthorization().getId(),
+                        savedCredential.getValue().getCredentialId())))
+                .isEqualTo(response.credentialSecret());
+        verify(credentialRepository).existsByCredentialId(response.credentialCode());
     }
 
     @Test
@@ -199,6 +290,7 @@ class GatePickupServiceSecurityTest {
                 .authorization(authorization)
                 .credentialType(com.empuci.school_mgt_system.modules.gate.enums.PickupCredentialType.PICKUP_QR)
                 .credentialId("GC-VERIFIED")
+                .tokenAlgorithm("SHA256")
                 .tokenHash(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
                         .digest(secret.getBytes(StandardCharsets.UTF_8))))
                 .status(PickupCredentialStatus.ACTIVE)
@@ -283,6 +375,7 @@ class GatePickupServiceSecurityTest {
                 .organization(organization)
                 .authorization(authorization)
                 .credentialId("GC-VALID")
+                .tokenAlgorithm("SHA256")
                 .tokenHash(tokenHash)
                 .status(PickupCredentialStatus.ACTIVE)
                 .expiresAt(now.plusSeconds(600))
@@ -345,6 +438,15 @@ class GatePickupServiceSecurityTest {
 
     @Test
     void exceptionalReleaseRecordsDistinctEventAndCompletesAuthorization() {
+        when(gatePolicyEvaluator.evaluate(any(StudentProfile.class), any(Instant.class), any()))
+                .thenReturn(new GatePolicyEvaluator.Evaluation(
+                        GatePolicyEvaluationOutcome.BLOCK_RESTRICTION,
+                        false,
+                        false,
+                        true,
+                        false,
+                        java.util.List.of(),
+                        "Restriction blocks ordinary release."));
         UUID authorizationId = UUID.randomUUID();
         UUID childId = UUID.randomUUID();
         UUID parentId = UUID.randomUUID();

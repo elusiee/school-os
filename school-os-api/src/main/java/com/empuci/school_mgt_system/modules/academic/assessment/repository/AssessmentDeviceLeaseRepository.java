@@ -17,6 +17,11 @@ public interface AssessmentDeviceLeaseRepository extends JpaRepository<Assessmen
 
     boolean existsByComputerIdAndStatusNot(UUID computerId, AssessmentDeviceLeaseStatus status);
     boolean existsByCandidateIdAndStatusNot(UUID candidateId, AssessmentDeviceLeaseStatus status);
+    boolean existsByOrganizationIdAndAccessCodeHashAndStatusAndAccessCodeExpiresAtAfter(
+            UUID organizationId,
+            String accessCodeHash,
+            AssessmentDeviceLeaseStatus status,
+            java.time.OffsetDateTime accessCodeExpiresAt);
 
     @EntityGraph(attributePaths = {
             "computer", "candidate", "candidate.studentProfile", "session",
@@ -35,6 +40,10 @@ public interface AssessmentDeviceLeaseRepository extends JpaRepository<Assessmen
     @EntityGraph(attributePaths = {"computer", "candidate", "candidate.studentProfile", "session"})
     Optional<AssessmentDeviceLease> findFirstByComputerIdAndStatusNotOrderByAssignedAtDesc(
             UUID computerId, AssessmentDeviceLeaseStatus status);
+
+    @EntityGraph(attributePaths = {"computer", "computer.venue", "candidate", "session"})
+    Optional<AssessmentDeviceLease> findFirstBySessionIdAndCandidate_IdAndStatusNotOrderByAssignedAtDesc(
+            UUID sessionId, UUID candidateId, AssessmentDeviceLeaseStatus status);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
@@ -62,11 +71,13 @@ public interface AssessmentDeviceLeaseRepository extends JpaRepository<Assessmen
     @Query("""
         select l from AssessmentDeviceLease l
         where l.computer.id = :computerId
+          and l.submissionReference = :submissionReference
           and l.status in :statuses
         order by l.assignedAt desc
         """)
     Optional<AssessmentDeviceLease> findCleanupLeaseForUpdate(
             @Param("computerId") UUID computerId,
+            @Param("submissionReference") UUID submissionReference,
             @Param("statuses") List<AssessmentDeviceLeaseStatus> statuses);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

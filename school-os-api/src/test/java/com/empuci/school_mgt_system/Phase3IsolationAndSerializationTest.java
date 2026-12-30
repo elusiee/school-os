@@ -13,6 +13,7 @@ import com.empuci.school_mgt_system.modules.identity.entity.RolePermission;
 import com.empuci.school_mgt_system.modules.library.repository.BookLoanRepository;
 import com.empuci.school_mgt_system.modules.library.repository.BookRepository;
 import com.empuci.school_mgt_system.modules.library.service.LibraryService;
+import com.empuci.school_mgt_system.modules.gate.service.StudentIdCardService;
 import com.empuci.school_mgt_system.modules.identity.repository.UserRepository;
 import com.empuci.school_mgt_system.modules.organization.repository.BranchRepository;
 import com.empuci.school_mgt_system.modules.reports.entity.ReportJob;
@@ -103,7 +104,8 @@ class Phase3IsolationAndSerializationTest {
                 mock(BranchRepository.class),
                 mock(SecurityContextHelper.class),
                 mock(AuthorizationService.class),
-                mock(AuditService.class)
+                mock(AuditService.class),
+                mock(StudentIdCardService.class)
 
         );
 

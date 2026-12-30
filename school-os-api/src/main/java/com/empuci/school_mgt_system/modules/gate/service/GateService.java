@@ -68,6 +68,7 @@ public class GateService {
     private final UserRepository userRepository;
     private final AuditService auditService;
     private final AssetService assetService;
+    private final GatePolicyEvaluator gatePolicyEvaluator;
     private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
@@ -93,6 +94,10 @@ public class GateService {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Branch context is required");
         }
         Branch branch = requireBranchInOrganization(branchId);
+        if (eventType == GateEventType.DEPARTURE) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Use the student dismissal confirmation or verified pickup release workflow");
+        }
 
         StudentProfile student = studentProfileRepository
                 .findForGateMovement(
@@ -121,11 +126,6 @@ public class GateService {
                 .orElse(null);
         if (configuration != null && !Boolean.TRUE.equals(configuration.getActive())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Gate is inactive");
-        }
-        if (eventType == GateEventType.DEPARTURE
-                && (configuration == null || !Boolean.FALSE.equals(configuration.getPickupVerificationRequired()))) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Pickup verification is required; use the verified pickup release workflow");
         }
         String classification = eventType == GateEventType.ARRIVAL
                 ? classifyArrival(configuration, localEventTime)
@@ -263,9 +263,12 @@ public class GateService {
         Page<GateEvent> latestEvents = gateEventRepository.findCurrentCampusPage(
                 TenantContext.getOrganizationId(), branchId, searchTerm, classSectionId, arrivalFrom, arrivalTo,
                 safePageRequest(page, size));
+        boolean pickupRequired = pickupVerificationRequired(branchId, TenantContext.getOrganizationId());
+        Instant evaluatedAt = Instant.now();
         List<GateCampusEntryResponse> result = new ArrayList<>();
         for (GateEvent event : latestEvents.getContent()) {
             StudentProfile student = event.getStudentProfile();
+            GatePolicyEvaluator.Evaluation policy = gatePolicyEvaluator.evaluateForDisplay(student, evaluatedAt);
             result.add(new GateCampusEntryResponse(
                     student.getId(),
                     student.getFirstName(),
@@ -275,7 +278,12 @@ public class GateService {
                     event.getEventTime(),
                     event.getClassification() == null ? null : event.getClassification().name(),
                     "INSIDE", "/gate/campus/" + student.getId() + "/photo",
-                    student.getCurrentClassSection() == null ? null : student.getCurrentClassSection().getName()));
+                    student.getCurrentClassSection() == null ? null : student.getCurrentClassSection().getName(),
+                    pickupRequired,
+                    policy.pickupRequired(),
+                    policy.restrictionMatched() || policy.failClosed(),
+                    !policy.failClosed(),
+                    policy.explanation()));
         }
         return result;
     }
@@ -317,7 +325,9 @@ public class GateService {
         Page<GateEvent> onCampusPage = gateEventRepository.findCurrentCampusPage(
                 organizationId, branchId, null, null, EARLIEST_CAMPUS_EVENT, AFTER_LATEST_CAMPUS_EVENT,
                 PageRequest.of(0, 200, Sort.by(Sort.Direction.DESC, "eventTime")));
-        List<GateCampusEntryResponse> onCampus = campusEntries(onCampusPage.getContent());
+        boolean pickupRequired = pickupVerificationRequired(branchId, organizationId);
+        List<GateCampusEntryResponse> onCampus =
+                campusEntries(onCampusPage.getContent(), pickupRequired, Instant.now());
         long departed = gateEventRepository.countDistinctStudentsByTypesInWindow(
                 organizationId, branchId, List.of(GateEventType.DEPARTURE, GateEventType.EXCEPTIONAL_RELEASE),
                 windowStart, windowEnd);
@@ -472,15 +482,26 @@ public class GateService {
         return "%" + trimmed.toLowerCase(java.util.Locale.ROOT) + "%";
     }
 
-    private List<GateCampusEntryResponse> campusEntries(List<GateEvent> latestEvents) {
+    private List<GateCampusEntryResponse> campusEntries(
+            List<GateEvent> latestEvents, boolean pickupRequired, Instant evaluatedAt) {
         return latestEvents.stream().map(event -> {
             StudentProfile student = event.getStudentProfile();
+            GatePolicyEvaluator.Evaluation policy = gatePolicyEvaluator.evaluateForDisplay(student, evaluatedAt);
             return new GateCampusEntryResponse(student.getId(), student.getFirstName(), student.getLastName(),
                     student.getAdmissionNumber(), event.getEventType().name(), event.getEventTime(),
                     event.getClassification() == null ? null : event.getClassification().name(), "INSIDE",
                     "/gate/campus/" + student.getId() + "/photo",
-                    student.getCurrentClassSection() == null ? null : student.getCurrentClassSection().getName());
+                    student.getCurrentClassSection() == null ? null : student.getCurrentClassSection().getName(),
+                    pickupRequired, policy.pickupRequired(),
+                    policy.restrictionMatched() || policy.failClosed(),
+                    !policy.failClosed(), policy.explanation());
         }).toList();
+    }
+
+    private boolean pickupVerificationRequired(UUID branchId, UUID organizationId) {
+        return gateConfigurationRepository.findByBranchIdAndOrganizationId(branchId, organizationId)
+                .map(configuration -> !Boolean.FALSE.equals(configuration.getPickupVerificationRequired()))
+                .orElse(true);
     }
 
     private PageRequest safePageRequest(int page, int size) {
@@ -514,6 +535,8 @@ public class GateService {
             if (request.earlyDepartureMinutes() != null && !request.earlyDepartureMinutes().equals(configuration.getEarlyDepartureMinutes())) { configuration.setEarlyDepartureMinutes(request.earlyDepartureMinutes()); changed.add("earlyDepartureMinutes"); }
             if (request.pickupVerificationRequired() != null && !request.pickupVerificationRequired().equals(configuration.getPickupVerificationRequired())) { configuration.setPickupVerificationRequired(request.pickupVerificationRequired()); changed.add("pickupVerificationRequired"); }
             if (request.pickupCredentialTtlMinutes() != null && !request.pickupCredentialTtlMinutes().equals(configuration.getPickupCredentialTtlMinutes())) { configuration.setPickupCredentialTtlMinutes(request.pickupCredentialTtlMinutes()); changed.add("pickupCredentialTtlMinutes"); }
+            if (request.pickupCredentialCodeLength() != null && !request.pickupCredentialCodeLength().equals(configuration.getPickupCredentialCodeLength())) { configuration.setPickupCredentialCodeLength(request.pickupCredentialCodeLength()); changed.add("pickupCredentialCodeLength"); }
+            if (request.pickupCredentialSecretLength() != null && !request.pickupCredentialSecretLength().equals(configuration.getPickupCredentialSecretLength())) { configuration.setPickupCredentialSecretLength(request.pickupCredentialSecretLength()); changed.add("pickupCredentialSecretLength"); }
             if (request.collectorVerificationRequired() != null && !request.collectorVerificationRequired().equals(configuration.getCollectorVerificationRequired())) { configuration.setCollectorVerificationRequired(request.collectorVerificationRequired()); changed.add("collectorVerificationRequired"); }
             if (request.parentNotificationsEnabled() != null && !request.parentNotificationsEnabled().equals(configuration.getParentNotificationsEnabled())) { configuration.setParentNotificationsEnabled(request.parentNotificationsEnabled()); changed.add("parentNotificationsEnabled"); }
             if (request.exceptionalReleasePolicy() != null && !request.exceptionalReleasePolicy().equals(configuration.getExceptionalReleasePolicy())) { configuration.setExceptionalReleasePolicy(request.exceptionalReleasePolicy()); changed.add("exceptionalReleasePolicy"); }
@@ -540,6 +563,8 @@ public class GateService {
                 configuration.getEarlyDepartureMinutes(),
                 configuration.getPickupVerificationRequired(),
                 configuration.getPickupCredentialTtlMinutes(),
+                configuration.getPickupCredentialCodeLength(),
+                configuration.getPickupCredentialSecretLength(),
                 configuration.getCollectorVerificationRequired(),
                 configuration.getParentNotificationsEnabled(),
                 configuration.getExceptionalReleasePolicy(),

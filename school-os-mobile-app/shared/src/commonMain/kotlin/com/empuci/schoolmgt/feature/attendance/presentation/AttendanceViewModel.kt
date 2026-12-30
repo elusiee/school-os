@@ -2,16 +2,21 @@ package com.empuci.schoolmgt.feature.attendance.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.empuci.schoolmgt.core.scanning.ScanCoordinator
+import com.empuci.schoolmgt.core.scanning.ScanEvent
+import com.empuci.schoolmgt.core.scanning.ScanInputSource
 import com.empuci.schoolmgt.core.security.PermissionEvaluator
 import com.empuci.schoolmgt.core.security.SessionManager
 import com.empuci.schoolmgt.core.security.SessionState
 import com.empuci.schoolmgt.feature.attendance.data.*
 import com.empuci.schoolmgt.feature.attendance.domain.AttendanceRepository
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlin.time.Clock
 
 private val statuses = setOf("PRESENT", "ABSENT", "LATE", "EXCUSED")
 
@@ -37,6 +42,9 @@ data class AttendanceUiState(
     val date: String = "",
     val students: List<AttendanceStudentDto> = emptyList(),
     val selectedStatuses: Map<String, String> = emptyMap(),
+    val scannedStudentIds: Set<String> = emptySet(),
+    val scanPendingCount: Int = 0,
+    val scanError: String? = null,
     val operations: List<OfflineAttendanceOperation> = emptyList(),
     val storageError: String? = null,
     val offlineRoster: Boolean = false,
@@ -72,6 +80,9 @@ class AttendanceViewModel(
     val state = _state.asStateFlow()
     private var fetchJob: Job? = null
     private var saveJob: Job? = null
+    private val scanCoordinator = ScanCoordinator()
+    val scanCoordinatorForInput: ScanCoordinator get() = scanCoordinator
+    private val scanJobs = mutableSetOf<Job>()
 
     init {
         viewModelScope.launch {
@@ -89,6 +100,8 @@ class AttendanceViewModel(
             sessionManager.activeBranchId.collect { branch ->
                 fetchJob?.cancel()
                 saveJob?.cancel()
+                cancelScanJobs()
+                scanCoordinator.reset()
                 val session = (sessionManager.state.value as? SessionState.SignedIn)?.session
                 val perms = session?.let { PermissionEvaluator.visiblePermissionCodes(it, branch).toSet() }
                     ?: emptySet()
@@ -108,7 +121,100 @@ class AttendanceViewModel(
         }
     }
 
-    fun clearMessage() { _state.value = _state.value.copy(error = null, message = null) }
+    fun clearMessage() { _state.value = _state.value.copy(error = null, message = null, scanError = null) }
+
+    fun onAttendanceQrDetected(raw: String) {
+        consumeScanEvent(scanCoordinator.offerPayload(raw, ScanInputSource.CAMERA, Clock.System.now().toEpochMilliseconds()))
+    }
+
+    fun onAttendanceHidScanEvents(events: List<ScanEvent>) {
+        events.forEach(::consumeScanEvent)
+    }
+
+    fun rearmScanInput() {
+        scanCoordinator.rearm()
+    }
+
+    private fun consumeScanEvent(event: ScanEvent) {
+        when (event) {
+            is ScanEvent.Accepted -> processAttendanceScan(event.submissionId, event.result.payload)
+            ScanEvent.Duplicate -> Unit
+            ScanEvent.Backpressure -> _state.value = _state.value.copy(
+                scanError = "Too many scans are being checked. Wait for verification to finish and retry.",
+            )
+            is ScanEvent.Rejected -> _state.value = _state.value.copy(
+                scanError = "The scan was incomplete or malformed. Resume scanner input and try again.",
+            )
+        }
+    }
+
+    private fun processAttendanceScan(submissionId: Long, raw: String) {
+        val snapshot = _state.value
+        val branch = snapshot.branchId
+        val section = snapshot.selectedSectionId
+        val date = snapshot.date
+        if (!snapshot.canMark || branch == null || section == null || snapshot.rosterLoading
+            || !isIsoDate(snapshot.date)) {
+            scanCoordinator.fail(submissionId)
+            _state.value = snapshot.copy(scanError = "Choose an authorized class and load its roster before scanning.")
+            return
+        }
+        val token = raw.trim().removePrefix("SCHOOL-OS-ID:")
+        if (!Regex("^[A-Za-z0-9_-]{40,64}$").matches(token)) {
+            scanCoordinator.fail(submissionId)
+            _state.value = snapshot.copy(scanError = "This QR code is not a valid student ID card.")
+            return
+        }
+        _state.value = snapshot.copy(scanPendingCount = snapshot.scanPendingCount + 1, scanError = null)
+        val scanJob = viewModelScope.launch(start = CoroutineStart.LAZY) {
+            try {
+                val resolved = repository.resolveStudentCard(
+                    AttendanceStudentCardScanRequest(token, section),
+                )
+                if (_state.value.branchId == branch && _state.value.selectedSectionId == section
+                    && _state.value.date == date) {
+                    if (_state.value.students.any { it.id == resolved.studentProfileId }) {
+                        _state.value = _state.value.copy(
+                            scannedStudentIds = _state.value.scannedStudentIds + resolved.studentProfileId,
+                            message = "Student identified. Review the highlighted roster row; attendance was not changed.",
+                        )
+                    } else {
+                        _state.value = _state.value.copy(
+                            scanError = "This student is not on the selected active class roster.",
+                        )
+                    }
+                    scanCoordinator.complete(submissionId, Clock.System.now().toEpochMilliseconds())
+                } else {
+                    scanCoordinator.fail(submissionId)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                scanCoordinator.fail(submissionId)
+                if (_state.value.branchId == branch && _state.value.selectedSectionId == section
+                    && _state.value.date == date) {
+                    _state.value = _state.value.copy(
+                        scanError = "The student ID card could not be verified for this register. Try again.",
+                    )
+                }
+            } finally {
+                if (_state.value.branchId == branch && _state.value.selectedSectionId == section
+                    && _state.value.date == date) {
+                    _state.value = _state.value.copy(
+                        scanPendingCount = (_state.value.scanPendingCount - 1).coerceAtLeast(0),
+                    )
+                }
+            }
+        }
+        scanJobs += scanJob
+        scanJob.invokeOnCompletion { scanJobs.remove(scanJob) }
+        scanJob.start()
+    }
+
+    private fun cancelScanJobs() {
+        scanJobs.toList().forEach(Job::cancel)
+        scanJobs.clear()
+    }
 
     fun loadSections() {
         val current = _state.value
@@ -138,9 +244,12 @@ class AttendanceViewModel(
 
     fun selectSection(id: String) {
         if (_state.value.busy || _state.value.selectedSectionId == id) return
+        cancelScanJobs()
+        scanCoordinator.reset()
         fetchJob?.cancel()
         _state.value = _state.value.copy(
             selectedSectionId = id, students = emptyList(), selectedStatuses = emptyMap(),
+            scannedStudentIds = emptySet(), scanPendingCount = 0, scanError = null,
             rosterLoading = false, error = null, message = null
         )
         loadRoster()
@@ -148,8 +257,10 @@ class AttendanceViewModel(
 
     fun setDate(value: String) {
         if (_state.value.busy) return
+        cancelScanJobs()
+        scanCoordinator.reset()
         _state.value = _state.value.copy(date = value.trim(), selectedStatuses = emptyMap(),
-            error = null, message = null)
+            scannedStudentIds = emptySet(), scanPendingCount = 0, scanError = null, error = null, message = null)
     }
 
     fun loadRoster() {
@@ -312,4 +423,10 @@ class AttendanceViewModel(
     }
 
     fun syncNow() = retryAll()
+
+    override fun onCleared() {
+        cancelScanJobs()
+        scanCoordinator.dispose()
+        super.onCleared()
+    }
 }

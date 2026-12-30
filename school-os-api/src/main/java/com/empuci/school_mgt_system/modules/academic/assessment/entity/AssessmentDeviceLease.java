@@ -57,6 +57,13 @@ public class AssessmentDeviceLease {
     @Column(name = "access_code_hash", length = 64)
     private String accessCodeHash;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "access_code_format", length = 16)
+    private AssessmentCandidateCodeFormat accessCodeFormat;
+
+    @Column(name = "access_code_length")
+    private Integer accessCodeLength;
+
     @Column(name = "access_code_expires_at")
     private OffsetDateTime accessCodeExpiresAt;
 
@@ -65,6 +72,9 @@ public class AssessmentDeviceLease {
 
     @Column(name = "access_code_redeemed_at")
     private OffsetDateTime accessCodeRedeemedAt;
+
+    @Column(name = "practice_mode")
+    private Boolean practiceMode;
 
     @Column(name = "candidate_token_hash", length = 64)
     private String candidateTokenHash;

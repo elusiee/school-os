@@ -13,6 +13,7 @@ import com.empuci.school_mgt_system.modules.academic.assessment.repository.Asses
 import com.empuci.school_mgt_system.modules.academic.assessment.repository.AssessmentSessionClassRepository;
 import com.empuci.school_mgt_system.modules.academic.assessment.repository.AssessmentSessionRepository;
 import com.empuci.school_mgt_system.modules.academic.repository.ClassSectionSubjectRepository;
+import com.empuci.school_mgt_system.modules.academic.scheduling.dto.response.AssessmentScheduleConflictDetails;
 import com.empuci.school_mgt_system.modules.academic.scheduling.dto.response.ScheduleValidationResponse;
 import com.empuci.school_mgt_system.modules.academic.scheduling.dto.response.ValidationIssueResponse;
 import com.empuci.school_mgt_system.modules.academic.scheduling.validation.ScheduleRules;
@@ -62,8 +63,20 @@ public class AssessmentValidationService {
     }
 
     @Transactional
+    public ScheduleValidationResponse validateDraft(Assessment assessment, AssessmentVersion version) {
+        List<AssessmentSession> sessions = sessionRepository.findDetailedByVersionId(version.getId());
+        return validate(assessment, version, sessions, false);
+    }
+
+    @Transactional
     public ScheduleValidationResponse validate(Assessment assessment, AssessmentVersion version,
                                                List<AssessmentSession> sessions) {
+        return validate(assessment, version, sessions, true);
+    }
+
+    private ScheduleValidationResponse validate(Assessment assessment, AssessmentVersion version,
+                                                List<AssessmentSession> sessions,
+                                                boolean publicationReadinessRequired) {
         List<ValidationIssueResponse> errors = new ArrayList<>();
         List<ValidationIssueResponse> warnings = new ArrayList<>();
 
@@ -87,11 +100,16 @@ public class AssessmentValidationService {
         LocalDate from = assessment.getStartDate();
         LocalDate to = assessment.getEndDate();
         List<AssessmentSession> publishedSessions = sessionRepository
-                .findPublishedForBranchBetweenExcluding(
-                        assessment.getBranch().getId(), from.minusDays(1), to.plusDays(1), version.getId());
+                .findPublishedForBranchBetweenExcludingAssessment(
+                        assessment.getBranch().getId(), from.minusDays(1), to.plusDays(1),
+                        assessment.getId());
         List<AssessmentCandidate> publishedCandidates = candidateRepository
-                .findPublishedForBranchBetween(
-                        assessment.getBranch().getId(), from.minusDays(1), to.plusDays(1), version.getId());
+                .findPublishedForBranchBetweenExcludingAssessment(
+                        assessment.getBranch().getId(), from.minusDays(1), to.plusDays(1),
+                        assessment.getId());
+        Map<UUID, AssessmentSession> sessionsById = new HashMap<>();
+        publishedSessions.forEach(session -> sessionsById.put(session.getId(), session));
+        sessions.forEach(session -> sessionsById.put(session.getId(), session));
 
         Map<String, List<Slot>> classSlots = new LinkedHashMap<>();
         Map<String, List<Slot>> venueSlots = new LinkedHashMap<>();
@@ -106,18 +124,22 @@ public class AssessmentValidationService {
             if (published.getInvigilators() != null) {
                 for (AssessmentInvigilator invigilator : published.getInvigilators()) {
                     addSlot(invigilatorSlots, key(invigilator.getUser().getId(), published), published,
-                            invigilator.getUser().getId());
+                            invigilator.getUser().getId(),
+                            userDisplayName(invigilator.getUser()));
                 }
             }
         }
         for (AssessmentCandidate candidate : publishedCandidates) {
+            AssessmentSession candidateSession = sessionsById.getOrDefault(
+                    candidate.getSession().getId(), candidate.getSession());
             addSlot(studentSlots, key(candidate.getStudentProfile().getId(),
-                    candidate.getSession()), candidate.getSession(), candidate.getStudentProfile().getId());
+                    candidateSession), candidateSession, candidate.getStudentProfile().getId(),
+                    "Candidate allocations");
         }
 
         for (AssessmentSession session : sessions) {
             validateSession(assessment, session, candidatesBySession, invigilatorsBySession,
-                    errors, warnings);
+                    errors, warnings, publicationReadinessRequired);
             if (session.getStatus() == AssessmentSessionStatus.CANCELLED) {
                 continue;
             }
@@ -126,33 +148,42 @@ public class AssessmentValidationService {
                     .getOrDefault(session.getId(), List.of());
             for (AssessmentInvigilator invigilator : invigilators) {
                 addSlot(invigilatorSlots, key(invigilator.getUser().getId(), session), session,
-                        invigilator.getUser().getId());
+                        invigilator.getUser().getId(),
+                        userDisplayName(invigilator.getUser()));
                 validateInvigilatorEligibility(assessment, session, invigilator, invigilators, errors);
             }
             for (AssessmentCandidate candidate : candidatesBySession
                     .getOrDefault(session.getId(), List.of())) {
                 if (Boolean.TRUE.equals(candidate.getIncluded())) {
                     addSlot(studentSlots, key(candidate.getStudentProfile().getId(), session), session,
-                            candidate.getStudentProfile().getId());
+                            candidate.getStudentProfile().getId(),
+                            "Candidate allocations");
                     validateCandidate(assessment, session, candidate, errors);
                 }
             }
         }
 
-        detectOverlaps(classSlots, "CLASS_SESSION_OVERLAP",
+        detectOverlaps(classSlots, "CLASS_SESSION_OVERLAP", "CLASS_SECTION",
                 "The class section already has another assessment session in this time slot.", errors);
-        detectOverlaps(venueSlots, "VENUE_SESSION_OVERLAP",
+        detectOverlaps(venueSlots, "VENUE_SESSION_OVERLAP", "VENUE",
                 "The venue is already hosting another assessment session in this time slot.", errors);
-        detectOverlaps(invigilatorSlots, "INVIGILATOR_SESSION_OVERLAP",
+        detectOverlaps(invigilatorSlots, "INVIGILATOR_SESSION_OVERLAP", "INVIGILATOR",
                 "The invigilator is already supervising another session in this time slot.", errors);
-        detectOverlaps(studentSlots, "STUDENT_SESSION_OVERLAP",
-                "The student is already sitting another assessment in this time slot.", errors);
+        detectCandidateOverlaps(studentSlots, errors);
 
         return new ScheduleValidationResponse(errors.isEmpty(), errors, warnings, OffsetDateTime.now());
     }
 
     public void assertValid(Assessment assessment, AssessmentVersion version) {
         ScheduleValidationResponse result = validate(assessment, version);
+        if (!result.valid()) {
+            throw new ScheduleValidationException("The assessment schedule contains conflicts.",
+                    result.errors());
+        }
+    }
+
+    public void assertDraftValid(Assessment assessment, AssessmentVersion version) {
+        ScheduleValidationResponse result = validateDraft(assessment, version);
         if (!result.valid()) {
             throw new ScheduleValidationException("The assessment schedule contains conflicts.",
                     result.errors());
@@ -174,7 +205,8 @@ public class AssessmentValidationService {
                                  Map<UUID, List<AssessmentCandidate>> candidatesBySession,
                                  Map<UUID, List<AssessmentInvigilator>> invigilatorsBySession,
                                  List<ValidationIssueResponse> errors,
-                                 List<ValidationIssueResponse> warnings) {
+                                 List<ValidationIssueResponse> warnings,
+                                 boolean publicationReadinessRequired) {
         UUID organizationId = assessment.getOrganization().getId();
         UUID branchId = assessment.getBranch().getId();
         UUID sessionId = session.getId();
@@ -286,7 +318,7 @@ public class AssessmentValidationService {
 
         List<AssessmentInvigilator> invigilators = invigilatorsBySession
                 .getOrDefault(sessionId, List.of());
-        if (invigilators.isEmpty()) {
+        if (publicationReadinessRequired && invigilators.isEmpty()) {
             errors.add(issue("NO_INVIGILATOR",
                     "At least one invigilator must be assigned before publication.", sessionId,
                     "invigilators"));
@@ -405,9 +437,21 @@ public class AssessmentValidationService {
                         && ScheduleRules.timeRangesOverlap(
                         lesson.getStartPeriod().getStartTime(), lesson.getEndPeriod().getEndTime(),
                         session.getStartTime(), session.getEndTime())) {
-                    errors.add(issue("INVIGILATOR_TEACHING_CONFLICT",
+                    AssessmentScheduleConflictDetails details = new AssessmentScheduleConflictDetails(
+                            "TIMETABLE_LESSON", userDisplayName(user), List.of(), null,
+                            List.of(new AssessmentScheduleConflictDetails.RelatedSchedule(
+                                    lesson.getId(), "TIMETABLE_LESSON", "Published timetable lesson",
+                                    lesson.getSubject() == null ? null : lesson.getSubject().getName(),
+                                    session.getAssessmentDate(),
+                                    lesson.getStartPeriod().getStartTime(),
+                                    lesson.getEndPeriod().getEndTime(),
+                                    lesson.getClassSection() == null
+                                            || lesson.getClassSection().getName() == null
+                                            ? List.of() : List.of(lesson.getClassSection().getName()),
+                                    lesson.getVenue() == null ? null : lesson.getVenue().getName())));
+                    errors.add(new ValidationIssueResponse("INVIGILATOR_TEACHING_CONFLICT",
                             "The invigilator is scheduled to teach a lesson at the same time.",
-                            session.getId(), "invigilators"));
+                            "invigilators", session.getId(), details));
                 }
             }
         }
@@ -478,23 +522,26 @@ public class AssessmentValidationService {
             for (AssessmentSessionClass link : session.getClassSections()) {
                 if (link.getClassSection() != null) {
                     addSlot(classSlots, key(link.getClassSection().getId(), session), session,
-                            link.getClassSection().getId());
+                            link.getClassSection().getId(),
+                            link.getClassSection().getName());
                 }
             }
         }
         if (session.getVenue() != null) {
             addSlot(venueSlots, key(session.getVenue().getId(), session), session,
-                    session.getVenue().getId());
+                    session.getVenue().getId(), session.getVenue().getName());
         }
     }
 
     private void addSlot(Map<String, List<Slot>> slots, String key, AssessmentSession session,
-                         UUID ownerId) {
-        slots.computeIfAbsent(key, ignored -> new ArrayList<>()).add(new Slot(session.getId(), ownerId,
-                session.getAssessmentDate(), session.getStartTime(), session.getEndTime()));
+                         UUID ownerId, String resourceName) {
+        slots.computeIfAbsent(key, ignored -> new ArrayList<>()).add(new Slot(session, ownerId,
+                session.getAssessmentDate(), session.getStartTime(), session.getEndTime(),
+                resourceName));
     }
 
-    private void detectOverlaps(Map<String, List<Slot>> slots, String code, String message,
+    private void detectOverlaps(Map<String, List<Slot>> slots, String code, String resourceType,
+                                String message,
                                 List<ValidationIssueResponse> errors) {
         for (List<Slot> bucket : slots.values()) {
             for (int i = 0; i < bucket.size(); i++) {
@@ -502,12 +549,83 @@ public class AssessmentValidationService {
                     Slot a = bucket.get(i);
                     Slot b = bucket.get(j);
                     if (sameTime(a, b)) {
-                        errors.add(new ValidationIssueResponse(code, message,
-                                "session." + a.sessionId(), a.sessionId()));
+                        errors.add(overlapIssue(code, resourceType, a, b, message, null));
                     }
                 }
             }
         }
+    }
+
+    private void detectCandidateOverlaps(Map<String, List<Slot>> slots,
+                                         List<ValidationIssueResponse> errors) {
+        Map<SessionPair, CandidateOverlap> overlaps = new LinkedHashMap<>();
+        for (List<Slot> bucket : slots.values()) {
+            for (int i = 0; i < bucket.size(); i++) {
+                for (int j = i + 1; j < bucket.size(); j++) {
+                    Slot a = bucket.get(i);
+                    Slot b = bucket.get(j);
+                    if (!sameTime(a, b)) {
+                        continue;
+                    }
+                    SessionPair pair = SessionPair.of(a.session().getId(), b.session().getId());
+                    CandidateOverlap overlap = overlaps.computeIfAbsent(pair,
+                            ignored -> new CandidateOverlap(a, b));
+                    overlap.candidateIds().add(a.ownerId());
+                }
+            }
+        }
+        for (CandidateOverlap overlap : overlaps.values()) {
+            errors.add(overlapIssue("STUDENT_SESSION_OVERLAP", "CANDIDATE",
+                    overlap.first(), overlap.second(),
+                    "One or more candidates are allocated to another assessment in this time slot.",
+                    overlap.candidateIds().size()));
+        }
+    }
+
+    private ValidationIssueResponse overlapIssue(String code, String resourceType,
+                                                Slot first, Slot second, String message,
+                                                Integer overlappingCandidateCount) {
+        String resourceName = first.resourceName() != null
+                ? first.resourceName() : second.resourceName();
+        AssessmentScheduleConflictDetails details = new AssessmentScheduleConflictDetails(
+                resourceType, resourceName,
+                List.of(sessionSummary(first.session()), sessionSummary(second.session())),
+                overlappingCandidateCount);
+        UUID sessionId = first.session().getId();
+        return new ValidationIssueResponse(code, message, "session." + sessionId, sessionId, details);
+    }
+
+    private AssessmentScheduleConflictDetails.Session sessionSummary(AssessmentSession session) {
+        Assessment assessment = session.getVersion() == null
+                ? null : session.getVersion().getAssessment();
+        List<String> classSections = session.getClassSections() == null
+                ? List.of()
+                : session.getClassSections().stream()
+                    .map(AssessmentSessionClass::getClassSection)
+                    .filter(Objects::nonNull)
+                    .map(section -> section.getName())
+                    .filter(Objects::nonNull)
+                    .sorted()
+                    .toList();
+        return new AssessmentScheduleConflictDetails.Session(
+                session.getId(),
+                assessment == null ? null : assessment.getName(),
+                session.getSubject() == null ? null : session.getSubject().getName(),
+                session.getAssessmentDate(),
+                session.getStartTime(),
+                session.getEndTime(),
+                classSections,
+                session.getVenue() == null ? null : session.getVenue().getName());
+    }
+
+    private String userDisplayName(User user) {
+        if (user == null) {
+            return "Invigilator";
+        }
+        String name = String.join(" ", Arrays.asList(user.getFirstName(), user.getLastName()).stream()
+                .filter(value -> value != null && !value.isBlank())
+                .toList()).trim();
+        return name.isBlank() ? "Invigilator" : name;
     }
 
     private boolean sameTime(Slot a, Slot b) {
@@ -523,7 +641,37 @@ public class AssessmentValidationService {
         return new ValidationIssueResponse(code, message, field, sessionId);
     }
 
-    private record Slot(UUID sessionId, UUID ownerId, LocalDate date,
-                        LocalTime start, LocalTime end) {
+    private record Slot(AssessmentSession session, UUID ownerId, LocalDate date,
+                        LocalTime start, LocalTime end, String resourceName) {
+    }
+
+    private record SessionPair(UUID firstId, UUID secondId) {
+        private static SessionPair of(UUID first, UUID second) {
+            return first.compareTo(second) <= 0
+                    ? new SessionPair(first, second) : new SessionPair(second, first);
+        }
+    }
+
+    private static final class CandidateOverlap {
+        private final Slot first;
+        private final Slot second;
+        private final Set<UUID> candidateIds = new LinkedHashSet<>();
+
+        private CandidateOverlap(Slot first, Slot second) {
+            this.first = first;
+            this.second = second;
+        }
+
+        private Slot first() {
+            return first;
+        }
+
+        private Slot second() {
+            return second;
+        }
+
+        private Set<UUID> candidateIds() {
+            return candidateIds;
+        }
     }
 }

@@ -1,7 +1,7 @@
 import { useMemo, type ReactNode } from 'react'
 import { useAuth } from '@/stores/auth'
 import { useWorkspace } from '@/stores/workspace'
-import { computeAccess, hasAllPermissions, hasAnyPermission, hasAnyWithPrefix, hasBroadPermission, hasPermission, hasSchoolWidePermission, visibleAssignments } from './effective'
+import { computeAccess, hasAllPermissions, hasAnyPermission, hasAnyWithPrefix, hasBroadPermission, hasPermission, hasSchoolWidePermission, isSchoolOwnerAssignment, visibleAssignments } from './effective'
 
 export interface Rule {
   /** needs this exact permission */
@@ -26,7 +26,14 @@ export function usePermissions() {
     () => visibleAssignments(assignments, activeAssignmentId),
     [assignments, activeAssignmentId]
   )
-  const access = useMemo(() => computeAccess(focused, branchId), [focused, branchId])
+  const isSchoolOwner = useMemo(
+    () => assignments.some(isSchoolOwnerAssignment),
+    [assignments]
+  )
+  const access = useMemo(
+    () => computeAccess(focused, branchId, isSchoolOwner),
+    [focused, branchId, isSchoolOwner]
+  )
   return useMemo(() => {
     const has = (code: string) => hasPermission(access, code)
     const hasAny = (codes: readonly string[]) => hasAnyPermission(access, codes)
@@ -39,7 +46,7 @@ export function usePermissions() {
       /** true when the permission comes from a school-wide role (the backend ignores campus-only roles for a few operations) */
       hasSchoolWide: (code: string) => hasSchoolWidePermission(access, code),
       /** Based on real assignments, not the UI-only role focus. */
-      isSchoolOwner: assignments.some((a) => a.role?.systemRole === true && a.role.name === 'SCHOOL_OWNER'),
+      isSchoolOwner,
       /** A rule with no conditions is open to any signed-in user. An empty rule never hides anything by accident. */
       allows: (rule?: Rule) => {
         if (!rule) return true
@@ -52,7 +59,7 @@ export function usePermissions() {
         return true
       },
     }
-  }, [access, assignments])
+  }, [access, isSchoolOwner])
 }
 
 /** Show children only when the rule passes. UX only: the backend still enforces every request. */

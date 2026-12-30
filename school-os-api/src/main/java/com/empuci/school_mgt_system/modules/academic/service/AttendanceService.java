@@ -6,6 +6,7 @@ import com.empuci.school_mgt_system.common.service.ParentPortalAccessService;
 import com.empuci.school_mgt_system.modules.academic.dto.response.AttendanceRecordResponse;
 import com.empuci.school_mgt_system.modules.academic.dto.response.MissedAttendanceResponse;
 import com.empuci.school_mgt_system.modules.academic.dto.response.AttendanceSubjectAllocationResponse;
+import com.empuci.school_mgt_system.modules.academic.dto.response.AttendanceStudentCardScanResponse;
 import com.empuci.school_mgt_system.modules.identity.entity.ResourceAccess;
 import com.empuci.school_mgt_system.modules.identity.entity.ResourceType;
 import com.empuci.school_mgt_system.common.notification.InternalNotificationRepository;
@@ -14,6 +15,7 @@ import com.empuci.school_mgt_system.common.notification.dto.EmailContext;
 import com.empuci.school_mgt_system.common.notification.model.NotificationModel;
 import com.empuci.school_mgt_system.common.portal.PortalUrlBuilder;
 import com.empuci.school_mgt_system.modules.academic.dto.request.*;
+import com.empuci.school_mgt_system.modules.academic.dto.request.AttendanceStudentCardScanRequest;
 import com.empuci.school_mgt_system.modules.academic.dto.response.AttendanceSummaryResponse;
 import com.empuci.school_mgt_system.modules.academic.dto.response.AttendanceReportResponse;
 import com.empuci.school_mgt_system.modules.academic.entity.*;
@@ -24,6 +26,7 @@ import com.empuci.school_mgt_system.modules.academic.repository.ClassSectionSubj
 import com.empuci.school_mgt_system.modules.academic.repository.SubjectRepository;
 import com.empuci.school_mgt_system.modules.identity.entity.User;
 import com.empuci.school_mgt_system.modules.identity.repository.UserRepository;
+import com.empuci.school_mgt_system.modules.gate.service.StudentIdCardService;
 import com.empuci.school_mgt_system.modules.organization.entity.Organization;
 import com.empuci.school_mgt_system.modules.organization.repository.OrganizationRepository;
 import com.empuci.school_mgt_system.modules.student.entity.ParentStudentMapping;
@@ -69,8 +72,46 @@ public class AttendanceService {
     private final SecurityContextHelper securityHelper;
     private final PortalUrlBuilder portalUrlBuilder;
     private final ParentPortalAccessService parentPortalAccess;
+    private final StudentIdCardService studentIdCardService;
 
     
+
+    @Transactional(readOnly = true)
+    public AttendanceStudentCardScanResponse resolveStudentCard(AttendanceStudentCardScanRequest request) {
+        UUID organizationId = TenantContext.getOrganizationId();
+        UUID branchId = BranchContext.getBranchId();
+        UUID sectionId = request.classSectionId();
+        if (organizationId == null || branchId == null || sectionId == null) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.NOT_FOUND, "Attendance student not found");
+        }
+
+        if (request.subjectId() == null) {
+            requireSectionAttendanceAccess("ATTENDANCE_MARK", sectionId);
+        } else {
+            Subject subject = subjectRepository.findByIdAndOrganizationId(request.subjectId(), organizationId)
+                    .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
+                            org.springframework.http.HttpStatus.NOT_FOUND, "Attendance student not found"));
+            requireSubjectAttendanceAccess("ATTENDANCE_MARK", sectionId, subject.getId());
+        }
+
+        ClassSection section = classSectionRepository.findByIdAndBranchId(sectionId, branchId)
+                .filter(candidate -> candidate.getOrganization() != null
+                        && organizationId.equals(candidate.getOrganization().getId()))
+                .filter(candidate -> Boolean.TRUE.equals(candidate.getIsActive()))
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.NOT_FOUND, "Attendance student not found"));
+
+        StudentProfile student = studentIdCardService
+                .verifyActiveCardToken(request.token(), organizationId, branchId)
+                .studentProfile();
+        if (student.getCurrentClassSection() == null
+                || !section.getId().equals(student.getCurrentClassSection().getId())) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.NOT_FOUND, "Attendance student not found");
+        }
+        return new AttendanceStudentCardScanResponse(student.getId());
+    }
 
 //    @Transactional
 //    public List<AttendanceRecord> saveDailyBatch(AttendanceDailyBatchRequest request, UUID staffUserId) {

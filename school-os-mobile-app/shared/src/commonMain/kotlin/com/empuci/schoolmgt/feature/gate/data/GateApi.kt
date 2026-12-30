@@ -61,11 +61,23 @@ class GateApi(private val client: AuthenticatedSchoolApiClient) {
         if (e.statusCode == 404) null else throw e
     }
 
+    suspend fun dismissalStudentPhoto(studentId: String): ByteArray? = try {
+        client.request("/gate/dismissals/students/${studentId.trim()}/photo", HttpMethod.Get, scope) {
+            headers[io.ktor.http.HttpHeaders.Accept] = "image/png, image/jpeg, image/webp, */*"
+            headers[io.ktor.http.HttpHeaders.CacheControl] = "no-cache"
+        }.readRawBytes().takeIf { it.isNotEmpty() }
+    } catch (e: com.empuci.schoolmgt.core.network.SchoolApiHttpException) {
+        if (e.statusCode == 404) null else throw e
+    }
+
     suspend fun recordArrival(request: GateMovementRequest): GateEventDto =
         json.decodeFromString(mutate("/gate/arrivals", HttpMethod.Post, json.encodeToString(request)))
 
-    suspend fun recordDeparture(request: GateMovementRequest): GateEventDto =
-        json.decodeFromString(mutate("/gate/departures", HttpMethod.Post, json.encodeToString(request)))
+    suspend fun previewDismissal(request: GateDismissalPreviewRequest): GateDismissalPreviewDto =
+        json.decodeFromString(mutate("/gate/dismissals/preview", HttpMethod.Post, json.encodeToString(request)))
+
+    suspend fun confirmDismissal(request: GateDismissalConfirmRequest): GateEventDto =
+        json.decodeFromString(mutate("/gate/dismissals/confirm", HttpMethod.Post, json.encodeToString(request)))
 
     suspend fun activity(
         page: Int = 0,
@@ -131,6 +143,40 @@ class GateApi(private val client: AuthenticatedSchoolApiClient) {
 
     suspend fun updateSettings(branchId: String, request: GateSettingsUpdateRequest): GateSettingsDto =
         json.decodeFromString(mutate("/gate/settings/$branchId", HttpMethod.Patch, json.encodeToString(request)))
+
+    suspend fun dismissalPolicy(branchId: String): DismissalPolicyDto =
+        json.decodeFromString(get("/gate/settings/$branchId/dismissal-policy"))
+
+    suspend fun updateDismissalPolicy(
+        branchId: String,
+        request: GateDismissalPolicyUpdateRequest
+    ): DismissalPolicyDto = json.decodeFromString(
+        mutate("/gate/settings/$branchId/dismissal-policy", HttpMethod.Put, json.encodeToString(request))
+    )
+
+    suspend fun studentDismissalState(studentId: String): StudentDismissalStateDto =
+        json.decodeFromString(get("/gate/students/$studentId/dismissal-authorization"))
+
+    suspend fun updateStudentDismissal(
+        studentId: String,
+        request: SchoolDismissalUpdateRequest
+    ): StudentDismissalStateDto = json.decodeFromString(
+        mutate("/gate/students/$studentId/dismissal-authorization", HttpMethod.Put, json.encodeToString(request))
+    )
+
+    suspend fun suspendStudentDismissal(
+        studentId: String,
+        request: StudentDismissalSuspensionRequest
+    ): StudentDismissalStateDto = json.decodeFromString(
+        mutate("/gate/students/$studentId/dismissal-authorization/suspend", HttpMethod.Post, json.encodeToString(request))
+    )
+
+    suspend fun reinstateStudentDismissal(
+        studentId: String,
+        request: StudentDismissalReinstatementRequest
+    ): StudentDismissalStateDto = json.decodeFromString(
+        mutate("/gate/students/$studentId/dismissal-authorization/reinstate", HttpMethod.Post, json.encodeToString(request))
+    )
 
     // Pickup workflow ------------------------------------------------------
 

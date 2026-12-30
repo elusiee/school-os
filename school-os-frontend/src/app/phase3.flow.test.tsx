@@ -469,8 +469,11 @@ describe('announcements (broadcasts)', () => {
 })
 
 describe('delivery settings', () => {
-  const open = async (permissions: string[] = ['NOTIFICATION_VIEW', 'ANNOUNCEMENT_VIEW', 'ANNOUNCEMENT_PUBLISH']) => {
-    const user = await go(permissions, '/notifications', 'SCHOOL_OWNER')
+  const open = async (
+    permissions: string[] = ['NOTIFICATION_VIEW', 'ANNOUNCEMENT_VIEW', 'ANNOUNCEMENT_PUBLISH'],
+    role = 'SCHOOL_OWNER',
+  ) => {
+    const user = await go(permissions, '/notifications', role)
     await user.click(await screen.findByRole('tab', { name: 'Delivery settings' }))
     await screen.findByRole('heading', { name: 'Delivery settings' })
     return user
@@ -500,14 +503,13 @@ describe('delivery settings', () => {
     expect(await screen.findByRole('tab', { name: 'My alerts' })).toBeInTheDocument()
     expect(screen.queryByRole('tab', { name: 'Delivery settings' })).toBeNull()
   })
-  it('lets an owner without ANNOUNCEMENT_PUBLISH read the settings but not change them or send a test', async () => {
+  it('lets a school owner manage delivery settings with school-owner elevation', async () => {
     const user = await open(['NOTIFICATION_VIEW', 'ANNOUNCEMENT_VIEW'])
     await loaded()
-    expect(screen.getByLabelText(/^SMTP Host/)).toHaveAttribute('readonly')
+    expect(screen.getByLabelText(/^SMTP Host/)).not.toHaveAttribute('readonly')
     expect(screen.getByLabelText(/^Password \/ API Token/)).toHaveAttribute('type', 'password')
-    expect(screen.queryByRole('button', { name: 'Save settings' })).toBeNull()
-    expect(screen.queryByRole('button', { name: /Add custom key/ })).toBeNull()
-    expect(screen.queryByRole('button', { name: /Test SMTP Connection/ })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Save settings' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Test SMTP Connection/ })).toBeInTheDocument()
     void user
   })
   it('asks for a group before loading anything', async () => {

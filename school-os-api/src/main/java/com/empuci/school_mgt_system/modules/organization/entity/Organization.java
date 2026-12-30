@@ -1,5 +1,6 @@
 package com.empuci.school_mgt_system.modules.organization.entity;
 
+import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentCandidateCodeFormat;
 import com.empuci.school_mgt_system.modules.academic.entity.Classes;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
@@ -46,6 +47,16 @@ public class Organization {
 
     @Column(name = "default_branch_id")
     private UUID defaultBranchId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "candidate_access_code_format", nullable = false, length = 16)
+    @Builder.Default
+    private AssessmentCandidateCodeFormat candidateAccessCodeFormat =
+            AssessmentCandidateCodeFormat.ALPHANUMERIC;
+
+    @Column(name = "candidate_access_code_length", nullable = false)
+    @Builder.Default
+    private Integer candidateAccessCodeLength = 6;
 
     @Enumerated(EnumType.STRING)
     @JdbcType(PostgreSQLEnumJdbcType.class)
@@ -101,6 +112,10 @@ public class Organization {
         this.createdAt = Instant.now();
         this.updatedAt = Instant.now();
         if (this.subscriptionTier == null) this.subscriptionTier = SubscriptionTier.BASIC;
+        if (this.candidateAccessCodeFormat == null) {
+            this.candidateAccessCodeFormat = AssessmentCandidateCodeFormat.ALPHANUMERIC;
+        }
+        if (this.candidateAccessCodeLength == null) this.candidateAccessCodeLength = 6;
         if (this.lifecycleStatus == null) this.lifecycleStatus = OrganizationLifecycleStatus.ACTIVE;
     }
 

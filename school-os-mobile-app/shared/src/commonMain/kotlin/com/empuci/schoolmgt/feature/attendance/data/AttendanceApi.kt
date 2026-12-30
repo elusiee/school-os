@@ -86,4 +86,12 @@ class AttendanceApi(private val client: AuthenticatedSchoolApiClient) {
             setBody(request)
         }
     }
+
+    suspend fun resolveStudentCard(request: AttendanceStudentCardScanRequest): AttendanceStudentCardScanResponse {
+        val raw = client.request("/attendance/student-card/scan", HttpMethod.Post, SchoolRequestScope.ACTIVE_BRANCH) {
+            contentType(ContentType.Application.Json)
+            setBody(request)
+        }.bodyAsText()
+        return json.decodeFromString(raw)
+    }
 }

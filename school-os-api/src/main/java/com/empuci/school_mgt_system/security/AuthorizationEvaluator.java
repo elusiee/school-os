@@ -138,9 +138,8 @@ public class AuthorizationEvaluator {
         if (user == null) {
             return false;
         }
-        return authorizationService.getUserRoles(user.userId(), user.organizationId())
-                .stream()
-                .anyMatch(role -> "SCHOOL_OWNER".equalsIgnoreCase(role));
+        return authorizationService.isSchoolOwnerInOrganization(
+                user.userId(), user.organizationId());
     }
 
     public boolean hasOrganizationPermission(

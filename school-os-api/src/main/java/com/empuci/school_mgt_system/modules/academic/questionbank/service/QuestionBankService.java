@@ -60,6 +60,8 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.time.Instant;
 import java.time.Duration;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -344,7 +346,7 @@ public class QuestionBankService {
         validateImportHeaders(headers);
 
         String fileHash = sha256(bytes);
-        Instant now = Instant.now();
+        OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
         UUID batchId = UUID.randomUUID();
         jdbcTemplate.update("""
                 DELETE FROM question_bank_import_batches

@@ -280,6 +280,8 @@ public class UserService {
                 .anyMatch(a -> a.getRole() != null
                         && a.getRole().getRolePermissions().stream()
                         .anyMatch(p -> "ROLE_ASSIGN".equals(p.getPermission().getCode())));
+        boolean schoolOwner = authorizationService.isSchoolOwnerInOrganization(
+                currentUserId, organizationId);
 
         // 5. Validate requested scope against the current user's authority
         Branch branch;
@@ -287,7 +289,7 @@ public class UserService {
         if (effectiveScopeType == ScopeType.ORGANIZATION) {
             branch = null;
 
-            if (!hasOrganizationScopedRoleAssign) {
+            if (!schoolOwner && !hasOrganizationScopedRoleAssign) {
                 throw new ResponseStatusException(
                         HttpStatus.FORBIDDEN,
                         "Only an organization-scoped role assigner can grant organization-scoped roles"
@@ -303,7 +305,7 @@ public class UserService {
 
         } else if (effectiveScopeType == ScopeType.BRANCH) {
 
-            if (!hasOrganizationScopedRoleAssign && !hasBranchScopedRoleAssign) {
+            if (!schoolOwner && !hasOrganizationScopedRoleAssign && !hasBranchScopedRoleAssign) {
                 throw new ResponseStatusException(
                         HttpStatus.FORBIDDEN,
                         "You are not authorized to assign branch-scoped roles"
@@ -327,7 +329,7 @@ public class UserService {
 
             // A branch-scoped assigner must not assign roles outside
             // the branch scope they are authorized to manage.
-            if (!hasOrganizationScopedRoleAssign) {
+            if (!schoolOwner && !hasOrganizationScopedRoleAssign) {
                 boolean canManageTargetBranch = currentUserAssignments.stream()
                         .filter(a -> a.getScopeType() == ScopeType.BRANCH)
                         .filter(a -> a.getRole() != null)

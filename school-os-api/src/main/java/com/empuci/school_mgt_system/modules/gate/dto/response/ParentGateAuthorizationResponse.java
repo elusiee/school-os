@@ -14,5 +14,6 @@ public record ParentGateAuthorizationResponse(
         Instant validFrom,
         Instant expiresAt,
         Instant createdAt,
-        Instant cancelledAt
+        Instant cancelledAt,
+        boolean credentialAvailable
 ) {}

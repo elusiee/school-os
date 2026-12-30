@@ -221,6 +221,7 @@ val PERMISSION_CATALOG: List<PermissionInfo> = listOf(
     PermissionInfo("GATE_HISTORY_VIEW", "View Gate History", "Search the gate movement history.", "GATE"),
     PermissionInfo("GATE_REPORT_VIEW", "View Gate Reports", "See pickup and reconciliation reports.", "GATE"),
     PermissionInfo("GATE_SETTINGS_MANAGE", "Manage Gate Settings", "Configure gate hours, grace periods and pickup rules.", "GATE"),
+    PermissionInfo("GATE_STUDENT_DISMISSAL_MANAGE", "Manage Student Dismissal", "View and manage individual student dismissal decisions and suspensions.", "GATE"),
     PermissionInfo("PICKUP_VERIFY", "Verify Pickup Credentials", "Verify a one-time pickup code or QR secret.", "GATE"),
     PermissionInfo("PICKUP_RELEASE", "Release Students", "Complete a verified pickup release.", "GATE"),
     PermissionInfo("PICKUP_EXCEPTIONAL_RELEASE", "Exceptional Release", "Release a student through the staff override workflow.", "GATE"),

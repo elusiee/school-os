@@ -4,7 +4,7 @@ import { ShieldCheck } from 'lucide-react'
 import { ApiError } from '@/lib/api/errors'
 import {
   assessmentKioskHeartbeat, enrollAssessmentKiosk, redeemKioskCandidateCredential,
-  prepareAssessmentKioskRelease, confirmAssessmentKioskCleanup,
+  prepareAssessmentKioskRelease, confirmAssessmentKioskCleanup, rescopeAssessmentKioskCredentials,
 } from '@/lib/api/assessment-devices'
 import {
   resumeAssessmentAttempt, startAssessmentAttempt, startPracticeAssessmentAttempt, submitAssessmentAttempt,
@@ -19,6 +19,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Badge, Card, Field, Input, Skeleton, Textarea } from '@/components/ui/primitives'
 import { Select } from '@/components/ui/controls'
+import { Modal } from '@/components/ui/dialog'
 import { EmptyState, ErrorState, PageHeader } from '@/components/ui/states'
 
 const HEARTBEAT_INTERVAL = 15_000
@@ -39,8 +40,14 @@ export function AssessmentDeviceKioskPage() {
   const [enrollmentCode, setEnrollmentCode] = useState('')
   const [candidateCode, setCandidateCode] = useState('')
   const [practiceMode, setPracticeMode] = useState(false)
-  const [activeCandidate, setActiveCandidate] = useState<{ candidateId: string; sessionId: string; expiresAt: string } | null>(null)
+  const [activeCandidate, setActiveCandidate] = useState<{
+    candidateId: string
+    sessionId: string
+    expiresAt: string
+    isPractice: boolean
+  } | null>(null)
   const [attempt, setAttempt] = useState<AssessmentAttempt | null>(null)
+  const [submitConfirmationOpen, setSubmitConfirmationOpen] = useState(false)
   const [submitted, setSubmitted] = useState(false)
   const [currentQuestion, setCurrentQuestion] = useState(0)
   const [answerDraft, setAnswerDraft] = useState<Record<string, unknown>>({})
@@ -58,6 +65,9 @@ export function AssessmentDeviceKioskPage() {
   const syncingBuffer = useRef(false)
   const consecutiveSyncFailures = useRef(0)
   const autoSubmitTriggered = useRef(false)
+  const freshStartPending = useRef(false)
+  const recoveryStartLeaseId = useRef<string | null>(null)
+  const automaticReleaseAttemptId = useRef<string | null>(null)
 
   const heartbeat = useQuery({
     queryKey: ['assessment-device-kiosk-heartbeat'],
@@ -76,8 +86,14 @@ export function AssessmentDeviceKioskPage() {
     : null
   const resumeAttempt = useQuery<AssessmentAttemptResume>({
     queryKey: ['assessment-attempt-resume'],
-    queryFn: resumeAssessmentAttempt,
-    enabled: heartbeat.data?.status === 'IN_USE' && !attempt,
+    queryFn: async () => {
+      await rescopeAssessmentKioskCredentials()
+      return resumeAssessmentAttempt()
+    },
+    enabled: heartbeat.data?.leaseStatus === 'IN_USE'
+      && heartbeat.data.attemptStatus === 'IN_PROGRESS'
+      && !heartbeat.data.recoveryRequired
+      && !attempt && !activeCandidate && !freshStartPending.current,
     retry: false,
     refetchOnWindowFocus: false,
   })
@@ -89,10 +105,13 @@ export function AssessmentDeviceKioskPage() {
     },
   })
   const redeem = useMutation({
-    mutationFn: () => redeemKioskCandidateCredential(candidateCode.trim()),
+    mutationFn: () => redeemKioskCandidateCredential(candidateCode.trim(), practiceMode),
+    onError: () => {
+      freshStartPending.current = false
+    },
     onSuccess: async (access) => {
       setCandidateCode('')
-      setActiveCandidate(access)
+      setActiveCandidate({ ...access, isPractice: access.practiceMode })
       setAttempt(null)
       setSavedAnswers({})
       setCurrentQuestion(0)
@@ -104,9 +123,9 @@ export function AssessmentDeviceKioskPage() {
       }
       setBufferedAnswers([])
       queryClient.removeQueries({ queryKey: ['assessment-attempt-resume'] })
-      await queryClient.invalidateQueries({ queryKey: ['assessment-device-kiosk-heartbeat'] })
       if (practiceMode) startPracticeAttempt.mutate(access.sessionId)
       else startAttempt.mutate(access.sessionId)
+      await queryClient.invalidateQueries({ queryKey: ['assessment-device-kiosk-heartbeat'] })
     },
   })
   const release = useMutation({
@@ -117,6 +136,7 @@ export function AssessmentDeviceKioskPage() {
       }
       setBufferedAnswers([])
       setActiveCandidate(null)
+      freshStartPending.current = false
       setAttempt(null)
       setSavedAnswers({})
       setCurrentQuestion(0)
@@ -130,13 +150,26 @@ export function AssessmentDeviceKioskPage() {
         setBufferError(error instanceof Error
           ? `Candidate data was cleared locally, but secure release could not be confirmed: ${error.message}`
           : 'Candidate data was cleared locally, but secure release could not be confirmed.')
+        throw error
       }
       await queryClient.invalidateQueries({ queryKey: ['assessment-device-kiosk-heartbeat'] })
     },
+    onError: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['assessment-device-kiosk-heartbeat'] })
+    },
   })
+  const requestAutomaticRelease = useCallback((attemptId?: string | null, retry = false) => {
+    if (!attemptId || (!retry && automaticReleaseAttemptId.current === attemptId)) return
+    automaticReleaseAttemptId.current = attemptId
+    release.mutate()
+  }, [release.mutate])
   const startAttempt = useMutation({
-    mutationFn: (sessionId: string) => startAssessmentAttempt(sessionId),
+    mutationFn: async (sessionId: string) => {
+      await rescopeAssessmentKioskCredentials()
+      return startAssessmentAttempt(sessionId)
+    },
     onSuccess: (value) => {
+      freshStartPending.current = false
       autoSubmitTriggered.current = false
       setAttempt(value)
       setSavedAnswers({})
@@ -145,10 +178,17 @@ export function AssessmentDeviceKioskPage() {
       setAnswerDirty(false)
       setSubmitted(false)
     },
+    onError: () => {
+      freshStartPending.current = false
+    },
   })
   const startPracticeAttempt = useMutation({
-    mutationFn: (sessionId: string) => startPracticeAssessmentAttempt(sessionId),
+    mutationFn: async (sessionId: string) => {
+      await rescopeAssessmentKioskCredentials()
+      return startPracticeAssessmentAttempt(sessionId)
+    },
     onSuccess: (value) => {
+      freshStartPending.current = false
       autoSubmitTriggered.current = false
       setAttempt(value)
       setSavedAnswers({})
@@ -156,6 +196,9 @@ export function AssessmentDeviceKioskPage() {
       setAnswerDraft({})
       setAnswerDirty(false)
       setSubmitted(false)
+    },
+    onError: () => {
+      freshStartPending.current = false
     },
   })
   const submitAttempt = useMutation({
@@ -169,6 +212,7 @@ export function AssessmentDeviceKioskPage() {
         setBufferError(error instanceof Error ? error.message : 'The temporary answer buffer could not be cleared.')
       }
       setBufferedAnswers([])
+      requestAutomaticRelease(attempt?.attemptId)
       await queryClient.invalidateQueries({ queryKey: ['assessment-device-kiosk-heartbeat'] })
     },
   })
@@ -217,9 +261,45 @@ export function AssessmentDeviceKioskPage() {
     },
   })
 
+  useEffect(() => {
+    const lease = heartbeat.data
+    if (lease?.leaseStatus !== 'CREDENTIAL_REDEEMED'
+        || lease.recoveryRequired
+        || !lease.leaseId
+        || !lease.sessionId
+        || lease.practiceMode == null
+        || attempt
+        || activeCandidate
+        || freshStartPending.current
+        || recoveryStartLeaseId.current === lease.leaseId) return
+
+    recoveryStartLeaseId.current = lease.leaseId
+    freshStartPending.current = true
+    if (lease.practiceMode) startPracticeAttempt.mutate(lease.sessionId)
+    else startAttempt.mutate(lease.sessionId)
+  }, [
+    activeCandidate,
+    attempt,
+    heartbeat.data?.leaseId,
+    heartbeat.data?.leaseStatus,
+    heartbeat.data?.practiceMode,
+    heartbeat.data?.recoveryRequired,
+    heartbeat.data?.sessionId,
+    startAttempt,
+    startPracticeAttempt,
+  ])
+
   const notEnrolled = heartbeat.error instanceof ApiError && heartbeat.error.status === 401
   const unexpectedError = heartbeat.isError && !notEnrolled
   const status = heartbeat.data?.status
+  const canEnterCandidateCode = !heartbeat.data?.recoveryRequired
+    && (status === 'AVAILABLE'
+      || (status === 'RESERVED' && heartbeat.data?.leaseStatus === 'CREDENTIAL_ISSUED'))
+  useEffect(() => {
+    if (heartbeat.data?.leaseStatus === 'SUBMITTED_PENDING_RELEASE') {
+      requestAutomaticRelease(heartbeat.data.attemptId)
+    }
+  }, [heartbeat.data?.attemptId, heartbeat.data?.leaseStatus, requestAutomaticRelease])
   const attemptClock = useMemo(() => attempt
     ? createAttemptClock({ serverNow: attempt.serverNow, deadlineAt: attempt.deadlineAt })
     : null, [attempt?.serverNow, attempt?.deadlineAt])
@@ -277,15 +357,6 @@ export function AssessmentDeviceKioskPage() {
 
   useEffect(() => {
     if (resumeAttempt.isError) {
-      const error = resumeAttempt.error
-      if (error instanceof ApiError && typeof error.status === 'number'
-          && [401, 404, 410].includes(error.status)) {
-        try { clearBufferedAnswers() } catch (clearError) {
-          setBufferError(clearError instanceof Error ? clearError.message : 'The temporary answer buffer could not be cleared.')
-        }
-        setBufferedAnswers([])
-        setBufferError('No recoverable active attempt was found for this candidate session. Any temporary answers were purged.')
-      }
       return
     }
     if (!resumeAttempt.data) return
@@ -311,6 +382,12 @@ export function AssessmentDeviceKioskPage() {
         ))
     }
   }, [resumeAttempt.data, resumeAttempt.error, resumeAttempt.isError])
+
+  const resumeErrorMessage = resumeAttempt.error instanceof ApiError && resumeAttempt.error.status === 401
+    ? 'The device or candidate credentials were not accepted. Saved answers have not been cleared. Keep this computer assigned, retry, or contact the invigilator.'
+    : resumeAttempt.error instanceof Error
+      ? resumeAttempt.error.message
+      : 'The attempt could not be restored. Saved answers have not been cleared.'
 
   useEffect(() => {
     if (!bufferContext || !attempt) return
@@ -362,6 +439,12 @@ export function AssessmentDeviceKioskPage() {
       syncVersion: savedAnswers[questionNumber]?.syncVersion ?? 0,
     })
   }, [answerDraft, attempt, currentQuestion, paper, saveAnswer, savedAnswers])
+
+  const confirmSubmission = () => {
+    submitAttempt.mutate(undefined, {
+      onSuccess: () => setSubmitConfirmationOpen(false),
+    })
+  }
 
   useEffect(() => {
     if (!attempt || !paper || submitted || !answerDirty || saveAnswer.isPending || autoSavePaused
@@ -535,13 +618,19 @@ export function AssessmentDeviceKioskPage() {
             <Badge tone={status === 'AVAILABLE' ? 'ok' : status === 'DISCONNECTED' ? 'warn' : 'brand'}>{displayStatus(status)}</Badge>
           </Card>
 
-          {status === 'AVAILABLE' && (
+          {canEnterCandidateCode && (
             <Card className="p-5">
               <h2 className="font-semibold text-ink">Candidate sign-in</h2>
-              <p className="mb-4 mt-1 text-sm text-ink-2">Enter the single-use access code issued by the invigilator. Codes expire after five minutes.</p>
-              <form onSubmit={(event) => { event.preventDefault(); redeem.mutate() }} className="space-y-4">
+              <p className="mb-4 mt-1 text-sm text-ink-2">
+                Enter the six-character single-use code issued by the invigilator. Codes expire after five minutes.
+              </p>
+              <form onSubmit={(event) => {
+                event.preventDefault()
+                freshStartPending.current = true
+                redeem.mutate()
+              }} className="space-y-4">
                 <Field id="kiosk-candidate-code" label="Candidate access code" required>
-                  {(a) => <Input {...a} value={candidateCode} onChange={(event) => setCandidateCode(event.target.value)} autoComplete="off" inputMode="text" maxLength={128} />}
+                {(a) => <Input {...a} value={candidateCode} onChange={(event) => setCandidateCode(event.target.value)} autoComplete="off" autoCapitalize="characters" inputMode="text" maxLength={43} placeholder="K7M4PX" />}
                 </Field>
                 <label className="flex items-center gap-2 text-sm text-ink">
                   <input type="checkbox" checked={practiceMode} onChange={(event) => setPracticeMode(event.target.checked)} />
@@ -558,18 +647,70 @@ export function AssessmentDeviceKioskPage() {
               <h2 className="font-semibold text-ink">Candidate access verified</h2>
               <p className="mt-1 text-sm text-ink-2">Session {activeCandidate.sessionId} · candidate {activeCandidate.candidateId}</p>
               <p className="mt-1 text-xs text-ink-3">Access expires at {new Date(activeCandidate.expiresAt).toLocaleString()}.</p>
-              {startAttempt.isPending && <p className="mt-3 text-sm text-ink-2">Loading the server-authoritative attempt…</p>}
+              {(startAttempt.isPending || startPracticeAttempt.isPending) && <p className="mt-3 text-sm text-ink-2">Loading the server-authoritative attempt…</p>}
               {startAttempt.isError && <p className="mt-3 text-sm text-danger">{startAttempt.error.message}</p>}
+              {startPracticeAttempt.isError && <p className="mt-3 text-sm text-danger">{startPracticeAttempt.error.message}</p>}
+              {(startAttempt.isError || startPracticeAttempt.isError) && (
+                <Button className="mt-3" variant="secondary" onClick={() => {
+                  if (activeCandidate.isPractice) startPracticeAttempt.mutate(activeCandidate.sessionId)
+                  else startAttempt.mutate(activeCandidate.sessionId)
+                }}>
+                  Retry opening examination
+                </Button>
+              )}
             </Card>
           )}
 
-          {status === 'IN_USE' && !attempt && (
+          {status === 'IN_USE' && !attempt
+              && heartbeat.data.leaseStatus === 'IN_USE'
+              && heartbeat.data.attemptStatus === 'IN_PROGRESS'
+              && !heartbeat.data.recoveryRequired && (
             <Card className="border-brand/40 p-5">
               <h2 className="font-semibold text-ink">Restoring your active examination</h2>
               <p className="mt-1 text-sm text-ink-2">Saved answers and the server deadline are being restored. Keep this computer assigned to you.</p>
               {resumeAttempt.isPending && <p role="status" className="mt-3 text-sm text-ink-2">Loading saved attempt…</p>}
-              {resumeAttempt.isError && <p role="alert" className="mt-3 text-sm text-danger">The active attempt could not be restored. Keep this computer locked and contact the invigilator.</p>}
+              {resumeAttempt.isError && <p role="alert" className="mt-3 text-sm text-danger">{resumeErrorMessage}</p>}
               {resumeAttempt.isError && <Button className="mt-3" variant="secondary" onClick={() => resumeAttempt.refetch()}>Retry restore</Button>}
+            </Card>
+          )}
+
+          {heartbeat.data.recoveryRequired && (
+            <Card role="alert" className="border-danger/40 p-5">
+              <h2 className="font-semibold text-danger">Assignment recovery required</h2>
+              <p className="mt-1 text-sm text-ink-2">
+                {heartbeat.data.recoveryMessage
+                  ?? 'The assignment and attempt records do not match. Keep the device assigned and contact an assessment administrator.'}
+              </p>
+            </Card>
+          )}
+
+          {heartbeat.data.leaseStatus === 'CREDENTIAL_REDEEMED'
+              && !heartbeat.data.recoveryRequired && !attempt && !activeCandidate
+              && heartbeat.data.sessionId && heartbeat.data.practiceMode != null && (
+            <Card className="border-brand/40 p-5">
+              <h2 className="font-semibold text-ink">Starting your redeemed assignment</h2>
+              <p className="mt-1 text-sm text-ink-2">
+                The saved assessment mode is being checked with the school server. Keep this computer assigned.
+              </p>
+              {(startAttempt.isPending || startPracticeAttempt.isPending) && (
+                <p role="status" className="mt-3 text-sm text-ink-2">Opening the existing assignment…</p>
+              )}
+              {(startAttempt.isError || startPracticeAttempt.isError) && (
+                <>
+                  <p role="alert" className="mt-3 text-sm text-danger">
+                    {(startAttempt.error ?? startPracticeAttempt.error)?.message}
+                  </p>
+                  <Button className="mt-3" variant="secondary" onClick={() => {
+                    const sessionId = heartbeat.data.sessionId
+                    if (!sessionId) return
+                    freshStartPending.current = true
+                    if (heartbeat.data.practiceMode) startPracticeAttempt.mutate(sessionId)
+                    else startAttempt.mutate(sessionId)
+                  }}>
+                    Retry opening assignment
+                  </Button>
+                </>
+              )}
             </Card>
           )}
 
@@ -592,7 +733,7 @@ export function AssessmentDeviceKioskPage() {
               {bufferError && <p role="alert" className="mb-3 text-sm text-danger">{bufferError}</p>}
               {eventError && <p role="status" className="mb-3 text-xs text-ink-3">{eventError}</p>}
               {submitted ? (
-                <EmptyState title="Attempt submitted" description="Your answers are locked. Wait for the invigilator to confirm secure computer release." />
+                <EmptyState title="Attempt submitted" description="Your answers are locked. Candidate data is being cleared and the kiosk will release automatically." />
               ) : (() => {
                 const question = questions[currentQuestion]
                 if (!question) return <EmptyState title="No attempt questions" description="The published candidate paper contains no visible questions." />
@@ -794,9 +935,11 @@ export function AssessmentDeviceKioskPage() {
                               && (answerDirty || saveAnswer.isPending || currentBuffered))}
                               onClick={() => void changeQuestion(currentQuestion + 1)}>Next</Button>
                           : <Button variant="danger" loading={submitAttempt.isPending}
-                              disabled={!online || answerDirty || saveAnswer.isPending || bufferedAnswers.length > 0 || bufferSyncing} onClick={() => {
-                              if (window.confirm('Submit this attempt? Answers will be locked.')) submitAttempt.mutate()
-                            }}>Submit attempt</Button>}
+                              disabled={!online || answerDirty || saveAnswer.isPending || bufferedAnswers.length > 0 || bufferSyncing}
+                              onClick={() => {
+                                submitAttempt.reset()
+                                setSubmitConfirmationOpen(true)
+                              }}>Submit attempt</Button>}
                       </div>
                     </div>
                   </div>
@@ -808,9 +951,20 @@ export function AssessmentDeviceKioskPage() {
           {status === 'SUBMITTED_PENDING_RELEASE' && (
             <Card className="border-ok/40 p-5">
               <h2 className="font-semibold text-ink">Submission received</h2>
-              <p className="mb-4 mt-1 text-sm text-ink-2">The server has confirmed the submission. Confirm secure release before allowing another candidate to use this kiosk.</p>
-              {release.isError && <p role="alert" className="mb-3 text-sm text-danger">{release.error.message}</p>}
-              <Button onClick={() => release.mutate()} loading={release.isPending}>Confirm secure release</Button>
+              <p className="mt-1 text-sm text-ink-2">The server has confirmed the submission. Candidate data is being cleared and the kiosk is releasing automatically.</p>
+              {release.isPending && <p role="status" className="mt-3 text-sm text-ink-2">Completing secure kiosk cleanup…</p>}
+              {release.isSuccess && <p role="status" className="mt-3 text-sm text-ink-2">Secure cleanup is confirmed. Updating kiosk availability…</p>}
+              {release.isError && (
+                <div className="mt-3 space-y-3">
+                  <p role="alert" className="text-sm text-danger">
+                    Automatic release could not be confirmed, so this kiosk remains unavailable. {release.error.message}
+                  </p>
+                  <Button variant="secondary" onClick={() => {
+                    release.reset()
+                    requestAutomaticRelease(heartbeat.data?.attemptId, true)
+                  }}>Retry secure cleanup</Button>
+                </div>
+              )}
             </Card>
           )}
 
@@ -821,11 +975,45 @@ export function AssessmentDeviceKioskPage() {
             </Card>
           )}
 
-          {status === 'RESERVED' && (
+          {status === 'RESERVED' && heartbeat.data.leaseStatus !== 'CREDENTIAL_ISSUED' && (
             <EmptyState title="Waiting for candidate code" description="The invigilator has reserved this kiosk. Ask them to issue the one-time candidate access code." />
           )}
         </div>
       )}
+
+      <Modal
+        open={submitConfirmationOpen}
+        onOpenChange={setSubmitConfirmationOpen}
+        title="Submit this attempt?"
+        description="Submitting locks your saved answers for marking. You cannot change them after submission."
+        dismissible={!submitAttempt.isPending}
+        footer={<>
+          <Button
+            variant="secondary"
+            disabled={submitAttempt.isPending}
+            onClick={() => setSubmitConfirmationOpen(false)}
+          >
+            Continue examination
+          </Button>
+          <Button
+            variant="danger"
+            loading={submitAttempt.isPending}
+            disabled={!online || answerDirty || saveAnswer.isPending || bufferedAnswers.length > 0 || bufferSyncing}
+            onClick={confirmSubmission}
+          >
+            Submit now
+          </Button>
+        </>}
+      >
+        {submitAttempt.isError && (
+          <p role="alert" className="mb-3 rounded-lg border border-danger/30 bg-danger/5 p-3 text-sm text-danger">
+            Submission failed: {submitAttempt.error.message || 'The server did not confirm your submission. You can retry.'}
+          </p>
+        )}
+        <p className="text-sm text-ink-2">
+          Confirm only when you have finished and all answers are saved on the school server.
+        </p>
+      </Modal>
     </main>
   )
 }

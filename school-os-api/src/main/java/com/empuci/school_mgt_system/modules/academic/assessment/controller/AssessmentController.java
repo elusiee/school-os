@@ -22,6 +22,9 @@ import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.Ass
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentSummaryResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentVersionDetailResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentVersionResponse;
+import com.empuci.school_mgt_system.modules.academic.assessment.dto.request.AssessmentCandidateIdentityPreviewRequest;
+import com.empuci.school_mgt_system.modules.academic.assessment.dto.request.AssessmentCandidateIdentityRejectRequest;
+import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentCandidateIdentityPreviewResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.service.AssessmentCandidateService;
 import com.empuci.school_mgt_system.modules.academic.assessment.service.AssessmentCandidateCheckInService;
 import com.empuci.school_mgt_system.modules.academic.assessment.service.AssessmentInvigilatorService;
@@ -30,7 +33,9 @@ import com.empuci.school_mgt_system.modules.academic.assessment.service.Assessme
 import com.empuci.school_mgt_system.modules.academic.scheduling.dto.response.ScheduleValidationResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -215,7 +220,8 @@ public class AssessmentController {
     }
 
     @PostMapping("/{assessmentId}/sessions/{sessionId}/check-ins")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ASSESSMENT_MANAGE_INVIGILATORS')")
+    @PreAuthorize("@assessmentInvigilatorAssignmentAccessService.isAssigned(authentication, #assessmentId, #sessionId) "
+            + "or @authorizationEvaluator.hasPermission(authentication, 'ASSESSMENT_MANAGE_INVIGILATORS')")
     public ResponseEntity<AssessmentCandidateCheckInResponse> checkInCandidate(
             @PathVariable UUID assessmentId,
             @PathVariable UUID sessionId,
@@ -226,15 +232,55 @@ public class AssessmentController {
                         Boolean.TRUE.equals(request.visualConfirmed())));
     }
 
+    @PostMapping("/{assessmentId}/sessions/{sessionId}/check-ins/identity-preview")
+    @PreAuthorize("@assessmentInvigilatorAssignmentAccessService.isAssigned(authentication, #assessmentId, #sessionId) "
+            + "or @authorizationEvaluator.hasPermission(authentication, 'ASSESSMENT_MANAGE_INVIGILATORS')")
+    public ResponseEntity<AssessmentCandidateIdentityPreviewResponse> previewCandidateIdentity(
+            @PathVariable UUID assessmentId,
+            @PathVariable UUID sessionId,
+            @Valid @RequestBody AssessmentCandidateIdentityPreviewRequest request) {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(candidateCheckInService.previewIdentity(
+                        assessmentId, sessionId, request.studentCardToken()));
+    }
+
+    @GetMapping("/{assessmentId}/sessions/{sessionId}/check-ins/identity-preview/{candidateId}/photo")
+    @PreAuthorize("@assessmentInvigilatorAssignmentAccessService.isAssigned(authentication, #assessmentId, #sessionId) "
+            + "or @authorizationEvaluator.hasPermission(authentication, 'ASSESSMENT_MANAGE_INVIGILATORS')")
+    public ResponseEntity<byte[]> candidateIdentityPhoto(
+            @PathVariable UUID assessmentId,
+            @PathVariable UUID sessionId,
+            @PathVariable UUID candidateId) {
+        var photo = candidateCheckInService.identityPreviewPhoto(assessmentId, sessionId, candidateId);
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .contentType(MediaType.parseMediaType(photo.contentType()))
+                .body(photo.bytes());
+    }
+
+    @PostMapping("/{assessmentId}/sessions/{sessionId}/check-ins/identity-preview/rejections")
+    @PreAuthorize("@assessmentInvigilatorAssignmentAccessService.isAssigned(authentication, #assessmentId, #sessionId) "
+            + "or @authorizationEvaluator.hasPermission(authentication, 'ASSESSMENT_MANAGE_INVIGILATORS')")
+    public ResponseEntity<Void> rejectCandidateIdentity(
+            @PathVariable UUID assessmentId,
+            @PathVariable UUID sessionId,
+            @Valid @RequestBody AssessmentCandidateIdentityRejectRequest request) {
+        candidateCheckInService.rejectIdentity(assessmentId, sessionId, request.candidateId());
+        return ResponseEntity.noContent().build();
+    }
+
     @GetMapping("/{assessmentId}/sessions/{sessionId}/check-ins")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ASSESSMENT_MANAGE_INVIGILATORS')")
+    @PreAuthorize("@assessmentInvigilatorAssignmentAccessService.isAssigned(authentication, #assessmentId, #sessionId) "
+            + "or @authorizationEvaluator.hasPermission(authentication, 'ASSESSMENT_MANAGE_INVIGILATORS')")
     public ResponseEntity<List<AssessmentCandidateCheckInStatusResponse>> checkInStatuses(
             @PathVariable UUID assessmentId, @PathVariable UUID sessionId) {
         return ResponseEntity.ok(candidateCheckInService.listCheckInStatuses(assessmentId, sessionId));
     }
 
     @PostMapping("/{assessmentId}/sessions/{sessionId}/check-ins/manual")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'ASSESSMENT_MANAGE_INVIGILATORS')")
+    @PreAuthorize("@assessmentInvigilatorAssignmentAccessService.isAssigned(authentication, #assessmentId, #sessionId) "
+            + "or @authorizationEvaluator.hasPermission(authentication, 'ASSESSMENT_MANAGE_INVIGILATORS')")
     public ResponseEntity<AssessmentCandidateCheckInResponse> checkInCandidateManually(
             @PathVariable UUID assessmentId,
             @PathVariable UUID sessionId,

@@ -21,7 +21,14 @@ import kotlin.test.*
 
 class Phase5ApiTest {
 
-    private data class Call(val method: String, val url: String, val body: String, val branchHeader: String?)
+    private data class Call(
+        val method: String,
+        val url: String,
+        val body: String,
+        val branchHeader: String?,
+        val cacheControl: String?,
+        val accept: String?,
+    )
 
     private fun harness(handler: (String, String, String) -> String = { _, _, _ -> "{}" }): Triple<GateApi, ChildSafetyApi, MutableList<Call>> {
         SchoolApiConfig.configure("https://api.school.test")
@@ -31,7 +38,14 @@ class Phase5ApiTest {
             engine {
                 addHandler { request ->
                     val url = request.url.toString()
-                    calls += Call(request.method.value, url, "", request.headers["X-Active-Branch"])
+                    calls += Call(
+                        request.method.value,
+                        url,
+                        "",
+                        request.headers["X-Active-Branch"],
+                        request.headers[HttpHeaders.CacheControl],
+                        request.headers[HttpHeaders.Accept],
+                    )
                     respond(handler(request.method.value, url, ""), HttpStatusCode.OK,
                         headersOf(HttpHeaders.ContentType, "application/json"))
                 }
@@ -86,16 +100,117 @@ class Phase5ApiTest {
         } }
 
         val arrival = api.recordArrival(GateMovementRequest(STUDENT, method = "QR"))
-        api.recordDeparture(GateMovementRequest(STUDENT, method = "MANUAL", notes = "Guardian collected"))
         api.settings()
         api.updateSettings(BRANCH, GateSettingsUpdateRequest(pickupVerificationRequired = false, gracePeriodMinutes = 10))
 
         assertEquals("evt-1", arrival.id)
         assertEquals("POST", calls[0].method)
         assertTrue(calls[0].url.endsWith("/gate/arrivals"))
-        assertTrue(calls[1].url.endsWith("/gate/departures"))
-        assertEquals("PATCH", calls[3].method)
-        assertTrue(calls[3].url.endsWith("/gate/settings/$BRANCH"))
+        assertTrue(calls.none { it.url.endsWith("/gate/departures") })
+        assertEquals("PATCH", calls[2].method)
+        assertTrue(calls[2].url.endsWith("/gate/settings/$BRANCH"))
+    }
+
+    @Test
+    fun selfDismissalUsesPreviewAndExplicitConfirmEndpoints() = runBlocking {
+        val token = "t".repeat(43)
+        val (api, _, calls) = harness { method, url, _ -> when {
+            method == "POST" && url.endsWith("/gate/dismissals/preview") ->
+                """{"qrType":"STUDENT_ID","studentProfileId":"$STUDENT","studentName":"Ada Student","admissionNumber":"A-1","branchId":"$BRANCH","branchName":"Main","className":"Grade 4","classSectionName":"Blue","cardVersion":2,"currentlyOnCampus":true,"decision":{"allowed":true,"code":"ALLOWED","explanation":"Dismissal requirements are satisfied."}}"""
+            method == "POST" && url.endsWith("/gate/dismissals/confirm") ->
+                """{"id":"dismissal-1","studentProfileId":"$STUDENT","eventType":"DEPARTURE"}"""
+            else -> "{}"
+        } }
+
+        val preview = api.previewDismissal(GateDismissalPreviewRequest(token))
+        val confirmed = api.confirmDismissal(GateDismissalConfirmRequest(token, notes = "Staff confirmed"))
+
+        assertTrue(preview.decision.allowed)
+        assertEquals("Ada Student", preview.studentName)
+        assertEquals("DEPARTURE", confirmed.eventType)
+        assertEquals(listOf("POST", "POST"), calls.map { it.method })
+        assertTrue(calls[0].url.endsWith("/gate/dismissals/preview"))
+        assertTrue(calls[1].url.endsWith("/gate/dismissals/confirm"))
+        assertTrue(calls.all { it.branchHeader == BRANCH })
+    }
+
+    @Test
+    fun legacyGateQrIsSubmittedVerbatimToPreview() = runBlocking {
+        val (api, _, calls) = harness { method, url, _ -> when {
+            method == "POST" && url.endsWith("/gate/dismissals/preview") ->
+                """{"qrType":"LEGACY_STUDENT_LOOKUP","studentProfileId":"$STUDENT","studentName":"Ada Student","decision":{"allowed":false,"code":"STUDENT_CARD_REQUIRED","explanation":"Use an active student card."}}"""
+            else -> "{}"
+        } }
+
+        val result = api.previewDismissal(GateDismissalPreviewRequest("GATE:$STUDENT"))
+
+        assertEquals("LEGACY_STUDENT_LOOKUP", result.qrType)
+        assertEquals("STUDENT_CARD_REQUIRED", result.decision.code)
+        assertEquals(1, calls.size)
+        assertTrue(calls.single().url.endsWith("/gate/dismissals/preview"))
+    }
+
+    @Test
+    fun dismissalPhotoUsesPrivateBranchPhotoRouteWithoutCache() = runBlocking {
+        val (api, _, calls) = harness { _, _, _ -> "image-bytes" }
+
+        assertTrue(api.dismissalStudentPhoto(STUDENT)?.isNotEmpty() == true)
+
+        assertEquals("GET", calls.single().method)
+        assertTrue(calls.single().url.endsWith("/gate/dismissals/students/$STUDENT/photo"))
+        assertEquals("no-cache", calls.single().cacheControl)
+        assertTrue(calls.single().accept.orEmpty().contains("image/png"))
+        assertEquals(BRANCH, calls.single().branchHeader)
+    }
+
+    @Test
+    fun dismissalManagementUsesParentAndSchoolEndpoints() = runBlocking {
+        val (gate, childSafety, calls) = harness { method, url, _ -> when {
+            method == "GET" && url.endsWith("/gate/settings/$BRANCH/dismissal-policy") ->
+                """{"branchId":"$BRANCH","branchName":"Main","pickupVerificationRequired":false,"selfDismissalEnabled":false,"parentManagementEnabled":true,"schoolManagementEnabled":true,"eligibleClassIds":[],"eligibleClasses":[],"windows":[{"dayOfWeek":1,"startTime":"14:00:00","endTime":"16:00:00"}]}"""
+            method == "PUT" && url.endsWith("/gate/settings/$BRANCH/dismissal-policy") ->
+                """{"branchId":"$BRANCH","pickupVerificationRequired":false,"selfDismissalEnabled":true,"parentManagementEnabled":true,"schoolManagementEnabled":true,"eligibleClassIds":[],"eligibleClasses":[],"windows":[]}"""
+            method == "GET" && url.endsWith("/gate/students/$STUDENT/dismissal-authorization") ||
+                method == "PUT" && url.endsWith("/gate/students/$STUDENT/dismissal-authorization") ||
+                method == "POST" && url.endsWith("/suspend") ||
+                method == "POST" && url.endsWith("/reinstate") ->
+                """{"studentProfileId":"$STUDENT","studentName":"Ada Student","effectiveDecision":{"allowed":false,"code":"SUSPENDED","explanation":"Suspended"},"history":[{"id":"h1","source":"SCHOOL","action":"SCHOOL_DISABLED","reason":"Review","beforeState":{},"afterState":{},"recordedAt":"2026-12-01T10:00:00Z"}]}"""
+            method == "GET" && url.endsWith("/parents/me/gate/children/$STUDENT/dismissal-authorization") ||
+                method == "PUT" && url.endsWith("/parents/me/gate/children/$STUDENT/dismissal-authorization") ->
+                """{"studentProfileId":"$STUDENT","studentName":"Ada Student","className":"Grade 4","branchPolicy":{"branchId":"$BRANCH","pickupVerificationRequired":false,"selfDismissalEnabled":false,"parentManagementEnabled":true,"schoolManagementEnabled":true,"eligibleClassIds":[],"eligibleClasses":[],"windows":[]},"parentDecision":{"source":"PARENT","status":"ENABLED","windows":[{"dayOfWeek":1,"startTime":"14:00:00","endTime":"16:00:00"}],"reason":"Enabled"},"effectiveDecision":{"allowed":false,"code":"SELF_DISMISSAL_DISABLED","explanation":"Disabled by policy"},"history":[{"id":"h2","source":"PARENT","action":"PARENT_ENABLED","reason":"Enabled","beforeState":{},"afterState":{},"recordedAt":"2026-12-01T10:00:00Z"}]}"""
+            else -> "{}"
+        } }
+
+        assertFalse(gate.dismissalPolicy(BRANCH).pickupVerificationRequired)
+        assertFalse(gate.updateDismissalPolicy(BRANCH, GateDismissalPolicyUpdateRequest(
+            selfDismissalEnabled = true, parentManagementEnabled = true, schoolManagementEnabled = true,
+            windows = listOf(DismissalTimeWindowRequest(1, "14:00", "16:00")),
+        )).pickupVerificationRequired)
+        assertEquals(1, gate.studentDismissalState(STUDENT).history.size)
+        assertEquals(1, gate.updateStudentDismissal(STUDENT, SchoolDismissalUpdateRequest(
+            status = "DISABLED", reason = "Review",
+        )).history.size)
+        assertEquals(1, gate.suspendStudentDismissal(STUDENT, StudentDismissalSuspensionRequest("Review")).history.size)
+        assertEquals(1, gate.reinstateStudentDismissal(STUDENT, StudentDismissalReinstatementRequest("Reviewed")).history.size)
+        val parentState = childSafety.dismissalState(STUDENT)
+        assertEquals("SELF_DISMISSAL_DISABLED", parentState.effectiveDecision?.code)
+        assertEquals("PARENT_ENABLED", parentState.history.single().action)
+        assertEquals("16:00:00", parentState.parentDecision?.windows?.single()?.endTime)
+        assertEquals(1, childSafety.updateDismissalState(STUDENT, ParentDismissalUpdateRequest(
+            enabled = false,
+        )).history.size)
+
+        assertEquals(listOf("GET", "PUT", "GET", "PUT", "POST", "POST", "GET", "PUT"), calls.map { it.method })
+        assertTrue(calls[0].url.endsWith("/gate/settings/$BRANCH/dismissal-policy"))
+        assertTrue(calls[1].url.endsWith("/gate/settings/$BRANCH/dismissal-policy"))
+        assertTrue(calls[2].url.endsWith("/gate/students/$STUDENT/dismissal-authorization"))
+        assertTrue(calls[3].url.endsWith("/gate/students/$STUDENT/dismissal-authorization"))
+        assertTrue(calls[4].url.endsWith("/gate/students/$STUDENT/dismissal-authorization/suspend"))
+        assertTrue(calls[5].url.endsWith("/gate/students/$STUDENT/dismissal-authorization/reinstate"))
+        assertTrue(calls[6].url.endsWith("/parents/me/gate/children/$STUDENT/dismissal-authorization"))
+        assertTrue(calls[7].url.endsWith("/parents/me/gate/children/$STUDENT/dismissal-authorization"))
+        assertEquals(BRANCH, calls[0].branchHeader)
+        assertEquals(BRANCH, calls[6].branchHeader)
     }
 
     @Test
@@ -168,6 +283,23 @@ class Phase5ApiTest {
         assertTrue(isPickupQr("PICKUP:GC-1:secret"))
         assertFalse(isPickupQr("PICKUP:GC-1"))
         assertFalse(isPickupQr("SCHOOL-OS-ID:TOKEN"))
+
+        val token = "t".repeat(43)
+        assertEquals(
+            GateQrPayload.StudentCard(token),
+            dispatchGateQr("SCHOOL-OS-ID:$token", GateQrContext.MOVEMENT),
+        )
+        assertEquals(
+            GateQrPayload.PickupCredential("GC-1", "one-time-secret"),
+            dispatchGateQr("PICKUP:GC-1:one-time-secret", GateQrContext.PICKUP),
+        )
+        assertEquals(
+            GateQrPayload.LegacyStudentLookup(STUDENT),
+            dispatchGateQr("GATE:$STUDENT", GateQrContext.MOVEMENT),
+        )
+        assertEquals(GateQrPayload.Invalid, dispatchGateQr("GATE:$STUDENT", GateQrContext.PICKUP))
+        assertEquals(GateQrPayload.Invalid, dispatchGateQr("SCHOOL-OS-ID:$token", GateQrContext.PICKUP))
+        assertEquals(GateQrPayload.Invalid, dispatchGateQr("PICKUP:GC-1", GateQrContext.PICKUP))
     }
 
     @Test
@@ -179,6 +311,27 @@ class Phase5ApiTest {
         assertTrue(release.contains("\"releaseMethod\":\"PICKUP_QR\"") && release.contains("\"collectorId\""))
         val settings = json.encodeToString(GateSettingsUpdateRequest(gracePeriodMinutes = 10, pickupVerificationRequired = false))
         assertTrue(settings.contains("\"gracePeriodMinutes\":10") && !settings.contains("dismissalTime"))
+        val preview = json.encodeToString(GateDismissalPreviewRequest("card-token"))
+        assertEquals("""{"token":"card-token"}""", preview)
+        val legacyPreview = json.encodeToString(GateDismissalPreviewRequest("GATE:$STUDENT"))
+        assertEquals("""{"token":"GATE:$STUDENT"}""", legacyPreview)
+        val confirm = json.encodeToString(GateDismissalConfirmRequest("card-token", notes = "Staff confirmed"))
+        assertTrue(confirm.contains("\"token\":\"card-token\"") && confirm.contains("\"notes\":\"Staff confirmed\""))
+        val branchPolicy = json.encodeToString(GateDismissalPolicyUpdateRequest(
+            selfDismissalEnabled = true,
+            parentManagementEnabled = true,
+            schoolManagementEnabled = false,
+            minimumAge = 10,
+            eligibleClassIds = setOf(STUDENT),
+            windows = listOf(DismissalTimeWindowRequest(1, "14:00", "16:00")),
+        ))
+        assertTrue(branchPolicy.contains("\"pickupVerificationRequired\"").not())
+        assertTrue(branchPolicy.contains("\"selfDismissalEnabled\":true") && branchPolicy.contains("\"eligibleClassIds\""))
+        val parentDecision = json.encodeToString(ParentDismissalUpdateRequest(
+            enabled = true,
+            windows = listOf(DismissalTimeWindowRequest(1, "14:00", "16:00")),
+        ))
+        assertTrue(parentDecision.contains("\"enabled\":true") && parentDecision.contains("\"dayOfWeek\":1"))
         val authorize = json.encodeToString(PickupAuthorizeRequest(STUDENT, "DELEGATED", "Collector", "Parent", validDays = 7))
         assertTrue(authorize.contains("\"authorizationType\":\"DELEGATED\"") && authorize.contains("\"validDays\":7"))
     }

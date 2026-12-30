@@ -10,6 +10,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonArray
 
 data class ChildSafetyState(
     val permissions: Set<String> = emptySet(),
@@ -138,6 +141,36 @@ class ChildSafetyViewModel(
     }
 
     fun dismissIssued() { mutable.value = mutable.value.copy(issued = null) }
+
+    fun updatePickupPreference(enabled: Boolean, allChildren: Boolean) = run(busy = true) {
+        val studentIds = if (allChildren) {
+            mutable.value.children.mapNotNull { it.studentProfileId }
+        } else {
+            listOfNotNull(mutable.value.selectedStudentId.takeIf { it.isNotBlank() })
+        }
+        if (studentIds.isEmpty()) {
+            mutable.value = mutable.value.copy(error = "Select at least one linked child.")
+            return@run
+        }
+        val expression = mapOf(
+            "schemaVersion" to JsonPrimitive(2),
+            "root" to JsonObject(mapOf(
+                "type" to JsonPrimitive("WEEKDAY"),
+                "values" to buildJsonArray {
+                    (1..7).forEach { add(JsonPrimitive(it)) }
+                },
+            )),
+        )
+        api.updatePickupPreferences(ParentPickupPreferenceRequest(
+            enabled = enabled,
+            studentIds = studentIds,
+            reason = if (enabled) "Parent enabled pickup preference" else "Parent disabled pickup preference",
+            expression = expression,
+        ))
+        mutable.value = mutable.value.copy(
+            notice = if (enabled) "Pickup preference enabled" else "Pickup preference disabled",
+        )
+    }
 
     fun clearNotice() { mutable.value = mutable.value.copy(notice = null, error = null) }
 }

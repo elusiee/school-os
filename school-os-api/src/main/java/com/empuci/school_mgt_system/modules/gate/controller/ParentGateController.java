@@ -2,12 +2,19 @@ package com.empuci.school_mgt_system.modules.gate.controller;
 
 import com.empuci.school_mgt_system.modules.gate.dto.request.PickupAuthorizeRequest;
 import com.empuci.school_mgt_system.modules.gate.dto.request.PickupCancelRequest;
+import com.empuci.school_mgt_system.modules.gate.dto.request.ParentDismissalUpdateRequest;
+import com.empuci.school_mgt_system.modules.gate.dto.request.ParentPickupPreferenceRequest;
 import com.empuci.school_mgt_system.modules.gate.dto.response.ParentGateAuthorizationResponse;
+import com.empuci.school_mgt_system.modules.gate.dto.response.ParentDismissalStateResponse;
+import com.empuci.school_mgt_system.modules.gate.dto.response.ParentPickupCredentialResponse;
+import com.empuci.school_mgt_system.modules.gate.dto.response.ParentPickupPreferencesResponse;
 import com.empuci.school_mgt_system.modules.gate.dto.response.ParentGateSummaryResponse;
 import com.empuci.school_mgt_system.modules.gate.dto.response.ParentGateTimelineItem;
 import com.empuci.school_mgt_system.modules.gate.dto.response.PickupAuthorizationResponse;
 import com.empuci.school_mgt_system.modules.gate.service.GatePickupService;
 import com.empuci.school_mgt_system.modules.gate.service.ParentGateService;
+import com.empuci.school_mgt_system.modules.gate.service.StudentDismissalService;
+import com.empuci.school_mgt_system.modules.gate.service.GatePolicyManagementService;
 import com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement;
 import com.empuci.school_mgt_system.security.AuthenticatedUser;
 import jakarta.validation.Valid;
@@ -26,6 +33,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
@@ -40,6 +48,8 @@ public class ParentGateController {
 
     private final ParentGateService parentGateService;
     private final GatePickupService gatePickupService;
+    private final StudentDismissalService studentDismissalService;
+    private final GatePolicyManagementService gatePolicyManagementService;
 
     @GetMapping("/children/{studentId}/summary")
     @PreAuthorize("@authorizationEvaluator.hasParentPortalPermission(authentication)")
@@ -56,6 +66,36 @@ public class ParentGateController {
         return ResponseEntity.ok(parentGateService.timeline(studentId, currentParentUserId(), from, to));
     }
 
+    @GetMapping("/children/{studentId}/dismissal-authorization")
+    @PreAuthorize("@authorizationEvaluator.hasParentPortalPermission(authentication)")
+    public ResponseEntity<ParentDismissalStateResponse> dismissalAuthorization(@PathVariable UUID studentId) {
+        return ResponseEntity.ok(studentDismissalService.parentState(studentId, currentParentUserId()));
+    }
+
+    @PutMapping("/children/{studentId}/dismissal-authorization")
+    @PreAuthorize("@authorizationEvaluator.hasParentPortalPermission(authentication)")
+    public ResponseEntity<ParentDismissalStateResponse> updateDismissalAuthorization(
+            @PathVariable UUID studentId,
+            @Valid @RequestBody ParentDismissalUpdateRequest request) {
+        return ResponseEntity.ok(studentDismissalService.updateParentDecision(
+                studentId, request, currentParentUserId()));
+    }
+
+    @PutMapping("/pickup-preferences")
+    @PreAuthorize("@authorizationEvaluator.hasParentPortalPermission(authentication)")
+    public ResponseEntity<UUID> updatePickupPreferences(
+            @Valid @RequestBody ParentPickupPreferenceRequest request) {
+        return ResponseEntity.ok(gatePolicyManagementService.updateParentPreferences(
+                currentParentUserId(), request).getId());
+    }
+
+    @GetMapping("/pickup-preferences")
+    @PreAuthorize("@authorizationEvaluator.hasParentPortalPermission(authentication)")
+    public ResponseEntity<ParentPickupPreferencesResponse> pickupPreferences() {
+        return ResponseEntity.ok(
+                gatePolicyManagementService.getParentPickupPreferences(currentParentUserId()));
+    }
+
     @GetMapping("/children/{studentId}/authorizations")
     @PreAuthorize("@authorizationEvaluator.hasParentPortalPermission(authentication)")
     public ResponseEntity<List<ParentGateAuthorizationResponse>> authorizations(
@@ -63,6 +103,15 @@ public class ParentGateController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         return ResponseEntity.ok(parentGateService.authorizations(studentId, currentParentUserId(), page, size));
+    }
+
+    @GetMapping("/children/{studentId}/authorizations/{authorizationId}/credential")
+    @PreAuthorize("@authorizationEvaluator.hasParentPortalPermission(authentication)")
+    public ResponseEntity<ParentPickupCredentialResponse> credential(
+            @PathVariable UUID studentId, @PathVariable UUID authorizationId) {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore().cachePrivate())
+                .body(parentGateService.credential(studentId, authorizationId, currentParentUserId()));
     }
 
     @GetMapping(value = "/children/{studentId}/photo", produces = {"image/png", "image/jpeg", "image/webp"})

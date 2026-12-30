@@ -46,7 +46,7 @@ public class AuditService {
         Branch branch = branchId == null
                 ? null
                 : branches.findByIdAndOrganizationId(branchId, actor.getOrganization().getId()).orElse(null);
-        logs.save(AuditLog.builder()
+        logs.saveAndFlush(AuditLog.builder()
                 .organization(actor.getOrganization())
                 .branch(branch)
                 .actor(actor)
@@ -80,7 +80,7 @@ public class AuditService {
                 return;
             }
         }
-        logs.save(AuditLog.builder()
+        logs.saveAndFlush(AuditLog.builder()
                 .organization(org)
                 .branch(branch)
                 .actor(null)

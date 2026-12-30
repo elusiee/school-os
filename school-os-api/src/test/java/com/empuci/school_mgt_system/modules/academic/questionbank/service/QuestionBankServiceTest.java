@@ -54,8 +54,10 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.apache.poi.ss.usermodel.WorkbookFactory;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
@@ -64,8 +66,13 @@ import java.io.ByteArrayInputStream;
 import java.sql.ResultSet;
 import java.sql.Timestamp;
 import java.time.Duration;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -78,6 +85,8 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class QuestionBankServiceTest {
+
+    private record JdbcUpdateCall(String sql, Object[] parameters) {}
 
     private static final UUID ORGANIZATION_ID = UUID.fromString("be9ee3d6-4d96-4d14-a4c6-ae4ad1044884");
     private static final UUID USER_ID = UUID.fromString("f2b137bc-9680-479b-83b0-552092f5ce51");
@@ -439,6 +448,48 @@ class QuestionBankServiceTest {
                 assertEquals(expected.get(i), header.getCell(i).getStringCellValue());
             }
         }
+    }
+
+    @Test
+    void previewsCsvRowsWithoutImportingAndBindsTimestamptzValuesAsOffsetDateTime() throws Exception {
+        List<JdbcUpdateCall> updates = stubImportPreviewDependencies();
+        String csv = new String(service.csvImportTemplate(), StandardCharsets.UTF_8)
+                + csvRow(importRow("TRUE_FALSE", "CSV question"))
+                + "\r\n"
+                + csvRow(importRow("NOT_A_TYPE", "Invalid CSV question"))
+                + "\r\n";
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "questions.csv", "text/csv", csv.getBytes(StandardCharsets.UTF_8));
+
+        var preview = service.previewImport(file);
+
+        assertEquals(1, preview.validRows());
+        assertEquals(1, preview.invalidRows());
+        assertTrue(preview.rows().get(0).valid());
+        assertEquals("csv question", preview.rows().get(0).promptText());
+        assertFalse(preview.rows().get(1).valid());
+        assertTrue(preview.rows().get(1).errors().getFirst().contains("questionType"));
+        assertPreviewTimestampParameters(updates);
+        verify(questionRepository, never()).saveAndFlush(any(QuestionBankQuestion.class));
+        verify(versionRepository, never()).saveAndFlush(any(QuestionBankVersion.class));
+    }
+
+    @Test
+    void previewsXlsxRowsAndKeepsConfirmationSeparate() throws Exception {
+        List<JdbcUpdateCall> updates = stubImportPreviewDependencies();
+        MockMultipartFile file = xlsxImportFile();
+
+        var preview = service.previewImport(file);
+
+        assertEquals(1, preview.validRows());
+        assertEquals(1, preview.invalidRows());
+        assertTrue(preview.rows().get(0).valid());
+        assertEquals("xlsx question", preview.rows().get(0).promptText());
+        assertFalse(preview.rows().get(1).valid());
+        assertTrue(preview.rows().get(1).errors().getFirst().contains("questionType"));
+        assertPreviewTimestampParameters(updates);
+        verify(questionRepository, never()).saveAndFlush(any(QuestionBankQuestion.class));
+        verify(versionRepository, never()).saveAndFlush(any(QuestionBankVersion.class));
     }
 
     @Test
@@ -1069,6 +1120,100 @@ class QuestionBankServiceTest {
         } catch (Exception e) {
             throw new IllegalArgumentException(e);
         }
+    }
+
+    private List<JdbcUpdateCall> stubImportPreviewDependencies() {
+        ReflectionTestUtils.setField(service, "importMaxFileBytes", 10L * 1024 * 1024);
+        Subject subject = new Subject();
+        subject.setId(SUBJECT_ID);
+        when(subjectRepository.findByIdAndOrganizationId(SUBJECT_ID, ORGANIZATION_ID))
+                .thenReturn(Optional.of(subject));
+        when(authorizationService.hasResourceAccess(
+                USER_ID, ORGANIZATION_ID, null, "QUESTION_BANK_IMPORT", ResourceType.SUBJECT, SUBJECT_ID))
+                .thenReturn(true);
+        when(versionRepository
+                .findByOrganizationIdAndSubjectIdAndClassIdAndQuestionTypeAndStatusInOrderByCreatedAtDesc(
+                        eq(ORGANIZATION_ID), eq(SUBJECT_ID), isNull(), eq(QuestionType.TRUE_FALSE),
+                        eq(List.of(QuestionVersionStatus.APPROVED)), any(PageRequest.class)))
+                .thenReturn(List.of());
+        when(assetValidator.validate(anyString(), any(byte[].class),
+                eq(com.empuci.school_mgt_system.modules.media.enums.AssetCategory.IMPORT_FILE), anyLong()))
+                .thenAnswer(invocation -> new com.empuci.school_mgt_system.modules.media.service.AssetValidator()
+                        .validate(invocation.getArgument(0), invocation.getArgument(1),
+                                invocation.getArgument(2), invocation.getArgument(3)));
+        when(userRepository.findByIdAndOrganizationId(USER_ID, ORGANIZATION_ID))
+                .thenReturn(Optional.of(new User()));
+
+        List<JdbcUpdateCall> updates = new ArrayList<>();
+        doAnswer(invocation -> {
+            Object[] arguments = invocation.getArguments();
+            updates.add(new JdbcUpdateCall(
+                    invocation.getArgument(0),
+                    java.util.Arrays.copyOfRange(arguments, 1, arguments.length)));
+            return 1;
+        }).when(jdbcTemplate).update(anyString(), any(Object[].class));
+        return updates;
+    }
+
+    private static List<String> importRow(String questionType, String promptText) {
+        return List.of(
+                questionType,
+                SUBJECT_ID.toString(),
+                "",
+                "2",
+                "",
+                "{\"format\":\"assessment-richtext-v1\",\"blocks\":[{\"type\":\"paragraph\",\"text\":\""
+                        + promptText + "\"}]}",
+                "[]",
+                "{\"value\":true}",
+                "{}",
+                "[]",
+                "[]",
+                "");
+    }
+
+    private static String csvRow(List<String> values) {
+        return values.stream()
+                .map(value -> "\"" + value.replace("\"", "\"\"") + "\"")
+                .collect(java.util.stream.Collectors.joining(","));
+    }
+
+    private MockMultipartFile xlsxImportFile() throws Exception {
+        byte[] template = service.excelImportTemplate();
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        try (var workbook = WorkbookFactory.create(new ByteArrayInputStream(template))) {
+            var sheet = workbook.getSheetAt(0);
+            writeImportRow(sheet.createRow(1), importRow("TRUE_FALSE", "XLSX question"));
+            writeImportRow(sheet.createRow(2), importRow("NOT_A_TYPE", "Invalid XLSX question"));
+            workbook.write(output);
+        }
+        return new MockMultipartFile(
+                "file", "questions.xlsx",
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", output.toByteArray());
+    }
+
+    private static void writeImportRow(org.apache.poi.ss.usermodel.Row row, List<String> values) {
+        for (int i = 0; i < values.size(); i++) {
+            row.createCell(i).setCellValue(values.get(i));
+        }
+    }
+
+    private static void assertPreviewTimestampParameters(List<JdbcUpdateCall> updates) {
+        JdbcUpdateCall cleanup = updates.stream()
+                .filter(call -> call.sql().contains("DELETE FROM question_bank_import_batches"))
+                .findFirst().orElseThrow();
+        assertEquals(ORGANIZATION_ID, cleanup.parameters()[0]);
+        assertInstanceOf(OffsetDateTime.class, cleanup.parameters()[1]);
+        assertEquals(ZoneOffset.UTC, ((OffsetDateTime) cleanup.parameters()[1]).getOffset());
+
+        JdbcUpdateCall batch = updates.stream()
+                .filter(call -> call.sql().contains("INSERT INTO question_bank_import_batches"))
+                .findFirst().orElseThrow();
+        assertInstanceOf(OffsetDateTime.class, batch.parameters()[6]);
+        assertInstanceOf(OffsetDateTime.class, batch.parameters()[7]);
+        assertEquals(ZoneOffset.UTC, ((OffsetDateTime) batch.parameters()[6]).getOffset());
+        assertEquals(ZoneOffset.UTC, ((OffsetDateTime) batch.parameters()[7]).getOffset());
+        assertTrue(updates.stream().anyMatch(call -> call.sql().contains("INSERT INTO question_bank_import_rows")));
     }
 
     private static QuestionBankVersion approvedVersion(

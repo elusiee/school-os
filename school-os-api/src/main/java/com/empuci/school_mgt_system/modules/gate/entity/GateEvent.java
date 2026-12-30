@@ -11,8 +11,11 @@ import com.empuci.school_mgt_system.security.TenantEntityListener;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.time.Instant;
+import java.util.Map;
 import java.util.UUID;
 
 @Entity
@@ -69,4 +72,16 @@ public class GateEvent {
 
     @Column(name = "notes", columnDefinition = "TEXT")
     private String notes;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "dismissal_authorization_id")
+    @JsonIgnore
+    private StudentDismissalAuthorization dismissalAuthorization;
+
+    @Column(name = "dismissal_decision_code", length = 40)
+    private String dismissalDecisionCode;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "dismissal_decision_snapshot", columnDefinition = "jsonb")
+    private Map<String, Object> dismissalDecisionSnapshot;
 }

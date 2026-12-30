@@ -17,6 +17,14 @@ const permissionState = vi.hoisted(() => ({ granted: new Set<string>() }))
 vi.mock('@/features/shared/actions', () => ({
   useRun: () => async (action: () => Promise<void>) => action(),
 }))
+vi.mock('@/features/academics/options', () => ({
+  useSessionTerm: () => ({
+    sessionId: 'session-current',
+    termId: 'term-current',
+    loading: false,
+    error: null,
+  }),
+}))
 vi.mock('@/lib/permissions/use-permissions', () => ({
   usePermissions: () => ({ has: (permission: string) => permissionState.granted.has(permission) }),
 }))
@@ -102,12 +110,42 @@ describe('AssessmentOperationsPage', () => {
     })
   })
 
+  it('limits assessment choices to the current academic session and active term', () => {
+    renderPage()
+
+    expect(listAssessments).toHaveBeenCalledWith(
+      { academicSessionId: 'session-current', termId: 'term-current' },
+      { query: { enabled: true } },
+    )
+  })
+
   it('submits the incident form to the assessment incident register', async () => {
+    getAttempts.mockResolvedValue([{
+      attemptId: 'attempt-1',
+      candidateId: 'candidate-1',
+      candidateName: 'Ada Student',
+      admissionNumber: 'STU-001',
+      assessmentName: 'Final examination',
+      sittingLabel: '2026-12-22 · 09:00 · Mathematics',
+      paperName: 'Mathematics paper',
+      attemptNumber: 1,
+      attemptsUsed: 1,
+      attemptLimit: 3,
+      nextAttemptNumber: 2,
+      attemptStatus: 'SUBMITTED',
+      resultStatus: 'DRAFT',
+      deviceLeaseStatus: 'RELEASED',
+      secureReleaseConfirmed: true,
+      canReset: false,
+      deadlineAt: '2026-12-22T10:00:00Z',
+    }])
     const user = userEvent.setup()
     renderPage()
 
     await user.selectOptions(screen.getByRole('combobox', { name: 'Assessment' }), 'assessment-1')
     await user.selectOptions(screen.getByRole('combobox', { name: 'Sitting' }), 'session-1')
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Candidate (optional)' }), 'candidate-1')
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Official attempt (optional)' }), 'attempt-1')
     await user.selectOptions(screen.getByRole('combobox', { name: /Incident type/ }), 'CONNECTIVITY')
     await user.type(screen.getByRole('textbox', { name: /Observed facts/ }), 'Network dropped for two minutes.')
     await user.click(screen.getByRole('button', { name: 'Record incident' }))
@@ -116,10 +154,14 @@ describe('AssessmentOperationsPage', () => {
       'assessment-1',
       'session-1',
       expect.objectContaining({
+        candidateId: 'candidate-1',
+        attemptId: 'attempt-1',
         incidentType: 'CONNECTIVITY',
         observedFacts: 'Network dropped for two minutes.',
       }),
     ))
+    expect(screen.getByText(/Saving opens an auditable incident and notifies CBT operations/)).toBeInTheDocument()
+    expect(screen.getByText(/Practice attempts are excluded from the official incident selector/)).toBeInTheDocument()
   })
 
   it('records a candidate attendance exception', async () => {
@@ -180,6 +222,50 @@ describe('AssessmentOperationsPage', () => {
     ))
   })
 
+  it('lets a marker review official attempts without granting reset operations', async () => {
+    permissionState.granted = new Set(['ASSESSMENT_MARK_SUBMIT'])
+    getAttempts.mockResolvedValue([{
+      attemptId: 'attempt-1',
+      candidateId: 'candidate-1',
+      candidateName: 'Ada Student',
+      admissionNumber: 'STU-001',
+      assessmentName: 'Final examination',
+      sittingLabel: '2026-12-22 · 09:00 · Mathematics',
+      paperName: 'Mathematics paper',
+      attemptNumber: 1,
+      attemptsUsed: 1,
+      attemptLimit: 3,
+      nextAttemptNumber: 2,
+      attemptStatus: 'SUBMITTED',
+      resultStatus: 'DRAFT',
+      deviceLeaseStatus: 'RELEASED',
+      secureReleaseConfirmed: true,
+      canReset: false,
+      deadlineAt: '2026-12-22T10:00:00Z',
+    }])
+    const user = userEvent.setup()
+    renderPage()
+
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Assessment' }), 'assessment-1')
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Sitting' }), 'session-1')
+
+    expect(await screen.findByText(/Attempt 1 · SUBMITTED · result DRAFT/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Open marking workspace' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Reset for next attempt' })).not.toBeInTheDocument()
+    expect(getAttempts).toHaveBeenCalledWith('assessment-1', 'session-1')
+  })
+
+  it('explains that practice attempts are excluded from the official empty states', async () => {
+    const user = userEvent.setup()
+    renderPage()
+
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Assessment' }), 'assessment-1')
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Sitting' }), 'session-1')
+
+    expect(await screen.findByText(/Practice-mode attempts are intentionally excluded here/)).toBeInTheDocument()
+    expect(screen.getByText(/Practice-mode attempts are excluded from these statistics/)).toBeInTheDocument()
+  })
+
   it('does not expose reset operations without the dedicated permission', async () => {
     permissionState.granted.delete('ASSESSMENT_ATTEMPT_RESET')
     const user = userEvent.setup()
@@ -188,10 +274,10 @@ describe('AssessmentOperationsPage', () => {
     await user.selectOptions(screen.getByRole('combobox', { name: 'Assessment' }), 'assessment-1')
     await user.selectOptions(screen.getByRole('combobox', { name: 'Sitting' }), 'session-1')
 
-    expect(await screen.findByText('The assessment-attempt reset permission is required to review retake eligibility.'))
+    expect(await screen.findByText(/No official candidate attempts have been recorded for this sitting/))
       .toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Reset for next attempt' })).not.toBeInTheDocument()
-    expect(getAttempts).not.toHaveBeenCalled()
+    expect(getAttempts).toHaveBeenCalledWith('assessment-1', 'session-1')
     expect(resetAttempt).not.toHaveBeenCalled()
   })
 })

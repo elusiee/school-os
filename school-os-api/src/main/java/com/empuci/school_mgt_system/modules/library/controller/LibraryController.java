@@ -43,6 +43,12 @@ public class LibraryController {
         return service.updateBook(id, request);
     }
 
+    @PostMapping("/student-scan")
+    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'BOOK_ISSUE') && @authorizationEvaluator.hasPermission(authentication, 'STUDENT_VIEW')")
+    public LibraryStudentScanResponse resolveStudent(@Valid @RequestBody LibraryStudentScanRequest request) {
+        return service.resolveStudentIdentifier(request.identifier());
+    }
+
     @DeleteMapping("/books/{id}")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'BOOK_DELETE')")
     public BookResponse archive(@PathVariable UUID id) { return service.archiveBook(id); }

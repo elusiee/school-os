@@ -2,10 +2,13 @@ package com.empuci.school_mgt_system.modules.gate.service;
 
 import com.empuci.school_mgt_system.modules.audit.service.AuditService;
 import com.empuci.school_mgt_system.modules.gate.dto.request.GateMovementRequest;
+import com.empuci.school_mgt_system.modules.gate.dto.request.GateSettingsUpdateRequest;
 import com.empuci.school_mgt_system.modules.gate.enums.GateClassification;
 import com.empuci.school_mgt_system.modules.gate.enums.GateEventMethod;
 import com.empuci.school_mgt_system.modules.gate.entity.GateEvent;
+import com.empuci.school_mgt_system.modules.gate.entity.GateConfiguration;
 import com.empuci.school_mgt_system.modules.gate.enums.GateEventType;
+import com.empuci.school_mgt_system.modules.gate.enums.GatePolicyEvaluationOutcome;
 import com.empuci.school_mgt_system.modules.gate.enums.PickupReleaseStatus;
 import com.empuci.school_mgt_system.modules.gate.repository.GateConfigurationRepository;
 import com.empuci.school_mgt_system.modules.gate.repository.GateEventRepository;
@@ -51,10 +54,11 @@ class GateServiceStateTransitionTest {
     private final OrganizationRepository organizationRepository = mock(OrganizationRepository.class);
     private final UserRepository userRepository = mock(UserRepository.class);
     private final ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
+    private final GatePolicyEvaluator gatePolicyEvaluator = mock(GatePolicyEvaluator.class);
     private final GateService service = new GateService(
             eventRepository, configurationRepository, locationRepository, releaseRepository,
             studentRepository, branchRepository, organizationRepository, userRepository, mock(AuditService.class),
-            mock(AssetService.class), eventPublisher);
+            mock(AssetService.class), gatePolicyEvaluator, eventPublisher);
 
     private final UUID organizationId = UUID.randomUUID();
     private final UUID branchId = UUID.randomUUID();
@@ -68,12 +72,40 @@ class GateServiceStateTransitionTest {
                 .thenReturn(Optional.of(Branch.builder().id(branchId).timezone("America/Los_Angeles").build()));
         when(studentRepository.findForGateMovement(studentId, branchId, organizationId))
                 .thenReturn(Optional.of(StudentProfile.builder().id(studentId).isArchived(false).build()));
+        when(gatePolicyEvaluator.evaluateForDisplay(any(), any()))
+                .thenReturn(new GatePolicyEvaluator.Evaluation(
+                        GatePolicyEvaluationOutcome.ALLOW_INDEPENDENT,
+                        true, false, false, false, java.util.List.of(),
+                        "No school restriction or active pickup requirement applies."));
     }
 
     @AfterEach
     void clearContext() {
         TenantContext.clear();
         BranchContext.clear();
+    }
+
+    @Test
+    void updatesAndReturnsConfiguredPickupCredentialLengths() {
+        GateConfiguration configuration = GateConfiguration.builder()
+                .id(UUID.randomUUID())
+                .branch(Branch.builder().id(branchId).build())
+                .pickupCredentialCodeLength(6)
+                .pickupCredentialSecretLength(6)
+                .build();
+        when(configurationRepository.findByBranchIdAndOrganizationId(branchId, organizationId))
+                .thenReturn(Optional.of(configuration));
+        when(configurationRepository.save(any(GateConfiguration.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        var response = service.updateSettings(branchId, new GateSettingsUpdateRequest(
+                null, null, null, null, null, null, null, 10, 8,
+                null, null, null, null, null, null), null);
+
+        assertThat(response.pickupCredentialCodeLength()).isEqualTo(10);
+        assertThat(response.pickupCredentialSecretLength()).isEqualTo(8);
+        assertThat(configuration.getPickupCredentialCodeLength()).isEqualTo(10);
+        assertThat(configuration.getPickupCredentialSecretLength()).isEqualTo(8);
     }
 
     @Test
@@ -89,28 +121,20 @@ class GateServiceStateTransitionTest {
     }
 
     @Test
-    void rejectsDepartureWhenStudentIsNotInside() {
-        when(eventRepository.findFirstByOrganizationIdAndBranchIdAndStudentProfileIdOrderByEventTimeDesc(
-                organizationId, branchId, studentId))
-                .thenReturn(Optional.empty());
-
+    void rejectsDirectDepartureBeforeChangingCampusState() {
         assertThatThrownBy(() -> service.recordDeparture(new GateMovementRequest(studentId, null, null, null), null))
                 .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
-                .hasMessageContaining("not recorded on campus");
+                .hasMessageContaining("student dismissal confirmation or verified pickup");
         verify(eventRepository, never()).save(any());
     }
 
     @Test
-    void requiresVerifiedPickupForDirectDepartureWhenNoConfigurationExists() {
-        when(eventRepository.findFirstByOrganizationIdAndBranchIdAndStudentProfileIdOrderByEventTimeDesc(
-                organizationId, branchId, studentId))
-                .thenReturn(Optional.of(GateEvent.builder().eventType(GateEventType.ARRIVAL).build()));
+    void disabledPickupVerificationDoesNotReenableDirectDeparture() {
         when(configurationRepository.findByBranchIdAndOrganizationId(branchId, organizationId))
-                .thenReturn(Optional.empty());
-
+                .thenReturn(Optional.of(GateConfiguration.builder().pickupVerificationRequired(false).build()));
         assertThatThrownBy(() -> service.recordDeparture(new GateMovementRequest(studentId, null, null, null), null))
                 .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
-                .hasMessageContaining("Pickup verification is required");
+                .hasMessageContaining("student dismissal confirmation or verified pickup");
         verify(eventRepository, never()).save(any());
     }
 
@@ -158,6 +182,45 @@ class GateServiceStateTransitionTest {
                 from.capture(), to.capture(), any(Pageable.class));
         assertThat(from.getValue()).isEqualTo(Instant.parse("0001-01-01T00:00:00Z"));
         assertThat(to.getValue()).isEqualTo(Instant.parse("9999-12-31T23:59:59.999999Z"));
+    }
+
+    @Test
+    void campusResponseUsesStudentPolicyAlongsideLegacyBranchSetting() {
+        StudentProfile student = StudentProfile.builder()
+                .id(studentId)
+                .firstName("Ada")
+                .lastName("Learner")
+                .admissionNumber("A-1")
+                .build();
+        GateEvent arrival = GateEvent.builder()
+                .studentProfile(student)
+                .eventType(GateEventType.ARRIVAL)
+                .eventTime(Instant.parse("2024-03-10T08:00:00Z"))
+                .build();
+        when(eventRepository.findCurrentCampusPage(eq(organizationId), eq(branchId), isNull(), isNull(),
+                any(Instant.class), any(Instant.class), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(java.util.List.of(arrival), PageRequest.of(0, 20), 1));
+
+        var defaultPolicyResponse = service.campus(branchId, 0, 20).getFirst();
+        assertThat(defaultPolicyResponse.pickupVerificationRequired()).isTrue();
+        assertThat(defaultPolicyResponse.effectivePickupRequired()).isFalse();
+        assertThat(defaultPolicyResponse.ordinaryReleaseBlocked()).isFalse();
+        assertThat(defaultPolicyResponse.policyEvaluationAvailable()).isTrue();
+
+        when(configurationRepository.findByBranchIdAndOrganizationId(branchId, organizationId))
+                .thenReturn(Optional.of(GateConfiguration.builder().pickupVerificationRequired(false).build()));
+        var legacyDisabledResponse = service.campus(branchId, 0, 20).getFirst();
+        assertThat(legacyDisabledResponse.pickupVerificationRequired()).isFalse();
+        assertThat(legacyDisabledResponse.effectivePickupRequired()).isFalse();
+
+        when(gatePolicyEvaluator.evaluateForDisplay(any(), any()))
+                .thenReturn(new GatePolicyEvaluator.Evaluation(
+                        GatePolicyEvaluationOutcome.REQUIRE_PICKUP,
+                        false, true, false, false, java.util.List.of(),
+                        "A matching pickup requirement applies."));
+        var studentPickupRequiredResponse = service.campus(branchId, 0, 20).getFirst();
+        assertThat(studentPickupRequiredResponse.pickupVerificationRequired()).isFalse();
+        assertThat(studentPickupRequiredResponse.effectivePickupRequired()).isTrue();
     }
 
     @Test

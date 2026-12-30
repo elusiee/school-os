@@ -29,7 +29,6 @@ private class PickupForms {
     var validDays by mutableStateOf("30")
     var cancelReason by mutableStateOf("")
 }
-
 @Composable
 fun ChildSafetyRoute(onBack: () -> Unit, vm: ChildSafetyViewModel = koinViewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
@@ -128,6 +127,22 @@ fun ChildSafetyRoute(onBack: () -> Unit, vm: ChildSafetyViewModel = koinViewMode
                         summary.arrivalClassification?.let { SchoolOSKeyValueRow("Arrival", it) }
                         summary.branchTimezone?.let { SchoolOSKeyValueRow("Branch timezone", it) }
                     }
+                }
+            }
+
+            item { SchoolOSSectionHeading("Pickup preference", "School requirements cannot be overridden by parent preferences") }
+            item {
+                SchoolOSPanel {
+                    Text(
+                        "Enable pickup verification for this child or for the currently linked child set. Later links are not added automatically.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(SchoolOSSpace.sm)) {
+                        SchoolOSButton("Require pickup for this child", onClick = { vm.updatePickupPreference(true, false) }, enabled = !state.busy)
+                        SchoolOSOutlinedButton(onClick = { vm.updatePickupPreference(true, true) }, enabled = !state.busy) { Text("Require for all linked") }
+                    }
+                    SchoolOSTextButton(onClick = { vm.updatePickupPreference(false, false) }, enabled = !state.busy) { Text("Disable preference for this child") }
                 }
             }
 

@@ -13,6 +13,8 @@ public record GateSettingsResponse(
         Integer earlyDepartureMinutes,
         Boolean pickupVerificationRequired,
         Integer pickupCredentialTtlMinutes,
+        Integer pickupCredentialCodeLength,
+        Integer pickupCredentialSecretLength,
         Boolean collectorVerificationRequired,
         Boolean parentNotificationsEnabled,
         String exceptionalReleasePolicy,

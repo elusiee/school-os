@@ -8,6 +8,7 @@ import com.empuci.school_mgt_system.modules.academic.assessment.entity.Assessmen
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentSessionStatus;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentType;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentVersion;
+import com.empuci.school_mgt_system.modules.academic.assessment.entity.AssessmentVersionStatus;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.CandidateSource;
 import com.empuci.school_mgt_system.modules.academic.assessment.entity.InvigilatorRole;
 import com.empuci.school_mgt_system.modules.academic.assessment.repository.AssessmentCandidateRepository;
@@ -26,9 +27,12 @@ import com.empuci.school_mgt_system.modules.grading.entity.AssessmentConfig;
 import com.empuci.school_mgt_system.modules.grading.entity.AssessmentDeliveryMode;
 import com.empuci.school_mgt_system.modules.academic.scheduling.dto.response.ScheduleValidationResponse;
 import com.empuci.school_mgt_system.modules.academic.scheduling.dto.response.ValidationIssueResponse;
+import com.empuci.school_mgt_system.modules.academic.scheduling.validation.ScheduleValidationException;
 import com.empuci.school_mgt_system.modules.academic.scheduling.entity.Venue;
 import com.empuci.school_mgt_system.modules.academic.scheduling.entity.VenueType;
 import com.empuci.school_mgt_system.modules.academic.timetable.repository.TimetableEntryRepository;
+import com.empuci.school_mgt_system.modules.academic.timetable.entity.TimetableEntry;
+import com.empuci.school_mgt_system.modules.academic.timetable.entity.TimetablePeriod;
 import com.empuci.school_mgt_system.modules.identity.entity.User;
 import com.empuci.school_mgt_system.modules.identity.repository.UserRepository;
 import com.empuci.school_mgt_system.modules.organization.entity.Branch;
@@ -46,10 +50,12 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class AssessmentValidationServiceTest {
@@ -104,9 +110,9 @@ class AssessmentValidationServiceTest {
                 .firstName("Ivy").lastName("Invigilator").email("ivy@school.test").isActive(true).build();
 
         when(assignmentRepository.existsByClassSectionIdAndSubjectId(any(), any())).thenReturn(true);
-        when(sessionRepository.findPublishedForBranchBetweenExcluding(
+        when(sessionRepository.findPublishedForBranchBetweenExcludingAssessment(
                 any(), any(), any(), any())).thenReturn(List.of());
-        when(candidateRepository.findPublishedForBranchBetween(
+        when(candidateRepository.findPublishedForBranchBetweenExcludingAssessment(
                 any(), any(), any(), any())).thenReturn(List.of());
         when(invigilatorRepository.findByVersionId(any())).thenReturn(List.of());
         when(candidateRepository.findByVersionId(any())).thenReturn(List.of());
@@ -156,6 +162,10 @@ class AssessmentValidationServiceTest {
 
     @Test
     void publicationValidationRequiresAtLeastOneInvigilator() {
+        AcademicSession academicSession = AcademicSession.builder()
+                .id(UUID.randomUUID()).name("2026/2027").build();
+        assessment.setAcademicSession(academicSession);
+        sectionA.setAcademicSession(academicSession);
         AssessmentSession session = session(sectionA, LocalDate.of(2026, 11, 21),
                 "09:00", "11:00", null);
         when(sessionRepository.findDetailedByVersionId(version.getId())).thenReturn(List.of(session));
@@ -164,6 +174,13 @@ class AssessmentValidationServiceTest {
 
         assertThat(result.errors()).extracting(ValidationIssueResponse::code)
                 .contains("NO_INVIGILATOR");
+        assertThat(service.validateDraft(assessment, version).errors())
+                .extracting(ValidationIssueResponse::code)
+                .doesNotContain("NO_INVIGILATOR");
+        assertThatThrownBy(() -> service.assertValid(assessment, version))
+                .isInstanceOf(ScheduleValidationException.class)
+                .hasMessage("The assessment schedule contains conflicts.");
+        service.assertDraftValid(assessment, version);
     }
 
     @Test
@@ -338,14 +355,72 @@ class AssessmentValidationServiceTest {
         AssessmentSession draft = session(sectionA, LocalDate.of(2026, 11, 21),
                 "10:00", "12:00", venue);
         when(sessionRepository.findDetailedByVersionId(version.getId())).thenReturn(List.of(draft));
-        when(sessionRepository.findPublishedForBranchBetweenExcluding(
-                eq(branch.getId()), any(), any(), eq(version.getId())))
+        when(sessionRepository.findPublishedForBranchBetweenExcludingAssessment(
+                eq(branch.getId()), any(), any(), eq(assessment.getId())))
                 .thenReturn(List.of(published));
 
         ScheduleValidationResponse result = service.validate(assessment, version);
 
         assertThat(result.errors()).extracting(issue -> issue.code())
                 .contains("VENUE_SESSION_OVERLAP");
+    }
+
+    @Test
+    void classSectionConflictIdentifiesExistingAssessmentAndSchedule() {
+        AssessmentSession draft = session(sectionA, LocalDate.of(2026, 11, 21),
+                "10:00", "11:00", null);
+        AssessmentSession existing = session(sectionA, LocalDate.of(2026, 11, 21),
+                "09:30", "10:30", null);
+        existing.setVersion(publishedVersion("Mathematics Test"));
+        when(sessionRepository.findDetailedByVersionId(version.getId())).thenReturn(List.of(draft));
+        when(sessionRepository.findPublishedForBranchBetweenExcludingAssessment(
+                eq(branch.getId()), any(), any(), eq(assessment.getId())))
+                .thenReturn(List.of(existing));
+
+        ScheduleValidationResponse result = service.validate(assessment, version);
+
+        var issue = result.errors().stream()
+                .filter(value -> "CLASS_SESSION_OVERLAP".equals(value.code()))
+                .findFirst().orElseThrow();
+        assertThat(issue.conflictDetails().resourceType()).isEqualTo("CLASS_SECTION");
+        assertThat(issue.conflictDetails().resourceName()).isEqualTo("A");
+        assertThat(issue.conflictDetails().sessions())
+                .anySatisfy(conflict -> {
+                    assertThat(conflict.sessionId()).isEqualTo(existing.getId());
+                    assertThat(conflict.assessmentName()).isEqualTo("Mathematics Test");
+                    assertThat(conflict.subjectName()).isEqualTo("Maths");
+                    assertThat(conflict.assessmentDate()).isEqualTo(LocalDate.of(2026, 11, 21));
+                    assertThat(conflict.startTime()).isEqualTo(LocalTime.parse("09:30"));
+                    assertThat(conflict.endTime()).isEqualTo(LocalTime.parse("10:30"));
+                    assertThat(conflict.classSections()).containsExactly("A");
+                });
+    }
+
+    @Test
+    void roomConflictIdentifiesOccupiedVenueAndAssessment() {
+        AssessmentSession draft = session(sectionA, LocalDate.of(2026, 11, 21),
+                "10:00", "11:00", venue);
+        AssessmentSession existing = session(sectionB, LocalDate.of(2026, 11, 21),
+                "09:30", "10:30", venue);
+        existing.setVersion(publishedVersion("English Examination"));
+        when(sessionRepository.findDetailedByVersionId(version.getId())).thenReturn(List.of(draft));
+        when(sessionRepository.findPublishedForBranchBetweenExcludingAssessment(
+                eq(branch.getId()), any(), any(), eq(assessment.getId())))
+                .thenReturn(List.of(existing));
+
+        ScheduleValidationResponse result = service.validate(assessment, version);
+
+        var issue = result.errors().stream()
+                .filter(value -> "VENUE_SESSION_OVERLAP".equals(value.code()))
+                .findFirst().orElseThrow();
+        assertThat(issue.conflictDetails().resourceType()).isEqualTo("VENUE");
+        assertThat(issue.conflictDetails().resourceName()).isEqualTo("Hall");
+        assertThat(issue.conflictDetails().sessions())
+                .anySatisfy(conflict -> {
+                    assertThat(conflict.sessionId()).isEqualTo(existing.getId());
+                    assertThat(conflict.assessmentName()).isEqualTo("English Examination");
+                    assertThat(conflict.venueName()).isEqualTo("Hall");
+                });
     }
 
     @Test
@@ -361,8 +436,162 @@ class AssessmentValidationServiceTest {
 
         ScheduleValidationResponse result = service.validate(assessment, version);
 
-        assertThat(result.errors()).extracting(issue -> issue.code())
-                .contains("INVIGILATOR_SESSION_OVERLAP");
+        var issue = result.errors().stream()
+                .filter(value -> "INVIGILATOR_SESSION_OVERLAP".equals(value.code()))
+                .findFirst().orElseThrow();
+        assertThat(issue.conflictDetails().resourceType()).isEqualTo("INVIGILATOR");
+        assertThat(issue.conflictDetails().resourceName()).isEqualTo("Ivy Invigilator");
+        assertThat(issue.conflictDetails().sessions()).hasSize(2);
+    }
+
+    @Test
+    void invigilatorTeachingConflictIdentifiesPublishedTimetableLesson() {
+        LocalDate date = LocalDate.of(2026, 11, 21);
+        AssessmentSession session = session(sectionA, date, "09:00", "11:00", null);
+        TimetablePeriod starts = TimetablePeriod.builder().id(UUID.randomUUID())
+                .name("Period 1").sequence(1).startTime(LocalTime.parse("09:30"))
+                .endTime(LocalTime.parse("10:00")).build();
+        TimetablePeriod ends = TimetablePeriod.builder().id(UUID.randomUUID())
+                .name("Period 2").sequence(2).startTime(LocalTime.parse("10:00"))
+                .endTime(LocalTime.parse("10:30")).build();
+        TimetableEntry lesson = TimetableEntry.builder().id(UUID.randomUUID())
+                .classSection(sectionB).subject(subject).teacher(invigilator).venue(venue)
+                .dayOfWeek(date.getDayOfWeek()).startPeriod(starts).endPeriod(ends).build();
+        when(sessionRepository.findDetailedByVersionId(version.getId())).thenReturn(List.of(session));
+        when(invigilatorRepository.findByVersionId(version.getId()))
+                .thenReturn(List.of(invigilator(session)));
+        when(timetableEntryRepository.findPublishedByTeacherAndDay(
+                branch.getId(), invigilator.getId(), date.getDayOfWeek()))
+                .thenReturn(List.of(lesson));
+
+        ScheduleValidationResponse result = service.validate(assessment, version);
+
+        var issue = result.errors().stream()
+                .filter(value -> "INVIGILATOR_TEACHING_CONFLICT".equals(value.code()))
+                .findFirst().orElseThrow();
+        assertThat(issue.conflictDetails().resourceType()).isEqualTo("TIMETABLE_LESSON");
+        assertThat(issue.conflictDetails().resourceName()).isEqualTo("Ivy Invigilator");
+        assertThat(issue.conflictDetails().relatedSchedules()).singleElement()
+                .satisfies(schedule -> {
+                    assertThat(schedule.scheduleId()).isEqualTo(lesson.getId());
+                    assertThat(schedule.name()).isEqualTo("Published timetable lesson");
+                    assertThat(schedule.subjectName()).isEqualTo("Maths");
+                    assertThat(schedule.date()).isEqualTo(date);
+                    assertThat(schedule.startTime()).isEqualTo(LocalTime.parse("09:30"));
+                    assertThat(schedule.endTime()).isEqualTo(LocalTime.parse("10:30"));
+                    assertThat(schedule.classSections()).containsExactly("B");
+                    assertThat(schedule.venueName()).isEqualTo("Hall");
+                });
+    }
+
+    @Test
+    void overlappingCandidatesAreCountedWithoutExposingStudentDetails() {
+        AssessmentSession draft = session(sectionA, LocalDate.of(2026, 11, 21),
+                "10:00", "11:00", null);
+        AssessmentSession existing = session(sectionB, LocalDate.of(2026, 11, 21),
+                "09:30", "10:30", null);
+        existing.setVersion(publishedVersion("Science Examination"));
+        StudentProfile sharedCandidate = student("PrivateStudentName");
+        StudentProfile secondSharedCandidate = student("AnotherPrivateStudentName");
+        when(sessionRepository.findDetailedByVersionId(version.getId())).thenReturn(List.of(draft));
+        when(sessionRepository.findPublishedForBranchBetweenExcludingAssessment(
+                eq(branch.getId()), any(), any(), eq(assessment.getId())))
+                .thenReturn(List.of(existing));
+        when(candidateRepository.findByVersionId(version.getId()))
+                .thenReturn(List.of(candidate(draft, sharedCandidate),
+                        candidate(draft, secondSharedCandidate)));
+        when(candidateRepository.findPublishedForBranchBetweenExcludingAssessment(
+                eq(branch.getId()), any(), any(), eq(assessment.getId())))
+                .thenReturn(List.of(candidate(existing, sharedCandidate),
+                        candidate(existing, secondSharedCandidate)));
+
+        ScheduleValidationResponse result = service.validate(assessment, version);
+
+        var issue = result.errors().stream()
+                .filter(value -> "STUDENT_SESSION_OVERLAP".equals(value.code()))
+                .findFirst().orElseThrow();
+        assertThat(issue.conflictDetails().resourceType()).isEqualTo("CANDIDATE");
+        assertThat(issue.conflictDetails().overlappingCandidateCount()).isEqualTo(2);
+        assertThat(issue.conflictDetails().sessions())
+                .anySatisfy(conflict -> assertThat(conflict.assessmentName())
+                        .isEqualTo("Science Examination"));
+        assertThat(issue.conflictDetails().toString())
+                .doesNotContain("PrivateStudentName", "AnotherPrivateStudentName");
+    }
+
+    @Test
+    void reportsSimultaneousClassAndVenueConflicts() {
+        AssessmentSession draft = session(sectionA, LocalDate.of(2026, 11, 21),
+                "10:00", "11:00", venue);
+        AssessmentSession existing = session(sectionA, LocalDate.of(2026, 11, 21),
+                "09:30", "10:30", venue);
+        existing.setVersion(publishedVersion("Existing Assessment"));
+        when(sessionRepository.findDetailedByVersionId(version.getId())).thenReturn(List.of(draft));
+        when(sessionRepository.findPublishedForBranchBetweenExcludingAssessment(
+                eq(branch.getId()), any(), any(), eq(assessment.getId())))
+                .thenReturn(List.of(existing));
+
+        ScheduleValidationResponse result = service.validateDraft(assessment, version);
+
+        assertThat(result.errors()).extracting(ValidationIssueResponse::code)
+                .contains("CLASS_SESSION_OVERLAP", "VENUE_SESSION_OVERLAP");
+        assertThat(result.errors()).extracting(ValidationIssueResponse::code)
+                .doesNotContain("NO_INVIGILATOR");
+        assertThat(result.errors().stream()
+                .filter(issue -> issue.conflictDetails() != null)).hasSize(2);
+        assertThatThrownBy(() -> service.assertDraftValid(assessment, version))
+                .isInstanceOf(ScheduleValidationException.class)
+                .satisfies(error -> assertThat(((ScheduleValidationException) error).getIssues())
+                        .extracting(ValidationIssueResponse::code)
+                        .contains("CLASS_SESSION_OVERLAP", "VENUE_SESSION_OVERLAP")
+                        .doesNotContain("NO_INVIGILATOR"));
+    }
+
+    @Test
+    void conflictFreeSessionPassesScheduleValidation() {
+        AcademicSession academicSession = AcademicSession.builder()
+                .id(UUID.randomUUID()).name("2026/2027").build();
+        assessment.setAcademicSession(academicSession);
+        sectionA.setAcademicSession(academicSession);
+        AssessmentSession session = session(sectionA, LocalDate.of(2026, 11, 21),
+                "09:00", "10:00", null);
+        when(sessionRepository.findDetailedByVersionId(version.getId())).thenReturn(List.of(session));
+        when(invigilatorRepository.findByVersionId(version.getId()))
+                .thenReturn(List.of(invigilator(session)));
+
+        ScheduleValidationResponse result = service.validate(assessment, version);
+
+        assertThat(result.valid()).isTrue();
+        assertThat(result.errors()).isEmpty();
+        service.assertValid(assessment, version);
+    }
+
+    @Test
+    void draftValidationExcludesPublishedVersionsOfTheAssessmentBeingEdited() {
+        AssessmentSession draft = session(sectionA, LocalDate.of(2026, 11, 21),
+                "10:00", "11:00", venue);
+        when(sessionRepository.findDetailedByVersionId(version.getId())).thenReturn(List.of(draft));
+
+        ScheduleValidationResponse result = service.validateDraft(assessment, version);
+
+        assertThat(result.errors()).extracting(ValidationIssueResponse::code)
+                .doesNotContain("CLASS_SESSION_OVERLAP", "VENUE_SESSION_OVERLAP",
+                        "INVIGILATOR_SESSION_OVERLAP", "STUDENT_SESSION_OVERLAP");
+        verify(sessionRepository).findPublishedForBranchBetweenExcludingAssessment(
+                eq(branch.getId()), any(), any(), eq(assessment.getId()));
+        verify(candidateRepository).findPublishedForBranchBetweenExcludingAssessment(
+                eq(branch.getId()), any(), any(), eq(assessment.getId()));
+    }
+
+    private AssessmentVersion publishedVersion(String assessmentName) {
+        Assessment publishedAssessment = Assessment.builder().id(UUID.randomUUID())
+                .organization(organization).branch(branch).name(assessmentName)
+                .assessmentType(AssessmentType.FINAL_EXAMINATION)
+                .startDate(LocalDate.of(2026, 11, 20))
+                .endDate(LocalDate.of(2026, 11, 25)).isActive(true).build();
+        return AssessmentVersion.builder().id(UUID.randomUUID())
+                .assessment(publishedAssessment).versionNumber(1)
+                .status(AssessmentVersionStatus.PUBLISHED).build();
     }
 
     private AssessmentSession session(ClassSection section, LocalDate date, String start,
