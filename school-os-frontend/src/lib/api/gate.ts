@@ -143,6 +143,21 @@ export interface GateReconciliationItem {
   gateLocationId?: string | null
 }
 
+export interface GateParentRelationshipCandidate {
+  userId: string
+  firstName: string
+  lastName: string
+}
+
+export interface GateParentRelationshipReconciliation {
+  studentProfileId: string
+  firstName: string
+  lastName: string
+  admissionNumber?: string | null
+  status: 'ZERO_PARENT_LINK' | 'MULTIPLE_PARENT_LINKS'
+  candidates: GateParentRelationshipCandidate[]
+}
+
 export interface GatePickupReportParams {
   fromDate?: string
   toDate?: string
@@ -308,6 +323,21 @@ export interface GateDismissalRestrictionResponse {
   reason?: string
 }
 
+export interface GateDismissalRestrictionPreviewRequest {
+  studentProfileId: string
+  expression: Record<string, unknown>
+  effectiveStartDate?: string
+  effectiveEndDate?: string
+}
+
+export interface GateDismissalRestrictionPreviewResponse {
+  studentProfileId: string
+  studentName: string
+  matches: boolean
+  evaluatedAt: string
+  explanation: string
+}
+
 export interface ParentDismissalAuthorizationResponse {
   studentProfileId: string
   studentName: string
@@ -355,6 +385,7 @@ export interface ParentPickupPreferencesResponse {
     policyEvaluationAvailable: boolean
     ordinaryReleaseBlocked: boolean
     policyExplanation: string
+    schoolRestrictionReason?: string | null
   }>
 }
 
@@ -822,6 +853,31 @@ export const listGateDismissalRestrictions = () =>
   apiRequest<GateDismissalRestrictionResponse[]>({
     url: '/gate/dismissal-restrictions',
     method: 'GET',
+  })
+
+export const listGateParentRelationshipReconciliations = (page = 0, size = 20) =>
+  apiRequest<GateReportPage<GateParentRelationshipReconciliation>>({
+    url: '/gate/parent-reconciliations',
+    method: 'GET',
+    params: { page, size },
+  })
+
+export const resolveGateParentRelationship = (
+  studentId: string,
+  resolvedParentUserId: string,
+  reason: string,
+) =>
+  apiRequest<void>({
+    url: `/gate/students/${encodeURIComponent(studentId)}/parent-reconciliation/resolve`,
+    method: 'POST',
+    data: { resolvedParentUserId, reason },
+  })
+
+export const previewGateDismissalRestriction = (data: GateDismissalRestrictionPreviewRequest) =>
+  apiRequest<GateDismissalRestrictionPreviewResponse>({
+    url: '/gate/dismissal-restrictions/preview',
+    method: 'POST',
+    data,
   })
 
 export const createGateDismissalRestriction = (data: GateDismissalRestrictionRequest) =>

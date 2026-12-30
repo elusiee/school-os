@@ -83,7 +83,11 @@ private fun newIdempotencyKey(): String {
 
 private fun errorMessage(body: String): String? = try {
     val objectBody = Json.parseToJsonElement(body) as? JsonObject
-    (objectBody?.get("message") as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
+    sequenceOf("message", "detail", "title")
+        .mapNotNull { field ->
+            (objectBody?.get(field) as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
+        }
+        .firstOrNull()
 } catch (_: Exception) { null }
 
 private fun errorCode(body: String): String? = try {

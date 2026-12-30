@@ -2,6 +2,7 @@ package com.empuci.schoolmgt.feature.childsafety.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.empuci.schoolmgt.core.network.SchoolApiHttpException
 import com.empuci.schoolmgt.core.security.PermissionEvaluator
 import com.empuci.schoolmgt.core.security.SessionManager
 import com.empuci.schoolmgt.core.security.SessionState
@@ -10,6 +11,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import kotlin.random.Random
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonArray
@@ -21,12 +23,15 @@ data class ChildSafetyState(
     val summary: ParentGateSummaryDto? = null,
     val timeline: List<ParentGateTimelineItemDto> = emptyList(),
     val authorizations: List<ParentGateAuthorizationDto> = emptyList(),
+    val pickupPreferences: ParentPickupPreferencesDto? = null,
     val childPhotoBytes: ByteArray? = null,
     val issued: PickupAuthorizationDto? = null,
     val loading: Boolean = false,
     val busy: Boolean = false,
     val error: String? = null,
-    val notice: String? = null
+    val notice: String? = null,
+    val pickupConflictReason: String? = null,
+    val pickupConflictTitle: String = "Restricted to leave by School",
 ) {
     fun can(code: String) = code in permissions
     val selectedChild: ChildSummaryDto? get() = children.firstOrNull { it.studentProfileId == selectedStudentId }
@@ -40,6 +45,7 @@ class ChildSafetyViewModel(
     val state: StateFlow<ChildSafetyState> = mutable.asStateFlow()
     private var job: Job? = null
     private var generation = 0
+    private var retryablePreferenceRequest: ParentPickupPreferenceRequest? = null
 
     init {
         viewModelScope.launch {
@@ -99,6 +105,7 @@ class ChildSafetyViewModel(
             summary = api.summary(studentId),
             timeline = api.timeline(studentId),
             authorizations = api.authorizations(studentId),
+            pickupPreferences = api.pickupPreferences(),
             childPhotoBytes = photo
         )
     }
@@ -142,7 +149,14 @@ class ChildSafetyViewModel(
 
     fun dismissIssued() { mutable.value = mutable.value.copy(issued = null) }
 
-    fun updatePickupPreference(enabled: Boolean, allChildren: Boolean) = run(busy = true) {
+    fun updatePickupPreference(
+        enabled: Boolean,
+        allChildren: Boolean,
+        weekdays: Set<Int>,
+        startTime: String?,
+        endTime: String?,
+    ) = run(busy = true) {
+        mutable.value = mutable.value.copy(pickupConflictReason = null)
         val studentIds = if (allChildren) {
             mutable.value.children.mapNotNull { it.studentProfileId }
         } else {
@@ -152,25 +166,102 @@ class ChildSafetyViewModel(
             mutable.value = mutable.value.copy(error = "Select at least one linked child.")
             return@run
         }
-        val expression = mapOf(
-            "schemaVersion" to JsonPrimitive(2),
-            "root" to JsonObject(mapOf(
+        if (enabled && weekdays.isEmpty()) {
+            mutable.value = mutable.value.copy(error = "Choose at least one day for the pickup preference.")
+            return@run
+        }
+        val timePattern = Regex("(?:[01]\\d|2[0-3]):[0-5]\\d")
+        if (enabled && (
+                (startTime == null) != (endTime == null)
+                    || startTime != null && (
+                    !timePattern.matches(startTime)
+                        || !timePattern.matches(endTime.orEmpty())
+                        || startTime == endTime
+                    )
+                )
+        ) {
+            mutable.value = mutable.value.copy(error = "Choose a valid start and end time.")
+            return@run
+        }
+        val conditions = buildList {
+            add(JsonObject(mapOf(
                 "type" to JsonPrimitive("WEEKDAY"),
                 "values" to buildJsonArray {
-                    (1..7).forEach { add(JsonPrimitive(it)) }
+                    weekdays.sorted().forEach { add(JsonPrimitive(it)) }
                 },
-            )),
+            )))
+            if (startTime != null && endTime != null) {
+                add(JsonObject(mapOf(
+                    "type" to JsonPrimitive("TIME_RANGE"),
+                    "start" to JsonPrimitive(startTime),
+                    "end" to JsonPrimitive(endTime),
+                )))
+            }
+        }
+        val root = if (conditions.size == 1) conditions.single() else JsonObject(mapOf(
+            "op" to JsonPrimitive("AND"),
+            "children" to buildJsonArray { conditions.forEach { add(it) } },
+        ))
+        val expression = mapOf(
+            "schemaVersion" to JsonPrimitive(2),
+            "root" to root,
         )
-        api.updatePickupPreferences(ParentPickupPreferenceRequest(
+        val requestWithoutOperationId = ParentPickupPreferenceRequest(
             enabled = enabled,
             studentIds = studentIds,
-            reason = if (enabled) "Parent enabled pickup preference" else "Parent disabled pickup preference",
+            reason = if (enabled) "Parent updated pickup preference" else "Parent disabled pickup preference",
             expression = expression,
-        ))
+        )
+        val request = retryablePreferenceRequest
+            ?.takeIf {
+                it.enabled == requestWithoutOperationId.enabled
+                    && it.studentIds == requestWithoutOperationId.studentIds
+                    && it.reason == requestWithoutOperationId.reason
+                    && it.expression == requestWithoutOperationId.expression
+            }
+            ?: requestWithoutOperationId.copy(operationId = newOperationId())
+        retryablePreferenceRequest = request
+        try {
+            api.updatePickupPreferences(request)
+        } catch (e: SchoolApiHttpException) {
+            val message = e.message.orEmpty()
+            val conflictPrefix = "PICKUP_PREFERENCE_RESTRICTION_CONFLICT:"
+            val unavailablePrefix = "PICKUP_POLICY_UNAVAILABLE:"
+            if (e.statusCode == 409 && message.contains(conflictPrefix)) {
+                mutable.value = mutable.value.copy(
+                    pickupConflictTitle = "Restricted to leave by School",
+                    pickupConflictReason = message.substringAfter(conflictPrefix).trim(),
+                )
+                return@run
+            }
+            if (e.statusCode == 409 && message.contains(unavailablePrefix)) {
+                mutable.value = mutable.value.copy(
+                    pickupConflictTitle = "Pickup preference not changed",
+                    pickupConflictReason = message.substringAfter(unavailablePrefix).trim(),
+                )
+                return@run
+            }
+            throw e
+        }
+        retryablePreferenceRequest = null
+        mutable.value = mutable.value.copy(pickupPreferences = api.pickupPreferences())
         mutable.value = mutable.value.copy(
             notice = if (enabled) "Pickup preference enabled" else "Pickup preference disabled",
         )
     }
 
     fun clearNotice() { mutable.value = mutable.value.copy(notice = null, error = null) }
+    fun clearPickupConflict() {
+        mutable.value = mutable.value.copy(
+            pickupConflictReason = null,
+            pickupConflictTitle = "Restricted to leave by School",
+        )
+    }
+
+    private fun newOperationId(): String {
+        val value = Random.nextBytes(16).joinToString("") {
+            (it.toInt() and 0xff).toString(16).padStart(2, '0')
+        }
+        return "${value.substring(0, 8)}-${value.substring(8, 12)}-${value.substring(12, 16)}-${value.substring(16, 20)}-${value.substring(20)}"
+    }
 }

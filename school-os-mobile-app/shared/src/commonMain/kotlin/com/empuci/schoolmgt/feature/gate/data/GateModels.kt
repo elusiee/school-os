@@ -40,6 +40,14 @@ data class GateSettingsUpdateRequest(
 )
 
 @Serializable
+data class StudentPickupRequirementRequest(
+    val required: Boolean,
+    val reason: String,
+    val effectiveStartDate: String? = null,
+    val effectiveEndDate: String? = null,
+)
+
+@Serializable
 data class PickupVerifyRequest(val credentialId: String, val secret: String)
 
 @Serializable
@@ -228,6 +236,19 @@ data class PickupCredentialDto(
     val classSectionName: String? = null,
     val authorizationId: String? = null,
     val authorizedCollectorId: String? = null
+)
+
+@Serializable
+data class StudentPickupRequirementDto(
+    val required: Boolean = false,
+    val ruleId: String? = null,
+    val effectiveStartDate: String? = null,
+    val effectiveEndDate: String? = null,
+    val reason: String? = null,
+    val effectivePickupRequired: Boolean = false,
+    val policyEvaluationAvailable: Boolean = false,
+    val ordinaryReleaseBlocked: Boolean = false,
+    val policyExplanation: String? = null,
 )
 
 @Serializable

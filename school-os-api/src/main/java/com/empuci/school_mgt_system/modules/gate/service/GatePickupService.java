@@ -495,6 +495,11 @@ public class GatePickupService {
         }
         GatePolicyEvaluator.Evaluation policyDecision =
                 gatePolicyEvaluator.evaluate(student, now, actingUserId);
+        if (!policyDecision.evaluationPersisted()) {
+            throw new ResponseStatusException(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "Policy evaluation audit could not be committed; no exceptional release was recorded.");
+        }
         if (!policyDecision.restrictionMatched() && !policyDecision.failClosed()) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,

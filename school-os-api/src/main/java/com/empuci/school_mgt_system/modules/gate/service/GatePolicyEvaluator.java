@@ -37,7 +37,6 @@ import com.empuci.school_mgt_system.modules.student.entity.StudentProfile;
 import com.empuci.school_mgt_system.modules.student.repository.ParentStudentMappingRepository;
 import com.empuci.school_mgt_system.security.TenantContext;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -75,9 +74,6 @@ public class GatePolicyEvaluator {
     private final StudentDismissalSuspensionRepository legacySuspensionRepository;
     private final StudentDismissalPolicyEvaluator legacyEvaluator;
 
-    @Value("${app.gate.policy-remediation.enabled:false}")
-    private boolean remediationEnabled;
-
     @Transactional
     public Evaluation evaluate(StudentProfile student, Instant at, UUID actorUserId) {
         return evaluate(student, at, actorUserId, true);
@@ -88,11 +84,43 @@ public class GatePolicyEvaluator {
         return evaluate(student, at, null, false);
     }
 
+    @Transactional(readOnly = true)
+    public boolean previewExpressionForStudent(
+            StudentProfile student,
+            Map<String, Object> expression,
+            Instant at) {
+        UUID organizationId = TenantContext.getOrganizationId();
+        if (organizationId == null || student == null || student.getOrganization() == null
+                || !organizationId.equals(student.getOrganization().getId())
+                || student.getBranch() == null || student.getDateOfBirth() == null
+                || Boolean.TRUE.equals(student.getIsArchived()) || at == null
+                || !expressionValidator.isValid(expression)) {
+            throw new IllegalArgumentException("Student or rule expression cannot be evaluated.");
+        }
+        ZoneId branchZone;
+        try {
+            branchZone = ZoneId.of(student.getBranch().getTimezone());
+        } catch (RuntimeException exception) {
+            throw new IllegalArgumentException("The branch timezone cannot be evaluated.");
+        }
+        var local = at.atZone(branchZone);
+        if (student.getDateOfBirth().isAfter(local.toLocalDate())) {
+            throw new IllegalArgumentException("The student date of birth cannot be evaluated.");
+        }
+        int age = Period.between(student.getDateOfBirth(), local.toLocalDate()).getYears();
+        UUID parentUserId = resolveParentUserId(organizationId, student);
+        return evaluateExpression(
+                expression.get("root"),
+                local.toLocalDate(),
+                local.toLocalTime(),
+                student.getBranch(),
+                student,
+                parentUserId,
+                age);
+    }
+
     private Evaluation evaluate(
             StudentProfile student, Instant at, UUID actorUserId, boolean persistEvaluation) {
-        if (!remediationEnabled) {
-            return evaluateLegacyFallback(student, at);
-        }
         try {
             return evaluateRemediated(student, at, actorUserId, persistEvaluation);
         } catch (RuntimeException exception) {
@@ -137,32 +165,7 @@ public class GatePolicyEvaluator {
                     persistEvaluation);
         }
 
-        List<ParentStudentMapping> mappings =
-                parentMappingRepository.findAllByStudentProfileIdIn(List.of(student.getId()))
-                        .stream()
-                        .filter(mapping -> mapping.getParent() != null
-                                && mapping.getParent().getOrganization() != null
-                                && organizationId.equals(mapping.getParent().getOrganization().getId())
-                                && mapping.getOrganizationId() != null
-                                && organizationId.equals(mapping.getOrganizationId()))
-                        .toList();
-
-        UUID parentUserId = null;
-        var reconciliation = reconciliationRepository
-                .findByOrganization_IdAndStudentProfile_Id(organizationId, student.getId());
-        if (reconciliation.isPresent()) {
-            GateParentRelationshipStatus status = reconciliation.get().getStatus();
-            if (status == GateParentRelationshipStatus.RESOLVED
-                    && reconciliation.get().getResolvedParentUser() != null) {
-                UUID resolvedParentId = reconciliation.get().getResolvedParentUser().getId();
-                if (mappings.stream().anyMatch(mapping ->
-                        mapping.getParent().getId().equals(resolvedParentId))) {
-                    parentUserId = resolvedParentId;
-                }
-            }
-        } else if (mappings.size() == 1) {
-            parentUserId = mappings.getFirst().getParent().getId();
-        }
+        UUID parentUserId = resolveParentUserId(organizationId, student);
 
         var local = at.atZone(branchZone);
         LocalDate localDate = local.toLocalDate();
@@ -238,7 +241,7 @@ public class GatePolicyEvaluator {
         String explanation;
         if (restrictionMatched) {
             outcome = GatePolicyEvaluationOutcome.BLOCK_RESTRICTION;
-            explanation = "A matching school dismissal restriction blocks ordinary release.";
+            explanation = "Restricted to leave by School";
         } else if (pickupRequired) {
             outcome = GatePolicyEvaluationOutcome.REQUIRE_PICKUP;
             explanation = "A matching pickup requirement requires an authorized collector and credential.";
@@ -259,6 +262,32 @@ public class GatePolicyEvaluator {
         return record(organizationId, branch, student, actorUserId,
                 outcome, pickupRequired, restrictionMatched, false, matchedRuleIds,
                 snapshot, explanation, persistEvaluation);
+    }
+
+    private UUID resolveParentUserId(UUID organizationId, StudentProfile student) {
+        List<ParentStudentMapping> mappings =
+                parentMappingRepository.findAllByStudentProfileIdIn(List.of(student.getId()))
+                        .stream()
+                        .filter(mapping -> mapping.getParent() != null
+                                && mapping.getParent().getOrganization() != null
+                                && organizationId.equals(mapping.getParent().getOrganization().getId())
+                                && mapping.getOrganizationId() != null
+                                && organizationId.equals(mapping.getOrganizationId()))
+                        .toList();
+        var reconciliation = reconciliationRepository
+                .findByOrganization_IdAndStudentProfile_Id(organizationId, student.getId());
+        if (reconciliation.isPresent()) {
+            if (reconciliation.get().getStatus() == GateParentRelationshipStatus.RESOLVED
+                    && reconciliation.get().getResolvedParentUser() != null) {
+                UUID resolvedParentId = reconciliation.get().getResolvedParentUser().getId();
+                if (mappings.stream().anyMatch(mapping ->
+                        mapping.getParent().getId().equals(resolvedParentId))) {
+                    return resolvedParentId;
+                }
+            }
+            return null;
+        }
+        return mappings.size() == 1 ? mappings.getFirst().getParent().getId() : null;
     }
 
     private Evaluation evaluateLegacyFallback(StudentProfile student, Instant at) {
@@ -471,6 +500,7 @@ public class GatePolicyEvaluator {
             Map<String, Object> snapshot,
             String explanation,
             boolean persistEvaluation) {
+        boolean evaluationPersisted = false;
         if (persistEvaluation) {
             GatePolicyEvaluation evaluation = GatePolicyEvaluation.builder()
                     .organization(student.getOrganization())
@@ -492,6 +522,7 @@ public class GatePolicyEvaluator {
                     .explanation(explanation)
                     .build();
             evaluationRepository.saveAndFlush(evaluation);
+            evaluationPersisted = true;
         }
         return new Evaluation(
                 outcome,
@@ -500,7 +531,8 @@ public class GatePolicyEvaluator {
                 restrictionMatched,
                 failClosed,
                 new ArrayList<>(matchedRuleIds),
-                explanation);
+                explanation,
+                evaluationPersisted);
     }
 
     private boolean isEffective(GatePolicyRule rule, LocalDate date) {
@@ -706,7 +738,20 @@ public class GatePolicyEvaluator {
             boolean restrictionMatched,
             boolean failClosed,
             List<UUID> matchedRuleIds,
-            String explanation) {
+            String explanation,
+            boolean evaluationPersisted) {
+        public Evaluation(
+                GatePolicyEvaluationOutcome outcome,
+                boolean allowIndependent,
+                boolean pickupRequired,
+                boolean restrictionMatched,
+                boolean failClosed,
+                List<UUID> matchedRuleIds,
+                String explanation) {
+            this(outcome, allowIndependent, pickupRequired, restrictionMatched,
+                    failClosed, matchedRuleIds, explanation, false);
+        }
+
         public Evaluation(
                 GatePolicyEvaluationOutcome outcome,
                 boolean allowIndependent,
@@ -716,7 +761,7 @@ public class GatePolicyEvaluator {
                 String explanation) {
             this(outcome, allowIndependent, pickupRequired, restrictionMatched,
                     outcome == GatePolicyEvaluationOutcome.FAIL_CLOSED,
-                    matchedRuleIds, explanation);
+                    matchedRuleIds, explanation, false);
         }
     }
 }

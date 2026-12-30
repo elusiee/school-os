@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Info } from 'lucide-react'
 import type { ParentChildSummaryResponse } from '@/lib/api/generated/model'
 import {
   getParentPickupPreferences,
@@ -8,9 +9,14 @@ import {
   type ParentPickupPreferencesResponse,
 } from '@/lib/api/gate'
 import { Button } from '@/components/ui/button'
+import { Modal } from '@/components/ui/dialog'
 import { Badge, Card, Field, Input, Textarea } from '@/components/ui/primitives'
 import { Select, Tabs } from '@/components/ui/controls'
+import { normalizeError } from '@/lib/api/errors'
 import { fullName } from '@/lib/format'
+
+const PICKUP_RESTRICTION_CONFLICT_PREFIX = 'PICKUP_PREFERENCE_RESTRICTION_CONFLICT:'
+const PICKUP_POLICY_UNAVAILABLE_PREFIX = 'PICKUP_POLICY_UNAVAILABLE:'
 
 const WEEKDAYS = [
   { value: 1, label: 'Monday' },
@@ -113,16 +119,37 @@ function TimeControl({
 type ApplyTo = 'current' | 'all' | 'choose'
 type PreferenceView = 'edit' | 'saved'
 type ChildPickupStatus = ParentPickupPreferencesResponse['children'][number]
+type PickupRestrictionNotice = { title: string; description: string; reason: string }
 
-function PickupStatusIndicator({ status }: { status?: ChildPickupStatus }) {
+function PickupStatusIndicator({
+  status,
+  onShowRestriction,
+}: {
+  status?: ChildPickupStatus
+  onShowRestriction: (reason: string) => void
+}) {
   if (!status) return <Badge tone="neutral">Checking status</Badge>
-  if (!status.policyEvaluationAvailable) return <Badge tone="warn">Status needs review</Badge>
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5">
-      <Badge tone={status.effectivePickupRequired ? 'warn' : 'neutral'}>
-        {status.effectivePickupRequired ? 'Pickup verification on' : 'Off (default)'}
-      </Badge>
-      {status.ordinaryReleaseBlocked && <Badge tone="danger">School restriction</Badge>}
+      {status.policyEvaluationAvailable
+        ? <Badge tone={status.effectivePickupRequired ? 'warn' : 'neutral'}>
+            {status.effectivePickupRequired ? 'Pickup verification on' : 'Off (default)'}
+          </Badge>
+        : <Badge tone="warn">Status needs review</Badge>}
+      {status.ordinaryReleaseBlocked && (
+        <span className="inline-flex items-center gap-1">
+          <Badge tone="danger">Restricted to leave by School</Badge>
+          <button
+            type="button"
+            className="rounded p-1 text-ink-3 hover:bg-surface-2"
+            title={status.schoolRestrictionReason || status.policyExplanation}
+            aria-label={`School restriction details: ${status.schoolRestrictionReason || status.policyExplanation}`}
+            onClick={() => onShowRestriction(status.schoolRestrictionReason || status.policyExplanation)}
+          >
+            <Info className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </span>
+      )}
     </span>
   )
 }
@@ -154,11 +181,13 @@ export function ParentPickupPreferencePanel({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+  const [restrictionNotice, setRestrictionNotice] = useState<PickupRestrictionNotice | null>(null)
   useEffect(() => {
     setApplyTo('current')
     setSelectedIds([])
     setError('')
     setSuccess('')
+    setRestrictionNotice(null)
   }, [currentChildId])
   const childIds = children.map((child) => child.studentProfileId).filter((id): id is string => !!id)
   const currentChild = children.find((child) => child.studentProfileId === currentChildId)
@@ -245,8 +274,26 @@ export function ParentPickupPreferencePanel({
       setPendingRequest(null)
       setSuccess(request.enabled ? 'Pickup preference saved.' : 'Pickup preference disabled for the selected children.')
       if (request.studentIds.includes(currentChildId)) setPreferenceView('saved')
-    } catch {
-      setError('Could not save the pickup preference. Retry the same request or review your selection.')
+    } catch (cause) {
+      const apiError = normalizeError(cause)
+      const conflictIndex = apiError.message.indexOf(PICKUP_RESTRICTION_CONFLICT_PREFIX)
+      if (apiError.status === 409 && conflictIndex >= 0) {
+        setPendingRequest(null)
+        setRestrictionNotice({
+          title: 'Restricted to leave by School',
+          description: 'Your pickup preference was not changed.',
+          reason: apiError.message.slice(conflictIndex + PICKUP_RESTRICTION_CONFLICT_PREFIX.length).trim(),
+        })
+      } else if (apiError.status === 409 && apiError.message.includes(PICKUP_POLICY_UNAVAILABLE_PREFIX)) {
+        setPendingRequest(null)
+        setRestrictionNotice({
+          title: 'Pickup preference not changed',
+          description: 'School pickup rules could not be checked, so this change was blocked.',
+          reason: 'Try again later or contact the school.',
+        })
+      } else {
+        setError('Could not save the pickup preference. Retry the same request or review your selection.')
+      }
     } finally {
       setBusy(false)
     }
@@ -262,7 +309,16 @@ export function ParentPickupPreferencePanel({
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-surface-2 p-3">
         <span className="text-sm font-medium text-ink">Current pickup status for {fullName(currentChild) || 'this child'}</span>
-        <PickupStatusIndicator status={statusByChild.get(currentChildId)} />
+        <PickupStatusIndicator
+          status={statusByChild.get(currentChildId)}
+          onShowRestriction={(message) => {
+            setRestrictionNotice({
+              title: 'Restricted to leave by School',
+              description: 'This school rule is active for this child.',
+              reason: message,
+            })
+          }}
+        />
       </div>
 
       <Tabs
@@ -316,7 +372,16 @@ export function ParentPickupPreferencePanel({
                   {status?.canManage === false
                     ? 'Relationship needs reconciliation'
                     : status?.pickupRequired ? 'Your pickup preference is active' : 'No parent rule'}
-                  <PickupStatusIndicator status={status} />
+                  <PickupStatusIndicator
+                    status={status}
+                    onShowRestriction={(message) => {
+                      setRestrictionNotice({
+                        title: 'Restricted to leave by School',
+                        description: 'This school rule is active for this child.',
+                        reason: message,
+                      })
+                    }}
+                  />
                 </span>
               </label>
             )
@@ -437,6 +502,18 @@ export function ParentPickupPreferencePanel({
           Rules for other children stay with their profiles. Switch the child at the top of the page to view them.
         </p>
       </div>
+      <Modal
+        open={restrictionNotice !== null}
+        onOpenChange={(open) => !open && setRestrictionNotice(null)}
+        size="sm"
+        title={restrictionNotice?.title ?? ''}
+        description={restrictionNotice?.description}
+      >
+        <p className="text-sm text-ink-2">{restrictionNotice?.reason}</p>
+        <div className="mt-4 flex justify-end">
+          <Button type="button" variant="secondary" onClick={() => setRestrictionNotice(null)}>Close</Button>
+        </div>
+      </Modal>
     </Card>
   )
 }

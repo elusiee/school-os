@@ -19,6 +19,24 @@ public interface UserRoleAssignmentRepository extends JpaRepository<UserRoleAssi
           and upper(a.role.name) in ('PARENT', 'STUDENT')
         """)
     boolean existsPortalRole(@Param("userId") UUID userId);
+
+    @Query("""
+        SELECT COUNT(a) > 0
+        FROM UserRoleAssignment a
+        WHERE a.user.id = :userId
+          AND a.organization.id = :organizationId
+          AND a.role.organization.id = :organizationId
+          AND upper(a.role.name) = 'PARENT'
+          AND a.role.active = true
+          AND (
+              a.scopeType = com.empuci.school_mgt_system.modules.identity.entity.ScopeType.ORGANIZATION
+              OR a.branch.id = :branchId
+          )
+        """)
+    boolean hasActiveParentRoleInBranch(
+            @Param("userId") UUID userId,
+            @Param("organizationId") UUID organizationId,
+            @Param("branchId") UUID branchId);
     Optional<UserRoleAssignment> findByIdAndUserIdAndBranchId(UUID id, UUID userId, UUID branchId);
     Optional<UserRoleAssignment> findByUserIdAndBranchIdAndRole(UUID userId, UUID branchId, Role role);
 

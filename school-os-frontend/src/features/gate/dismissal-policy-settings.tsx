@@ -3,8 +3,15 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   createGateDismissalRestriction,
   disableGateDismissalRestriction,
+  listGateParentRelationshipReconciliations,
   listGateDismissalRestrictions,
+  previewGateDismissalRestriction,
+  resolveGateParentRelationship,
+  updateGateDismissalRestriction,
+  type GateDismissalRestrictionResponse,
+  type GateDismissalRestrictionPreviewResponse,
   type GateDismissalRestrictionRequest,
+  type GatePolicyTargetRequest,
   type GatePolicyTargetType,
 } from '@/lib/api/gate'
 import { useListParents } from '@/lib/api/generated/endpoints/user-controller/user-controller'
@@ -15,6 +22,7 @@ import { Button } from '@/components/ui/button'
 import { Select } from '@/components/ui/controls'
 import { Card, Field, Input, Skeleton } from '@/components/ui/primitives'
 import { ErrorState } from '@/components/ui/states'
+import { Pagination } from '@/components/ui/data-table'
 
 type Operator = 'AND' | 'OR'
 type ConditionType = 'WEEKDAY' | 'SPECIFIC_DATE' | 'DATE_RANGE' | 'TIME_RANGE' | 'AGE_RANGE' |
@@ -104,6 +112,51 @@ function serialize(node: RuleNode): Record<string, unknown> {
     default:
       return { type: node.type, id: node.id ?? '' }
   }
+}
+
+function parseRuleNode(value: unknown): RuleNode | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+  const node = value as Record<string, unknown>
+  if (node.op === 'AND' || node.op === 'OR') {
+    if (!Array.isArray(node.children)) return null
+    const children = node.children.map(parseRuleNode)
+    if (children.some((child) => child === null)) return null
+    return { kind: 'group', op: node.op, children: children as RuleNode[] }
+  }
+  if (typeof node.type !== 'string' || !(node.type in conditionLabels)) return null
+  const type = node.type as ConditionType
+  if (type === 'WEEKDAY') {
+    const values = Array.isArray(node.values)
+      ? node.values.filter((value): value is number => typeof value === 'number' && Number.isInteger(value))
+      : []
+    return { kind: 'condition', type, values }
+  }
+  if (type === 'SPECIFIC_DATE') {
+    return { kind: 'condition', type, date: typeof node.date === 'string' ? node.date : '' }
+  }
+  if (type === 'DATE_RANGE' || type === 'TIME_RANGE') {
+    return {
+      kind: 'condition',
+      type,
+      start: typeof node.start === 'string' ? node.start : '',
+      end: typeof node.end === 'string' ? node.end : '',
+    }
+  }
+  if (type === 'AGE_RANGE') {
+    return {
+      kind: 'condition',
+      type,
+      minimumAge: typeof node.min === 'number' ? node.min : undefined,
+      maximumAge: typeof node.max === 'number' ? node.max : undefined,
+    }
+  }
+  if (type === 'WHOLE_SCHOOL') return { kind: 'condition', type }
+  return { kind: 'condition', type, id: typeof node.id === 'string' ? node.id : '' }
+}
+
+function parseRuleExpression(expression: Record<string, unknown>): GroupNode | null {
+  const root = parseRuleNode(expression.root)
+  return root?.kind === 'group' ? root : null
 }
 
 function validateRule(node: RuleNode, depth = 1): string | null {
@@ -475,6 +528,7 @@ function GroupEditor({ node, path, depth, totalNodes, branchId, conditionTypes, 
 export function DismissalPolicySettings({ branchId }: { branchId: string }) {
   const queryClient = useQueryClient()
   const { has } = usePermissions()
+  const [activeTab, setActiveTab] = useState<'rules' | 'editor' | 'parents'>('rules')
   const canViewClasses = has('CLASS_VIEW')
   const canViewStudents = has('STUDENT_VIEW')
   const canViewParents = has('PARENT_VIEW')
@@ -488,21 +542,55 @@ export function DismissalPolicySettings({ branchId }: { branchId: string }) {
     queryKey: ['gate', 'dismissal-restrictions', branchId],
     queryFn: listGateDismissalRestrictions,
   })
+  const [reconciliationPage, setReconciliationPage] = useState(0)
+  const reconciliations = useQuery({
+    queryKey: ['gate', 'parent-reconciliations', branchId, reconciliationPage],
+    queryFn: () => listGateParentRelationshipReconciliations(reconciliationPage),
+    enabled: canViewParents && !!branchId,
+  })
+  const [resolvedParents, setResolvedParents] = useState<Record<string, string>>({})
+  const [resolutionReasons, setResolutionReasons] = useState<Record<string, string>>({})
   const [scope, setScope] = useState<'WHOLE_SCHOOL' | 'BRANCH'>('BRANCH')
   const [reason, setReason] = useState('')
   const [root, setRoot] = useState<GroupNode>(defaultRule)
   const [error, setError] = useState('')
+  const [editingRule, setEditingRule] = useState<GateDismissalRestrictionResponse | null>(null)
+  const [effectiveStartDate, setEffectiveStartDate] = useState('')
+  const [effectiveEndDate, setEffectiveEndDate] = useState('')
   const [disablingRuleId, setDisablingRuleId] = useState('')
   const [disableReason, setDisableReason] = useState('')
+  const [disableSuccess, setDisableSuccess] = useState(false)
+  const [previewStudentId, setPreviewStudentId] = useState('')
+  const [previewResult, setPreviewResult] = useState<{
+    fingerprint: string
+    result: GateDismissalRestrictionPreviewResponse
+  } | null>(null)
+  const resetEditor = () => {
+    setEditingRule(null)
+    setReason('')
+    setRoot(defaultRule())
+    setEffectiveStartDate('')
+    setEffectiveEndDate('')
+    setError('')
+  }
   const create = useMutation({
     mutationFn: (data: GateDismissalRestrictionRequest) => createGateDismissalRestriction(data),
     onSuccess: () => {
-      setReason('')
-      setRoot(defaultRule())
-      setError('')
+      resetEditor()
+      setActiveTab('rules')
       void queryClient.invalidateQueries({ queryKey: ['gate', 'dismissal-restrictions', branchId] })
     },
     onError: () => setError('The dismissal restriction could not be created. Check the conditions and try again.'),
+  })
+  const update = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: GateDismissalRestrictionRequest }) =>
+      updateGateDismissalRestriction(id, data),
+    onSuccess: () => {
+      resetEditor()
+      setActiveTab('rules')
+    },
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: ['gate', 'dismissal-restrictions', branchId] }),
+    onError: () => setError('The dismissal restriction could not be updated. Check the conditions and try again.'),
   })
   const disable = useMutation({
     mutationFn: ({ id, reason: disableReason }: { id: string; reason: string }) =>
@@ -510,7 +598,24 @@ export function DismissalPolicySettings({ branchId }: { branchId: string }) {
     onSuccess: () => {
       setDisablingRuleId('')
       setDisableReason('')
+      setDisableSuccess(true)
       void queryClient.invalidateQueries({ queryKey: ['gate', 'dismissal-restrictions', branchId] })
+    },
+  })
+  const preview = useMutation({
+    mutationFn: previewGateDismissalRestriction,
+    onSuccess: (result, request) => setPreviewResult({
+      fingerprint: JSON.stringify(request),
+      result,
+    }),
+  })
+  const resolveParent = useMutation({
+    mutationFn: ({ studentId, parentId, reason }: { studentId: string; parentId: string; reason: string }) =>
+      resolveGateParentRelationship(studentId, parentId, reason),
+    onSuccess: (_result, request) => {
+      setResolvedParents((current) => ({ ...current, [request.studentId]: '' }))
+      setResolutionReasons((current) => ({ ...current, [request.studentId]: '' }))
+      void queryClient.invalidateQueries({ queryKey: ['gate', 'parent-reconciliations', branchId] })
     },
   })
 
@@ -537,14 +642,42 @@ export function DismissalPolicySettings({ branchId }: { branchId: string }) {
       setError(validationError)
       return
     }
-    void create.mutate({
+    if (effectiveStartDate && effectiveEndDate && effectiveStartDate > effectiveEndDate) {
+      setError('The effective start date must be on or before the end date.')
+      return
+    }
+    const data: GateDismissalRestrictionRequest = {
       reason: reason.trim(),
       active: true,
+      effectiveStartDate: effectiveStartDate || undefined,
+      effectiveEndDate: effectiveEndDate || undefined,
       expression: { schemaVersion: 2, root: serialize(root) },
-      targets: scope === 'WHOLE_SCHOOL'
+      targets: editingRule?.targets ?? (scope === 'WHOLE_SCHOOL'
         ? [{ targetType: 'WHOLE_SCHOOL' as GatePolicyTargetType }]
-        : [{ targetType: 'BRANCH' as GatePolicyTargetType, targetId: branchId }],
-    })
+        : [{ targetType: 'BRANCH' as GatePolicyTargetType, targetId: branchId }]),
+    }
+    if (editingRule) {
+      update.mutate({ id: editingRule.id, data })
+    } else {
+      create.mutate(data)
+    }
+  }
+
+  const beginEdit = (rule: GateDismissalRestrictionResponse) => {
+    const parsed = parseRuleExpression(rule.expression)
+    if (!parsed) {
+      setError('This rule uses a condition format that cannot be edited here.')
+      setActiveTab('editor')
+      return
+    }
+    setError('')
+    setEditingRule(rule)
+    setActiveTab('editor')
+    setScope(rule.scope)
+    setReason(rule.reason ?? '')
+    setRoot(parsed)
+    setEffectiveStartDate(rule.effectiveStartDate ?? '')
+    setEffectiveEndDate(rule.effectiveEndDate ?? '')
   }
 
   const updateRule = (path: number[], update: (node: RuleNode) => RuleNode) => {
@@ -553,13 +686,62 @@ export function DismissalPolicySettings({ branchId }: { branchId: string }) {
       return updated.kind === 'group' ? updated : current
     })
   }
+  const previewRequest = previewStudentId
+    ? {
+      studentProfileId: previewStudentId,
+      expression: { schemaVersion: 2, root: serialize(root) },
+      effectiveStartDate: effectiveStartDate || undefined,
+      effectiveEndDate: effectiveEndDate || undefined,
+    }
+    : null
+  const previewFingerprint = previewRequest ? JSON.stringify(previewRequest) : ''
 
   return (
-    <Card className="mt-4 space-y-5 p-5">
+    <Card className="mt-4 space-y-4 p-5">
       <div>
         <h3 className="text-sm font-semibold text-ink">School dismissal restrictions</h3>
-        <p className="mt-1 text-xs text-ink-3">Restrictions block both independent departure and ordinary verified pickup. Only an authorized exceptional release can proceed.</p>
+        <p className="mt-1 text-xs text-ink-3">These rules can block independent departure and ordinary verified pickup.</p>
       </div>
+      <div className="flex flex-wrap gap-1 rounded-lg bg-surface-2 p-1" role="tablist" aria-label="Dismissal restriction settings">
+        {([
+          { id: 'rules', label: 'Active rules' },
+          { id: 'editor', label: editingRule ? 'Edit rule' : 'Create rule' },
+          { id: 'parents', label: 'Parent accounts' },
+        ] as const).map((tab) => (
+          <button
+            key={tab.id}
+            id={`dismissal-tab-${tab.id}`}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === tab.id}
+            aria-controls={`dismissal-panel-${tab.id}`}
+            tabIndex={activeTab === tab.id ? 0 : -1}
+            onClick={() => setActiveTab(tab.id)}
+            className={`rounded-md px-3 py-2 text-sm font-medium transition-colors ${
+              activeTab === tab.id
+                ? 'bg-surface text-ink shadow-sm'
+                : 'text-ink-2 hover:text-ink'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+      {activeTab === 'rules' && (
+      <section id="dismissal-panel-rules" role="tabpanel" aria-labelledby="dismissal-tab-rules" className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm text-ink-2">Only active rules are shown here. Disabling a rule removes it from this list.</p>
+          <Button
+            variant="secondary"
+            type="button"
+            onClick={() => {
+              resetEditor()
+              setActiveTab('editor')
+            }}
+          >
+            Create restriction
+          </Button>
+        </div>
       {rules.isPending ? <Skeleton className="h-32 w-full" /> :
         rules.isError ? <ErrorState error={rules.error} onRetry={() => void rules.refetch()} /> :
           <div className="space-y-2">
@@ -570,9 +752,12 @@ export function DismissalPolicySettings({ branchId }: { branchId: string }) {
                   <p className="text-xs text-ink-3">{rule.status} · {rule.reason ?? 'No reason provided'}</p>
                 </div>
                 {rule.status === 'ACTIVE' && (
-                  disablingRuleId === rule.id
-                    ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button variant="secondary" onClick={() => beginEdit(rule)}>Edit</Button>
+                    {disablingRuleId === rule.id
+                      ? (
                       <div className="flex flex-wrap items-end gap-2">
+                        <p className="w-full text-xs text-ink-3">This rule stays active until you enter a reason and confirm below.</p>
                         <Field id={`disable-reason-${rule.id}`} label="Reason for disabling">
                           {(aria) => <Input {...aria} value={disableReason} onChange={(event) => setDisableReason(event.target.value)} />}
                         </Field>
@@ -587,22 +772,115 @@ export function DismissalPolicySettings({ branchId }: { branchId: string }) {
                         <Button variant="secondary" disabled={disable.isPending} onClick={() => setDisablingRuleId('')}>Cancel</Button>
                       </div>
                     )
-                    : <Button variant="secondary" onClick={() => { setDisablingRuleId(rule.id); setDisableReason('') }}>Disable</Button>
+                      : <Button variant="secondary" type="button" onClick={() => {
+                        setDisableSuccess(false)
+                        setDisablingRuleId(rule.id)
+                        setDisableReason('')
+                      }}>Disable</Button>}
+                  </div>
                 )}
               </div>
             )) : <p className="text-sm text-ink-3">No dismissal restrictions are configured.</p>}
           </div>}
-      {disable.isError && <p role="alert" className="text-sm text-danger">The restriction could not be disabled. Review the reason and retry.</p>}
+      {disable.isError && <p role="alert" className="text-sm text-danger">The restriction was not disabled. Check the reason and your permission, then retry.</p>}
+      {disableSuccess && <p role="status" className="text-sm text-ink-2">Restriction disabled and removed from the active rules.</p>}
+      </section>
+      )}
 
-      <section className="space-y-4 border-t border-line pt-5">
+      {activeTab === 'parents' && <section id="dismissal-panel-parents" role="tabpanel" aria-labelledby="dismissal-tab-parents" className="space-y-3">
         <div>
-          <h4 className="font-semibold text-ink">Create a restriction</h4>
+          <h4 className="font-semibold text-ink">Parent account issues</h4>
+          <p className="mt-1 text-sm text-ink-2">Review students with no linked parent account or more than one link. Resolving an issue updates the student’s parent link.</p>
+        </div>
+        {!canViewParents ? (
+          <p className="text-sm text-ink-3">Parent View permission is needed to review or update parent account links.</p>
+        ) : reconciliations.isPending ? <Skeleton className="h-24 w-full" /> :
+          reconciliations.isError ? <ErrorState error={reconciliations.error} onRetry={() => void reconciliations.refetch()} /> :
+            reconciliations.data?.content.length ? (
+              <>
+                <div className="space-y-3">
+                  {reconciliations.data.content.map((item) => (
+                    <div key={item.studentProfileId} className="space-y-3 rounded-lg border border-line p-3">
+                      <div>
+                        <p className="text-sm font-medium text-ink">{item.firstName} {item.lastName}</p>
+                        <p className="text-xs text-ink-3">
+                          {item.admissionNumber ? `ID ${item.admissionNumber} · ` : ''}
+                          {item.status === 'ZERO_PARENT_LINK' ? 'No parent account is linked' : 'More than one parent account is linked'}
+                        </p>
+                      </div>
+                      {item.candidates.length ? (
+                        <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+                          <Field id={`parent-reconciliation-candidate-${item.studentProfileId}`} label="Parent account">
+                            {(aria) => (
+                              <Select
+                                {...aria}
+                                value={resolvedParents[item.studentProfileId] ?? ''}
+                                onChange={(event) => setResolvedParents((current) => ({
+                                  ...current, [item.studentProfileId]: event.target.value,
+                                }))}
+                              >
+                                <option value="">Choose a parent account</option>
+                                {item.candidates.map((candidate) => (
+                                  <option key={candidate.userId} value={candidate.userId}>
+                                    {candidate.firstName} {candidate.lastName}
+                                  </option>
+                                ))}
+                              </Select>
+                            )}
+                          </Field>
+                          <Field id={`parent-reconciliation-reason-${item.studentProfileId}`} label="Reason for resolving">
+                            {(aria) => (
+                              <Input
+                                {...aria}
+                                value={resolutionReasons[item.studentProfileId] ?? ''}
+                                onChange={(event) => setResolutionReasons((current) => ({
+                                  ...current, [item.studentProfileId]: event.target.value,
+                                }))}
+                              />
+                            )}
+                          </Field>
+                          <Button
+                            variant="secondary"
+                            loading={resolveParent.isPending}
+                            disabled={!resolvedParents[item.studentProfileId] || !resolutionReasons[item.studentProfileId]?.trim()}
+                            onClick={() => resolveParent.mutate({
+                              studentId: item.studentProfileId,
+                              parentId: resolvedParents[item.studentProfileId],
+                              reason: resolutionReasons[item.studentProfileId].trim(),
+                            })}
+                          >
+                            Resolve
+                          </Button>
+                        </div>
+                      ) : (
+                        <p className="text-sm text-ink-3">No eligible parent account is available in this branch.</p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+                <Pagination
+                  page={reconciliationPage}
+                  meta={reconciliations.data.page}
+                  size={20}
+                  onPage={setReconciliationPage}
+                />
+              </>
+            ) : <p className="text-sm text-ink-3">There are no unresolved parent account issues in this branch.</p>}
+        {resolveParent.isError && (
+          <p role="alert" className="text-sm text-danger">The parent account issue could not be resolved. Confirm the selected account is eligible and try again.</p>
+        )}
+      </section>
+      }
+
+      {activeTab === 'editor' && <section id="dismissal-panel-editor" role="tabpanel" aria-labelledby="dismissal-tab-editor" className="space-y-4">
+        <div>
+          <h4 className="font-semibold text-ink">{editingRule ? 'Edit restriction' : 'Create a restriction'}</h4>
           <p className="mt-1 text-sm text-ink-2">Choose who it applies to and build the rule using plain-language conditions. Times use this branch’s timezone.</p>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field id="restriction-scope" label="Applies to">
             {(aria) => (
-              <Select {...aria} value={scope} onChange={(event) => setScope(event.target.value as 'WHOLE_SCHOOL' | 'BRANCH')}>
+              <Select {...aria} value={scope} disabled={!!editingRule} onChange={(event) => setScope(event.target.value as 'WHOLE_SCHOOL' | 'BRANCH')}>
                 <option value="BRANCH">Active branch</option>
                 <option value="WHOLE_SCHOOL">Whole school</option>
               </Select>
@@ -610,6 +888,14 @@ export function DismissalPolicySettings({ branchId }: { branchId: string }) {
           </Field>
           <Field id="restriction-reason" label="Reason">
             {(aria) => <Input {...aria} value={reason} onChange={(event) => setReason(event.target.value)} />}
+          </Field>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field id="restriction-effective-start" label="Effective from (optional)">
+            {(aria) => <Input {...aria} type="date" value={effectiveStartDate} onChange={(event) => setEffectiveStartDate(event.target.value)} />}
+          </Field>
+          <Field id="restriction-effective-end" label="Effective through (optional)">
+            {(aria) => <Input {...aria} type="date" value={effectiveEndDate} onChange={(event) => setEffectiveEndDate(event.target.value)} />}
           </Field>
         </div>
         <GroupEditor
@@ -629,8 +915,47 @@ export function DismissalPolicySettings({ branchId }: { branchId: string }) {
           <p className="text-xs text-ink-3">Class, section, student, and guardian conditions appear when your account has the corresponding view permission.</p>
         )}
         {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-        <Button loading={create.isPending} disabled={!reason.trim()} onClick={submit}>Create restriction</Button>
+        {canViewStudents && (
+          <div className="space-y-3 rounded-lg border border-line bg-surface-2 p-4">
+            <div>
+              <h5 className="text-sm font-semibold text-ink">Preview this rule</h5>
+              <p className="mt-1 text-xs text-ink-3">Check whether the current rule matches one student using the branch's current date and time. This does not save the rule.</p>
+            </div>
+            <Field id="restriction-preview-student" label="Student to check">
+              {(aria) => <StudentPicker {...aria} value={previewStudentId} onChange={setPreviewStudentId} />}
+            </Field>
+            <Button
+              type="button"
+              variant="secondary"
+              loading={preview.isPending}
+              disabled={!previewRequest || !!validateRule(root)}
+              onClick={() => {
+                if (!previewRequest) return
+                setError('')
+                preview.mutate(previewRequest)
+              }}
+            >
+              Preview rule
+            </Button>
+            {preview.isError && <p role="alert" className="text-sm text-danger">The rule preview could not be evaluated. Check the student and conditions, then retry.</p>}
+            {previewResult?.fingerprint === previewFingerprint && (
+              <p className={`text-sm ${previewResult.result.matches ? 'text-danger' : 'text-ink-2'}`} role="status">
+                {previewResult.result.studentName}: {previewResult.result.explanation}
+              </p>
+            )}
+          </div>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <Button loading={create.isPending || update.isPending} disabled={!reason.trim()} onClick={submit}>
+            {editingRule ? 'Save changes' : 'Create restriction'}
+          </Button>
+          {editingRule && <Button variant="secondary" type="button" disabled={update.isPending} onClick={() => {
+            resetEditor()
+            setActiveTab('rules')
+          }}>Cancel editing</Button>}
+        </div>
       </section>
+      }
     </Card>
   )
 }

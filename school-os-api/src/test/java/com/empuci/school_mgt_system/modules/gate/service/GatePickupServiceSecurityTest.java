@@ -440,13 +440,23 @@ class GatePickupServiceSecurityTest {
     void exceptionalReleaseRecordsDistinctEventAndCompletesAuthorization() {
         when(gatePolicyEvaluator.evaluate(any(StudentProfile.class), any(Instant.class), any()))
                 .thenReturn(new GatePolicyEvaluator.Evaluation(
+                                GatePolicyEvaluationOutcome.BLOCK_RESTRICTION,
+                                false,
+                                false,
+                                true,
+                                false,
+                                java.util.List.of(),
+                                "Restriction blocks ordinary release.",
+                                false),
+                        new GatePolicyEvaluator.Evaluation(
                         GatePolicyEvaluationOutcome.BLOCK_RESTRICTION,
                         false,
                         false,
                         true,
                         false,
                         java.util.List.of(),
-                        "Restriction blocks ordinary release."));
+                        "Restriction blocks ordinary release.",
+                        true));
         UUID authorizationId = UUID.randomUUID();
         UUID childId = UUID.randomUUID();
         UUID parentId = UUID.randomUUID();
@@ -511,8 +521,15 @@ class GatePickupServiceSecurityTest {
             return record;
         });
 
-        var response = service.exceptionalRelease(new PickupExceptionalReleaseRequest(
-                authorizationId, collectorId, "Authorized Collector", "VISUAL_ID_CHECK", "Emergency"), staffId, branchId);
+        PickupExceptionalReleaseRequest request = new PickupExceptionalReleaseRequest(
+                authorizationId, collectorId, "Authorized Collector", "VISUAL_ID_CHECK", "Emergency");
+        assertThatThrownBy(() -> service.exceptionalRelease(request, staffId, branchId))
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
+                .hasMessageContaining("Policy evaluation audit could not be committed");
+        verify(eventRepository, never()).save(any(GateEvent.class));
+        verify(releaseRepository, never()).save(any(PickupReleaseRecord.class));
+
+        var response = service.exceptionalRelease(request, staffId, branchId);
 
         assertThat(response.status()).isEqualTo("EXCEPTIONAL");
         assertThat(authorization.getAuthorizationStatus()).isEqualTo(PickupAuthorizationStatus.COMPLETED);

@@ -66,6 +66,9 @@ class ChildSafetyApi(private val client: AuthenticatedSchoolApiClient) {
     suspend fun updatePickupPreferences(request: ParentPickupPreferenceRequest): String =
         json.decodeFromString(put("/parents/me/gate/pickup-preferences", json.encodeToString(request)))
 
+    suspend fun pickupPreferences(): ParentPickupPreferencesDto =
+        json.decodeFromString(get("/parents/me/gate/pickup-preferences"))
+
     suspend fun authorize(studentId: String, request: PickupAuthorizeRequest): PickupAuthorizationDto =
         json.decodeFromString(post("/parents/me/gate/children/$studentId/authorizations", json.encodeToString(request)))
 

@@ -189,6 +189,31 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     )
     Page<User> findParentsByOrganization(@Param("orgId") UUID orgId, Pageable pageable);
 
+    @Query("""
+        SELECT DISTINCT u
+        FROM User u
+        WHERE u.organization.id = :orgId
+          AND u.isActive = true
+          AND u.isArchived = false
+          AND EXISTS (
+              SELECT 1
+              FROM UserRoleAssignment a
+              WHERE a.user.id = u.id
+                AND a.organization.id = :orgId
+                AND a.role.organization.id = :orgId
+                AND upper(a.role.name) = 'PARENT'
+                AND a.role.active = true
+                AND (
+                    a.scopeType = com.empuci.school_mgt_system.modules.identity.entity.ScopeType.ORGANIZATION
+                    OR a.branch.id = :branchId
+                )
+          )
+        ORDER BY u.lastName, u.firstName
+        """)
+    List<User> findActiveParentCandidatesByOrganizationAndBranch(
+            @Param("orgId") UUID organizationId,
+            @Param("branchId") UUID branchId);
+
     @Query("SELECT u FROM User u JOIN UserRoleAssignment a ON u.id = a.user.id " +
             "WHERE a.user.id = :userId AND a.branch.id = :activeBranchId")
     Optional<User> findByUserIdAndBranch(@Param("userId") UUID userId, @Param("activeBranchId") UUID activeBranchId);

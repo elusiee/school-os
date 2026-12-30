@@ -35,7 +35,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -92,7 +91,6 @@ class GatePolicyRemediationFreezeTest {
                 legacyDecisionWindowRepository,
                 legacySuspensionRepository,
                 new StudentDismissalPolicyEvaluator());
-        ReflectionTestUtils.setField(evaluator, "remediationEnabled", false);
     }
 
     @AfterEach
@@ -101,7 +99,7 @@ class GatePolicyRemediationFreezeTest {
     }
 
     @Test
-    void defaultOffUsesLegacyPolicyAndDoesNotReadV126Rules() {
+    void remediationIsAlwaysUsedInsteadOfLegacyBranchDismissalPolicy() {
         Organization organization = new Organization();
         organization.setId(organizationId);
         Branch branch = Branch.builder()
@@ -124,32 +122,29 @@ class GatePolicyRemediationFreezeTest {
                 .selfDismissalEnabled(false)
                 .build();
 
-        when(gateConfigurationRepository.findByBranchIdAndOrganizationId(
-                branchId, organizationId)).thenReturn(Optional.of(configuration));
-        when(policyClassRepository.findAllByGateConfigurationId(configuration.getId()))
+        when(ruleRepository.findActiveForScope(organizationId, branchId)).thenReturn(List.of());
+        when(parentMappingRepository.findAllByStudentProfileIdIn(List.of(student.getId())))
                 .thenReturn(List.of());
-        when(policyWindowRepository.findAllByGateConfigurationIdOrderByDayOfWeekAscStartTimeAsc(
-                configuration.getId())).thenReturn(List.of());
-        when(legacyAuthorizationRepository.findByOrganizationIdAndBranchIdAndStudentProfileId(
-                organizationId, branchId, student.getId())).thenReturn(Optional.empty());
+        when(reconciliationRepository.findByOrganization_IdAndStudentProfile_Id(
+                organizationId, student.getId())).thenReturn(Optional.empty());
 
         GatePolicyEvaluator.Evaluation result =
                 evaluator.evaluate(student, Instant.now(), null);
 
-        assertThat(result.outcome()).isIn(
-                GatePolicyEvaluationOutcome.REQUIRE_PICKUP,
-                GatePolicyEvaluationOutcome.ALLOW_INDEPENDENT);
-        verifyNoInteractions(ruleRepository, targetRepository, ruleStudentRepository,
-                reconciliationRepository, evaluationRepository);
+        assertThat(result.outcome()).isEqualTo(GatePolicyEvaluationOutcome.ALLOW_INDEPENDENT);
+        assertThat(result.evaluationPersisted()).isTrue();
+        verifyNoInteractions(policyClassRepository, policyWindowRepository,
+                legacyAuthorizationRepository, legacyDecisionRepository,
+                legacyDecisionWindowRepository, legacySuspensionRepository);
     }
 
     @Test
-    void defaultOffRejectsUnsafePolicyDataWithoutUsingV126() {
+    void invalidBranchTimezoneFailsClosedBeforeReadingRules() {
         Organization organization = new Organization();
         organization.setId(organizationId);
         Branch branch = Branch.builder()
                 .id(branchId)
-                .timezone("Africa/Lagos")
+                .timezone("Not/A_Real_Timezone")
                 .organization(organization)
                 .build();
         StudentProfile student = StudentProfile.builder()
@@ -160,21 +155,18 @@ class GatePolicyRemediationFreezeTest {
                 .isArchived(false)
                 .build();
 
-        when(gateConfigurationRepository.findByBranchIdAndOrganizationId(
-                branchId, organizationId)).thenReturn(Optional.empty());
-
         GatePolicyEvaluator.Evaluation result =
                 evaluator.evaluate(student, Instant.now(), null);
 
         assertThat(result.failClosed()).isTrue();
         assertThat(result.outcome()).isEqualTo(GatePolicyEvaluationOutcome.FAIL_CLOSED);
+        assertThat(result.evaluationPersisted()).isTrue();
         verifyNoInteractions(ruleRepository, targetRepository, ruleStudentRepository,
-                reconciliationRepository, evaluationRepository);
+                reconciliationRepository);
     }
 
     @Test
     void zeroMappingDoesNotBlockIndependentDepartureWhenRemediationEnabled() {
-        ReflectionTestUtils.setField(evaluator, "remediationEnabled", true);
         Organization organization = new Organization();
         organization.setId(organizationId);
         Branch branch = Branch.builder()
@@ -204,7 +196,6 @@ class GatePolicyRemediationFreezeTest {
 
     @Test
     void nonMatchingActivePickupRuleDoesNotFailClosedDuringDisplayEvaluation() {
-        ReflectionTestUtils.setField(evaluator, "remediationEnabled", true);
         Organization organization = new Organization();
         organization.setId(organizationId);
         Branch branch = Branch.builder()
@@ -245,7 +236,6 @@ class GatePolicyRemediationFreezeTest {
 
     @Test
     void invalidActivePickupRuleStillFailsClosedDuringDisplayEvaluation() {
-        ReflectionTestUtils.setField(evaluator, "remediationEnabled", true);
         Organization organization = new Organization();
         organization.setId(organizationId);
         Branch branch = Branch.builder()
@@ -281,7 +271,6 @@ class GatePolicyRemediationFreezeTest {
 
     @Test
     void policyRepositoryFailureReturnsFailClosedEvenWhenAuditPersistenceIsUnavailable() {
-        ReflectionTestUtils.setField(evaluator, "remediationEnabled", true);
         Organization organization = new Organization();
         organization.setId(organizationId);
         Branch branch = Branch.builder()
@@ -310,7 +299,6 @@ class GatePolicyRemediationFreezeTest {
 
     @Test
     void multipleMappingUsesOnlyResolvedParentPreferenceWhenRemediated() {
-        ReflectionTestUtils.setField(evaluator, "remediationEnabled", true);
         Organization organization = new Organization();
         organization.setId(organizationId);
         Branch branch = Branch.builder()
@@ -359,5 +347,41 @@ class GatePolicyRemediationFreezeTest {
         assertThat(result.allowIndependent()).isTrue();
         assertThat(result.outcome()).isEqualTo(
                 GatePolicyEvaluationOutcome.ALLOW_INDEPENDENT);
+    }
+
+    @Test
+    void previewEvaluatesUnsavedExpressionWithoutPersistingPolicyAudit() {
+        Organization organization = new Organization();
+        organization.setId(organizationId);
+        Branch branch = Branch.builder()
+                .id(branchId)
+                .timezone("Africa/Lagos")
+                .organization(organization)
+                .build();
+        StudentProfile student = StudentProfile.builder()
+                .id(UUID.randomUUID())
+                .organization(organization)
+                .branch(branch)
+                .dateOfBirth(LocalDate.now().minusYears(12))
+                .isArchived(false)
+                .build();
+        int today = LocalDate.now(ZoneId.of("Africa/Lagos")).getDayOfWeek().getValue();
+        Map<String, Object> expression = Map.of(
+                "schemaVersion", 2,
+                "root", Map.of(
+                        "op", "AND",
+                        "children", List.of(
+                                Map.of("type", "WEEKDAY", "values", List.of(today)),
+                                Map.of("type", "BRANCH", "id", branchId.toString()),
+                                Map.of("type", "AGE_RANGE", "min", 10, "max", 15))));
+        when(parentMappingRepository.findAllByStudentProfileIdIn(List.of(student.getId())))
+                .thenReturn(List.of());
+        when(reconciliationRepository.findByOrganization_IdAndStudentProfile_Id(
+                organizationId, student.getId())).thenReturn(Optional.empty());
+
+        boolean matches = evaluator.previewExpressionForStudent(student, expression, Instant.now());
+
+        assertThat(matches).isTrue();
+        verifyNoInteractions(evaluationRepository, ruleRepository, targetRepository, ruleStudentRepository);
     }
 }

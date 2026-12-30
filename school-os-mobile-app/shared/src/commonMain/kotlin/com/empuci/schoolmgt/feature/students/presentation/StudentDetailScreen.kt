@@ -10,6 +10,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.collectAsState
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -21,6 +22,12 @@ import com.empuci.schoolmgt.core.ui.theme.*
 import com.empuci.schoolmgt.feature.finance.data.FinanceApi
 import com.empuci.schoolmgt.feature.finance.data.StudentInvoice
 import com.empuci.schoolmgt.feature.students.data.model.StudentDto
+import com.empuci.schoolmgt.core.security.PermissionEvaluator
+import com.empuci.schoolmgt.core.security.SessionManager
+import com.empuci.schoolmgt.core.security.SessionState
+import com.empuci.schoolmgt.feature.gate.data.GateApi
+import com.empuci.schoolmgt.feature.gate.data.StudentPickupRequirementDto
+import com.empuci.schoolmgt.feature.gate.data.StudentPickupRequirementRequest
 import org.koin.compose.koinInject
 
 private fun pretty(value: String?): String? = value?.lowercase()?.replaceFirstChar { it.uppercase() }
@@ -131,6 +138,8 @@ fun StudentDetailScreen(
             SchoolOSInfoCard("Enrollment", listOf(
                 "Admission number" to student.admissionNumber, "Status" to pretty(student.enrollmentStatus),
                 "Admission date" to student.admissionDate))
+
+            StudentPickupRequirementPanel(student.id)
 
             val financeApi: FinanceApi = koinInject()
             var bills by remember(student.id) { mutableStateOf<List<StudentInvoice>?>(null) }
@@ -344,6 +353,106 @@ fun StudentDetailScreen(
             Text("Profile changes are checked by the server against the selected campus and your permissions.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+    }
+}
+
+@Composable
+private fun StudentPickupRequirementPanel(studentId: String?) {
+    if (studentId.isNullOrBlank()) return
+    val sessionManager: SessionManager = koinInject()
+    val sessionState by sessionManager.state.collectAsState()
+    val activeBranchId by sessionManager.activeBranchId.collectAsState()
+    val session = (sessionState as? SessionState.SignedIn)?.session
+    if (session == null || !PermissionEvaluator.hasPermissionForMenu(
+            session, activeBranchId, "GATE_STUDENT_DISMISSAL_MANAGE"
+        )) return
+
+    val api: GateApi = koinInject()
+    val scope = rememberCoroutineScope()
+    var requirement by remember(studentId) { mutableStateOf<StudentPickupRequirementDto?>(null) }
+    var desired by remember(studentId) { mutableStateOf(false) }
+    var reason by remember(studentId) { mutableStateOf("") }
+    var loading by remember(studentId) { mutableStateOf(false) }
+    var busy by remember(studentId) { mutableStateOf(false) }
+    var error by remember(studentId) { mutableStateOf<String?>(null) }
+    var notice by remember(studentId) { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(studentId) {
+        loading = true
+        error = null
+        try {
+            val current = api.studentPickupRequirement(studentId)
+            requirement = current
+            desired = current.required
+            reason = current.reason.orEmpty()
+        } catch (e: Exception) {
+            error = e.message ?: "Could not load the student's pickup requirement."
+        } finally {
+            loading = false
+        }
+    }
+
+    SchoolOSSectionHeading("Pickup verification", "School requirement for this student")
+    SchoolOSCard {
+        if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+        requirement?.let { current ->
+            if (current.policyEvaluationAvailable) {
+                SchoolOSKeyValueRow(
+                    "Effective pickup setting",
+                    if (current.effectivePickupRequired) "Verification required" else "No pickup requirement",
+                )
+                if (current.ordinaryReleaseBlocked) {
+                    Text(
+                        current.policyExplanation.orEmpty(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            } else {
+                Text(
+                    current.policyExplanation ?: "The effective policy could not be evaluated.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text("Require verified adult pickup")
+                Switch(checked = desired, onCheckedChange = { desired = it }, enabled = !busy)
+            }
+            SchoolOSTextField(reason, { reason = it }, "Reason for change")
+            SchoolOSButton(
+                if (desired == current.required) "No change" else "Save pickup setting",
+                enabled = !busy && desired != current.required && reason.isNotBlank(),
+                onClick = {
+                    busy = true
+                    error = null
+                    notice = null
+                    scope.launch {
+                        try {
+                            api.updateStudentPickupRequirement(
+                                studentId,
+                                StudentPickupRequirementRequest(desired, reason.trim()),
+                            )
+                            val updated = api.studentPickupRequirement(studentId)
+                            requirement = updated
+                            desired = updated.required
+                            reason = updated.reason.orEmpty()
+                            notice = "Pickup setting saved."
+                        } catch (e: Exception) {
+                            error = e.message ?: "Could not save the pickup setting."
+                        } finally {
+                            busy = false
+                        }
+                    }
+                },
+            )
+        }
+        error?.let { SchoolOSErrorBanner(it) }
+        notice?.let { AssistChip(onClick = { notice = null }, label = { Text(it) }) }
     }
 }
 

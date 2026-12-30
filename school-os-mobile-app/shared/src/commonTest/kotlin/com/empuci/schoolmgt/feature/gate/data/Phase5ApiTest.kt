@@ -7,6 +7,7 @@ import com.empuci.schoolmgt.feature.auth.data.AuthApi
 import com.empuci.schoolmgt.feature.auth.data.model.*
 import com.empuci.schoolmgt.feature.childsafety.data.ChildSafetyApi
 import com.empuci.schoolmgt.feature.childsafety.data.PickupAuthorizeRequest
+import com.empuci.schoolmgt.feature.childsafety.data.ParentPickupPreferenceRequest
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -244,6 +245,50 @@ class Phase5ApiTest {
         assertTrue(calls[2].url.endsWith("/gate/pickups/exceptional-release"))
         assertTrue(calls[3].url.endsWith("/gate/student-cards/scan"))
         assertTrue(calls[4].url.endsWith("/gate/student-cards/students/$STUDENT/issue"))
+    }
+
+    @Test
+    fun currentPickupRequirementAndParentPreferenceEndpointsAreUsed() = runBlocking {
+        val (gate, childSafety, calls) = harness { method, url, _ -> when {
+            method == "GET" && url.endsWith("/gate/students/$STUDENT/pickup-requirement") ->
+                """{"required":true,"ruleId":"rule-1","effectivePickupRequired":true,"policyEvaluationAvailable":true,"ordinaryReleaseBlocked":false,"policyExplanation":"Pickup is required."}"""
+            method == "PUT" && url.endsWith("/gate/students/$STUDENT/pickup-requirement") ->
+                """"rule-2""""
+            method == "GET" && url.endsWith("/parents/me/gate/pickup-preferences") ->
+                """{"children":[{"studentProfileId":"$STUDENT","pickupRequired":true,"canManage":true,"rules":[{"ruleId":"rule-2","reason":"Family preference","expression":{"schemaVersion":2,"root":{"op":"AND","children":[{"type":"WEEKDAY","values":[1,2,3,4,5]}]}}}],"effectivePickupRequired":true,"policyEvaluationAvailable":true,"ordinaryReleaseBlocked":false,"policyExplanation":"Pickup is required."}]}"""
+            method == "PUT" && url.endsWith("/parents/me/gate/pickup-preferences") ->
+                """"receipt-1""""
+            else -> "{}"
+        } }
+
+        val current = gate.studentPickupRequirement(STUDENT)
+        val updatedRuleId = gate.updateStudentPickupRequirement(
+            STUDENT,
+            StudentPickupRequirementRequest(required = true, reason = "School safety"),
+        )
+        val preferences = childSafety.pickupPreferences()
+        val receipt = childSafety.updatePickupPreferences(
+            ParentPickupPreferenceRequest(
+                operationId = "d6f4ec78-0831-4e50-a216-fdc52fbd2780",
+                enabled = true,
+                studentIds = listOf(STUDENT),
+                reason = "Parent preference",
+                expression = emptyMap(),
+            ),
+        )
+
+        assertTrue(current.required)
+        assertEquals("rule-2", updatedRuleId)
+        assertEquals(true, preferences.children.single().effectivePickupRequired)
+        assertEquals("receipt-1", receipt)
+        assertEquals(
+            listOf("GET", "PUT", "GET", "PUT"),
+            calls.map { it.method },
+        )
+        assertTrue(calls[0].url.endsWith("/gate/students/$STUDENT/pickup-requirement"))
+        assertTrue(calls[1].url.endsWith("/gate/students/$STUDENT/pickup-requirement"))
+        assertTrue(calls[2].url.endsWith("/parents/me/gate/pickup-preferences"))
+        assertTrue(calls[3].url.endsWith("/parents/me/gate/pickup-preferences"))
     }
 
     @Test

@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '@/lib/api/errors'
 import { ChildSafetyPage } from './child-safety-page'
 
 const mocks = vi.hoisted(() => ({
@@ -387,6 +388,50 @@ describe('ChildSafetyPage pickup code display', () => {
 
     expect(await screen.findByText('Pickup preference saved.')).toBeInTheDocument()
     expect(mocks.updatePickupPreference.mock.calls[1][0]).toEqual(firstRequest)
+  })
+
+  it('shows the school restriction reason and does not report a blocked preference as saved', async () => {
+    mocks.updatePickupPreference.mockRejectedValueOnce(new ApiError({
+      status: 409,
+      kind: 'conflict',
+      message: 'PICKUP_PREFERENCE_RESTRICTION_CONFLICT:Ada Learner: School event in progress',
+    }))
+    const user = userEvent.setup()
+    renderPage()
+
+    await openPickupPreferences(user)
+    await user.type(screen.getByLabelText('Why are you changing this?'), 'Family schedule')
+    await user.click(screen.getByRole('button', { name: 'Turn on pickup preference' }))
+
+    expect(await screen.findByRole('heading', { name: 'Restricted to leave by School' })).toBeInTheDocument()
+    expect(screen.getByText('Your pickup preference was not changed.')).toBeInTheDocument()
+    expect(screen.getByText('Ada Learner: School event in progress')).toBeInTheDocument()
+    expect(mocks.updatePickupPreference).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows the active school restriction reason from the student status', async () => {
+    mocks.getPickupPreferences.mockResolvedValue({
+      children: [{
+        studentProfileId: 'student-1',
+        pickupRequired: false,
+        canManage: true,
+        rules: [],
+        effectivePickupRequired: false,
+        policyEvaluationAvailable: true,
+        ordinaryReleaseBlocked: true,
+        policyExplanation: 'Restricted to leave by School',
+        schoolRestrictionReason: 'School event in progress',
+      }],
+    })
+    const user = userEvent.setup()
+    renderPage()
+
+    await openPickupPreferences(user)
+    expect(screen.getByText('Restricted to leave by School')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'School restriction details: School event in progress' }))
+
+    expect(await screen.findByText('This school rule is active for this child.')).toBeInTheDocument()
+    expect(screen.getByText('School event in progress')).toBeInTheDocument()
   })
 
   it('shows saved rule conditions and blocks edits for an unresolved relationship', async () => {

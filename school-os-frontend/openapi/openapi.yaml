@@ -9012,6 +9012,369 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
+  /{schoolSlug}/api/v1/gate/students/{studentId}/pickup-requirement:
+    parameters:
+      - name: studentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - gate-controller
+      operationId: getStudentPickupRequirement
+      summary: Get the school's pickup requirement for a student
+      x-school-os-authorization:
+        permission: GATE_STUDENT_DISMISSAL_MANAGE
+        resource: student
+        scope: authenticated tenant and active branch
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: School rule and effective pickup requirement
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentPickupRequirementResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags:
+        - gate-controller
+      operationId: updateStudentPickupRequirement
+      summary: Enable or disable pickup verification for a student
+      x-school-os-authorization:
+        permission: GATE_STUDENT_DISMISSAL_MANAGE
+        resource: student
+        scope: authenticated tenant and active branch
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StudentPickupRequirementRequest'
+      responses:
+        '200':
+          description: Pickup requirement saved
+          content:
+            application/json:
+              schema:
+                type:
+                  - string
+                  - 'null'
+                format: uuid
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /{schoolSlug}/api/v1/gate/parent-reconciliations:
+    get:
+      tags:
+        - gate-controller
+      operationId: listParentRelationshipReconciliations
+      summary: List unresolved parent account links for the active branch
+      x-school-os-authorization:
+        permissions:
+          - GATE_SETTINGS_MANAGE
+          - PARENT_VIEW
+        scope: authenticated tenant and active branch
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 0
+        - name: size
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: Paged unresolved parent account links with eligible parent candidates
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GateParentRelationshipReconciliationPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /{schoolSlug}/api/v1/gate/students/{studentId}/parent-reconciliation/resolve:
+    parameters:
+      - name: studentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - gate-controller
+      operationId: resolveParentRelationship
+      summary: Resolve an active-branch parent account link
+      x-school-os-authorization:
+        permissions:
+          - GATE_SETTINGS_MANAGE
+          - PARENT_VIEW
+        scope: authenticated tenant and active branch
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ParentRelationshipReconciliationRequest'
+      responses:
+        '204':
+          description: Parent account link resolved
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /{schoolSlug}/api/v1/gate/dismissal-restrictions:
+    get:
+      tags:
+        - gate-controller
+      operationId: listDismissalRestrictions
+      summary: List school dismissal restrictions
+      x-school-os-authorization:
+        permission: GATE_SETTINGS_MANAGE
+        scope: authenticated tenant
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Dismissal restriction rules
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/GateDismissalRestrictionResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags:
+        - gate-controller
+      operationId: createDismissalRestriction
+      summary: Create a school dismissal restriction
+      x-school-os-authorization:
+        permission: GATE_SETTINGS_MANAGE
+        scope: authenticated tenant
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GateDismissalRestrictionRequest'
+      responses:
+        '201':
+          description: Created dismissal restriction identifier
+          content:
+            application/json:
+              schema:
+                type: string
+                format: uuid
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /{schoolSlug}/api/v1/gate/dismissal-restrictions/{ruleId}:
+    parameters:
+      - name: ruleId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      tags:
+        - gate-controller
+      operationId: updateDismissalRestriction
+      summary: Update a school dismissal restriction
+      x-school-os-authorization:
+        permission: GATE_SETTINGS_MANAGE
+        scope: authenticated tenant
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GateDismissalRestrictionRequest'
+      responses:
+        '200':
+          description: Updated dismissal restriction identifier
+          content:
+            application/json:
+              schema:
+                type: string
+                format: uuid
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /{schoolSlug}/api/v1/gate/dismissal-restrictions/preview:
+    post:
+      tags:
+        - gate-controller
+      operationId: previewDismissalRestriction
+      summary: Preview an unsaved dismissal restriction against one student
+      description: Evaluates the rule against the student's current branch-local date and time without saving the rule or writing an evaluation audit.
+      x-school-os-authorization:
+        permission: GATE_SETTINGS_MANAGE
+        resource: student
+        scope: authenticated tenant and active branch
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GateDismissalRestrictionPreviewRequest'
+      responses:
+        '200':
+          description: Current-time rule preview
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GateDismissalRestrictionPreviewResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /{schoolSlug}/api/v1/gate/dismissal-restrictions/{ruleId}/disable:
+    parameters:
+      - name: ruleId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - gate-controller
+      operationId: disableDismissalRestriction
+      summary: Disable a school dismissal restriction
+      x-school-os-authorization:
+        permission: GATE_SETTINGS_MANAGE
+        scope: authenticated tenant
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GateRuleDisableRequest'
+      responses:
+        '204':
+          description: Restriction disabled
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /{schoolSlug}/api/v1/parents/me/gate/pickup-preferences:
+    get:
+      tags:
+        - parent-gate-controller
+      operationId: getParentPickupPreferences
+      summary: Get saved and effective pickup preferences for linked children
+      x-school-os-authorization:
+        permission: PARENT_PORTAL_VIEW
+        relationship: authenticated parent and linked children
+        scope: authenticated tenant
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Per-child saved preferences and effective school policy result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ParentPickupPreferencesResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    put:
+      tags:
+        - parent-gate-controller
+      operationId: updateParentPickupPreferences
+      summary: Set pickup preferences for linked children
+      description: The parent cannot override school requirements or dismissal restrictions. Each selected child is independently validated against the authenticated parent's relationship.
+      x-school-os-authorization:
+        permission: PARENT_PORTAL_VIEW
+        relationship: authenticated parent and each selected child
+        scope: authenticated tenant
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ParentPickupPreferenceRequest'
+      responses:
+        '200':
+          description: Idempotent bulk-operation identifier
+          content:
+            application/json:
+              schema:
+                type: string
+                format: uuid
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
 components:
   responses:
     BadRequest:
@@ -16417,6 +16780,354 @@ components:
           maxLength: 2000
       required:
         - reason
+    StudentPickupRequirementRequest:
+      type: object
+      properties:
+        required:
+          type: boolean
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        effectiveStartDate:
+          type:
+            - string
+            - 'null'
+          format: date
+        effectiveEndDate:
+          type:
+            - string
+            - 'null'
+          format: date
+      required:
+        - required
+        - reason
+    StudentPickupRequirementResponse:
+      type: object
+      properties:
+        required:
+          type: boolean
+        ruleId:
+          type:
+            - string
+            - 'null'
+          format: uuid
+        effectiveStartDate:
+          type:
+            - string
+            - 'null'
+          format: date
+        effectiveEndDate:
+          type:
+            - string
+            - 'null'
+          format: date
+        reason:
+          type:
+            - string
+            - 'null'
+        effectivePickupRequired:
+          type: boolean
+        policyEvaluationAvailable:
+          type: boolean
+        ordinaryReleaseBlocked:
+          type: boolean
+        policyExplanation:
+          type: string
+    GatePolicyTargetRequest:
+      type: object
+      properties:
+        targetType:
+          type: string
+          enum:
+            - WHOLE_SCHOOL
+            - BRANCH
+            - CLASS
+            - SECTION
+            - STUDENT
+            - GUARDIAN
+            - AGE_RANGE
+        targetId:
+          type:
+            - string
+            - 'null'
+          format: uuid
+        minimumAge:
+          type:
+            - integer
+            - 'null'
+          minimum: 0
+          maximum: 120
+        maximumAge:
+          type:
+            - integer
+            - 'null'
+          minimum: 0
+          maximum: 120
+      required:
+        - targetType
+    GateDismissalRestrictionRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        active:
+          type:
+            - boolean
+            - 'null'
+        effectiveStartDate:
+          type:
+            - string
+            - 'null'
+          format: date
+        effectiveEndDate:
+          type:
+            - string
+            - 'null'
+          format: date
+        expression:
+          type: object
+          additionalProperties: true
+        targets:
+          type: array
+          items:
+            $ref: '#/components/schemas/GatePolicyTargetRequest'
+      required:
+        - reason
+        - expression
+        - targets
+    ParentRelationshipReconciliationRequest:
+      type: object
+      required:
+        - resolvedParentUserId
+        - reason
+      properties:
+        resolvedParentUserId:
+          type: string
+          format: uuid
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 2000
+    GateParentRelationshipCandidateResponse:
+      type: object
+      required:
+        - userId
+        - firstName
+        - lastName
+      properties:
+        userId:
+          type: string
+          format: uuid
+        firstName:
+          type: string
+        lastName:
+          type: string
+    GateParentRelationshipReconciliationResponse:
+      type: object
+      required:
+        - studentProfileId
+        - firstName
+        - lastName
+        - status
+        - candidates
+      properties:
+        studentProfileId:
+          type: string
+          format: uuid
+        firstName:
+          type: string
+        lastName:
+          type: string
+        admissionNumber:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum: [ZERO_PARENT_LINK, MULTIPLE_PARENT_LINKS]
+        candidates:
+          type: array
+          items:
+            $ref: '#/components/schemas/GateParentRelationshipCandidateResponse'
+    GateParentRelationshipReconciliationPage:
+      type: object
+      required:
+        - content
+        - page
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/GateParentRelationshipReconciliationResponse'
+        page:
+          $ref: '#/components/schemas/PageMetadata'
+    GateDismissalRestrictionResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        scope:
+          type: string
+        status:
+          type: string
+        effectiveStartDate:
+          type:
+            - string
+            - 'null'
+          format: date
+        effectiveEndDate:
+          type:
+            - string
+            - 'null'
+          format: date
+        expression:
+          type: object
+          additionalProperties: true
+        targets:
+          type: array
+          items:
+            $ref: '#/components/schemas/GatePolicyTargetRequest'
+        reason:
+          type: string
+    GateDismissalRestrictionPreviewRequest:
+      type: object
+      properties:
+        studentProfileId:
+          type: string
+          format: uuid
+        expression:
+          type: object
+          additionalProperties: true
+        effectiveStartDate:
+          type:
+            - string
+            - 'null'
+          format: date
+        effectiveEndDate:
+          type:
+            - string
+            - 'null'
+          format: date
+      required:
+        - studentProfileId
+        - expression
+    GateDismissalRestrictionPreviewResponse:
+      type: object
+      properties:
+        studentProfileId:
+          type: string
+          format: uuid
+        studentName:
+          type: string
+        matches:
+          type: boolean
+        evaluatedAt:
+          type: string
+          format: date-time
+        explanation:
+          type: string
+    GateRuleDisableRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 2000
+      required:
+        - reason
+    ParentPickupPreferenceRequest:
+      type: object
+      properties:
+        operationId:
+          type:
+            - string
+            - 'null'
+          format: uuid
+        enabled:
+          type: boolean
+        studentIds:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            format: uuid
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        effectiveStartDate:
+          type:
+            - string
+            - 'null'
+          format: date
+        effectiveEndDate:
+          type:
+            - string
+            - 'null'
+          format: date
+        expression:
+          type: object
+          additionalProperties: true
+      required:
+        - enabled
+        - studentIds
+        - reason
+        - expression
+    ParentPickupPreferencesResponse:
+      type: object
+      properties:
+        children:
+          type: array
+          items:
+            $ref: '#/components/schemas/ParentPickupPreferenceChild'
+    ParentPickupPreferenceChild:
+      type: object
+      properties:
+        studentProfileId:
+          type: string
+          format: uuid
+        pickupRequired:
+          type: boolean
+        canManage:
+          type: boolean
+        rules:
+          type: array
+          items:
+            $ref: '#/components/schemas/ParentPickupPreferenceRule'
+        effectivePickupRequired:
+          type: boolean
+        policyEvaluationAvailable:
+          type: boolean
+        ordinaryReleaseBlocked:
+          type: boolean
+        policyExplanation:
+          type: string
+    ParentPickupPreferenceRule:
+      type: object
+      properties:
+        ruleId:
+          type:
+            - string
+            - 'null'
+          format: uuid
+        reason:
+          type: string
+        effectiveStartDate:
+          type:
+            - string
+            - 'null'
+          format: date
+        effectiveEndDate:
+          type:
+            - string
+            - 'null'
+          format: date
+        expression:
+          type: object
+          additionalProperties: true
   securitySchemes:
     BearerAuth:
       type: http

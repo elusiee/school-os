@@ -1,11 +1,15 @@
 package com.empuci.school_mgt_system.modules.gate.service;
 
 import com.empuci.school_mgt_system.modules.gate.dto.request.GateDismissalRestrictionRequest;
+import com.empuci.school_mgt_system.modules.gate.dto.request.GateDismissalRestrictionPreviewRequest;
 import com.empuci.school_mgt_system.modules.gate.dto.request.GatePolicyTargetRequest;
 import com.empuci.school_mgt_system.modules.gate.dto.request.ParentPickupPreferenceRequest;
 import com.empuci.school_mgt_system.modules.gate.dto.request.ParentRelationshipReconciliationRequest;
 import com.empuci.school_mgt_system.modules.gate.dto.request.StudentPickupRequirementRequest;
 import com.empuci.school_mgt_system.modules.gate.dto.response.GateDismissalRestrictionResponse;
+import com.empuci.school_mgt_system.modules.gate.dto.response.GateDismissalRestrictionPreviewResponse;
+import com.empuci.school_mgt_system.modules.gate.dto.response.GateParentRelationshipCandidateResponse;
+import com.empuci.school_mgt_system.modules.gate.dto.response.GateParentRelationshipReconciliationResponse;
 import com.empuci.school_mgt_system.modules.gate.dto.response.ParentPickupPreferencesResponse;
 import com.empuci.school_mgt_system.modules.gate.dto.response.StudentPickupRequirementResponse;
 import com.empuci.school_mgt_system.modules.gate.entity.GatePolicyBulkOperation;
@@ -30,6 +34,7 @@ import com.empuci.school_mgt_system.modules.gate.repository.GatePolicyRuleStuden
 import com.empuci.school_mgt_system.modules.gate.repository.GatePolicyRuleTargetRepository;
 import com.empuci.school_mgt_system.modules.identity.entity.User;
 import com.empuci.school_mgt_system.modules.identity.repository.UserRepository;
+import com.empuci.school_mgt_system.modules.identity.repository.UserRoleAssignmentRepository;
 import com.empuci.school_mgt_system.modules.organization.entity.Branch;
 import com.empuci.school_mgt_system.modules.organization.repository.BranchRepository;
 import com.empuci.school_mgt_system.modules.student.entity.ParentStudentMapping;
@@ -41,25 +46,36 @@ import com.empuci.school_mgt_system.modules.academic.repository.ClassesRepositor
 import com.empuci.school_mgt_system.modules.academic.repository.ClassSectionRepository;
 import com.empuci.school_mgt_system.security.BranchContext;
 import com.empuci.school_mgt_system.security.TenantContext;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.time.DateTimeException;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
 public class GatePolicyManagementService {
+    private static final String PREFERENCE_CONFLICT_PREFIX = "PICKUP_PREFERENCE_RESTRICTION_CONFLICT:";
+    private static final String PREFERENCE_POLICY_UNAVAILABLE_PREFIX = "PICKUP_POLICY_UNAVAILABLE:";
+
     private final GatePolicyRuleRepository ruleRepository;
     private final GatePolicyRuleTargetRepository targetRepository;
     private final GatePolicyRuleStudentRepository ruleStudentRepository;
@@ -71,6 +87,7 @@ public class GatePolicyManagementService {
     private final ParentStudentMappingRepository parentMappingRepository;
     private final BranchRepository branchRepository;
     private final UserRepository userRepository;
+    private final UserRoleAssignmentRepository userRoleAssignmentRepository;
     private final ClassesRepository classesRepository;
     private final ClassSectionRepository classSectionRepository;
     private final GatePolicyExpressionValidator expressionValidator;
@@ -190,6 +207,13 @@ public class GatePolicyManagementService {
                     rulesByStudent.getOrDefault(studentId, List.of());
             GatePolicyEvaluator.Evaluation effective =
                     gatePolicyEvaluator.evaluateForDisplay(student, Instant.now());
+            String schoolRestrictionReason = effective.restrictionMatched()
+                    ? Objects.requireNonNullElse(
+                            schoolRestrictionReason(organizationId, student, effective),
+                            "A school dismissal restriction is active.")
+                    : effective.failClosed()
+                            ? "The school could not confirm whether your child may leave."
+                            : null;
             preferences.add(new ParentPickupPreferencesResponse.ChildPreference(
                     studentId,
                     !studentRules.isEmpty(),
@@ -198,7 +222,8 @@ public class GatePolicyManagementService {
                     effective.pickupRequired(),
                     !effective.failClosed(),
                     effective.restrictionMatched() || effective.failClosed(),
-                    effective.explanation()));
+                    effective.explanation(),
+                    schoolRestrictionReason));
         }
         return new ParentPickupPreferencesResponse(List.copyOf(preferences));
     }
@@ -378,6 +403,66 @@ public class GatePolicyManagementService {
                 .toList();
     }
 
+    @Transactional(readOnly = true)
+    public GateDismissalRestrictionPreviewResponse previewDismissalRestriction(
+            GateDismissalRestrictionPreviewRequest request) {
+        if (request == null || request.studentProfileId() == null
+                || request.expression() == null
+                || !expressionValidator.isValid(request.expression())
+                || !Integer.valueOf(2).equals(request.expression().get("schemaVersion"))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "A valid current-format rule expression and student are required.");
+        }
+        if (request.effectiveStartDate() != null && request.effectiveEndDate() != null
+                && request.effectiveStartDate().isAfter(request.effectiveEndDate())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Effective start date must not be after the end date.");
+        }
+        UUID organizationId = organizationId();
+        UUID branchId = BranchContext.getBranchId();
+        if (branchId == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "An active branch is required.");
+        }
+        StudentProfile student = studentProfileRepository
+                .findByIdAndBranchIdAndOrganizationId(
+                        request.studentProfileId(), branchId, organizationId)
+                .filter(profile -> !Boolean.TRUE.equals(profile.getIsArchived()))
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Student not found in the active branch."));
+        Instant evaluatedAt = Instant.now();
+        ZoneId branchZone;
+        try {
+            branchZone = ZoneId.of(student.getBranch().getTimezone());
+        } catch (RuntimeException exception) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
+                    "The active branch timezone cannot be evaluated.");
+        }
+        var localDate = evaluatedAt.atZone(branchZone).toLocalDate();
+        boolean effective = (request.effectiveStartDate() == null
+                || !localDate.isBefore(request.effectiveStartDate()))
+                && (request.effectiveEndDate() == null
+                || !localDate.isAfter(request.effectiveEndDate()));
+        boolean matches = effective
+                && gatePolicyEvaluator.previewExpressionForStudent(
+                        student, request.expression(), evaluatedAt);
+        String explanation = !effective
+                ? "This rule is not effective for the current date."
+                : matches
+                ? "This rule matches the student at the current branch time and would block ordinary release."
+                : "This rule does not match the student at the current branch time.";
+        String studentName = java.util.stream.Stream.of(student.getFirstName(), student.getLastName())
+                .filter(Objects::nonNull)
+                .map(String::trim)
+                .filter(name -> !name.isBlank())
+                .collect(java.util.stream.Collectors.joining(" "));
+        return new GateDismissalRestrictionPreviewResponse(
+                student.getId(),
+                studentName.isBlank() ? student.getAdmissionNumber() : studentName,
+                matches,
+                evaluatedAt,
+                explanation);
+    }
+
     @Transactional
     public void disableDismissalRestriction(
             UUID ruleId,
@@ -423,8 +508,13 @@ public class GatePolicyManagementService {
                     "Student, unresolved status and reason are required.");
         }
         UUID organizationId = organizationId();
+        UUID branchId = BranchContext.getBranchId();
+        if (branchId == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "An active branch is required.");
+        }
         StudentProfile student = studentProfileRepository
-                .findByIdAndOrganizationId(studentId, organizationId)
+                .findByIdAndBranchIdAndOrganizationId(studentId, branchId, organizationId)
+                .filter(profile -> !Boolean.TRUE.equals(profile.getIsArchived()))
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Student not found."));
         User actor = requireActor(actorUserId, organizationId);
@@ -452,6 +542,80 @@ public class GatePolicyManagementService {
         return reconciliation;
     }
 
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public Page<GateParentRelationshipReconciliationResponse> listParentRelationshipReconciliations(
+            Pageable pageable) {
+        UUID organizationId = organizationId();
+        UUID branchId = BranchContext.getBranchId();
+        if (branchId == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "An active branch is required.");
+        }
+        List<GateParentRelationshipStatus> unresolvedStatuses = List.of(
+                GateParentRelationshipStatus.ZERO_PARENT_LINK,
+                GateParentRelationshipStatus.MULTIPLE_PARENT_LINKS);
+        Page<StudentProfile> unresolved =
+                studentProfileRepository.findParentRelationshipIssues(
+                        organizationId, branchId, unresolvedStatuses, pageable);
+        List<UUID> studentIds = unresolved.getContent().stream().map(StudentProfile::getId).toList();
+        Map<UUID, List<GateParentRelationshipCandidateResponse>> candidatesByStudent = new LinkedHashMap<>();
+        Map<UUID, List<User>> linkedParentsByStudent = new LinkedHashMap<>();
+        Map<UUID, GateParentRelationshipStatus> persistedStatuses = new LinkedHashMap<>();
+        if (!studentIds.isEmpty()) {
+            for (ParentStudentMapping mapping : parentMappingRepository
+                    .findByStudentIdsAndOrganization(studentIds, organizationId)) {
+                User parent = mapping.getParent();
+                if (Boolean.TRUE.equals(parent.getIsActive())
+                        && !Boolean.TRUE.equals(parent.getIsArchived())) {
+                    linkedParentsByStudent.computeIfAbsent(
+                            mapping.getStudentProfile().getId(), ignored -> new ArrayList<>()).add(parent);
+                }
+            }
+            reconciliationRepository.findAllByOrganization_IdAndStudentProfile_IdInAndStatusIn(
+                            organizationId, studentIds, unresolvedStatuses)
+                    .forEach(item -> persistedStatuses.put(
+                            item.getStudentProfile().getId(), item.getStatus()));
+            List<User> activeBranchParents =
+                    userRepository.findActiveParentCandidatesByOrganizationAndBranch(
+                            organizationId, branchId);
+            for (StudentProfile student : unresolved.getContent()) {
+                List<User> linkedParents =
+                        linkedParentsByStudent.getOrDefault(student.getId(), List.of());
+                GateParentRelationshipStatus status = linkedParents.isEmpty()
+                        ? GateParentRelationshipStatus.ZERO_PARENT_LINK
+                        : linkedParents.size() > 1
+                                ? GateParentRelationshipStatus.MULTIPLE_PARENT_LINKS
+                                : persistedStatuses.getOrDefault(
+                                        student.getId(), GateParentRelationshipStatus.RESOLVED);
+                List<User> candidates = status == GateParentRelationshipStatus.ZERO_PARENT_LINK
+                        ? activeBranchParents
+                        : linkedParents;
+                candidatesByStudent.put(
+                        student.getId(),
+                        candidates.stream()
+                                .distinct()
+                                .map(parent -> new GateParentRelationshipCandidateResponse(
+                                        parent.getId(), parent.getFirstName(), parent.getLastName()))
+                                .toList());
+            }
+        }
+        return unresolved.map(student -> {
+            List<User> linkedParents = linkedParentsByStudent.getOrDefault(student.getId(), List.of());
+            GateParentRelationshipStatus status = linkedParents.isEmpty()
+                    ? GateParentRelationshipStatus.ZERO_PARENT_LINK
+                    : linkedParents.size() > 1
+                            ? GateParentRelationshipStatus.MULTIPLE_PARENT_LINKS
+                            : persistedStatuses.getOrDefault(
+                                    student.getId(), GateParentRelationshipStatus.RESOLVED);
+            return new GateParentRelationshipReconciliationResponse(
+                    student.getId(),
+                    student.getFirstName(),
+                    student.getLastName(),
+                    student.getAdmissionNumber(),
+                    status,
+                    candidatesByStudent.getOrDefault(student.getId(), List.of()));
+        });
+    }
+
     @Transactional
     public GateParentRelationshipReconciliation resolveParentRelationship(
             UUID studentId,
@@ -465,21 +629,40 @@ public class GatePolicyManagementService {
                     "Student, resolved parent account and reason are required.");
         }
         UUID organizationId = organizationId();
+        UUID branchId = BranchContext.getBranchId();
+        if (branchId == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "An active branch is required.");
+        }
         StudentProfile student = studentProfileRepository
-                .findByIdAndOrganizationId(studentId, organizationId)
+                .findByIdAndBranchIdAndOrganizationId(studentId, branchId, organizationId)
+                .filter(profile -> !Boolean.TRUE.equals(profile.getIsArchived()))
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Student not found."));
         List<ParentStudentMapping> mappings =
-                parentMappingRepository.findAllByStudentProfileIdIn(List.of(studentId));
+                parentMappingRepository.findByStudentIdsAndOrganization(
+                        List.of(studentId), organizationId);
         User parent = userRepository.findByOrganizationIdAndId(
                         organizationId, request.resolvedParentUserId())
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.BAD_REQUEST, "Resolved parent account is outside the tenant."));
+        if (!Boolean.TRUE.equals(parent.getIsActive())
+                || Boolean.TRUE.equals(parent.getIsArchived())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "The resolved parent account is not active.");
+        }
         boolean alreadyLinked = mappings.stream().anyMatch(mapping ->
                 mapping.getParent().getId().equals(request.resolvedParentUserId())
                         && organizationId.equals(mapping.getOrganizationId()));
+        boolean hasActiveLinkedParent = mappings.stream().anyMatch(mapping ->
+                Boolean.TRUE.equals(mapping.getParent().getIsActive())
+                        && !Boolean.TRUE.equals(mapping.getParent().getIsArchived()));
         if (!alreadyLinked) {
-            if (mappings.isEmpty()) {
+            if (!hasActiveLinkedParent) {
+                if (!userRoleAssignmentRepository.hasActiveParentRoleInBranch(
+                        parent.getId(), organizationId, branchId)) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                            "Choose an active parent account for this branch.");
+                }
                 parentMappingRepository.save(ParentStudentMapping.builder()
                         .organizationId(organizationId)
                         .parent(parent)
@@ -698,6 +881,11 @@ public class GatePolicyManagementService {
                             HttpStatus.BAD_REQUEST,
                             "Selected child is not linked uniquely to this parent account: " + studentId);
                 }
+                String preferenceConflict = parentPreferenceConflict(
+                        organizationId, student, request, Instant.now());
+                if (preferenceConflict != null) {
+                    throw new ResponseStatusException(HttpStatus.CONFLICT, preferenceConflict);
+                }
             } catch (ResponseStatusException exception) {
                 operation.setStatus(GatePolicyBulkOperationStatus.FAILED);
                 operation.setCompletedAt(Instant.now());
@@ -715,6 +903,8 @@ public class GatePolicyManagementService {
 
         GatePolicyRule rule = null;
         if (Boolean.TRUE.equals(request.enabled())) {
+            removeParentPreferenceSnapshots(
+                    organizationId, parentUserId, parent, studentIds, request.reason().trim());
             rule = GatePolicyRule.builder()
                     .organization(parent.getOrganization())
                     .scope(GatePolicyRuleScope.WHOLE_SCHOOL)
@@ -754,47 +944,8 @@ public class GatePolicyManagementService {
                             "studentIds", studentIds.stream().map(UUID::toString).toList()))
                     .build());
         } else {
-            for (GatePolicyRule active : ruleRepository.findActiveForScope(
-                    organizationId, BranchContext.getBranchId())) {
-                if (active.getAuthoritySource() == GatePolicyRuleAuthority.PARENT
-                        && active.getParentUser() != null
-                        && active.getParentUser().getId().equals(parentUserId)) {
-                    List<com.empuci.school_mgt_system.modules.gate.entity.GatePolicyRuleStudent> snapshots =
-                            ruleStudentRepository.findAllByOrganizationIdAndRule_Id(
-                                    organizationId, active.getId());
-                    List<UUID> removedStudentIds = new ArrayList<>();
-                    for (UUID studentId : studentIds) {
-                        var matching = snapshots.stream()
-                                .filter(row -> row.getStudentProfile().getId().equals(studentId))
-                                .toList();
-                        if (!matching.isEmpty()) {
-                            ruleStudentRepository.deleteAll(matching);
-                            removedStudentIds.add(studentId);
-                        }
-                    }
-                    if (!removedStudentIds.isEmpty()) {
-                        long remaining = ruleStudentRepository
-                                .findAllByOrganizationIdAndRule_Id(
-                                        organizationId, active.getId()).size();
-                        if (remaining == 0) {
-                            active.setStatus(GatePolicyRuleStatus.DISABLED);
-                            active.setUpdatedBy(parent);
-                            ruleRepository.save(active);
-                        }
-                        ruleHistoryRepository.save(GatePolicyRuleHistory.builder()
-                                .organizationId(organizationId)
-                                .rule(active)
-                                .action(com.empuci.school_mgt_system.modules.gate.enums.GatePolicyHistoryAction.DISABLED)
-                                .actor(parent)
-                                .reason(request.reason().trim())
-                                .afterState(Map.of(
-                                        "enabled", false,
-                                        "removedStudentIds",
-                                        removedStudentIds.stream().map(UUID::toString).toList()))
-                                .build());
-                    }
-                }
-            }
+            removeParentPreferenceSnapshots(
+                    organizationId, parentUserId, parent, studentIds, request.reason().trim());
         }
 
         operation.setStatus(GatePolicyBulkOperationStatus.COMPLETED);
@@ -808,6 +959,128 @@ public class GatePolicyManagementService {
                 "outcome", "COMPLETED",
                 "studentCount", studentIds.size()));
         return bulkOperationRepository.save(operation);
+    }
+
+    private String parentPreferenceConflict(
+            UUID organizationId,
+            StudentProfile student,
+            ParentPickupPreferenceRequest request,
+            Instant now) {
+        if (Boolean.TRUE.equals(request.enabled())) {
+            if (student.getBranch() == null || student.getBranch().getTimezone() == null) {
+                return PREFERENCE_POLICY_UNAVAILABLE_PREFIX
+                        + "School pickup rules could not be checked. Try again later.";
+            }
+            LocalDate localDate;
+            try {
+                localDate = now.atZone(ZoneId.of(student.getBranch().getTimezone())).toLocalDate();
+            } catch (DateTimeException exception) {
+                return PREFERENCE_POLICY_UNAVAILABLE_PREFIX
+                        + "School pickup rules could not be checked. Try again later.";
+            }
+            if ((request.effectiveStartDate() != null
+                    && localDate.isBefore(request.effectiveStartDate()))
+                    || (request.effectiveEndDate() != null
+                    && localDate.isAfter(request.effectiveEndDate()))) {
+                return null;
+            }
+            try {
+                if (!gatePolicyEvaluator.previewExpressionForStudent(
+                        student, request.expression(), now)) {
+                    return null;
+                }
+            } catch (IllegalArgumentException exception) {
+                return PREFERENCE_POLICY_UNAVAILABLE_PREFIX
+                        + "School pickup rules could not be checked. Try again later.";
+            }
+        }
+
+        GatePolicyEvaluator.Evaluation evaluation =
+                gatePolicyEvaluator.evaluateForDisplay(student, now);
+        if (evaluation.failClosed()) {
+            return PREFERENCE_POLICY_UNAVAILABLE_PREFIX
+                    + "School pickup rules could not be checked. Try again later.";
+        }
+        if (!evaluation.restrictionMatched()) {
+            return null;
+        }
+
+        String reason = schoolRestrictionReason(organizationId, student, evaluation);
+        String studentName = java.util.stream.Stream.of(student.getFirstName(), student.getLastName())
+                .filter(Objects::nonNull)
+                .filter(name -> !name.isBlank())
+                .collect(java.util.stream.Collectors.joining(" "));
+        String childLabel = studentName.isBlank() ? "this child" : studentName;
+        return PREFERENCE_CONFLICT_PREFIX + childLabel + ": "
+                + (reason == null ? "A school dismissal restriction is active." : reason);
+    }
+
+    private String schoolRestrictionReason(
+            UUID organizationId,
+            StudentProfile student,
+            GatePolicyEvaluator.Evaluation evaluation) {
+        if (student.getBranch() == null) {
+            return null;
+        }
+        Set<UUID> matchedRuleIds = Set.copyOf(evaluation.matchedRuleIds());
+        return ruleRepository.findActiveForScope(organizationId, student.getBranch().getId()).stream()
+                .filter(rule -> matchedRuleIds.contains(rule.getId()))
+                .filter(rule -> rule.getAuthoritySource() == GatePolicyRuleAuthority.SCHOOL
+                        && rule.getCategory() == GatePolicyRuleCategory.DISMISSAL_RESTRICTION)
+                .map(GatePolicyRule::getReason)
+                .filter(reason -> reason != null && !reason.isBlank())
+                .findFirst()
+                .orElse(null);
+    }
+
+    private void removeParentPreferenceSnapshots(
+            UUID organizationId,
+            UUID parentUserId,
+            User parent,
+            List<UUID> studentIds,
+            String reason) {
+        for (GatePolicyRule active : ruleRepository.findActiveForScope(
+                organizationId, BranchContext.getBranchId())) {
+            if (active.getAuthoritySource() != GatePolicyRuleAuthority.PARENT
+                    || active.getParentUser() == null
+                    || !active.getParentUser().getId().equals(parentUserId)) {
+                continue;
+            }
+            List<GatePolicyRuleStudent> snapshots =
+                    ruleStudentRepository.findAllByOrganizationIdAndRule_Id(
+                            organizationId, active.getId());
+            List<UUID> removedStudentIds = new ArrayList<>();
+            for (UUID studentId : studentIds) {
+                List<GatePolicyRuleStudent> matching = snapshots.stream()
+                        .filter(row -> row.getStudentProfile().getId().equals(studentId))
+                        .toList();
+                if (!matching.isEmpty()) {
+                    ruleStudentRepository.deleteAll(matching);
+                    removedStudentIds.add(studentId);
+                }
+            }
+            if (removedStudentIds.isEmpty()) {
+                continue;
+            }
+            long remaining = ruleStudentRepository
+                    .findAllByOrganizationIdAndRule_Id(organizationId, active.getId()).size();
+            if (remaining == 0) {
+                active.setStatus(GatePolicyRuleStatus.DISABLED);
+                active.setUpdatedBy(parent);
+                ruleRepository.save(active);
+            }
+            ruleHistoryRepository.save(GatePolicyRuleHistory.builder()
+                    .organizationId(organizationId)
+                    .rule(active)
+                    .action(com.empuci.school_mgt_system.modules.gate.enums.GatePolicyHistoryAction.DISABLED)
+                    .actor(parent)
+                    .reason(reason)
+                    .afterState(Map.of(
+                            "enabled", false,
+                            "removedStudentIds",
+                            removedStudentIds.stream().map(UUID::toString).toList()))
+                    .build());
+        }
     }
 
     private void disableExistingStudentSchoolRules(

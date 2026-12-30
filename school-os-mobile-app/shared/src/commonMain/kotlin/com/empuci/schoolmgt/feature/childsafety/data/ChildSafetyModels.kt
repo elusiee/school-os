@@ -113,6 +113,33 @@ data class ParentPickupPreferenceRequest(
 )
 
 @Serializable
+data class ParentPickupPreferencesDto(
+    val children: List<ParentPickupPreferenceChildDto> = emptyList(),
+)
+
+@Serializable
+data class ParentPickupPreferenceChildDto(
+    val studentProfileId: String,
+    val pickupRequired: Boolean = false,
+    val canManage: Boolean = false,
+    val rules: List<ParentPickupPreferenceRuleDto> = emptyList(),
+    val effectivePickupRequired: Boolean = false,
+    val policyEvaluationAvailable: Boolean = false,
+    val ordinaryReleaseBlocked: Boolean = false,
+    val policyExplanation: String = "",
+    val schoolRestrictionReason: String? = null,
+)
+
+@Serializable
+data class ParentPickupPreferenceRuleDto(
+    val ruleId: String? = null,
+    val reason: String? = null,
+    val effectiveStartDate: String? = null,
+    val effectiveEndDate: String? = null,
+    val expression: Map<String, kotlinx.serialization.json.JsonElement> = emptyMap(),
+)
+
+@Serializable
 data class ParentDismissalStateDto(
     val studentProfileId: String? = null,
     val studentName: String? = null,

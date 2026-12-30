@@ -2,8 +2,10 @@ package com.empuci.school_mgt_system.modules.gate.controller;
 
 import com.empuci.school_mgt_system.modules.gate.dto.request.GateMovementRequest;
 import com.empuci.school_mgt_system.modules.gate.dto.request.GateDismissalRestrictionRequest;
+import com.empuci.school_mgt_system.modules.gate.dto.request.GateDismissalRestrictionPreviewRequest;
 import com.empuci.school_mgt_system.modules.gate.dto.request.StudentPickupRequirementRequest;
 import com.empuci.school_mgt_system.modules.gate.dto.request.ParentRelationshipReconciliationRequest;
+import com.empuci.school_mgt_system.modules.gate.dto.response.GateParentRelationshipReconciliationResponse;
 import com.empuci.school_mgt_system.modules.gate.dto.request.GateRuleDisableRequest;
 import com.empuci.school_mgt_system.modules.gate.dto.request.GateDismissalPolicyUpdateRequest;
 import com.empuci.school_mgt_system.modules.gate.dto.request.GateSettingsUpdateRequest;
@@ -25,6 +27,7 @@ import com.empuci.school_mgt_system.modules.gate.dto.response.GateEventResponse;
 import com.empuci.school_mgt_system.modules.gate.dto.response.GateReportPage;
 import com.empuci.school_mgt_system.modules.gate.dto.response.GateReconciliationItem;
 import com.empuci.school_mgt_system.modules.gate.dto.response.GateDismissalRestrictionResponse;
+import com.empuci.school_mgt_system.modules.gate.dto.response.GateDismissalRestrictionPreviewResponse;
 import com.empuci.school_mgt_system.modules.gate.dto.response.GateSettingsResponse;
 import com.empuci.school_mgt_system.modules.gate.dto.response.GateDismissalPolicyResponse;
 import com.empuci.school_mgt_system.modules.gate.dto.response.PickupReleaseReportRow;
@@ -69,6 +72,9 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 
 @RestController
 @RequestMapping("/gate")
@@ -315,6 +321,14 @@ public class GateController {
                         request, currentUserId()).getId());
     }
 
+    @PostMapping("/dismissal-restrictions/preview")
+    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'GATE_SETTINGS_MANAGE')")
+    public ResponseEntity<GateDismissalRestrictionPreviewResponse> previewDismissalRestriction(
+            @Valid @RequestBody GateDismissalRestrictionPreviewRequest request) {
+        return ResponseEntity.ok(
+                gatePolicyManagementService.previewDismissalRestriction(request));
+    }
+
     @PutMapping("/dismissal-restrictions/{ruleId}")
     @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'GATE_SETTINGS_MANAGE')")
     public ResponseEntity<UUID> updateDismissalRestriction(
@@ -334,8 +348,18 @@ public class GateController {
         return ResponseEntity.noContent().build();
     }
 
+    @GetMapping("/parent-reconciliations")
+    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'GATE_SETTINGS_MANAGE') and "
+            + "@authorizationEvaluator.hasPermission(authentication, 'PARENT_VIEW')")
+    public ResponseEntity<Page<GateParentRelationshipReconciliationResponse>> listParentReconciliations(
+            @PageableDefault(size = 20) Pageable pageable) {
+        return ResponseEntity.ok(
+                gatePolicyManagementService.listParentRelationshipReconciliations(pageable));
+    }
+
     @PostMapping("/students/{studentId}/parent-reconciliation/resolve")
-    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'GATE_SETTINGS_MANAGE')")
+    @PreAuthorize("@authorizationEvaluator.hasPermission(authentication, 'GATE_SETTINGS_MANAGE') and "
+            + "@authorizationEvaluator.hasPermission(authentication, 'PARENT_VIEW')")
     public ResponseEntity<Void> resolveParentReconciliation(
             @PathVariable UUID studentId,
             @Valid @RequestBody ParentRelationshipReconciliationRequest request) {

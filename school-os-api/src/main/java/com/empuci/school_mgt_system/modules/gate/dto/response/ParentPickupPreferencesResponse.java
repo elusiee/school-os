@@ -14,7 +14,8 @@ public record ParentPickupPreferencesResponse(List<ChildPreference> children) {
             boolean effectivePickupRequired,
             boolean policyEvaluationAvailable,
             boolean ordinaryReleaseBlocked,
-            String policyExplanation) {}
+            String policyExplanation,
+            String schoolRestrictionReason) {}
 
     public record PreferenceRule(
             UUID ruleId,

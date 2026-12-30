@@ -164,6 +164,21 @@ class GateApi(private val client: AuthenticatedSchoolApiClient) {
         mutate("/gate/students/$studentId/dismissal-authorization", HttpMethod.Put, json.encodeToString(request))
     )
 
+    suspend fun studentPickupRequirement(studentId: String): StudentPickupRequirementDto =
+        json.decodeFromString(get("/gate/students/$studentId/pickup-requirement"))
+
+    suspend fun updateStudentPickupRequirement(
+        studentId: String,
+        request: StudentPickupRequirementRequest,
+    ): String? {
+        val body = mutate(
+            "/gate/students/$studentId/pickup-requirement",
+            HttpMethod.Put,
+            json.encodeToString(request),
+        )
+        return body.takeIf { it.isNotBlank() }?.let { json.decodeFromString<String?>(it) }
+    }
+
     suspend fun suspendStudentDismissal(
         studentId: String,
         request: StudentDismissalSuspensionRequest

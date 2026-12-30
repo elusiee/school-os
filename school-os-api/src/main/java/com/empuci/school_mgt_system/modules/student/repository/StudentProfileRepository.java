@@ -33,6 +33,35 @@ public interface StudentProfileRepository extends BranchScopedRepository<Student
     java.util.Optional<StudentProfile> findByIdAndBranchIdAndOrganizationId(
             UUID id, UUID branchId, UUID organizationId);
 
+    @Query("""
+        SELECT s
+        FROM StudentProfile s
+        WHERE s.organization.id = :organizationId
+          AND s.branch.id = :branchId
+          AND s.isArchived = false
+          AND (
+              (SELECT COUNT(m)
+               FROM ParentStudentMapping m
+               WHERE m.studentProfile.id = s.id
+                 AND m.organizationId = :organizationId
+                 AND m.parent.isActive = true
+                 AND m.parent.isArchived = false) <> 1
+              OR EXISTS (
+                  SELECT r
+                  FROM GateParentRelationshipReconciliation r
+                  WHERE r.organization.id = :organizationId
+                    AND r.studentProfile.id = s.id
+                    AND r.status IN :unresolvedStatuses
+              )
+          )
+        ORDER BY s.lastName, s.firstName
+        """)
+    Page<StudentProfile> findParentRelationshipIssues(
+            @Param("organizationId") UUID organizationId,
+            @Param("branchId") UUID branchId,
+            @Param("unresolvedStatuses") Collection<com.empuci.school_mgt_system.modules.gate.enums.GateParentRelationshipStatus> unresolvedStatuses,
+            Pageable pageable);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
             SELECT s

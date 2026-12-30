@@ -53,6 +53,21 @@ class AccessRulesTest {
     }
 
     @Test
+    fun pickupPolicyEndpointsRequireTheMatchingManagementPermission() {
+        val schoolRead = EndpointAccess.rule("GET", "/gate/students/{studentId}/pickup-requirement")!!
+        val schoolWrite = EndpointAccess.rule("PUT", "/gate/students/{studentId}/pickup-requirement")!!
+        val parentRead = EndpointAccess.rule("GET", "/parents/me/gate/pickup-preferences")!!
+        val parentWrite = EndpointAccess.rule("PUT", "/parents/me/gate/pickup-preferences")!!
+
+        assertEquals(listOf("GATE_STUDENT_DISMISSAL_MANAGE"), schoolRead.all)
+        assertEquals(listOf("GATE_STUDENT_DISMISSAL_MANAGE"), schoolWrite.all)
+        assertEquals(listOf("PARENT_PORTAL_VIEW"), parentRead.all)
+        assertEquals(listOf("PARENT_PORTAL_VIEW"), parentWrite.all)
+        assertTrue(parentRead.schoolWide)
+        assertTrue(parentWrite.schoolWide)
+    }
+
+    @Test
     fun friendlyNamesFallBackToReadableCodes() {
         assertEquals("View Students", permissionName("STUDENT_VIEW"))
         assertEquals("Some new thing", permissionName("SOME_NEW_THING"))
