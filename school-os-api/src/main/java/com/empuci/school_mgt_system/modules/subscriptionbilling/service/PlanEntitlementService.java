@@ -55,6 +55,13 @@ public class PlanEntitlementService {
     public static final String MASS_BILLING = "mass_billing";
     public static final String RESULT_FINALIZATION = "result_finalization";
     public static final String REPORT_EXPORT = "report_export";
+    public static final String HOSTEL = "hostel";
+    public static final String TRANSPORTATION = "transportation";
+    public static final String RECRUITMENT = "recruitment";
+    public static final String QUESTION_BANK = "question_bank";
+    public static final String CURRICULUM = "curriculum";
+    public static final String CBT_ASSESSMENTS = "cbt_assessments";
+    public static final String STUDENT_ID_CARDS = "student_id_cards";
 
     private static final List<String> ENTITLED_STATUSES = List.of("ACTIVE", "TRIAL");
 

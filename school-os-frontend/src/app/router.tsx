@@ -94,6 +94,9 @@ import { SupportPage } from '@/features/support/support-page'
 import { SubscriptionPage } from '@/features/subscription/subscription-page'
 import { PaymentCallbackPage } from '@/features/subscription/payment-callback-page'
 import { LibraryPage } from '@/features/library/library-page'
+import { HostelPage } from '@/features/hostel/hostel-page'
+import { TransportPage } from '@/features/transport/transport-page'
+import { ChildBoardingTransportPage } from '@/features/parent/child-boarding-transport-page'
 import { ReportsPage } from '@/features/reports/reports-page'
 import { AuditPage } from '@/features/audit/audit-page'
 import { FilesPage } from '@/features/files/files-page'
@@ -235,13 +238,13 @@ const BUILT: Record<string, ComponentType> = {
   '/academics/question-bank': QuestionBankPage,
   '/academics/schedule-public-settings': SchedulePublicSettingsPage,
   '/my-schedule': MySchedulePage, '/children': MyChildrenPage, '/child-curriculum': ChildCurriculumPage, '/child-safety': ChildSafetyPage, '/child-schedule': ChildSchedulePage,
-  '/assignments': AssignmentsPage, '/child-assignments': ChildAssignmentsPage,
+  '/assignments': AssignmentsPage, '/child-assignments': ChildAssignmentsPage, '/child-boarding-transport': ChildBoardingTransportPage,
   '/report-cards': ReportCardsPage, '/report-card-designer': ReportCardDesignerPage, '/attendance': AttendancePage, '/gate': GatePage, '/student-safety': StudentSafetyPage, '/grading': GradingPage,
   '/finance/fees': FeesPage, '/finance/bills': BillsPage, '/finance/payments': PaymentsPage, '/finance/reports': FinancialReportsPage,
   '/communication/news': NewsPage, '/communication/broadcasts': BroadcastsPage, '/communication/messages': MessagesPage, '/forms': FormsPage, '/admin/custom-fields': CustomFieldsSettingsPage, '/notifications': NotificationsPage,
 
   '/careers/recruitment/vacancies': RecruitmentVacanciesPage, '/careers/recruitment/applications': RecruitmentApplicationsPage, '/careers/recruitment/interviews': RecruitmentInterviewsPage, '/careers/recruitment/evaluation-templates': RecruitmentEvaluationTemplatesPage, '/careers/recruitment/onboarding': RecruitmentOnboardingPage, '/careers/recruitment/onboarding-templates': RecruitmentOnboardingTemplatesPage,
-  '/admin/users': UsersPage, '/admin/roles': RolesPage, '/admin/branches': BranchesPage, '/admin/organization': OrganizationPage, '/admin/payment-settings': PaymentSettingsPage, '/legal': LegalPage, '/support': SupportPage, '/library': LibraryPage, '/reports': ReportsPage, '/audit': AuditPage, '/files': FilesPage,
+  '/admin/users': UsersPage, '/admin/roles': RolesPage, '/admin/branches': BranchesPage, '/admin/organization': OrganizationPage, '/admin/payment-settings': PaymentSettingsPage, '/legal': LegalPage, '/support': SupportPage, '/library': LibraryPage, '/hostel': HostelPage, '/transport': TransportPage, '/reports': ReportsPage, '/audit': AuditPage, '/files': FilesPage,
   '/account/profile': ProfilePage,
   '/account/security': SecurityPage,
   '/subscription': SubscriptionPage,

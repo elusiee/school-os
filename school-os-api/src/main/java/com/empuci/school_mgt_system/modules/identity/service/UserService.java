@@ -894,7 +894,9 @@ public class UserService {
             case STUDENT -> studentProfileRepository.findById(id)
                     .map(s -> (s.getFirstName() + " " + s.getLastName()).trim())
                     .orElse(null);
-            case RESULT, ASSESSMENT_CONFIG, QUESTION_BANK_QUESTION -> null;
+            case RESULT, ASSESSMENT_CONFIG, QUESTION_BANK_QUESTION,
+                 HOSTEL_BUILDING, HOSTEL_ROOM,
+                 TRANSPORT_PROVIDER, TRANSPORT_VEHICLE, TRANSPORT_ROUTE, TRANSPORT_TRIP -> null;
         };
     }
 

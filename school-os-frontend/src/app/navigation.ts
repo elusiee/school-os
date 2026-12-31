@@ -1,5 +1,5 @@
 import {
-  BookOpen, Building2, Briefcase, CalendarDays, CalendarClock, ClipboardCheck, ClipboardList, DoorOpen, FileBarChart, FileText, Globe2, GraduationCap, History, KeyRound,
+  BookOpen, Building2, Briefcase, Bus, CalendarDays, CalendarClock, ClipboardCheck, ClipboardList, DoorOpen, FileBarChart, FileText, Globe2, GraduationCap, History, KeyRound,
   LayoutDashboard, Library, Megaphone, Newspaper, MessageSquare, Bell, Receipt, Settings, ShieldCheck, Table2, Users, UserCog, Wallet,
   Landmark, School, Layers, LifeBuoy, FolderOpen, Baby, ListPlus, CreditCard, UserRound, type LucideIcon,
 } from 'lucide-react'
@@ -31,6 +31,8 @@ export interface NavItem {
   audience?: NavAudience
   /** plan entitlement(s) required in addition to RBAC */
   entitlement?: EntitlementCode | readonly EntitlementCode[]
+  /** optional org+branch operational module toggle required in addition to entitlement and RBAC */
+  managedModule?: 'HOSTEL' | 'TRANSPORTATION'
   /** this item is also available to authenticated users with a session-bound invigilator assignment */
   assignedInvigilatorAccess?: boolean
   /** build phase, shown on screens that are not built yet */
@@ -57,6 +59,15 @@ export function navItemPermissionAllowed(
   return allows(item.rule) || (item.assignedInvigilatorAccess === true && hasAssignedInvigilatorSession)
 }
 
+/** Module-activation guard for future Hostel and Transportation navigation items (ADR-01). */
+export function navItemModuleAllowed(
+  item: NavItem,
+  effectiveModules: ReadonlySet<'HOSTEL' | 'TRANSPORTATION'> | undefined,
+): boolean {
+  if (!item.managedModule) return true
+  return effectiveModules?.has(item.managedModule) ?? false
+}
+
 export const NAV: NavGroup[] = [
   { label: 'Overview', items: [
     { label: 'Dashboard', path: '', icon: LayoutDashboard },
@@ -73,6 +84,7 @@ export const NAV: NavGroup[] = [
       { label: 'Child safety & pickup', path: '/child-safety', icon: ShieldCheck, entitlement: ENTITLEMENTS.PARENT_PORTAL, rule: any('PARENT_PORTAL_VIEW'), audience: 'parent', purpose: 'Review school-day movements and manage temporary pickup authorizations for your linked children.' },
       { label: 'Child schedule', path: '/child-schedule', icon: CalendarClock, entitlement: ENTITLEMENTS.PARENT_PORTAL, rule: any('TIMETABLE_VIEW', 'ASSESSMENT_SCHEDULE_VIEW'), audience: 'parent', purpose: 'Published timetable and assessment dates for one linked child.' },
       { label: 'Assignments', path: '/child-assignments', entitlement: ENTITLEMENTS.PARENT_PORTAL, icon: BookOpen, audience: 'parent', purpose: 'Assignments, marks and feedback for each linked child.' },
+      { label: 'Boarding & transport', path: '/child-boarding-transport', entitlement: ENTITLEMENTS.PARENT_PORTAL, rule: any('PARENT_PORTAL_VIEW'), icon: Bus, audience: 'parent', purpose: 'Linked-child hostel boarding and school transportation summary.' },
     ],
   },
   {
@@ -92,17 +104,17 @@ export const NAV: NavGroup[] = [
     label: 'Assessment & Examination',
     items: [
       { label: 'Assessments', path: '/academics/assessments', icon: ClipboardCheck, entitlement: ENTITLEMENTS.ASSESSMENTS, rule: any('ASSESSMENT_VIEW', 'ASSESSMENT_VIEW_ALL', 'ASSESSMENT_CREATE', 'ASSESSMENT_UPDATE', 'ASSESSMENT_PUBLISH') },
-      { label: 'Question bank', path: '/academics/question-bank', icon: BookOpen, entitlement: ENTITLEMENTS.ASSESSMENTS, rule: any('QUESTION_BANK_VIEW'), audience: 'staff', purpose: 'Browse questions available to you by type, difficulty and search terms.' },
+      { label: 'Question bank', path: '/academics/question-bank', icon: BookOpen, entitlement: ENTITLEMENTS.QUESTION_BANK, rule: any('QUESTION_BANK_VIEW'), audience: 'staff', purpose: 'Browse questions available to you by type, difficulty and search terms.' },
       { label: 'Assessment calendar', path: '/academics/assessment-calendar', icon: CalendarClock, entitlement: ENTITLEMENTS.ASSESSMENTS, rule: any('ASSESSMENT_VIEW', 'ASSESSMENT_VIEW_ALL', 'ASSESSMENT_CREATE', 'ASSESSMENT_UPDATE', 'ASSESSMENT_PUBLISH') },
-      { label: 'Assessment devices', path: '/academics/assessment-devices', icon: ShieldCheck, entitlement: ENTITLEMENTS.ASSESSMENTS, audience: 'staff', rule: any('ASSESSMENT_MANAGE_VENUES', 'ASSESSMENT_MANAGE_INVIGILATORS'), assignedInvigilatorAccess: true },
-      { label: 'Assessment operations', path: '/academics/assessment-operations', icon: ClipboardCheck, entitlement: ENTITLEMENTS.ASSESSMENTS, rule: any('ASSESSMENT_VIEW', 'ASSESSMENT_VIEW_ALL', 'ASSESSMENT_MANAGE_INVIGILATORS') },
+      { label: 'Assessment devices', path: '/academics/assessment-devices', icon: ShieldCheck, entitlement: ENTITLEMENTS.CBT_ASSESSMENTS, audience: 'staff', rule: any('ASSESSMENT_MANAGE_VENUES', 'ASSESSMENT_MANAGE_INVIGILATORS'), assignedInvigilatorAccess: true },
+      { label: 'Assessment operations', path: '/academics/assessment-operations', icon: ClipboardCheck, entitlement: ENTITLEMENTS.CBT_ASSESSMENTS, rule: any('ASSESSMENT_VIEW', 'ASSESSMENT_VIEW_ALL', 'ASSESSMENT_MANAGE_INVIGILATORS') },
     ],
   },
   {
     label: 'Teaching',
     items: [
       { label: 'My schedule', path: '/my-schedule', icon: CalendarClock, entitlement: ENTITLEMENTS.TIMETABLES, rule: any('TIMETABLE_VIEW', 'ASSESSMENT_SCHEDULE_VIEW'), audience: 'staff' },
-      { label: 'Scheme of Work', path: '/academics/scheme-of-work', icon: BookOpen, entitlement: ENTITLEMENTS.ACADEMIC_SESSIONS, rule: any('SCHEME_OF_WORK_VIEW', 'CURRICULUM_PROGRESS_UPDATE'), audience: 'staff', purpose: 'View published curriculum and record teaching progress for assigned class sections.' },
+      { label: 'Scheme of Work', path: '/academics/scheme-of-work', icon: BookOpen, entitlement: ENTITLEMENTS.CURRICULUM, rule: any('SCHEME_OF_WORK_VIEW', 'CURRICULUM_PROGRESS_UPDATE'), audience: 'staff', purpose: 'View published curriculum and record teaching progress for assigned class sections.' },
       { label: 'Attendance', path: '/attendance', icon: ClipboardCheck, entitlement: ENTITLEMENTS.ATTENDANCE, rule: any('ATTENDANCE_VIEW', 'ATTENDANCE_MARK', 'ATTENDANCE_REPORT'), purpose: 'Record daily and subject attendance, review reports.' },
       { label: 'Gate', path: '/gate', icon: DoorOpen, entitlement: ENTITLEMENTS.GATE, rule: any('GATE_DASHBOARD_VIEW', 'GATE_ARRIVAL_RECORD', 'GATE_DEPARTURE_RECORD', 'GATE_SETTINGS_MANAGE', 'PICKUP_VERIFY'), audience: 'staff', purpose: 'Record arrivals and departures, scan student ID cards and manage branch gate policy.' },
       { label: 'Student safety', path: '/student-safety', icon: ShieldCheck, entitlement: ENTITLEMENTS.GATE, rule: any('GATE_CAMPUS_VIEW', 'GATE_HISTORY_VIEW', 'GATE_REPORT_VIEW', 'GATE_STUDENT_DISMISSAL_MANAGE'), audience: 'staff', purpose: 'Review student presence, pickup requirements and dismissal restrictions.' },
@@ -134,12 +146,19 @@ export const NAV: NavGroup[] = [
   {
     label: 'Recruitment',
     items: [
-      { label: 'Vacancies', path: '/careers/recruitment/vacancies', icon: Briefcase, rule: any('CAREER_VACANCY_VIEW'), purpose: 'Create, publish and manage job vacancies.' },
-      { label: 'Applications', path: '/careers/recruitment/applications', icon: ClipboardList, rule: any('CAREER_APPLICATION_VIEW'), purpose: 'Review candidate applications and manage hiring workflow.' },
-      { label: 'Interviews', path: '/careers/recruitment/interviews', icon: CalendarClock, rule: any('CAREER_INTERVIEW_VIEW', 'CAREER_INTERVIEW_ASSIGNED_VIEW', 'CAREER_INTERVIEW_MANAGE'), purpose: 'View interview calendar and details across recruitment.' },
-      { label: 'Evaluation templates', path: '/careers/recruitment/evaluation-templates', icon: ClipboardCheck, rule: any('CAREER_EVALUATION_TEMPLATE_MANAGE'), purpose: 'Create evaluation templates and versions for interviews.' },
-      { label: 'Onboarding', path: '/careers/recruitment/onboarding', icon: ClipboardList, rule: any('CAREER_ONBOARDING_VIEW', 'CAREER_ONBOARDING_MANAGE', 'CAREER_ONBOARDING_APPROVE'), purpose: 'Track onboarding handoffs created from accepted offers.' },
-      { label: 'Onboarding templates', path: '/careers/recruitment/onboarding-templates', icon: ClipboardCheck, rule: any('CAREER_ONBOARDING_TEMPLATE_MANAGE', 'CAREER_ONBOARDING_VIEW', 'CAREER_ONBOARDING_MANAGE', 'CAREER_ONBOARDING_APPROVE'), purpose: 'Manage onboarding templates and versions.' },
+      { label: 'Vacancies', path: '/careers/recruitment/vacancies', icon: Briefcase, entitlement: ENTITLEMENTS.RECRUITMENT, rule: any('CAREER_VACANCY_VIEW'), purpose: 'Create, publish and manage job vacancies.' },
+      { label: 'Applications', path: '/careers/recruitment/applications', icon: ClipboardList, entitlement: ENTITLEMENTS.RECRUITMENT, rule: any('CAREER_APPLICATION_VIEW'), purpose: 'Review candidate applications and manage hiring workflow.' },
+      { label: 'Interviews', path: '/careers/recruitment/interviews', icon: CalendarClock, entitlement: ENTITLEMENTS.RECRUITMENT, rule: any('CAREER_INTERVIEW_VIEW', 'CAREER_INTERVIEW_ASSIGNED_VIEW', 'CAREER_INTERVIEW_MANAGE'), purpose: 'View interview calendar and details across recruitment.' },
+      { label: 'Evaluation templates', path: '/careers/recruitment/evaluation-templates', icon: ClipboardCheck, entitlement: ENTITLEMENTS.RECRUITMENT, rule: any('CAREER_EVALUATION_TEMPLATE_MANAGE'), purpose: 'Create evaluation templates and versions for interviews.' },
+      { label: 'Onboarding', path: '/careers/recruitment/onboarding', icon: ClipboardList, entitlement: ENTITLEMENTS.RECRUITMENT, rule: any('CAREER_ONBOARDING_VIEW', 'CAREER_ONBOARDING_MANAGE', 'CAREER_ONBOARDING_APPROVE'), purpose: 'Track onboarding handoffs created from accepted offers.' },
+      { label: 'Onboarding templates', path: '/careers/recruitment/onboarding-templates', icon: ClipboardCheck, entitlement: ENTITLEMENTS.RECRUITMENT, rule: any('CAREER_ONBOARDING_TEMPLATE_MANAGE', 'CAREER_ONBOARDING_VIEW', 'CAREER_ONBOARDING_MANAGE', 'CAREER_ONBOARDING_APPROVE'), purpose: 'Manage onboarding templates and versions.' },
+    ],
+  },
+  {
+    label: 'Hostel & transport',
+    items: [
+      { label: 'Hostel', path: '/hostel', icon: Building2, entitlement: ENTITLEMENTS.HOSTEL, managedModule: 'HOSTEL', audience: 'staff', rule: any('HOSTEL_FACILITY_VIEW', 'HOSTEL_ALLOCATION_VIEW'), purpose: 'Manage hostel buildings, rooms, beds, capacity, supervisors and boarding allocations.' },
+      { label: 'Transportation', path: '/transport', icon: Bus, entitlement: ENTITLEMENTS.TRANSPORTATION, managedModule: 'TRANSPORTATION', audience: 'staff', rule: any('TRANSPORT_VEHICLE_VIEW', 'TRANSPORT_PROVIDER_VIEW', 'TRANSPORT_STAFF_VIEW', 'TRANSPORT_ROUTE_VIEW', 'TRANSPORT_ALLOCATION_VIEW'), purpose: 'Manage transport providers, fleet vehicles, staff accounts, routes, stops, schedules and student allocations.' },
     ],
   },
   {

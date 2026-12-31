@@ -1,0 +1,11 @@
+package com.empuci.school_mgt_system.common.idempotency;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.Optional;
+import java.util.UUID;
+
+public interface DomainIdempotencyOperationRepository extends JpaRepository<DomainIdempotencyOperation, UUID> {
+    Optional<DomainIdempotencyOperation> findByOrganizationIdAndDomainAndOperationId(
+            UUID organizationId, String domain, String operationId);
+}

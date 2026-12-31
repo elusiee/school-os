@@ -6,6 +6,8 @@ import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.Ass
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentPaperValidationResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.service.AssessmentPaperPdfService;
 import com.empuci.school_mgt_system.modules.academic.assessment.service.AssessmentPaperService;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.service.PlanEntitlementService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.CacheControl;
@@ -21,6 +23,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/assessments/{assessmentId}/versions/{versionId}/paper")
 @RequiredArgsConstructor
+@RequiresEntitlement(code = PlanEntitlementService.CBT_ASSESSMENTS, displayName = "CBT and assessment devices")
 public class AssessmentPaperController {
 
     private final AssessmentPaperService paperService;

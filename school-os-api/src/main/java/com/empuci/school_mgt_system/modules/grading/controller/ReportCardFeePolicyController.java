@@ -4,6 +4,8 @@ import com.empuci.school_mgt_system.modules.grading.dto.request.ReportCardFeePol
 import com.empuci.school_mgt_system.modules.grading.dto.response.ReportCardFeePolicyResponse;
 import com.empuci.school_mgt_system.modules.grading.service.ReportCardFeePolicyService;
 import com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresActiveSubscription;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.service.PlanEntitlementService;
 import com.empuci.school_mgt_system.security.SecurityContextHelper;
 import com.empuci.school_mgt_system.security.TenantContext;
 import jakarta.validation.Valid;
@@ -17,6 +19,7 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/report-card/access-policy")
 @RequiredArgsConstructor
 @RequiresActiveSubscription(displayName = "report card access policy")
+@RequiresEntitlement(code = PlanEntitlementService.REPORT_CARD_GENERATION, displayName = "report card generation")
 public class ReportCardFeePolicyController {
 
     private final ReportCardFeePolicyService policyService;

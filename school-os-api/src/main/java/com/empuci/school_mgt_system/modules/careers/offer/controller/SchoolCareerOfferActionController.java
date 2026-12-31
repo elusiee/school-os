@@ -2,6 +2,8 @@ package com.empuci.school_mgt_system.modules.careers.offer.controller;
 
 import com.empuci.school_mgt_system.modules.careers.offer.dto.*;
 import com.empuci.school_mgt_system.modules.careers.offer.service.CareerOfferService;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.service.PlanEntitlementService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -14,6 +16,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/careers/recruitment/offers")
 @RequiredArgsConstructor
+@RequiresEntitlement(code = PlanEntitlementService.RECRUITMENT, displayName = "recruitment and careers")
 public class SchoolCareerOfferActionController {
 
     private final CareerOfferService offerService;

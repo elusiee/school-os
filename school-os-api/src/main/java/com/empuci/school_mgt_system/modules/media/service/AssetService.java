@@ -15,6 +15,7 @@ import com.empuci.school_mgt_system.modules.media.entity.OrganizationBranding;
 import com.empuci.school_mgt_system.modules.media.enums.AssetCategory;
 import com.empuci.school_mgt_system.modules.media.repository.AssetQueryRepository;
 import com.empuci.school_mgt_system.modules.media.repository.AssetRepository;
+import com.empuci.school_mgt_system.modules.media.repository.RestrictedAttachmentRepository;
 import com.empuci.school_mgt_system.modules.media.repository.OrganizationBrandingRepository;
 import com.empuci.school_mgt_system.modules.media.storage.AssetStorage;
 import com.empuci.school_mgt_system.modules.organization.repository.BranchRepository;
@@ -61,6 +62,7 @@ public class AssetService {
     public record AssetContent(String fileName, String contentType, byte[] bytes, String sha256, boolean inlineSafe) {}
 
     private final AssetRepository assetRepository;
+    private final RestrictedAttachmentRepository restrictedAttachmentRepository;
     private final AssetQueryRepository assetQueryRepository;
     private final OrganizationBrandingRepository brandingRepository;
     private final UserRepository userRepository;
@@ -203,7 +205,9 @@ public class AssetService {
         if (planLimitMb.isPresent()) {
             effectiveLimit = Math.min(effectiveLimit, planLimitMb.get() * 1024L * 1024L);
         }
-        if (assetRepository.totalBytesForOrganization(organizationId) + data.length > effectiveLimit) {
+        if (assetRepository.totalBytesForOrganization(organizationId)
+                + restrictedAttachmentRepository.totalActiveBytesForOrganization(organizationId)
+                + data.length > effectiveLimit) {
             throw new ConflictException("Your school's storage limit has been reached. Delete unused files first.");
         }
 

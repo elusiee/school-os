@@ -5,6 +5,8 @@ import com.empuci.school_mgt_system.modules.careers.vacancy.dto.CareerVacancyReq
 import com.empuci.school_mgt_system.modules.careers.vacancy.dto.CareerVacancyResponse;
 import com.empuci.school_mgt_system.modules.careers.vacancy.entity.CareerVacancyStatus;
 import com.empuci.school_mgt_system.modules.careers.vacancy.service.SchoolCareerVacancyService;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.service.PlanEntitlementService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -17,6 +19,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/careers/recruitment/vacancies")
 @RequiredArgsConstructor
+@RequiresEntitlement(code = PlanEntitlementService.RECRUITMENT, displayName = "recruitment and careers")
 public class SchoolCareerVacancyController {
 
     private final SchoolCareerVacancyService service;

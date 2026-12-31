@@ -5,6 +5,8 @@ import com.empuci.school_mgt_system.modules.academic.questionbank.enums.Question
 import com.empuci.school_mgt_system.modules.academic.questionbank.service.QuestionBankService;
 import com.empuci.school_mgt_system.modules.media.controller.AssetHttp;
 import com.empuci.school_mgt_system.modules.media.dto.response.AssetResponse;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.service.PlanEntitlementService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -24,6 +26,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/question-bank")
 @RequiredArgsConstructor
+@RequiresEntitlement(code = PlanEntitlementService.QUESTION_BANK, displayName = "question bank")
 public class QuestionBankController {
 
     private final QuestionBankService questionBankService;

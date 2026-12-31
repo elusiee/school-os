@@ -28,9 +28,10 @@ import { LogoSection } from '@/features/branding/logo-section'
 import { ReportCardBrandingSettings } from './report-card-branding-settings'
 import { StudentIdCardSettings } from './student-id-card-settings'
 import { WorkspacePreloaderSection } from './workspace-preloader-section'
+import { ModuleSettingsSection } from './module-settings-section'
 import { ForbiddenPage } from '@/components/layout/forbidden'
 
-type Tab = 'details' | 'appearance' | 'documents' | 'regional' | 'admissions' | 'danger'
+type Tab = 'details' | 'appearance' | 'documents' | 'regional' | 'admissions' | 'modules' | 'danger'
 
 function Section({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
   return (
@@ -388,6 +389,7 @@ export function OrganizationPage() {
   const canDelete = hasSchoolWide('SCHOOL_DELETE')
   const showDetails = has('SCHOOL_VIEW')
   const showBranding = has('SCHOOL_SETTINGS_VIEW')
+  const showModules = has('MODULE_SETTINGS_VIEW')
   const entitlements = useSchoolEntitlements()
   const planAllowsDetails = entitlements.allows(ENTITLEMENTS.ORGANIZATION_SETTINGS)
   const planAllowsBranding = entitlements.allows(ENTITLEMENTS.BRANDING)
@@ -396,13 +398,14 @@ export function OrganizationPage() {
   const tabs = useMemo(() => [
     ...(showDetails ? [{ value: 'details' as Tab, label: 'School details' }] : []),
     ...(showBranding ? [{ value: 'appearance' as Tab, label: 'Appearance' }, { value: 'documents' as Tab, label: 'Names & documents' }, { value: 'regional' as Tab, label: 'Language & region' }, { value: 'admissions' as Tab, label: 'Admissions' }] : []),
+    ...(showModules ? [{ value: 'modules' as Tab, label: 'Modules' }] : []),
     ...((canExport || canDelete) ? [{ value: 'danger' as Tab, label: 'Danger zone' }] : []),
-  ], [showDetails, showBranding, canExport, canDelete])
+  ], [showDetails, showBranding, showModules, canExport, canDelete])
   const requestedTab = typeof window !== 'undefined' ? (new URLSearchParams(window.location.search).get('tab') as Tab | null) : null
   const [tab, setTab] = useState<Tab>(() => (requestedTab && tabs.some((t) => t.value === requestedTab) ? requestedTab : tabs[0]?.value ?? 'details'))
   if (tabs.length === 0) return <ForbiddenPage />
-  const readOnly = tab === 'danger' ? false : tab === 'details' ? !canEditDetails : !canEditBranding
-  const planBlocked = entitlements.ready && tab !== 'danger'
+  const readOnly = (tab === 'danger' || tab === 'modules') ? false : tab === 'details' ? !canEditDetails : !canEditBranding
+  const planBlocked = entitlements.ready && tab !== 'danger' && tab !== 'modules'
     && (tab === 'details' ? has('SCHOOL_UPDATE') && !planAllowsDetails : has('SCHOOL_SETTINGS_UPDATE') && !planAllowsBranding)
 
   return (
@@ -417,6 +420,7 @@ export function OrganizationPage() {
           </div>
         )
         : tab === 'details' ? <IdentityForm key={organization?.id} canEdit={canEditDetails} />
+        : tab === 'modules' ? <ModuleSettingsSection />
         : tab === 'danger' ? <DangerZone slug={slug} organization={organization!} canExport={canExport} canDelete={canDelete} />
         : <BrandingEditor key={JSON.stringify(organization?.brandingConfig ?? null)} tab={tab} canEdit={canEditBranding} />}
       {planBlocked

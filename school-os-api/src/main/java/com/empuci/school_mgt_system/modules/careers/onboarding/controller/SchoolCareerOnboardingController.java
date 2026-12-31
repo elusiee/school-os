@@ -10,6 +10,8 @@ import com.empuci.school_mgt_system.modules.careers.onboarding.entity.Onboarding
 import com.empuci.school_mgt_system.modules.careers.onboarding.repository.CareerOnboardingHandoffCategoryRepository;
 import com.empuci.school_mgt_system.modules.careers.onboarding.repository.CareerOnboardingHandoffItemRepository;
 import com.empuci.school_mgt_system.modules.careers.onboarding.service.CareerOnboardingService;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.service.PlanEntitlementService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -25,6 +27,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/careers/onboarding")
 @RequiredArgsConstructor
+@RequiresEntitlement(code = PlanEntitlementService.RECRUITMENT, displayName = "recruitment and careers")
 public class SchoolCareerOnboardingController {
 
     private final CareerOnboardingService service;

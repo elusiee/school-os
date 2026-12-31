@@ -14,6 +14,8 @@ import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.Ass
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentDeviceLeaseResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.dto.response.AssessmentDeviceEnrollmentCodeResponse;
 import com.empuci.school_mgt_system.modules.academic.assessment.service.AssessmentDeviceService;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.service.PlanEntitlementService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -28,6 +30,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/assessment-computers")
 @RequiredArgsConstructor
+@RequiresEntitlement(code = PlanEntitlementService.CBT_ASSESSMENTS, displayName = "CBT and assessment devices")
 public class AssessmentComputerController {
 
     private final AssessmentDeviceService deviceService;

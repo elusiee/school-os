@@ -45,6 +45,51 @@ public class AuthorizationService {
     private static final Set<String> CLASS_TEACHER_APPOINTMENT_PERMISSION_SET =
             Set.copyOf(CLASS_TEACHER_APPOINTMENT_PERMISSIONS);
 
+    /**
+     * Sensitive safeguarding, dietary, driver-document and emergency override permissions that
+     * must NEVER be satisfied by the SCHOOL_OWNER wildcard bypass (ADR-04 / D4). A School Owner
+     * must hold an explicit non-owner role grant to access them, and every access is audited.
+     */
+    private static final Set<String> EXPLICIT_GRANT_ONLY_PERMISSIONS = Set.of(
+            "HOSTEL_WELFARE_VIEW",
+            "HOSTEL_WELFARE_CREATE",
+            "HOSTEL_WELFARE_UPDATE",
+            "HOSTEL_WELFARE_ATTACHMENT_VIEW",
+            "HOSTEL_WELFARE_ATTACHMENT_MANAGE",
+            "HOSTEL_WELFARE_EXPORT",
+            "HOSTEL_DIETARY_VIEW",
+            "HOSTEL_DIETARY_MANAGE",
+            "TRANSPORT_STAFF_DOC_VIEW",
+            "TRANSPORT_STAFF_DOC_MANAGE",
+            "TRANSPORT_PASSENGER_OVERRIDE",
+            "TRANSPORT_TRIP_EMERGENCY_CLOSE"
+    );
+
+    /**
+     * Trip execution permissions that must NEVER be satisfied by SCHOOL_OWNER wildcard bypass
+     * and additionally require an active domain assignment verified by the caller (ADR-03 / ADR-04).
+     */
+    private static final Set<String> ASSIGNMENT_BOUND_PERMISSIONS = Set.of(
+            "TRANSPORT_TRIP_OPERATE",
+            "TRANSPORT_PASSENGER_SCAN",
+            "TRANSPORT_TELEMETRY_SUBMIT"
+    );
+
+    public static boolean isExplicitGrantOnlyPermission(String permissionCode) {
+        return permissionCode != null && EXPLICIT_GRANT_ONLY_PERMISSIONS.contains(permissionCode);
+    }
+
+    public static boolean isAssignmentBoundPermission(String permissionCode) {
+        return permissionCode != null && ASSIGNMENT_BOUND_PERMISSIONS.contains(permissionCode);
+    }
+
+    private static boolean allowsSchoolOwnerBypass(String permissionCode) {
+        return permissionCode != null
+                && !"PARENT_PORTAL_VIEW".equals(permissionCode)
+                && !EXPLICIT_GRANT_ONLY_PERMISSIONS.contains(permissionCode)
+                && !ASSIGNMENT_BOUND_PERMISSIONS.contains(permissionCode);
+    }
+
     private final UserRoleAssignmentRepository assignmentRepository;
     private final AssignmentResourceScopeRepository resourceScopeRepository;
     private final ClassSectionRepository classSectionRepository;
@@ -250,7 +295,7 @@ public class AuthorizationService {
             return false;
         }
         if (isSchoolOwnerInOrganization(userId, organizationId)
-                && !"PARENT_PORTAL_VIEW".equals(permissionCode)) {
+                && allowsSchoolOwnerBypass(permissionCode)) {
             return true;
         }
 
@@ -286,7 +331,7 @@ public class AuthorizationService {
             return false;
         }
         if (isSchoolOwnerInOrganization(userId, organizationId)
-                && !"PARENT_PORTAL_VIEW".equals(permissionCode)) {
+                && allowsSchoolOwnerBypass(permissionCode)) {
             return true;
         }
         return assignmentRepository
@@ -313,7 +358,7 @@ public class AuthorizationService {
             return false;
         }
         return (isSchoolOwnerInOrganization(userId, organizationId)
-                && !"PARENT_PORTAL_VIEW".equals(permissionCode))
+                && allowsSchoolOwnerBypass(permissionCode))
                 || assignmentRepository.hasUnrestrictedOrganizationAccess(
                         userId, organizationId, permissionCode);
     }
@@ -566,7 +611,8 @@ public class AuthorizationService {
             return new ResourceAccess(false, Collections.emptySet());
         }
 
-        if (isSchoolOwnerInOrganization(userId, organizationId)) {
+        if (isSchoolOwnerInOrganization(userId, organizationId)
+                && allowsSchoolOwnerBypass(permissionCode)) {
             return new ResourceAccess(true, Collections.emptySet());
         }
 
@@ -659,7 +705,8 @@ public class AuthorizationService {
         if ("PARENT_PORTAL_VIEW".equals(permissionCode)) {
             return false;
         }
-        if (isSchoolOwnerInOrganization(userId, organizationId)) {
+        if (isSchoolOwnerInOrganization(userId, organizationId)
+                && allowsSchoolOwnerBypass(permissionCode)) {
             return true;
         }
 
@@ -696,15 +743,15 @@ public class AuthorizationService {
     private Set<String> allSchoolPermissionCodes() {
         return permissionRepository.findAll().stream()
                 .map(Permission::getCode)
-                .filter(Objects::nonNull)
-                // Parent portal access is a relationship-scoped audience, not a school-admin capability.
-                .filter(code -> !"PARENT_PORTAL_VIEW".equals(code))
+                .filter(AuthorizationService::allowsSchoolOwnerBypass)
                 .collect(Collectors.toSet());
     }
 
     private Set<String> schoolOwnerPermissionCodes(UUID userId, UUID organizationId, UUID branchId) {
         Set<String> codes = new HashSet<>(allSchoolPermissionCodes());
-        boolean hasParentPortalAssignment = assignmentRepository
+        // Include PARENT_PORTAL_VIEW, safeguarding and assignment-bound codes ONLY when granted
+        // through an explicit non-SCHOOL_OWNER role assignment.
+        assignmentRepository
                 .findEffectiveAssignments(userId, organizationId, branchId)
                 .stream()
                 .filter(assignment -> assignment.getRole() != null
@@ -712,10 +759,10 @@ public class AuthorizationService {
                         && "SCHOOL_OWNER".equalsIgnoreCase(assignment.getRole().getName())))
                 .flatMap(assignment -> assignment.getRole().getRolePermissions().stream())
                 .map(rolePermission -> rolePermission.getPermission().getCode())
-                .anyMatch("PARENT_PORTAL_VIEW"::equals);
-        if (hasParentPortalAssignment) {
-            codes.add("PARENT_PORTAL_VIEW");
-        }
+                .filter(code -> "PARENT_PORTAL_VIEW".equals(code)
+                        || EXPLICIT_GRANT_ONLY_PERMISSIONS.contains(code)
+                        || ASSIGNMENT_BOUND_PERMISSIONS.contains(code))
+                .forEach(codes::add);
         return codes;
     }
 

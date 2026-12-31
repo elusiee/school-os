@@ -14,6 +14,8 @@ import com.empuci.school_mgt_system.modules.grading.dto.CbtTransferStatusRespons
 import com.empuci.school_mgt_system.modules.grading.dto.CbtTransferReconciliationRequest;
 import com.empuci.school_mgt_system.modules.grading.dto.CbtTransferStatusResponse;
 import com.empuci.school_mgt_system.modules.grading.dto.CbtTransferReconciliationRequest;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.service.PlanEntitlementService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -25,6 +27,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/assessment-results")
 @RequiredArgsConstructor
+@RequiresEntitlement(code = PlanEntitlementService.CBT_ASSESSMENTS, displayName = "CBT and assessment devices")
 public class AssessmentResultController {
 
     private final AssessmentAttemptService attemptService;

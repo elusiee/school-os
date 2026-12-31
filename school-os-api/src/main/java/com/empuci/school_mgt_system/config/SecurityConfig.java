@@ -154,6 +154,9 @@ public class SecurityConfig {
                         // Relationship checks happen in ParentAssignmentService.
                         .requestMatchers("/{schoolSlug}/api/v1/parents/me/assignments").authenticated()
                         .requestMatchers("/{schoolSlug}/api/v1/parents/me/assignments/**").authenticated()
+                        // Future Hostel & Transport parent routes stay cross-branch; services enforce linked-child access.
+                        .requestMatchers("/{schoolSlug}/api/v1/parents/me/hostel", "/{schoolSlug}/api/v1/parents/me/hostel/**").authenticated()
+                        .requestMatchers("/{schoolSlug}/api/v1/parents/me/transport", "/{schoolSlug}/api/v1/parents/me/transport/**").authenticated()
 
                         // 7. GLOBAL READ-ONLY OR MIXED CAPABILITIES (FIXED PATHS WITHOUT /api/v1 PREFIX)
                         // A parent opens their own child's profile and history without STUDENT_VIEW. These two only let the request

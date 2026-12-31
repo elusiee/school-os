@@ -4,6 +4,8 @@ import com.empuci.school_mgt_system.modules.academic.curriculum.dto.request.Curr
 import com.empuci.school_mgt_system.modules.academic.curriculum.dto.request.CurriculumSchemeRequest;
 import com.empuci.school_mgt_system.modules.academic.curriculum.dto.response.CurriculumSchemeResponse;
 import com.empuci.school_mgt_system.modules.academic.curriculum.service.CurriculumSchemeService;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.service.PlanEntitlementService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -24,6 +26,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/curriculum/schemes")
 @RequiredArgsConstructor
+@RequiresEntitlement(code = PlanEntitlementService.CURRICULUM, displayName = "curriculum and scheme of work")
 public class CurriculumSchemeController {
 
     private final CurriculumSchemeService curriculumSchemeService;

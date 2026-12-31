@@ -2,6 +2,8 @@ package com.empuci.school_mgt_system.modules.careers.evaluation.controller;
 
 import com.empuci.school_mgt_system.modules.careers.evaluation.dto.*;
 import com.empuci.school_mgt_system.modules.careers.evaluation.service.CareerEvaluationService;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.service.PlanEntitlementService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -14,6 +16,7 @@ import java.util.UUID;
 
 @RestController
 @RequiredArgsConstructor
+@RequiresEntitlement(code = PlanEntitlementService.RECRUITMENT, displayName = "recruitment and careers")
 public class CareerEvaluationController {
 
     private final CareerEvaluationService service;

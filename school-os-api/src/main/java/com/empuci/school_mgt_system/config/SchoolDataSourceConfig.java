@@ -46,6 +46,8 @@ import com.zaxxer.hikari.HikariDataSource;
         "com.empuci.school_mgt_system.modules.reports.entity",
         "com.empuci.school_mgt_system.modules.legal.entity",
         "com.empuci.school_mgt_system.modules.gate.entity",
+        "com.empuci.school_mgt_system.modules.hostel.entity",
+        "com.empuci.school_mgt_system.modules.transport.entity",
         "com.empuci.school_mgt_system.modules.reportcarddesigner.entity",
         "com.empuci.school_mgt_system.modules.careers.candidate.entity",
         "com.empuci.school_mgt_system.modules.careers.vacancy.entity",
@@ -55,7 +57,10 @@ import com.zaxxer.hikari.HikariDataSource;
         "com.empuci.school_mgt_system.modules.careers.evaluation.entity",
         "com.empuci.school_mgt_system.modules.careers.onboarding.entity",
         "com.empuci.school_mgt_system.common.notification",
-        "com.empuci.school_mgt_system.common.notification.model"
+        "com.empuci.school_mgt_system.common.notification.model",
+        "com.empuci.school_mgt_system.common.modulesettings",
+        "com.empuci.school_mgt_system.common.idempotency",
+        "com.empuci.school_mgt_system.common.outbox"
 })
 @EnableJpaRepositories(
         basePackages = {
@@ -81,6 +86,8 @@ import com.zaxxer.hikari.HikariDataSource;
                 "com.empuci.school_mgt_system.modules.reports.repository",
                 "com.empuci.school_mgt_system.modules.legal.repository",
                 "com.empuci.school_mgt_system.modules.gate.repository",
+                "com.empuci.school_mgt_system.modules.hostel.repository",
+                "com.empuci.school_mgt_system.modules.transport.repository",
                 "com.empuci.school_mgt_system.modules.reportcarddesigner.repository",
                 "com.empuci.school_mgt_system.modules.careers.candidate.repository",
                 "com.empuci.school_mgt_system.modules.careers.vacancy.repository",
@@ -90,7 +97,10 @@ import com.zaxxer.hikari.HikariDataSource;
                 "com.empuci.school_mgt_system.modules.careers.evaluation.repository",
                 "com.empuci.school_mgt_system.modules.careers.onboarding.repository",
                 "com.empuci.school_mgt_system.common.repository",
-                "com.empuci.school_mgt_system.common.notification"
+                "com.empuci.school_mgt_system.common.notification",
+                "com.empuci.school_mgt_system.common.modulesettings",
+                "com.empuci.school_mgt_system.common.idempotency",
+                "com.empuci.school_mgt_system.common.outbox"
         },
         entityManagerFactoryRef = "schoolEntityManagerFactory",
         transactionManagerRef = "schoolTransactionManager"
@@ -120,6 +130,8 @@ public class SchoolDataSourceConfig {
             "com.empuci.school_mgt_system.modules.reports.entity",
             "com.empuci.school_mgt_system.modules.legal.entity",
             "com.empuci.school_mgt_system.modules.gate.entity",
+            "com.empuci.school_mgt_system.modules.hostel.entity",
+        "com.empuci.school_mgt_system.modules.transport.entity",
             "com.empuci.school_mgt_system.modules.reportcarddesigner.entity",
             "com.empuci.school_mgt_system.modules.careers.candidate.entity",
             "com.empuci.school_mgt_system.modules.careers.vacancy.entity",
@@ -129,7 +141,10 @@ public class SchoolDataSourceConfig {
             "com.empuci.school_mgt_system.modules.careers.evaluation.entity",
             "com.empuci.school_mgt_system.modules.careers.onboarding.entity",
             "com.empuci.school_mgt_system.common.notification",
-            "com.empuci.school_mgt_system.common.notification.model"
+            "com.empuci.school_mgt_system.common.notification.model",
+            "com.empuci.school_mgt_system.common.modulesettings",
+            "com.empuci.school_mgt_system.common.idempotency",
+            "com.empuci.school_mgt_system.common.outbox"
     };
 
     @Bean

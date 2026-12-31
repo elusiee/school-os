@@ -8,6 +8,8 @@ import com.empuci.school_mgt_system.modules.gate.dto.response.StudentIdCardScanR
 import com.empuci.school_mgt_system.modules.gate.dto.response.StudentIdCardStatusResponse;
 import com.empuci.school_mgt_system.modules.gate.service.StudentIdCardService;
 import com.empuci.school_mgt_system.modules.media.service.AssetService;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.service.PlanEntitlementService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -22,6 +24,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/gate/student-cards")
 @RequiredArgsConstructor
+@RequiresEntitlement(code = PlanEntitlementService.STUDENT_ID_CARDS, displayName = "student ID cards")
 public class StudentIdCardController {
     private final StudentIdCardService cards;
 

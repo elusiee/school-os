@@ -3,7 +3,7 @@ import { Link, Outlet, useNavigate, useRouterState } from '@tanstack/react-route
 import * as Dialog from '@radix-ui/react-dialog'
 import { useQuery } from '@tanstack/react-query'
 import { Bell, Building2, Check, ChevronDown, ChevronRight, KeyRound, LogOut, Menu as MenuIcon, Monitor, Moon, PanelLeftClose, PanelLeftOpen, ShieldCheck, Sun, UserRound, Users, X, AlertTriangle, Download } from 'lucide-react'
-import { NAV, ALL_ITEMS, itemEntitlements, navItemApplies, navItemPermissionAllowed, type NavItem } from '@/app/navigation'
+import { NAV, ALL_ITEMS, itemEntitlements, navItemApplies, navItemModuleAllowed, navItemPermissionAllowed, type NavItem } from '@/app/navigation'
 import { useBranches } from '@/app/workspace'
 import { usePermissions } from '@/lib/permissions/use-permissions'
 import { useIsParentPortal } from '@/lib/permissions/use-parent-portal'
@@ -21,6 +21,7 @@ import { normalizeError } from '@/lib/api/errors'
 import { useUnreadNotificationCount } from '@/lib/api/notifications'
 import { useSchoolEntitlements } from '@/lib/api/subscription'
 import { useMyAssessmentInvigilationSessions } from '@/lib/api/assessment-devices'
+import { useBranchModuleSettings } from '@/lib/api/module-settings'
 
 const to = (slug: string, path: string) => `/${slug}${path}` as never
 
@@ -36,6 +37,11 @@ function useVisibleNav() {
   const { allows } = usePermissions()
   const isParentPortal = useIsParentPortal()
   const entitlements = useSchoolEntitlements()
+  const { active } = useBranches()
+  const branchModules = useBranchModuleSettings(active?.id, !isParentPortal && !!active?.id)
+  const effectiveModules = new Set(
+    (branchModules.data ?? []).filter((m) => m.effectiveEnabled).map((m) => m.moduleCode),
+  )
   const devicesItem = ALL_ITEMS.find((item) => item.path === '/academics/assessment-devices')
   const hasDeviceManagementPermission = devicesItem ? allows(devicesItem.rule) : false
   const assignedSessions = useMyAssessmentInvigilationSessions(
@@ -60,7 +66,8 @@ function useVisibleNav() {
         allows,
         i.assignedInvigilatorAccess === true && (assignedSessions.data?.length ?? 0) > 0,
       )
-      && planAllowed(i)),
+      && planAllowed(i)
+      && navItemModuleAllowed(i, effectiveModules)),
   })).filter((g) => g.items.length > 0)
 }
 

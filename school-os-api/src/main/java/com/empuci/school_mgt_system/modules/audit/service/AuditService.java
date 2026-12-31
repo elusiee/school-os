@@ -53,7 +53,52 @@ public class AuditService {
                 .action(normalize(action))
                 .entityType(normalize(entityType))
                 .entityId(entityId)
-                .details(withRequestMetadata(details))
+                .details(withRequestMetadata(AuditDetailSanitizer.sanitize(details)))
+                .build());
+    }
+
+    /**
+     * Explicit-organisation audit writer for background workers, outbox consumers, and
+     * device-authenticated flows where {@link TenantContext} may not be bound (ADR-07).
+     * Refuses to write if {@code organizationId} is null or {@code branchId} does not belong
+     * to that organisation.
+     */
+    @Transactional
+    public void recordForOrganization(
+            UUID organizationId,
+            UUID branchId,
+            UUID actorUserId,
+            String action,
+            String entityType,
+            UUID entityId,
+            String details
+    ) {
+        if (organizationId == null) {
+            return;
+        }
+        Organization org = organizations.findById(organizationId).orElse(null);
+        if (org == null) {
+            return;
+        }
+        Branch branch = null;
+        if (branchId != null) {
+            branch = branches.findByIdAndOrganizationId(branchId, organizationId).orElse(null);
+            if (branch == null) {
+                return;
+            }
+        }
+        User actor = null;
+        if (actorUserId != null) {
+            actor = User.builder().id(actorUserId).organization(org).build();
+        }
+        logs.saveAndFlush(AuditLog.builder()
+                .organization(org)
+                .branch(branch)
+                .actor(actor)
+                .action(normalize(action))
+                .entityType(normalize(entityType))
+                .entityId(entityId)
+                .details(withRequestMetadata(AuditDetailSanitizer.sanitize(details)))
                 .build());
     }
 
@@ -87,7 +132,7 @@ public class AuditService {
                 .action(normalize(action))
                 .entityType(normalize(entityType))
                 .entityId(entityId)
-                .details(withRequestMetadata(details))
+                .details(withRequestMetadata(AuditDetailSanitizer.sanitize(details)))
                 .build());
     }
 

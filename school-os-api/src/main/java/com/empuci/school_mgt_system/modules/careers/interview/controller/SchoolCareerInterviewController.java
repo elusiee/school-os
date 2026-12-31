@@ -5,6 +5,8 @@ import com.empuci.school_mgt_system.modules.careers.interview.entity.CareerInter
 import com.empuci.school_mgt_system.modules.careers.interview.repository.CareerInterviewInterviewerRepository;
 import com.empuci.school_mgt_system.modules.careers.interview.repository.CareerInterviewStatusHistoryRepository;
 import com.empuci.school_mgt_system.modules.careers.interview.service.CareerInterviewService;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.security.RequiresEntitlement;
+import com.empuci.school_mgt_system.modules.subscriptionbilling.service.PlanEntitlementService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -19,6 +21,7 @@ import java.util.UUID;
 
 @RestController
 @RequiredArgsConstructor
+@RequiresEntitlement(code = PlanEntitlementService.RECRUITMENT, displayName = "recruitment and careers")
 public class SchoolCareerInterviewController {
 
     private final CareerInterviewService service;

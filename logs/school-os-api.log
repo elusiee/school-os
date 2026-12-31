@@ -1,0 +1,67 @@
+2026-12-30 22:49:28.395 INFO  20700 --- [                     main] c.e.s.SchoolMgtSystemApplication         : Starting SchoolMgtSystemApplication v0.0.1-SNAPSHOT using Java 25 with PID 20700 (D:\Projects\IntelliJ\school-os\school-os-api\build\libs\school-os-api-0.0.1-SNAPSHOT.jar started by Emosnola in D:\Projects\IntelliJ\school-os)
+2026-12-30 22:49:28.400 INFO  20700 --- [                     main] c.e.s.SchoolMgtSystemApplication         : The following 1 profile is active: "prod"
+2026-12-30 22:49:39.856 INFO  20700 --- [                     main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-30 22:49:39.857 INFO  20700 --- [                     main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/11.0.25]
+2026-12-30 22:49:42.769 INFO  20700 --- [                     main] com.zaxxer.hikari.HikariDataSource       : SchoolPool - Starting...
+2026-12-30 22:49:43.298 INFO  20700 --- [                     main] com.zaxxer.hikari.pool.HikariPool        : SchoolPool - Added connection org.postgresql.jdbc.PgConnection@79059313
+2026-12-30 22:49:43.305 INFO  20700 --- [                     main] com.zaxxer.hikari.HikariDataSource       : SchoolPool - Start completed.
+2026-12-30 22:49:54.305 INFO  20700 --- [                     main] com.zaxxer.hikari.HikariDataSource       : AdminPool - Starting...
+2026-12-30 22:49:54.539 INFO  20700 --- [                     main] com.zaxxer.hikari.pool.HikariPool        : AdminPool - Added connection org.postgresql.jdbc.PgConnection@2e48b229
+2026-12-30 22:49:54.539 INFO  20700 --- [                     main] com.zaxxer.hikari.HikariDataSource       : AdminPool - Start completed.
+2026-12-30 22:50:06.321 INFO  20700 --- [                     main] c.e.s.c.n.MailConfigurationDiagnostic    : SMTP host: localhost
+2026-12-30 22:50:06.322 INFO  20700 --- [                     main] c.e.s.c.n.MailConfigurationDiagnostic    : SMTP port: 1025
+2026-12-30 22:50:06.323 INFO  20700 --- [                     main] c.e.s.c.n.MailConfigurationDiagnostic    : SMTP username: []
+2026-12-30 22:50:06.324 INFO  20700 --- [                     main] c.e.s.c.n.MailConfigurationDiagnostic    : SMTP password configured: false
+2026-12-30 22:50:06.324 INFO  20700 --- [                     main] c.e.s.c.n.MailConfigurationDiagnostic    : SMTP password length: 0
+2026-12-30 22:50:06.325 INFO  20700 --- [                     main] c.e.s.c.n.MailConfigurationDiagnostic    : SMTP password has surrounding whitespace: false
+2026-12-30 22:50:06.500 INFO  20700 --- [                     main] c.e.s.c.n.NotificationService            : ========== NOTIFICATION GATEWAY CHECK ==========
+2026-12-30 22:50:06.501 INFO  20700 --- [                     main] c.e.s.c.n.NotificationService            : The actual active provider string loaded by the JVM is: [TWILIO]
+2026-12-30 22:50:06.502 INFO  20700 --- [                     main] c.e.s.c.n.NotificationService            : ================================================================
+2026-12-30 22:50:07.145 INFO  20700 --- [                     main] c.e.school_mgt_system.config.WebConfig   : ========== WEB CONFIG CHECK ==========
+2026-12-30 22:50:07.146 INFO  20700 --- [                     main] c.e.school_mgt_system.config.WebConfig   : The actual api version loaded by the JVM is: [v1]
+2026-12-30 22:50:07.150 INFO  20700 --- [                     main] c.e.school_mgt_system.config.WebConfig   : The actual allowed origins loaded by the JVM is: [http://localhost:5173, http://localhost:5174, http://localhost:5175, http://localhost:8080]
+2026-12-30 22:50:07.153 INFO  20700 --- [                     main] c.e.school_mgt_system.config.WebConfig   : ================================================
+2026-12-30 22:50:09.830 INFO  20700 --- [                     main] c.e.s.m.media.storage.LocalAssetStorage  : School assets are stored privately in D:\Projects\IntelliJ\school-os\data\assets
+2026-12-30 22:50:18.301 INFO  20700 --- [                     main] .e.s.m.s.s.LocalSupportAttachmentStorage : Support attachments are stored privately in D:\Projects\IntelliJ\school-os\data\support-attachments
+2026-12-30 22:50:18.394 INFO  20700 --- [                     main] c.e.s.m.t.service.TenantArchiveStore     : Tenant archives are stored privately in D:\Projects\IntelliJ\school-os\data\tenant-archives
+2026-12-30 22:50:19.611 WARN  20700 --- [                     main] ConfigServletWebServerApplicationContext : Exception encountered during context initialization - cancelling refresh attempt: org.springframework.beans.factory.BeanCreationException: Error creating bean with name 'schoolDiscoveryHmacService': Invocation of init method failed
+2026-12-30 22:50:19.692 INFO  20700 --- [                     main] com.zaxxer.hikari.HikariDataSource       : AdminPool - Shutdown initiated...
+2026-12-30 22:50:19.696 INFO  20700 --- [                     main] com.zaxxer.hikari.HikariDataSource       : AdminPool - Shutdown completed.
+2026-12-30 22:50:19.698 INFO  20700 --- [                     main] com.zaxxer.hikari.HikariDataSource       : SchoolPool - Shutdown initiated...
+2026-12-30 22:50:19.701 INFO  20700 --- [                     main] com.zaxxer.hikari.HikariDataSource       : SchoolPool - Shutdown completed.
+2026-12-30 22:50:19.710 INFO  20700 --- [                     main] o.apache.catalina.core.StandardService   : Stopping service [Tomcat]
+2026-12-30 22:50:19.794 ERROR 20700 --- [                     main] o.s.boot.SpringApplication               : Application run failed
+org.springframework.beans.factory.BeanCreationException: Error creating bean with name 'schoolDiscoveryHmacService': Invocation of init method failed
+	at org.springframework.beans.factory.annotation.InitDestroyAnnotationBeanPostProcessor.postProcessBeforeInitialization(InitDestroyAnnotationBeanPostProcessor.java:220)
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.applyBeanPostProcessorsBeforeInitialization(AbstractAutowireCapableBeanFactory.java:426)
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.initializeBean(AbstractAutowireCapableBeanFactory.java:1807)
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.doCreateBean(AbstractAutowireCapableBeanFactory.java:603)
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.createBean(AbstractAutowireCapableBeanFactory.java:525)
+	at org.springframework.beans.factory.support.AbstractBeanFactory.lambda$doGetBean$0(AbstractBeanFactory.java:333)
+	at org.springframework.beans.factory.support.DefaultSingletonBeanRegistry.getSingleton(DefaultSingletonBeanRegistry.java:371)
+	at org.springframework.beans.factory.support.AbstractBeanFactory.doGetBean(AbstractBeanFactory.java:331)
+	at org.springframework.beans.factory.support.AbstractBeanFactory.getBean(AbstractBeanFactory.java:196)
+	at org.springframework.beans.factory.support.DefaultListableBeanFactory.instantiateSingleton(DefaultListableBeanFactory.java:1225)
+	at org.springframework.beans.factory.support.DefaultListableBeanFactory.preInstantiateSingleton(DefaultListableBeanFactory.java:1191)
+	at org.springframework.beans.factory.support.DefaultListableBeanFactory.preInstantiateSingletons(DefaultListableBeanFactory.java:1121)
+	at org.springframework.context.support.AbstractApplicationContext.finishBeanFactoryInitialization(AbstractApplicationContext.java:994)
+	at org.springframework.context.support.AbstractApplicationContext.refresh(AbstractApplicationContext.java:621)
+	at org.springframework.boot.web.server.servlet.context.ServletWebServerApplicationContext.refresh(ServletWebServerApplicationContext.java:143)
+	at org.springframework.boot.SpringApplication.refresh(SpringApplication.java:756)
+	at org.springframework.boot.SpringApplication.refreshContext(SpringApplication.java:445)
+	at org.springframework.boot.SpringApplication.run(SpringApplication.java:321)
+	at com.empuci.school_mgt_system.SchoolMgtSystemApplication.main(SchoolMgtSystemApplication.java:39)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:104)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:565)
+	at org.springframework.boot.loader.launch.Launcher.launch(Launcher.java:106)
+	at org.springframework.boot.loader.launch.Launcher.launch(Launcher.java:64)
+	at org.springframework.boot.loader.launch.JarLauncher.main(JarLauncher.java:40)
+Caused by: java.lang.IllegalStateException: school discovery HMAC key must be configured outside dev/test/migrate profiles
+	at com.empuci.school_mgt_system.modules.admin.service.discovery.SchoolDiscoveryHmacService.decodeSecret(SchoolDiscoveryHmacService.java:69)
+	at com.empuci.school_mgt_system.modules.admin.service.discovery.SchoolDiscoveryHmacService.initialise(SchoolDiscoveryHmacService.java:55)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:104)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:565)
+	at org.springframework.beans.factory.annotation.InitDestroyAnnotationBeanPostProcessor$LifecycleMethod.invoke(InitDestroyAnnotationBeanPostProcessor.java:453)
+	at org.springframework.beans.factory.annotation.InitDestroyAnnotationBeanPostProcessor$LifecycleMetadata.invokeInitMethods(InitDestroyAnnotationBeanPostProcessor.java:397)
+	at org.springframework.beans.factory.annotation.InitDestroyAnnotationBeanPostProcessor.postProcessBeforeInitialization(InitDestroyAnnotationBeanPostProcessor.java:217)
+	... 23 common frames omitted
